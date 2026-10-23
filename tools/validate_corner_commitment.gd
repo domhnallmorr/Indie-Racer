@@ -91,7 +91,7 @@ func validate() -> void:
 	fixture.place(sharpe,driver.race_distances[1700]-100,0,95)
 	craft.update(driver,DT)
 	check(craft.corner_id.is_empty() and craft.target_lane == 0,"Allow a safe return to RACE after the corner")
-	# Queue replanning and drafting cannot reverse an established corner groove.
+	# A high corner queue without overlap now releases to a safely clear RACE.
 	reset(ward)
 	fixture.place(ward,driver.race_distances[1550],1,95)
 	fixture.place(boat,driver.race_distances[1550]+9,1,95)
@@ -100,7 +100,7 @@ func validate() -> void:
 	driver.desired_speed_kph = 105*3.6
 	for tick in range(181):
 		craft.update(driver,DT)
-	check(craft.corner_lane == 1 and craft.target_lane == 1 and craft.draft_leader == null and craft.queue_seconds == 0,"Do not reconsider a corner queue's groove mid-turn")
+	check(craft.corner_lane == 0 and craft.target_lane == 0 and craft.draft_leader == null and craft.queue_seconds == 0,"Release a solo high corner groove when RACE is clear")
 	# Longitudinal protection still brakes for a stopped same-lane leader.
 	fixture.place(boat,driver.race_distances[1550]+10,1,0)
 	craft.update(driver,DT)

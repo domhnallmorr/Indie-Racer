@@ -12,6 +12,12 @@ tyre slip, braking and aerodynamic forces determine motion along the road plane.
 Godot's `CharacterBody3D` supplies movement, ground contact and collision queries.
 The car is not driven by Godot's built-in `VehicleBody3D` wheel simulation.
 
+Every playable track enables the current dynamic suspension and wheel-travel
+model for the player, using the shared `indy_suspension.cfg` profile. Independent
+anti-roll bars, corner shocks, camber and live bar adjustments are available on
+all tracks. Saved mechanical setups remain specific to each track, including
+explicit choices to disable dynamic suspension or wheel travel for comparison.
+
 Read this overview first, then use:
 
 - [Model and equations](player_physics_model.md) for the simulation state, forces and update order.
@@ -113,6 +119,7 @@ Godot executable (replace `godot` if it is not on PATH):
 ```powershell
 godot --headless --path . --script res://tools/validate_bicycle.gd
 godot --headless --path . --script res://tools/validate_player_physics.gd
+godot --headless --path . --script res://tools/validate_all_track_player_physics.gd
 ```
 
 | Change | Relevant checks in `tools/` |
@@ -124,6 +131,7 @@ godot --headless --path . --script res://tools/validate_player_physics.gd
 | Four tyre loads and setup | [validate_tyre_loads.gd](../tools/validate_tyre_loads.gd), [validate_roll_setup.gd](../tools/validate_roll_setup.gd); [model and setup notes](tyre_loads.md) |
 | Steering input mapping | [validate_steering.gd](../tools/validate_steering.gd) (speed-only/direct travel, independence from grip/wing/yaw, lift at 60/120 Hz) |
 | Handling assistance and oversteer | [validate_oversteer.gd](../tools/validate_oversteer.gd), [validate_stability.gd](../tools/validate_stability.gd) (fully assisted profile) |
+| Slide recovery calibration | [validate_slide_recovery.gd](../tools/validate_slide_recovery.gd): tyre budget/longitudinal invariance, prompt lift, mirrored catches/unwind through 0.3 s delay, solver refinement and retained late/held-input spins. [Calibration evidence](slide_recovery_2026_10_14.md). |
 | Experimental tyre falloff comparison | [compare_tyre_falloff.gd](../tools/compare_tyre_falloff.gd): widths 2/3/4, recent collision-free Surfers inputs, controlled recovery, force limits and numerical sensitivity; does not change defaults |
 | Front/rear force balance diagnosis | [investigate_force_balance.gd](../tools/investigate_force_balance.gd): axle forces and yaw moments, isolated diagnostic counterfactuals and severe-braking integration refinement; does not change defaults |
 | Lift-off and pitch load transfer | [validate_lift_off.gd](../tools/validate_lift_off.gd): force isolation, recorded Texas input/road replay, setup balance and 60/120 Hz agreement |
@@ -145,7 +153,9 @@ than treating an old test's top speed as a permanent specification.
 The Indianapolis human player has a sprung-body heave/roll/pitch prototype
 with four road contacts, spring/damper support, bump stops and droop limits.
 It is enabled initially and switchable while parked through **Edit Car Setup →
-Roll Balance**. Uncheck **Heave and wheel travel** to compare with the accepted
+Suspension / Roll Balance**. Independent front/rear bars, per-corner shock
+stiffness and static camber are available in this travel model; camber uses a
+provisional grip adjustment without suspension geometry. Uncheck **Heave and wheel travel** to compare with the accepted
 roll/pitch-only model. See [the travel notes](indy_suspension_travel.txt) and
 [earlier Indy testing](indy_suspension_test.txt).
 

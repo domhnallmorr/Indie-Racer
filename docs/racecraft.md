@@ -117,11 +117,65 @@ vehicles without a racing index use an exact spatially indexed projection. Resul
 for unchanged positions are cached; see [performance](performance.md). Cars outside the racing
 surface band are excluded, while pit-exit driving retains its existing controls.
 
-Corner entry commits the selected RACE/inside/outside destination until exit.
+Before starting a tactical lane change, the planner requires enough forward
+distance to the next corner hold region for the full lane blend plus 0.2 seconds
+at the current speed to settle. Blend distance scales with the change in lane:
+at Indy, inside to outside needs 180 m, while inside to RACE needs 90 m, before
+the settling allowance. This check covers new passes, queued-pass replanning,
+tow merges and returns to RACE, and rejects a choice before registering a new
+opponent or draft leader. The next protected sample is cached at track setup,
+including across the lap seam; decisions use the car's projected track position.
+When a new return is too late, telemetry reports `holding_lane`.
+
+Indianapolis additionally loads `ai/groove_speed.json`. The optional profile
+measures outward displacement from RACE in physical metres, rather than distance
+from the wall. The first 1.5 m is free; between 1.5 and 7 m the corner-speed loss
+rises smoothly to 8%. This is an initial gameplay calibration, not a measured
+tyre-grip curve. The corner weight fades in over 100 m after the authored region's
+20 m entry padding and fades out before its exit padding. RACE's normal high
+entry and exit remain unrestricted. The envelope includes actual outward track
+position as well as the selected/target groove, so side-room steering cannot
+bypass it by leaving the target at RACE. The native braking preview includes the
+future lower limits and tow cannot exceed them.
+
+RACE is the default passing path when the leader is already off it and the
+swept path is clear. Initial attacks consider RACE first in that situation.
+
+Within six seconds of the next corner, a car without actual lateral overlap
+cannot start or retain an outside commitment. Existing early attacks and high
+tow choices are reassessed every update, including across the lap seam. The
+return window expands if the blend and settling reserve need more room. The
+car releases the attack and returns to RACE, subject to swept-path and rear
+clearance. An unsafe return waits rather than cutting across traffic. Once
+overlap ends in the corner, a safe return from the high groove is also allowed.
+Inside groove commitments retain their existing corner hold behaviour.
+
+The separate groove-cost forecast evaluates whether an outside pass can clear
+the leader before entry or gain enough through the corner to cover the gap and
+bumper clearance. The forecast includes the outside path's extra distance and
+its groove speed loss, each driver's reference pace, and an observed slower
+leader. Both initial attacks and queued-pass replanning use this check. Existing
+overlap and lane commitment retain their safety/return rules. Other tracks have
+no groove profile and keep their existing speed/passing behaviour.
+
+`tools/validate_indy_groove_speed.gd -- --live --no-telemetry --verify-ai-kernels`
+checks all four corners, fractional lane displacement, physical high-line
+protection, straight-line speed, early braking and pass selection. Across 1,342
+normal-line/tow samples, target speeds were identical with the feature enabled
+or disabled. The fixed-groove T3 driving comparison preserved normal entry,
+corner and exit speed within 0.000001 km/h. The high line's minimum speed in the
+corner core fell from 339.72 to 314.69 km/h, with early lifting and zero contacts
+or road departures. The test fixes fuel, tyres and road support between runs.
+Unser's late-move and live drafting regressions pass. The five-track arithmetic
+check covers 8,406 cases with zero speed/path error; native groove calculations
+also match the independent GDScript oracle.
+
+Corner entry commits RACE/inside until exit; outside is retained for actual
+side-by-side room or while a safe return is blocked.
 A safe lane blend already underway can finish; an unsafe blend still pauses.
 New passes, queue replanning and moves back into the tow wait until the corner
 ends. Completing or abandoning an attempt can release its target in the corner,
-but the driver retains that groove until exit. Collision braking, side-room
+but inside commitments retain that groove until exit. Collision braking, side-room
 steering, rear-traffic clearance and green-start release remain active.
 Telemetry reports `corner_hold` when holding a corner lane without an active
 battle or a side-room status.
@@ -134,8 +188,8 @@ ovals hold each continuous two-turn sweep. Mile Oval's final sweep wraps across
 the lap seam. Stale markers, overlapping regions, duplicate names and invalid
 indices reject the file. Missing or invalid files use a cached road-centre
 curvature fallback with separate entry/exit thresholds and 50 m of straight
-before release. Geometry is checked at configuration; ticks only read the region
-at the current path index.
+before release. Geometry is checked at configuration; ticks use cached region
+and next-corner indices.
 
 `tools/validate_corner_commitment.gd -- --live` covers Ward's recorded T4
 opportunity, exit reassessment, existing passes, blocked lane blends, braking,
@@ -143,6 +197,18 @@ side room, queued attacks, all four authored tracks, stale-data fallback and
 lap-seam regions. Its seed-1967411212/105-strength live three-car fixture held
 RACE for all 268 T4 ticks, reassessed on exit, and recorded zero contacts and
 road departures over ten simulated seconds.
+
+`tools/validate_indy_corner_approach.gd -- --live --no-telemetry` uses the saved
+Unser/Giaffone samples from 2026-10-15 (seed 1730605459, strength 110). At 96.0 s,
+the old decision selected outside with about 80 m to the T3 hold region. The
+regression restores Unser's preceding inside selection and verifies that this
+late attack is rejected, while the same opportunity earlier on the straight
+remains available. It also covers shorter moves, settling distance, drafting,
+queued attacks, completed-pass returns, existing blends and the lap seam.
+The two-car moving reconstruction held inside for all 520 T3 physics frames,
+reached the exit with no contacts or departures, and maintained at least
+338.87 km/h. It reconstructs the recorded decision and initial traffic state;
+the telemetry is not a complete deterministic snapshot of the original field.
 
 An approaching faster car normally selects an inside or outside attempt 25–40
 metres behind a leader. A car already following inside that window may also pull
@@ -290,3 +356,13 @@ cover braking, lane occupancy and the start. The live inside-pass scenario also
 completed without contact, with minimum overlap separation of 3.28 m.
 `diagnose_race_pace.gd` now records contact frames, yield ticks and launch weight
 alongside its lap times and traffic-guard statistics.
+
+
+## Buddy/Buhl corner-return regression
+
+`tools/validate_buddy_corner_return.gd -- --live --no-telemetry` reconstructs
+Buddy Lazier's last-lap Buhl chase from the 15 October 2026 19:37 telemetry:
+the T4 exit decision and the already-high approach at sample 1871, about 10 m
+behind Buhl. It checks the return across the lap seam, RACE at T1 entry, genuine
+overlap, blocked rear clearance, and a moving two-car T1 run. This is a fixture
+from the recorded situation, not a replay of the entire race.

@@ -1,4 +1,5 @@
 extends Node
+var ai_clock = preload("res://game/ai/update_clock.gd").new()
 ## Shared state for future limiter, timing and pit systems. No driving logic.
 signal pit_lane_changed(in_pit_lane: bool)
 var is_in_pit_lane := false
@@ -35,12 +36,39 @@ const REFUEL_MIN_SECONDS := 10.0
 const REFUEL_MAX_SECONDS := 13.0
 var refuel_rng := RandomNumberGenerator.new()
 
-# Provisional single-set model: linear distance wear, independent of fuel load.
+# Four conditions ordered FL, FR, RL, RR; aggregate retained for AI pace.
 const TYRE_LIFE_M := 1609.344*100.0
-const WORN_TYRE_GRIP := 0.92
+var tyre_life_m := TYRE_LIFE_M
+const WORN_TYRE_GRIP := 0.70
 const WORN_TYRE_PACE_PENALTY_S := 2.0
-var tyre_condition := 1.0
+var tyre_conditions := PackedFloat64Array([1.0,1.0,1.0,1.0])
+var tyre_condition: float:
+	get:
+		return (tyre_conditions[0]+tyre_conditions[1]+tyre_conditions[2]+tyre_conditions[3])*.25
+	set(value):
+		tyre_conditions.fill(clampf(value,0.0,1.0))
 var tyre_wear_rate := 1.0
+const TYRE_WARMUP_LAPS := 4
+const COLD_TYRE_GRIP := 0.90
+const COLD_TYRE_PACE_PENALTY_S := 2.0
+var tyre_warmup_laps := 0
+var tyre_set_id := 0
+
+func tyre_temperature_fraction() -> float:
+	return float(tyre_warmup_laps)/TYRE_WARMUP_LAPS
+
+func tyre_temperature_grip_multiplier() -> float:
+	return lerpf(COLD_TYRE_GRIP,1.0,tyre_temperature_fraction()) if tyre_wear_active() else 1.0
+
+func complete_tyre_lap(starting_set_id: int) -> void:
+	# A set fitted mid-lap must complete a whole lap before earning heat.
+	if not tyre_wear_active() or session.status != session.Status.RUNNING:
+		return
+	if starting_set_id != tyre_set_id or is_in_pit_lane or not engine_running:
+		return
+	if pit_stall_state in [StallState.STOPPED,StallState.SERVICING]:
+		return
+	tyre_warmup_laps = mini(tyre_warmup_laps+1,TYRE_WARMUP_LAPS)
 
 const TYRE_WEAR_CONFIG := "res://content/vehicles/open_wheel/physics/tyre_wear.cfg"
 
@@ -68,23 +96,36 @@ func configure_tyre_wear(seed_value: int, config_path: String = TYRE_WEAR_CONFIG
 func tyre_wear_active() -> bool:
 	return session != null and session.session_type in [session.SessionType.PRACTICE, session.SessionType.RACE, session.SessionType.PRIVATE_TESTING]
 
-func consume_tyre_distance(distance_m: float) -> void:
+func consume_tyre_distance(distance_m: float, wheel_distances: PackedFloat64Array = PackedFloat64Array()) -> void:
 	if not tyre_wear_active() or session.status != session.Status.RUNNING:
 		return
-	if not is_finite(distance_m) or distance_m <= 0.0 or not engine_running or is_in_pit_lane:
+	if not is_finite(distance_m) or distance_m < 0.0 or not engine_running or is_in_pit_lane:
 		return
 	if pit_stall_state in [StallState.STOPPED,StallState.SERVICING]:
 		return
-	tyre_condition = clampf(tyre_condition-distance_m/TYRE_LIFE_M*tyre_wear_rate,0.0,1.0)
+	if not wheel_distances.is_empty() and wheel_distances.size() != 4:
+		return
+	for i in range(4):
+		var distance: float = wheel_distances[i] if wheel_distances.size() == 4 else distance_m
+		if not is_finite(distance) or distance < 0.0:
+			return
+	for i in range(4):
+		var distance: float = wheel_distances[i] if wheel_distances.size() == 4 else distance_m
+		tyre_conditions[i] = clampf(tyre_conditions[i]-distance/tyre_life_m*tyre_wear_rate,0.0,1.0)
 
-func tyre_grip_multiplier() -> float:
-	return (lerpf(WORN_TYRE_GRIP,1.0,tyre_condition) if tyre_wear_active() else 1.0)*(.65 if punctured else 1.0)
+func tyre_grip_multiplier(wheel: int = -1) -> float:
+	var condition: float = tyre_conditions[wheel] if wheel >= 0 and wheel < 4 else tyre_condition
+	# Small early loss, then increasingly costly as the remaining rubber runs out.
+	var wear: float = 1.0-clampf(condition,0.0,1.0)
+	return (lerpf(1.0,WORN_TYRE_GRIP,wear*wear) if tyre_wear_active() else 1.0)*tyre_temperature_grip_multiplier()*(.65 if punctured else 1.0)
 
 func tyre_pace_penalty_s() -> float:
-	return (1.0-tyre_condition)*WORN_TYRE_PACE_PENALTY_S if tyre_wear_active() else 0.0
+	return (1.0-tyre_condition)*WORN_TYRE_PACE_PENALTY_S+(1.0-tyre_temperature_fraction())*COLD_TYRE_PACE_PENALTY_S if tyre_wear_active() else 0.0
 
 func replace_tyres() -> void:
 	tyre_condition = 1.0
+	tyre_warmup_laps = 0
+	tyre_set_id += 1
 	punctured = false
 	if not terminal_failure:
 		limp_required = false
@@ -103,14 +144,16 @@ func configure_fuel(values: Dictionary, capacity_override: float = 0.0) -> void:
 	fuel_changed.emit()
 
 func set_selected_fuel(delta_gal: float) -> void:
+	if session != null and session.session_type == session.SessionType.QUALIFYING and session.qualifying_control != null:
+		return
 	if pit_stall_state != StallState.STOPPED:
 		return
 	selected_fuel_gal = clampf(selected_fuel_gal+delta_gal,minf(FUEL_STEP_GAL,fuel_capacity_gal),fuel_capacity_gal)
 	fuel_gal = selected_fuel_gal
 	fuel_changed.emit()
 
-func consume_distance(distance_m: float) -> void:
-	consume_tyre_distance(distance_m)
+func consume_distance(distance_m: float, wheel_distances: PackedFloat64Array = PackedFloat64Array()) -> void:
+	consume_tyre_distance(distance_m,wheel_distances)
 	if not engine_running or distance_m <= 0.0 or fuel_gal <= 0.0:
 		return
 	var burn_per_m := fuel_per_lap_gal/fuel_reference_lap_m*fuel_burn_factor
@@ -148,6 +191,9 @@ func inside_stall() -> bool:
 func _physics_process(delta: float) -> void:
 	if car == null or session == null:
 		return
+	if not car.human_controlled:
+		delta = ai_clock.advance(delta)
+		if delta <= 0.0: return
 	if car.get_meta("retired",false):
 		return
 	if car.human_controlled and pit_stall_state == StallState.SERVICING:
@@ -214,6 +260,8 @@ func set_engine_running(value: bool) -> void:
 		car.sim.set_engine_running(value)
 
 func request_departure() -> bool:
+	if session.session_type == session.SessionType.QUALIFYING and session.qualifying_control != null and not car.get_meta("qualifying_released", false):
+		return false
 	if terminal_failure or car.get_meta("retired",false):
 		return false
 	if pit_stall_state != StallState.STOPPED or session.status != session.Status.RUNNING:

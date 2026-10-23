@@ -9,23 +9,18 @@ func check(condition: bool, message: String) -> void:
 	if not condition:
 		failures.append(message)
 
-func key(state: Node, code: Key) -> void:
-	var event := InputEventKey.new()
-	event.keycode = code
-	event.pressed = true
-	state._unhandled_input(event)
-
 func validate() -> void:
+	root.set_meta("roster_selection",{"player_telemetry":false,"ai_telemetry":false})
 	var main = load("res://game/main/main.tscn").instantiate()
 	main.ai_enabled = false
 	root.add_child(main)
 	var car = main.player
 	var state = car.player_state
 	check(is_equal_approx(state.fuel_gal,35.0),"Practice begins with a full 35-gallon load")
-	key(state,KEY_LEFT)
+	state.set_selected_fuel(-state.FUEL_STEP_GAL)
 	check(is_equal_approx(state.selected_fuel_gal,30.0) and is_equal_approx(state.fuel_gal,30.0),"Pit fuel row selects 5-gallon steps")
 	var light_mass: float = car.parameters.values.mass_kg+state.fuel_mass_kg()
-	key(state,KEY_RIGHT)
+	state.set_selected_fuel(state.FUEL_STEP_GAL)
 	var full_mass: float = car.parameters.values.mass_kg+state.fuel_mass_kg()
 	check(full_mass > light_mass and full_mass > 800.0,"Fuel load adds physical mass")
 	state.set_engine_running(true)

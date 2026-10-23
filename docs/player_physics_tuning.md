@@ -50,9 +50,10 @@ Source: [tires.cfg](../content/vehicles/open_wheel/physics/tires.cfg).
 | `longitudinal_stiffness_n` | 90000 N per unit slip | Longitudinal force response before saturation. |
 | `reference_load_n`, `load_stiffness_exponent` | 3500 N, 0.85 | Reference and exponent for load-dependent stiffness. |
 | `friction_coefficient` | 1.749509 | Zero-load friction; reduced by the ICR2 load polynomial per tyre. |
-| Load sensitivity | Polynomial | Provisional 0.469078 native units/N; fronts use 1.1 times load. See `bicycle_model.gd`. |
+| Load sensitivity | Polynomial with monotone high-load continuation | Provisional 0.469078 native units/N; fronts use 1.1 times load. Above native load 4000, peak force continues with tangent exponent 17362/44890. See `bicycle_model.gd`. |
 | `sliding_grip_fraction` | 0.85 | Force retained at large combined slip, relative to peak. |
 | `post_peak_falloff` | 2.0 | Falloff width in normalized force demand; larger values soften breakaway. |
+| `rear_lateral_falloff_scale` | 2.0 | Multiplies rear lateral post-peak width only; 1 restores the shared envelope. Peak grip, longitudinal force and the 85% sliding floor are unchanged. |
 | `grass_grip_multiplier` | 0.48 | Surface grip factor, multiplied by tyre-condition grip. |
 | `rolling_resistance` | 0.015 | Resistance as a fraction of total axle load. |
 | `front_axle_inertia_kgm2`, `rear_axle_inertia_kgm2` | 2.4, 3.2 kg m² | Combined axle rotational inertia. |
@@ -72,7 +73,8 @@ Sources: [engine.cfg](../content/vehicles/open_wheel/physics/engine.cfg) and
 | `torque_curve` | See source rows | `Vector3(RPM, closed-throttle Nm, full-throttle Nm)`; interpolated in both RPM and throttle. |
 | `idle_rpm`, `redline_rpm` | 2500, 13800 RPM | Idle target and fuel-cut threshold. |
 | `inertia_kgm2` | 0.18 kg m² | Engine rotational inertia; larger values slow RPM response. |
-| `throttle_rate_s` | 3/s | Maximum throttle-fraction change per second. |
+| `throttle_rate_s` | 3/s | Maximum throttle opening change per second. |
+| `throttle_release_rate_s` | 20/s | Closing response; a full lift takes 50 ms. `throttle_rate_s` now controls opening only. |
 | `idle_control_gain`, `idle_control_max_nm` | 4, 180 Nm | Idle correction gain (torque per angular-speed error) and torque cap. |
 | `forward_ratios` | 3.8, 2.95, 2.35, 1.95, 1.65, 1.4 | Lower numeric ratios lengthen gearing and reduce wheel torque at the same engine torque. |
 | `reverse_ratio`, `final_drive` | 3.5, 3.9 | Reverse magnitude and multiplier applied to every driven gear. |

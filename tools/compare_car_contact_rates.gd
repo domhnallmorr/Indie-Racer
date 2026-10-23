@@ -3,10 +3,12 @@ extends SceneTree
 var DT := 1.0/60.0
 var hz := 60
 var track_id := "mile_oval"
+var mixed_ai := false
 var failures: Array[String] = []
 
 func _initialize() -> void:
     for arg in OS.get_cmdline_user_args():
+        if arg == "--mixed-ai": mixed_ai = true
         if arg.begins_with("--hz="): hz = int(arg.trim_prefix("--hz="))
         if arg.begins_with("--track="): track_id = arg.trim_prefix("--track=")
     Engine.physics_ticks_per_second = hz
@@ -22,6 +24,9 @@ func check(ok: bool, message: String) -> void:
 
 func place(car, at: Vector3, motion: Vector3) -> void:
     car.reset_dynamics()
+    # The distance fixture can leave the player parked in its original stall.
+    car.player_state.pit_stall_state = car.player_state.StallState.NONE
+    car.player_state.set_engine_running(true)
     car.global_position = at
     car.rotation = Vector3.ZERO
     car._receive_contact_velocity(motion)
@@ -31,11 +36,15 @@ func place(car, at: Vector3, motion: Vector3) -> void:
         car.sim.gear = 5
         car.sim.engine_omega = maxf(car.sim.rear_omega*car.sim.ratio(),2500*TAU/60)
 
-func step(car) -> void:
+func step(car, tick: int = 0) -> void:
+    var step_delta := DT
+    if mixed_ai and not car.human_controlled:
+        if tick%2 != 0: return
+        step_delta *= 2.0
     if car.has_method("reference_step"):
-        car.reference_step(DT,car.speed_mps,0)
+        car.reference_step(step_delta,car.speed_mps,0)
     else:
-        car.drive_step(DT,0,0,0)
+        car.drive_step(step_delta,0,0,0)
 
 func validate() -> void:
     var main = load("res://game/main/main.tscn").instantiate()
@@ -64,6 +73,14 @@ func validate() -> void:
     floor_body.add_child(floor_shape)
     root.add_child(floor_body)
     floor_body.position = Vector3(0,99.5,1000)
+    if mixed_ai:
+        check(hz == 120,"Mixed-rate fixture requires 120 Hz engine / 60 Hz AI")
+        place(cars[0],Vector3(100,100.02,1100),Vector3(0,0,-70))
+        for tick in range(hz):
+            await physics_frame
+            step(cars[0],tick)
+        check(absf(cars[0].global_position.z-1030.0) < .2,"60 Hz AI must travel 70 metres in one second in the 120 Hz world")
+        check(absf(cars[0].speed_mps-70.0) < .1,"Slide timestep compensation must preserve physical m/s")
     for scenario in ["rear_ai","rear_player","player_rear","side_ai","side_player"]:
         for i in range(cars.size()):
             place(cars[i],Vector3(50+i*10,100.02,1100),Vector3.ZERO)
@@ -77,8 +94,8 @@ func validate() -> void:
         var bounced := false
         for tick in range(roundi(50*hz/60.0)):
             await physics_frame
-            step(first)
-            step(second)
+            step(first,tick)
+            step(second,tick)
             minimum_speed = minf(minimum_speed,minf(first.speed_mps,second.speed_mps))
             for car in [first,second]:
                 for i in range(car.get_slide_collision_count()):
@@ -107,7 +124,7 @@ func validate() -> void:
         var rebounded := false
         for tick in range(roundi(40*hz/60.0)):
             await physics_frame
-            step(car)
+            step(car,tick)
             rebounded = rebounded or car.velocity.z > 1.0
         check(car.global_position.z > 992 and rebounded,"Barrier must rebound and contain "+str(car.name))
         place(car,Vector3(50,100.02,1100),Vector3.ZERO)

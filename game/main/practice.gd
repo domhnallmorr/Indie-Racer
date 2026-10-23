@@ -10,13 +10,17 @@ var ai_profiles: Dictionary = {}
 var track_data = TrackSessionData.new()
 @export var ai_enabled := true
 @export var ai_telemetry_enabled := true
+@export var player_telemetry_enabled := true
 var ai_cars: Array[Node3D] = []
 @export var batch_static_visuals := true
+@export var batch_ai_visuals := true
 var visual_batches = preload("res://game/render/static_visual_batches.gd").new()
 var lap_timing: Node
+var qualifying_control: Node
 var session_mode := "practice"
 var grid_ids: Array = []
 var player_grid_slot := 0
+var indy_start
 var formation_leader: Node3D
 var pace_car: Node3D
 var race_control: Node
@@ -24,6 +28,7 @@ var incidents: Node
 var max_fuel_capacity_gal := 35.0
 var ai_strength := 100
 var green_banner_seconds := 0.0
+var ai_session_clock = preload("res://game/ai/update_clock.gd").new()
 @onready var session = $Session
 @onready var player: Node3D = $DisplayCar
 @onready var player_state = $DisplayCar/PlayerState
@@ -51,8 +56,12 @@ func _ready() -> void:
 		visual_batches.build($MileOval)
 	roster_file = selection.get("file",roster_file)
 	roster_seed = selection.get("seed",roster_seed)
-	ai_telemetry_enabled = selection.get("ai_telemetry",ai_telemetry_enabled)
+	ai_telemetry_enabled = selection.get("ai_telemetry",ai_telemetry_enabled) and not "--no-telemetry" in OS.get_cmdline_user_args()
+	player_telemetry_enabled = selection.get("player_telemetry",player_telemetry_enabled) and not "--no-telemetry" in OS.get_cmdline_user_args()
 	session_mode = str(selection.get("session_mode","practice"))
+	# Geometry-only packages can be driven before opponent paths are authored.
+	if not ContentCatalog.supports_session(selected_track, session_mode):
+		session_mode = "private_testing"
 	if session_mode == "private_testing":
 		ai_enabled = false
 	session.incident_mode = str(selection.get("incident_mode","everyone"))
@@ -75,6 +84,8 @@ func _ready() -> void:
 		set_physics_process(false)
 		return
 	var selected_laps = selection.get("race_laps", track_data.race_laps)
+	session.scale_incidents_with_race_length = bool(selection.get("scale_incidents_with_race_length",false))
+	session.full_distance_laps = track_data.full_distance_laps
 	if selected_laps is int or selected_laps is float:
 		track_data.race_laps = maxi(1, int(selected_laps))
 	if ai_enabled and not _load_roster():
@@ -137,11 +148,14 @@ func _ready() -> void:
 		for car in [player]+ai_cars:
 			if _car_id(car) == grid_ids[0]:
 				formation_leader = car
-	if session_mode != "private_testing":
+	if session_mode not in ["private_testing", "qualifying"]:
 		pace_car = preload("res://game/race/pace_car.gd").new()
 		pace_car.name = "PaceCar"
 		add_child(pace_car)
 		pace_car.configure($MileOval,track_data,formation_leader,session_mode == "race")
+	if session_mode == "race" and selected_track == "indianapolis":
+		indy_start = preload("res://game/race/indy_start.gd").new()
+		indy_start.configure(self)
 	race_control = preload("res://game/race/race_control.gd").new()
 	race_control.name = "RaceControl"
 	add_child(race_control)
@@ -152,6 +166,10 @@ func _ready() -> void:
 	add_child(incidents)
 	incidents.configure(self)
 	session.finished.connect(_on_session_finished)
+	if session_mode == "qualifying":
+		qualifying_control = preload("res://game/race/qualifying_control.gd").new()
+		add_child(qualifying_control)
+		qualifying_control.configure(self)
 	_add_race_ui()
 	var pit_monitor := preload("res://game/ui/pit_monitor.gd").new()
 	pit_monitor.name = "PitMonitor"
@@ -160,19 +178,29 @@ func _ready() -> void:
 	_update_hud()
 	# Start after track, saved setup and input bindings have been configured so
 	# the recording metadata describes the actual session. F11 still toggles it.
-	var telemetry_error: Error = player.telemetry.start(player)
-	if telemetry_error != OK:
-		push_error("Could not start player telemetry: "+error_string(telemetry_error))
+	if player_telemetry_enabled:
+		var telemetry_error: Error = player.telemetry.start(player)
+		if telemetry_error != OK:
+			push_error("Could not start player telemetry: "+error_string(telemetry_error))
 
 func _car_id(car: Node3D) -> String:
 	return "player" if car == player else str(car.get_meta("roster_entry").id)
 
 func _configure_track_fuel(state: Node) -> void:
+	state.tyre_life_m = state.TYRE_LIFE_M
+	var nominal_range_m: float = state.fuel_range_laps*state.fuel_reference_lap_m
 	if track_data.path_based_pits:
 		# Preserve consumption per metre while making lap-based strategy use
 		# this circuit's length rather than the car's calibration circuit.
 		state.fuel_per_lap_gal *= track_data.circuit_length_m/state.fuel_reference_lap_m
 		state.fuel_reference_lap_m = track_data.circuit_length_m
+	if track_data.full_tank_range_laps > 0.0:
+		# Use the factory tank, so smaller race tanks still burn at the same rate.
+		var nominal_range: float = nominal_range_m/state.fuel_reference_lap_m
+		var range_scale: float = track_data.full_tank_range_laps/nominal_range
+		state.fuel_per_lap_gal /= range_scale
+		# Preserve end-of-stint wear for player contact wear and profile AI alike.
+		state.tyre_life_m *= range_scale
 
 func _build_grid(selection: Dictionary) -> void:
 	var fallback: Array = []
@@ -203,7 +231,9 @@ func _return_to_weekend(save_qualifying: bool = false) -> void:
 		for entry in lap_timing.standings():
 			var id := _car_id(entry.car)
 			order.append(id)
-			results.append({"id": id, "name": entry.name, "best": entry.best})
+			results.append({"id": id, "name": entry.name, "best": entry.best,
+				"laps": entry.get("qualifying_laps", []).duplicate(),
+				"total": entry.get("qualifying_total", 0.0), "status": entry.get("qualifying_status", "No time")})
 		selection["qualifying_grid"] = order
 		selection["qualifying_results"] = results
 	get_tree().root.set_meta("roster_selection", selection)
@@ -238,9 +268,12 @@ func _add_race_ui() -> void:
 
 func _physics_process(_delta: float) -> void:
 	_update_pit_state()
+	if indy_start != null and session.status in [session.Status.FORMATION,session.Status.RUNNING]:
+		indy_start.step(_delta)
+	if ai_session_clock.advance(_delta) <= 0.0: return
 	if session.status == session.Status.FORMATION and formation_leader != null:
 		var leader_position: Vector3 = $MileOval.to_local(formation_leader.global_position)
-		if pace_car.clear_of_track and track_data.in_green_zone(leader_position):
+		if indy_start == null and pace_car.clear_of_track and track_data.in_green_zone(leader_position):
 			session.show_green()
 	elif session.session_type == session.SessionType.RACE and session.status == session.Status.RUNNING and lap_timing != null:
 		for entry in lap_timing.entries:
@@ -262,7 +295,7 @@ func _update_hud() -> void:
 		if session.status == session.Status.FORMATION:
 			status_text = "FORMATION LAP — HOLD %.0f km/h" % track_data.pace_speed_kph
 			if pace_car != null and pace_car.phase != pace_car.Phase.LEADING:
-				status_text = "PACE CAR IN — HOLD FORMATION UNTIL GREEN"
+				status_text = indy_start.instruction() if indy_start != null else "PACE CAR IN — HOLD FORMATION UNTIL GREEN"
 		elif session.status == session.Status.FINISHED:
 			status_text = "RACE COMPLETE"
 		elif race_control != null and race_control.active():
@@ -272,6 +305,8 @@ func _update_hud() -> void:
 			status_text = ("GREEN FLAG  |  " if green_banner_seconds > 0 else "")+"LAP %d / %d" % [mini(player_entry.laps+1,session.race_laps),session.race_laps]
 	else:
 		status_text = "SESSION COMPLETE" if session.status == session.Status.FINISHED else session.clock_text() + " remaining"
+	if qualifying_control != null:
+		status_text = qualifying_control.instruction()
 	var location := "PIT LANE" if player_state.is_in_pit_lane else "OUTSIDE PIT LANE"
 	var limiter := "80 km/h LIMITER ON" if player_state.is_in_pit_speed_zone else "LIMITER OFF"
 	var session_name: String = session.display_name().to_upper()
@@ -395,6 +430,14 @@ func _spawn_ai() -> void:
 					mesh.set_surface_override_material(surface,paint)
 		if entry.has("livery"):
 			preload("res://content/vehicles/open_wheel/liveries/apply_livery.gd").apply(vehicle.get_node("Visual"), load(entry.livery))
+		if batch_ai_visuals and vehicle.has_node("WheelVisuals") and not "--no-ai-visual-batches" in OS.get_cmdline_user_args():
+			# Chassis pieces move together. Preserve the original materials and
+			# wheel branches (including their animated tyre lettering).
+			var excluded: Array[Node] = []
+			for wheel in vehicle.get_node("WheelVisuals").wheels: excluded.append(wheel.node)
+			var batching = preload("res://game/render/static_visual_batches.gd").new()
+			batching.build(vehicle.get_node("Visual"),excluded,0.0,true)
+			vehicle.set_meta("visual_batches",batching)
 		var driver := Node.new()
 		driver.name = "Driver"
 		driver.set_script(load("res://game/ai/icr2_driver.gd" if use_icr2 else "res://game/ai/oval_driver.gd"))
@@ -404,6 +447,12 @@ func _spawn_ai() -> void:
 		driver.configure_performance(sampled,ai_profiles[entry.spec.ai_class])
 		driver.configure_strength(ai_strength)
 		driver.configure(vehicle,data,4.0+6.0*(roster.entries.size()-1-roster_index),ai_telemetry_enabled)
+		if not "--no-ai-motion-smoothing" in OS.get_cmdline_user_args():
+			var smoothing = preload("res://game/render/ai_motion_smoothing.gd").new()
+			smoothing.name = "AIMotionSmoothing"
+			vehicle.add_child(smoothing)
+			smoothing.configure(vehicle,driver)
+			driver.visual_smoothing = smoothing
 		# Round-robin phases balance traffic work over the shared physics clock.
 		driver.traffic_phase = i
 		if session_mode == "race":
@@ -428,10 +477,13 @@ func _spawn_ai() -> void:
 	# opponent again for every observer. Position/index keys still invalidate
 	# results immediately when a car moves or switches between pit/race modes.
 	var traffic_projection_cache := {}
+	var contact_filter = preload("res://game/ai/car_contact_filter.gd").new()
+	contact_filter.configure([player]+ai_cars)
 	for vehicle in ai_cars:
 		var driver = vehicle.get_node("Driver")
 		driver.rivals.assign([player] + ai_cars)
 		driver.racecraft.projection_cache = traffic_projection_cache
+		driver.contact_filter = contact_filter
 
 	for vehicle in ai_cars:
 		vehicle.get_node("Driver")._update_car_collisions()
@@ -439,6 +491,7 @@ func _spawn_ai() -> void:
 func _on_green_flag() -> void:
 	green_banner_seconds = 4.0
 	lap_timing.reset_for_race()
+	if indy_start != null: return
 	for vehicle in ai_cars:
 		vehicle.get_node("Driver").release_to_race()
 
@@ -448,6 +501,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			race_control.call_caution("Manual caution")
 		get_viewport().set_input_as_handled()
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_R and player.driving_enabled:
+		if qualifying_control != null:
+			qualifying_control.end_attempt("Reset to garage")
+			get_viewport().set_input_as_handled()
+			return
 		player.global_transform = $MileOval.global_transform * (track_data.grid_transform(player_grid_slot) if session_mode == "race" and session.status == session.Status.FORMATION else track_data.pit_box_transform())
 		player.reset_dynamics()
 		if session.session_type != session.SessionType.RACE:

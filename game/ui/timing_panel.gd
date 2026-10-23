@@ -6,6 +6,8 @@ var rows: Array[Label] = []
 var refresh_time := 0.0
 var title: Label
 var subtitle: Label
+var qualifying := false
+var column_count := 5
 
 func _ready() -> void:
 	if not embedded:
@@ -26,17 +28,24 @@ func _ready() -> void:
 	column.add_child(title)
 	subtitle = Label.new()
 	subtitle.add_theme_font_size_override("font_size",12)
+	subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(subtitle)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	if not embedded: scroll.custom_minimum_size.y = 300
+	column.add_child(scroll)
 	var grid := GridContainer.new()
-	grid.columns = 5
+	qualifying = timing.session.session_type == timing.session.SessionType.QUALIFYING
+	column_count = 7 if qualifying else 5
+	grid.columns = column_count
 	grid.add_theme_constant_override("h_separation",14)
-	column.add_child(grid)
-	for heading in ["POS", "DRIVER", "BEST", "LAST", "LAPS"]:
+	scroll.add_child(grid)
+	for heading in (["POS", "DRIVER", "LAP 1", "LAP 2", "TOTAL", "GAP", "STATUS"] if qualifying else ["POS", "DRIVER", "BEST", "LAST", "LAPS"]):
 		var label := Label.new()
 		label.text = heading
 		label.add_theme_font_size_override("font_size",13)
 		grid.add_child(label)
-	for i in range(timing.entries.size()*5):
+	for i in range(timing.entries.size()*column_count):
 		var label := Label.new()
 		label.add_theme_font_size_override("font_size",14)
 		grid.add_child(label)
@@ -67,13 +76,19 @@ func refresh() -> void:
 	var racing: bool = timing.session.session_type == timing.session.SessionType.RACE
 	title.text = "RACE STANDINGS" if racing else timing.session.display_name().to_upper()+" TIMING"
 	subtitle.text = "Position by laps and track progress" if racing else "Position by best lap • out-lap not counted"
+	if qualifying: subtitle.text = "Two consecutive timed laps combined • one warm-up lap • one car at a time"
 	var sorted: Array = timing.standings()
 	for i in range(sorted.size()):
 		var entry: Dictionary = sorted[i]
 		var values := [str(i+1),entry.name,timing.format_lap(entry.best),timing.format_lap(entry.last),str(entry.laps)]
+		if qualifying:
+			var laps: Array = entry.get("qualifying_laps", [])
+			var total: float = entry.get("qualifying_total", 0.0)
+			var leader: float = sorted[0].get("qualifying_total", 0.0)
+			values = [str(i+1), entry.name, timing.format_lap(laps[0] if laps.size() > 0 else 0.0), timing.format_lap(laps[1] if laps.size() > 1 else 0.0), timing.format_lap(total), ("+%.3f" % (total-leader) if total > 0.0 and i > 0 else "—"), entry.get("qualifying_status", "Waiting")]
 		if entry.get("retired",false):
 			values[1] += " — OUT (engine)"
-		for cell in range(5):
-			rows[i*5+cell].text = values[cell]
-			rows[i*5+cell].tooltip_text = str(entry.get("retirement_reason","Retired")) if entry.get("retired",false) else ("Returning to pits — Other" if entry.car.get_meta("withdrawing",false) else ("Fuel strategy: +%d laps per tank" % int(entry.car.get_meta("strategy_extra_laps",0)) if racing else ""))
-			rows[i*5+cell].modulate = Color(1,.9,.5) if entry.name == "Player" else Color.WHITE
+		for cell in range(column_count):
+			rows[i*column_count+cell].text = values[cell]
+			rows[i*column_count+cell].tooltip_text = str(entry.get("retirement_reason","Retired")) if entry.get("retired",false) else ("Returning to pits — Other" if entry.car.get_meta("withdrawing",false) else ("Fuel strategy: +%d laps per tank" % int(entry.car.get_meta("strategy_extra_laps",0)) if racing else ""))
+			rows[i*column_count+cell].modulate = Color(1,.9,.5) if entry.name == "Player" else Color.WHITE

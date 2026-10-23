@@ -1,5 +1,159 @@
 # Performance investigation
 
+## AI visual motion smoothing (18 October)
+
+AI simulation remains 60 Hz. The visual meshes now predict the short gap between
+AI updates from the last completed movement, aligning them with the player's
+120 Hz physics/camera timeline. The correction is applied under `Visual`, so
+collision bodies, road grounding, timing and AI decisions retain their simulated
+poses. Batched chassis meshes, wheels and tyre lettering share the correction.
+AI follow and TV cameras also target that displayed pose.
+
+Prediction is bounded to one AI interval and clears on discontinuous placement;
+normal 120 Hz AI has no pending time and needs no correction. Render sub-tick
+fractions are deliberately omitted because the cockpit camera currently follows
+the player's physics pose directly. If camera interpolation is added later, its
+presentation timeline must also be used here. This removes the mixed-rate motion
+step; it does not address whole-frame stalls.
+
+Use `--no-ai-motion-smoothing` for an A/B comparison. The regression
+`tools/validate_ai_motion_smoothing.gd` checks camera-relative motion at 30–240 FPS,
+unchanged 60 Hz movement, grounding transforms, heading wrap, teleports, stopped
+cars and bounded prediction. Existing update-rate, AI visual-batch, recovery
+visual and TV-camera checks also pass. The 33-car Indianapolis formation/start
+regression passes through 6,947 physics ticks with zero AI contacts, wall hits
+or road-support losses. These are headless checks; rendered frame-time and
+on-screen appearance have not been rebenchmarked.
+
+## Rust runtime cleanup (12 October)
+
+Rust now supplies speed preview and slipstream arithmetic by default. The
+GDScript equivalents have moved to a test fixture and are loaded only for
+`--verify-ai-kernels`; there is no second production backend. Controllers,
+physics, pit routes and UI remain GDScript. Build instructions and current flags
+are in [the native README](../native/ai_kernels/README.md). The reports below
+describe historical comparison builds and their then-current defaults.
+
+## AI simulation capped at 60 Hz (11 October)
+
+The [60 Hz follow-up](ai_60hz_2026_10_11.txt) caps AI movement, contact sweeps,
+grounding, planning, pit/retirement state and supporting updates at 60 Hz,
+including close battles and pit entry/exit. Player/world physics remains 120 Hz;
+slipstream searches remain 10 Hz and traffic decisions 15 Hz. The shared clock
+preserves elapsed time, movement distance and the lower-rate planning phases.
+
+One sequential comparison of the same 1080p release export measures 48.47 FPS
+with 120 Hz AI and 59.96 FPS with 60 Hz AI using Rust, both with telemetry off.
+Green p95 improves from 26.12 to 17.51 ms. Occasional 33 ms frames remain, so
+this establishes a useful average improvement, not consistently smooth 60 FPS.
+GDScript at 60 Hz also averages 59.94 FPS in the same export.
+Mixed-rate contacts, timing, pits, incidents and pace-car checks pass; the
+33-car Indy formation plus 20 seconds after green records no AI contacts,
+wall impacts or support losses. The export is `builds/ai_60hz/`, with Rust,
+GDScript and Rust 120 Hz control launchers. The previous exports remain intact.
+
+## Slipstream sampling at 10 Hz (11 October)
+
+The [10 Hz follow-up](slipstream_10hz_2026_10_11.txt) reduces wake searches for
+AI and player, including dirty air, while retaining 120 Hz physics and effect
+smoothing. Searches are staggered across cars; reset and follower exclusions
+are handled explicitly. Both Rust and GDScript use the new default schedule.
+
+One sequential rendered Rust comparison at 1080p measures 40.07 FPS with
+120 Hz searches and 48.69 FPS with 10 Hz searches during the packed start.
+Green p95 frame time falls from 32.89 to 25.61 ms. This is a useful improvement,
+with run-to-run uncertainty; GDScript at 10 Hz measures 45.44 FPS, and 60 FPS
+is still unresolved. Cadence, smoothing,
+reset and eligibility tests pass, and the 33-car natural-start fixture records
+zero AI contacts, wall impacts or road-support losses through 20 seconds of
+racing. The new export is `builds/rust_ai_10hz/`; both Play launchers disable
+telemetry. The previous 120 Hz export remains in `builds/rust_ai_trial/`.
+
+## Optional Rust speed-preview and slipstream trial (11 October)
+
+The [Rust trial](rust_ai_trial_2026_10_11.txt) preserves the original GDScript
+calculations as the default and adds an opt-in release GDExtension. With AI and
+player telemetry off, sequential 1080p race-start repeats measure 38.84-39.35 FPS
+for GDScript and 42.25-43.38 FPS for Rust in the same export. Fresh repeats of
+the preserved pre-trial export measure 38.30-40.69 FPS. The improvement is
+modest and approximate; the packed start still falls short of 60 FPS.
+
+Instrumented CPU time drops 65.8% for speed preview, 6.0% for tow including live
+data collection, and 4.8% for total AI update. These headless costs are separate
+from rendered FPS. Across 14,934 calculation cases, numerical error is zero;
+sampled full-field traces through formation and 20 seconds after green match.
+The export in `builds/rust_ai_trial/` includes `Play Rust.cmd` and
+`Play GDScript.cmd`, both with telemetry disabled. Build instructions are in
+[the native README](../native/ai_kernels/README.md).
+
+## Indy natural race start: repeated-work reduction (11 October)
+
+The [race-start follow-up](indy_pack_work_reuse_2026_10_11.txt) keeps physics at
+120 Hz and preserves the existing planning rates, contact model and graphics.
+AI and player telemetry are disabled. Reusing braking-preview factors and
+corridor samples, plus shared collision-exception bookkeeping, reduces the
+instrumented AI update from 5.316 to 5.054 ms per physics tick. Sampled behaviour
+through formation and 20 seconds after green matches the baseline exactly.
+
+Two sequential 1080p release comparisons measure 38.03-39.45 FPS before and
+41.82-42.05 FPS after during the first 20 seconds after green. Formation remains
+near 60 FPS. This is a modest improvement; a stable 60 FPS packed start remains
+unresolved. The report includes the repeat results, limitations and validation.
+The tested export is `builds/indy_pack_performance/indy_pack.exe`.
+
+## Indy spread field: normal-play defaults (11 October)
+
+The [spread-field follow-up](indy_spread_performance_2026_10_11.txt) focuses on
+32 active AI plus the moving player at 120 Hz. The Indy road lookup is now
+enabled by default, alongside cheaper pit-zone rejection, cached support
+transforms, AI chassis batching and reduced work on inaudible engine sounds.
+The sweep prototype remains disabled. Geometry, mirrors, shadows and player
+physics retain their previous settings. The report records rendered source and
+release measurements and the separate support/visual/audio validation.
+At fullscreen 1080p with normal mirrors/shadows, the final release averages
+59.92 FPS over 180 seconds (slowest 10-second window 59.11 FPS; p99 18.87 ms),
+compared with a fresh 33.47 FPS physical-road release baseline. A 120-second
+source run averages 58.71 FPS. One 98 ms hitch remains in the release sample;
+these results demonstrate near-60 spread-field performance, not perfect pacing.
+
+## Indy AI sweep movement trial (11 October)
+
+The [experimental movement trial](indy_ai_sweep_trial_2026_10_11.txt) uses the
+existing road lookup and a bounded wall/car sweep loop instead of
+`move_and_slide()` on supported Indy road. Contact/support fixtures pass, but
+sequential release pack comparisons measure 15.06/15.35 FPS for the lookup
+control and 16.01/15.11 FPS for the new sweeps. These overlapping results do
+not establish a convincing packed-field gain. The trial remains disabled
+(`debug/performance/indy_ai_swept_movement`, or `--indy-ai-swept-movement`).
+Once road support is bypassed, replacing the slide solver alone does not solve
+the remaining full-field cost. See the report for controls and limitations.
+
+## Indy AI road lookup: 32 active cars (11 October)
+
+The [lookup comparison](indy_road_lookup_2026_10_11.md) implements an optional
+AI support table against the original, unchanged Indy road collider. It was off
+by default during this initial comparison; the spread-field follow-up above
+enables it (`debug/performance/indy_ai_road_lookup`, or `--indy-road-lookup`).
+At 120 Hz, fullscreen 1080p, the spread fixture improves from 16.40 to 43.06 FPS;
+a two-wide pack improves from 10.82 to 12.81 FPS. Road/contact/fallback checks
+pass, but the lookup alone does not achieve 60 FPS with all 32 AI active.
+Windows release improves the spread field from 29.24 to 56.99 FPS and the pack
+from 12.45 to 15.42 FPS; neither demonstrates stable 60 FPS at 120 Hz.
+
+The earlier Indy collider reduction below is historical: it was reverted after
+player suspension support problems at seams. The lookup leaves the player and
+original road geometry intact.
+
+## Jolt backend evaluation (10 October)
+
+The [Jolt comparison](jolt_evaluation_2026_10_10.md) finds substantially cheaper
+AI contact movement and surface-step queries in the 120 Hz Indy fixture.
+The investigation fixes duplicate pit-ghost collision exceptions that Jolt
+retained between AI cars; car-contact and pit-merge checks then pass on both
+backends. Jolt is now selected as the project default for the user's driving
+trial at 120 Hz, with surface stepping retained.
+See the report for rendered results, controls and reproduction.
+
 ## Indianapolis practice at 120 Hz (10 October)
 
 Reducing only verified level road collision strips removes 6,300 of Indy's

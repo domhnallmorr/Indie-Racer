@@ -75,6 +75,81 @@ pylon = read('geometry.json')['scoring_pylon']
 assert pylon['distance_after_finish_m'] == 75
 assert abs(horizontal(pylon['position'],read('ai/reference_paths.json')['start_finish_position'])-75.9) < .2
 print('Indianapolis pits PASS: continuous paving, 17 m pit road, collidable walls, closed inner boundary, pylon 75 m after finish')
+session = read('session.json')
+entry_line = next(s for s in strips if s['name']=='PitSpeedEntryLine')
+assert not entry_line['collision'], 'Speed-limit paint must not add a physical bump'
+assert abs(horizontal(*entry_line['rows'][0])-17) < .001
+assert abs(horizontal(entry_line['rows'][0][0],entry_line['rows'][1][0])-.3) < .001
+line_start = [(a+b)/2 for a,b in zip(entry_line['rows'][0][0],entry_line['rows'][1][0])]
+forward = [(b-a)/.3 for a,b in zip(entry_line['rows'][0][0],entry_line['rows'][1][0])]
+nose = next(s['rows'][0][0] for s in strips if s['name']=='PitWall')
+assert abs(sum((a-b)*d for a,b,d in zip(nose,line_start,forward))-6) < .001
+zone_start = session['pit_speed_zone']['polygon_xz'][0]
+assert horizontal(line_start,[zone_start[0],0,zone_start[1]]) < .001
+assert next(s for s in strips if s['name']=='PitDividerBase')['colour'] == '#4b4c4b'
+print('Indianapolis pit entry PASS: 17 m marker, 6 m before wall, matching speed-zone boundary, asphalt divider base')
+boxes = session['pit_boxes']
+assert len(boxes) == 33 and read('manifest.json')['pit_boxes'] == 33
+assert len({box['id'] for box in boxes}) == 33
+for a,b in zip(boxes,boxes[1:]+[session['pace_car_box']]):
+    assert abs(horizontal(a['position'],b['position'])-14.3) < .001
+marks = [s for s in strips if s['name'] == 'PitBoxMark']
+assert len(marks) == 35, '34 complete bays including the pace car need 35 boundaries'
+for i,box in enumerate(boxes+[session['pace_car_box']]):
+    ends = [[sum(row[j][k] for row in mark['rows'] for j in (0,1))/4 for k in range(3)]
+            for mark in marks[i:i+2]]
+    assert abs(horizontal(*ends)-14.3) < .001
+    midpoint = [(a+b)/2 for a,b in zip(*ends)]
+    assert horizontal(midpoint,box['position']) < .001, 'Paint and stopping target disagree'
+    assert abs(horizontal(*marks[i]['rows'][0])-6) < .001
+print('Indianapolis stall layout PASS: 33 race bays plus pace bay, 14.3 m x 6 m, centred stop targets and shared boundaries')
+slow_lane = next(s for s in strips if s['name']=='NorthSlowLane')
+verge = next(s for s in strips if s['name']=='NorthGrassVerge')
+infield = next(s for s in strips if s['name']=='NorthLaneInfield')
+assert slow_lane['collision'] and verge['collision'] and infield['collision']
+for lane_row, grass_row, inside_row in zip(slow_lane['rows'],verge['rows'],infield['rows']):
+    assert lane_row[0] == grass_row[-1] and lane_row[-1] == inside_row[0], 'North surface seam'
+    assert all(p[1] == 0 for p in lane_row+grass_row+inside_row), 'North surface step'
+assert abs(horizontal(*slow_lane['rows'][250])-8) < .001
+assert abs(horizontal(*verge['rows'][250])-9.8424) < .001
+assert horizontal(*slow_lane['rows'][0]) == 0, 'Slow lane entry must taper from apron'
+assert horizontal(*verge['rows'][-1]) == 0, 'Verge must end at pit entry'
+entry = next(s for s in strips if s['name']=='PitEntryApproach')['rows'][0]
+assert all(math.dist(a,b) < .005 for a,b in zip(slow_lane['rows'][-1],entry)), 'Pit entry join'
+for i,row in enumerate(road):
+    s = i*4023.36/(len(road)-1)
+    if reference['bank_turn_sections'][2][0] <= s <= reference['bank_turn_sections'][3][1]:
+        assert abs(horizontal(row[-1],inner_wall[i+1][0])-21.5) < .001, 'North wall pinches lane'
+print('Indianapolis north lane PASS: 8 m paving, grass verge, continuous surfaces, pit entry join, wall setback through T3/T4')
+# Verify actual apron facet slopes, not just the height of its two boundaries.
+for r,a in zip(road,apron):
+    assert r[-1] == a[0], 'Apron/road seam'
+    assert a[-1][1] == 0 and min(p[1] for p in a) > -.09
+    angles = [math.atan2(r[-1][1]-r[-2][1],horizontal(r[-2],r[-1]))]
+    angles += [math.atan2(q[1]-p[1],horizontal(p,q)) for p,q in zip(a,a[1:])]
+    angles.append(0.)
+    assert max(abs(x-y) for x,y in zip(angles,angles[1:])) < math.radians(1.6), 'Abrupt apron facet'
+inner_line = next(s['rows'] for s in strips if s['name']=='TrackInnerEdge')
+for r,line in zip(road,inner_line):
+    midpoint = [(a+b)/2 for a,b in zip(*line)]
+    assert abs(horizontal(r[-1],midpoint)-.6) < .001
+    expected_height = .6*(r[0][1]-r[-1][1])/horizontal(r[0],r[-1])+.025
+    assert abs(midpoint[1]-expected_height) < .0001, 'Floating inner white line'
+south = {s['name']:s['rows'] for s in strips if s['name'].startswith('PitOut')}
+for g,p,l,inside,access in zip(south['PitOutGrass'],south['PitOutPavedSeparation'],
+        pit_road[-len(south['PitOutGrass']):],south['PitOutInfieldGrass'],south['PitOutInfieldAccess']):
+    assert g[-1] == p[0]
+    assert math.dist(p[-1],l[0]) < .002
+    assert math.dist(l[-1],inside[0]) < .002
+    assert inside[-1] == access[0]
+for distance,has_grass in [(500,True),(805,False),(1190,True),(1480,False)]:
+    i = round((4023.36+distance-3410)/(4023.36+1550-3410)*(len(pit_road)-1))
+    row = south['PitOutGrass'][i-(len(pit_road)-len(south['PitOutGrass']))]
+    assert (horizontal(*row) > 4.) == has_grass, ('Pit-out grass placement',distance)
+layout = read('geometry.json')['pit_out_2001']
+assert abs(layout['grass_end_m']-reference['bank_turn_sections'][1][1]-150.) < .001
+assert not any(s['name']=='PitExitAccess' for s in strips), 'Overlapping exit paving'
+print('Indianapolis pit-out PASS: grass/paving sequence, shared seams, 150 m endpoint, rounded apron and 0.6 m white-line shift')
 bricks = next(s for s in strips if s['name']=='YardOfBricks')
 assert not any(s['name']=='Finish' for s in strips), 'Old checkered finish still present'
 assert not bricks['collision'], 'Brick overlay must not add a physical bump'

@@ -54,7 +54,7 @@ func run() -> void:
 		place(main,lead_at)
 		control.elapsed = 20.0
 		check(control._gathered(),track_id+": seeded field is gathered")
-		control._physics_process(0.0)
+		control._update_caution(0.0)
 		check(control.phase == control.Phase.CLOSED,track_id+": pits stay closed with leaders past decision point")
 		# Advance the complete queue until opening is fair; no natural physics
 		# or timing variability can hide the original mid-queue opening bug.
@@ -62,7 +62,7 @@ func run() -> void:
 		for step in range(int(control.length/5.0)+1):
 			lead_at += 5.0
 			place(main,lead_at)
-			control._physics_process(0.0)
+			control._update_caution(0.0)
 			if control.phase == control.Phase.OPEN:
 				opened = true
 				break

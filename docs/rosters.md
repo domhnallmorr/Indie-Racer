@@ -28,6 +28,13 @@ Paths must remain inside `res://content/`, without traversal. Invalid references
 
 ## Ratings
 
+The current ICR2 controller uses roster race pace plus the four layers described
+in [ICR2 performance variation](icr2_performance.md). The cornering, braking,
+throttle and lap-form mapping below describes the older bicycle controller;
+ICR2 now uses consistency to set its smooth race-form amplitude. The 2001 roster
+uses [season-based race and qualifying estimates](irl_2001_pace.md), separate
+qualifying offsets, modest track affinities and seeded +/-0.4% weekend form.
+
 Each rating is `[minimum, maximum]` within 0–100. Equal endpoints fix a characteristic. Independent seeded uniform samples are taken once per driver/session; entry order does not affect them.
 
 | Rating | Effect |
@@ -41,7 +48,7 @@ At each completed lap, consistency chooses a small performance reduction, up to 
 
 The AI telemetry CSV has a companion CFG containing the roster path, actual seed, resolved entry/spec, sampled ratings and track profile. Reproduction assumes unchanged content and matching simulation conditions. Seed support is not a mid-race save system.
 
-AI telemetry is **on by default**. Clear **Record AI telemetry** in F12 and restart practice to disable field recording, or set the `ai_telemetry_enabled` Inspector export. Player telemetry remains independently controlled by F11. AI rows are sampled at approximately 10 Hz, held in memory, then written/flushed in one-second batches staggered across cars. Normal session shutdown flushes the final partial batch; a crash may lose that final second. Logging-disabled sessions create no AI CSV/CFG files. The bottom-right FPS counter refreshes four times per second using the engine's FPS measurement; it does not write a log.
+Player and AI telemetry are **on by default**. F12 has separate **Record player telemetry** and **Record AI telemetry** switches; restart the session to apply them. The selections carry over on session restart. F11 remains a shortcut to toggle player recording immediately while driving, without changing the F12 startup selection. The Inspector exports are `player_telemetry_enabled` and `ai_telemetry_enabled`; `--no-telemetry` overrides both at startup. AI rows are sampled at approximately 10 Hz, held in memory, then written/flushed in one-second batches staggered across cars. Normal session shutdown flushes the final partial batch; a crash may lose that final second. Logging-disabled sessions create no AI CSV/CFG files. The bottom-right FPS counter refreshes four times per second using the engine's FPS measurement; it does not write a log.
 
 `tools/validate_ai_logging.gd` verifies default-on behaviour, deferred batch writes and final-batch preservation on normal shutdown.
 
@@ -52,3 +59,7 @@ AI telemetry is **on by default**. Clear **Record AI telemetry** in F12 and rest
 `tools/validate_full_field.gd` uses seed 1234 for a five-minute simulation: 15 distinct pit assignments, class-rating spread, camera wrapping, pit-limit compliance, traffic following and at least two timed laps per AI. The reference pace validator explicitly loads the two-car roster. Racing-line lookahead uses cached cumulative distances and binary search to avoid repeatedly walking hundreds of segments per driver; the planner test compares it against independent linear traversal including negative distances and lap wrapping.
 
 The validated seed-1234 field all joined by 180 simulated seconds and completed 5–9 timed laps each by 300 seconds. Best laps were 24.02–24.23 s for the fast group, 24.81–25.10 s for midfield and 25.95–26.07 s for the slower group. Maximum line error stayed at approximately 4 m or less. These are observed practice times, including traffic, not guaranteed ratings-to-lap-time mappings.
+
+## 2001 IRL full field
+
+Select **2001 IRL** for 32 AI cars plus the player. The existing twenty entries remain, and the twelve highest-finishing missing 2001 Indy 500 starters have been added. Robby Gordon uses a reference-based Coors Light #42 livery, and Gil de Ferran #66 and Hélio Castroneves #68 share the red-and-white Penske design; Arie Luyendyk #5 uses a Meijer reconstruction from mixed-year references; Bruno Junqueira #50, Tony Stewart #33 and Jimmy Vasser #44 use the shared Target scheme; Jon Herb #6 uses a Tri-Star adaptation from Tyce Carlson’s car; Michael Andretti #39 uses the blue-and-white Motorola scheme; Jeret Schroeder #9 uses a silver-white PDM reconstruction; Davey Hamilton #99 adapts the existing Sam Schmidt scheme; Cory Witherill #16 uses the navy and fluorescent yellow scheme. No placeholder liveries remain. All current tracks have 33 race pit boxes, with the pace-car bay separate. `tools/validate_irl_2001_field.gd` verifies the full field in practice and race mode on every track.

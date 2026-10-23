@@ -1,4 +1,5 @@
 extends Node
+var update_clock = preload("res://game/ai/update_clock.gd").new()
 ## Full-course yellow rules. Timing continues throughout; queue order is physical,
 ## independent of scored laps. No lap credits or wave-arounds are awarded.
 enum Phase { GREEN, CLOSED, OPEN, ONE_TO_GREEN, RESTART }
@@ -16,6 +17,8 @@ var committed: Dictionary = {}
 var circuit := Curve3D.new()
 var length := 0.0
 var elapsed := 0.0
+var performance_progress_tick := -1
+var performance_distance_fraction := 0.0
 var phase_distance := 0.0
 var reason := ""
 var caution_count := 0
@@ -142,6 +145,11 @@ func _plan_caution_pits() -> void:
 		caution_pit_decisions[car] = chance >= 1.0 or rng.randf() < chance
 
 func _physics_process(delta: float) -> void:
+	delta = update_clock.advance(delta)
+	if delta <= 0.0: return
+	_update_caution(delta)
+
+func _update_caution(delta: float) -> void:
 	if not active():
 		return
 	elapsed += delta
@@ -321,6 +329,17 @@ func player_instruction() -> String:
 	else:
 		label += "\nFOLLOW PACE CAR  •  %.0f km/h" % (target_speed(car)*3.6)
 	return label
+
+func performance_race_fraction() -> float:
+	if main.session.session_type != main.session.SessionType.RACE or main.session.status in [main.session.Status.NOT_STARTED,main.session.Status.FORMATION]:
+		return -1.0
+	# All drivers use the leader's scored distance, including lapped/pitting
+	# cars. Cache the field scan once per physics tick and never move backwards.
+	var tick := Engine.get_physics_frames()
+	if tick != performance_progress_tick:
+		performance_progress_tick = tick
+		performance_distance_fraction = maxf(performance_distance_fraction,clampf(_race_progress()/maxi(1,main.session.race_laps),0.0,1.0))
+	return performance_distance_fraction
 
 func _race_progress() -> float:
 	var leading := 0.0

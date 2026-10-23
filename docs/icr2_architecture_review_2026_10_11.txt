@@ -1,0 +1,121 @@
+ICR2 architecture inspiration -- 11 October 2026
+
+Scope
+
+Inspected the user-supplied INDYCAR.EXE statically, without launching or
+modifying it. SHA-256:
+83ccee7341b31ce2fdebfb453dfaaf443c1e80687693e6ba4b71a71dd8256267
+This matches the earlier tyre and suspension reviews. Re-ran both analyzers
+successfully against this file. Also read the accompanying Michigan and
+ims2000 track files to corroborate the executable's data-loading routines.
+ims2000 is custom installed content; do not describe it as a stock ICR2 track.
+All addresses below are code-object addresses in this exact executable.
+
+Confirmed new binary observations
+
+1. Nine loaded LP tables
+
+Routine 0x46158 loads race.lp, pass1.lp, pass2.lp, pit.lp, pace.lp, minrace.lp,
+maxrace.lp, minpanic.lp and maxpanic.lp using 0x45FF8. It stores their pointers
+in consecutive words at data 0x3A9AC..0x3A9CC. These are referenced by code,
+not just unused filenames embedded in the executable.
+
+0x45FF8 computes allocation size as 4 + 12 * count, stores a leading count,
+then reads the records. Its count is derived by shifting the track-length
+value at 0x3FFB4 right by 16 and adding two. The track loader at 0x59A6C
+reads that value after checking the track magic and version.
+
+2. Adjacent-record sampling, with no search loop inside these routines
+
+0x46484, 0x464D0 and 0x4651C select a table from the pointer array, shift their
+position input right by 16 for an index, calculate a 12-byte record offset,
+read that record and the next record, and combine their difference with the
+low 16 input bits using integer multiplication and a double-word right shift.
+They sample the three separate 32-bit components of each record.
+
+This establishes direct indexed, interpolated reference-data access. The
+final arithmetic shift is 17 rather than 16; input scaling and surrounding
+consumers must be traced before reconstructing its exact numerical meaning.
+The sampled functions themselves contain no exhaustive path or triangle scan.
+This is not proof that all callers or all ICR2 track queries avoid searches.
+
+0x46568 directly indexes minpanic/maxpanic tables and compares their third
+components against a supplied value, with margins of 50,000 internal units.
+This confirms use of those boundary tables, but does not recover the full
+off-track recovery policy or establish physical units from this routine alone.
+
+3. Compact track section/elevation data
+
+The TRK loader checks magic/version, reads the length and section-related
+counts, and allocates elevation records as count1 * count2 * 32 bytes.
+The project's existing read-only TRK decoder interprets the accompanying
+Michigan file as 21 sections (5 straight, 16 curved), four lateral elevation
+rows, and length 3218.642 m. Each of its nine LP files has 968 records and is
+11,620 bytes, exactly 4 + 968 * 12.
+
+The installed ims2000 file has 51 sections (29 straight, 22 curved), three
+lateral elevation rows, length 4023.462 m and 1,210 records in each LP file
+(14,524 bytes each). These counts refer to simulation data, not visual mesh
+detail. The decoder models straight/curved sections and lateral position;
+we have not recovered the executable's complete runtime road-height sampler.
+
+Reconfirmed earlier player-model observations
+
+The earlier suspension trace remains reproducible: shock setup coefficients
+feed aggregate ratios, persistent signed 16-bit transfer state and four
+nonnegative corner loads. Subsequent corner displacement-like values exist,
+but a complete independent wheel spring/damper travel solver is unverified.
+
+The tyre trace remains reproducible: load-dependent response calculations
+feed a short interpolated slip table with a peak and a declining tail. These
+are running response mechanisms, not just graphics or setup menu effects.
+They illustrate that meaningful handling can use compact arithmetic and
+tables. Fixed-point representation alone is not a modern optimization plan;
+the bounded work and data representation are the more transferable ideas.
+
+Implications for the Godot project
+
+The current reference AI already uses speed/path profiles, so copying the
+LP concept alone would not fix our performance. Its movement still invokes
+CharacterBody3D road motion, floor support, surface-step sweeps and visual
+grounding queries. The current experimental road lookup replaces part of
+that work, but the recorded packed 32-car release field still averages only
+15.42 FPS with the lookup, versus 12.45 FPS without it.
+
+The useful next prototype is an authoritative simulation road ribbon with
+progress, lateral offset, height, bank, boundaries and surface information.
+Retain accurate seam/banking support; do not repeat the reverted collider
+reduction that disturbed player suspension. Use a known section/index hint
+for normal travel, with broader reacquisition after teleports or departures.
+The visible mesh can be independent of that simulation representation.
+
+For AI, compare this against the existing lookup first, retaining Godot wall
+and car collision queries. Separately isolate the residual packed-field cost:
+shared neighbourhood data for traffic/slipstream and rendering submission may
+matter as much as further road-query savings. Replacing CharacterBody3D
+entirely is a subsequent experiment, not a conclusion established by this EXE.
+
+Preserve the player's current physics while comparing AI alternatives. A
+compact track sampler could later supply suspension road samples without
+changing the tyre/suspension equations, but requires its own accuracy checks.
+
+Not established
+
+Exact simulation frequency; render/physics scheduling; complete AI dynamics;
+collision broad phase; contact resolution; per-distance AI detail levels;
+original CPU cost distribution; exact physical meaning of all LP fields.
+Do not claim that ICR2 uses 15 Hz physics from an LP unit conversion, that
+it has no general collision system, or that all opponents use player physics.
+No new game performance benchmark was run during this static investigation.
+
+Reproduction
+
+python tools/inspect_icr2_architecture.py PATH_TO_INDYCAR.EXE
+python tools/analyse_icr2_suspension.py PATH_TO_INDYCAR.EXE
+python tools/analyse_icr2_tyres.py PATH_TO_INDYCAR.EXE
+
+Selected fresh disassembly, source hashes and asset sizes are saved in
+tmp/icr2_analysis/architecture_trace.json. Supporting existing reviews are
+docs/icr2_suspension_binary_review.txt and docs/icr2_tyre_binary_review.txt.
+The new analyzer rejects other executable hashes and requires Capstone via
+the same existing vendor directory used by the earlier analyzers.

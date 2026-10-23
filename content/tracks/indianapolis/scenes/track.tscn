@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=15 format=3]
 
 [ext_resource type="Script" path="res://content/tracks/indianapolis/track.gd" id="1"]
 [ext_resource type="Script" path="res://content/tracks/indianapolis/catchfence.gd" id="2"]
@@ -7,6 +7,13 @@
 [ext_resource type="Script" path="res://content/tracks/indianapolis/pagoda.gd" id="5"]
 [ext_resource type="Script" path="res://content/tracks/indianapolis/turn2_suites.gd" id="6"]
 [ext_resource type="Script" path="res://content/tracks/indianapolis/backstretch_trees.gd" id="7"]
+[ext_resource type="Script" path="res://content/tracks/indianapolis/pit_stations.gd" id="8"]
+[ext_resource type="Script" path="res://content/tracks/indianapolis/maintenance_building.gd" id="9"]
+[ext_resource type="Script" path="res://content/tracks/indianapolis/water_tower.gd" id="10"]
+[ext_resource type="Script" path="res://content/tracks/indianapolis/backstraight_power.gd" id="11"]
+[ext_resource type="Script" path="res://content/tracks/indianapolis/broadcast_lift.gd" id="12"]
+[ext_resource type="Script" path="res://content/tracks/indianapolis/infield_trees.gd" id="13"]
+[ext_resource type="Script" path="res://content/tracks/indianapolis/flag_stand.gd" id="14"]
 
 [node name="Indianapolis" type="Node3D"]
 script = ExtResource("1")
@@ -28,3 +35,24 @@ script = ExtResource("6")
 
 [node name="BackstretchTrees" type="Node3D" parent="."]
 script = ExtResource("7")
+
+[node name="PitStations" type="Node3D" parent="."]
+script = ExtResource("8")
+
+[node name="BackstretchMaintenance" type="Node3D" parent="."]
+script = ExtResource("9")
+
+[node name="WaterTower" type="Node3D" parent="."]
+script = ExtResource("10")
+
+[node name="BackstraightPowerLine" type="Node3D" parent="."]
+script = ExtResource("11")
+
+[node name="BroadcastLift" type="Node3D" parent="."]
+script = ExtResource("12")
+
+[node name="InfieldTrees" type="Node3D" parent="."]
+script = ExtResource("13")
+
+[node name="FlagStand" type="Node3D" parent="."]
+script = ExtResource("14")

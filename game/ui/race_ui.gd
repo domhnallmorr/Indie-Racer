@@ -53,6 +53,8 @@ func close_shell() -> void:
 	practice.get_node("HUD/Panel").visible = driving_panels_visible
 	practice.get_node("HUD/BlackBox").visible = driving_panels_visible
 	practice.player.driving_enabled = driving_was_enabled
+	if practice.qualifying_control != null and not practice.qualifying_control.is_active(practice.player):
+		practice.player.driving_enabled = false
 	active_page = ""
 
 func toggle_page(page_name: String) -> void:

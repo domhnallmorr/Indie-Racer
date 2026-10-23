@@ -87,27 +87,13 @@ func _update_visual_grounding(delta: float) -> void:
 	# The upright collision box rests on its uphill edge. Tilting the mesh alone
 	# therefore leaves its tyres ~15 cm above a 9-degree bank. Fit the visual
 	# contact plane to four road samples, without moving the physics body.
-	if not is_on_floor():
+	if not has_road_support():
 		return
 	var contacts: PackedVector3Array = $Visual.get_meta("tyre_contacts",PackedVector3Array([
 		Vector3(-.825,0,-1.5),Vector3(-.825,0,1.5),
 		Vector3(.825,0,-1.5),Vector3(.825,0,1.5)]))
-	var points := PackedVector3Array()
-	var space := get_world_3d().direct_space_state
-	for contact in contacts:
-		var at := to_global(contact)
-		var query := PhysicsRayQueryParameters3D.create(at+Vector3.UP*.6,at-Vector3.UP*1.2)
-		query.exclude = [get_rid()]
-		var hit := space.intersect_ray(query)
-		# A neighbour's chassis must never become the visual ground plane.
-		while not hit.is_empty() and hit.collider is CharacterBody3D:
-			var excluded := query.exclude
-			excluded.append(hit.rid)
-			query.exclude = excluded
-			hit = space.intersect_ray(query)
-		if hit.is_empty() or hit.normal.dot(Vector3.UP) < .65:
-			return # Preserve the last pose if a tyre has no supporting road.
-		points.append(to_local(hit.position))
+	var points := _visual_support_points(contacts)
+	if points.size() != contacts.size(): return
 	var across := (points[2]+points[3]-points[0]-points[1])*.5
 	var rearward := (points[1]+points[3]-points[0]-points[2])*.5
 	var normal := rearward.cross(across).normalized()
@@ -124,6 +110,36 @@ func _update_visual_grounding(delta: float) -> void:
 	if has_node("Cockpit"):
 		var offset: Vector3 = $Visual.get_meta("cockpit_offset",Vector3.ZERO)
 		$Cockpit.transform = $Visual.transform*Transform3D(Basis.IDENTITY,offset)
+
+func has_road_support() -> bool:
+	return is_on_floor()
+
+func road_support_normal() -> Vector3:
+	return get_floor_normal()
+
+func _visual_support_points(contacts: PackedVector3Array) -> PackedVector3Array:
+	var points := PackedVector3Array()
+	for contact in contacts:
+		var at := to_global(contact)
+		var query := PhysicsRayQueryParameters3D.create(at+Vector3.UP*.6,at-Vector3.UP*1.2)
+		query.exclude = [get_rid()]
+		var hit := _intersect_road_ray(query)
+		if hit.is_empty() or hit.normal.dot(Vector3.UP) < .65:
+			return PackedVector3Array()
+		points.append(to_local(hit.position))
+	return points
+
+func _intersect_road_ray(query: PhysicsRayQueryParameters3D) -> Dictionary:
+	# Space queries do not inherit chassis collision exceptions. Continue past
+	# cars so overlapping pit ghosts cannot hide the road from wheel support.
+	var space := get_world_3d().direct_space_state
+	var hit := space.intersect_ray(query)
+	while not hit.is_empty() and hit.collider is CharacterBody3D:
+		var excluded := query.exclude
+		excluded.append(hit.rid)
+		query.exclude = excluded
+		hit = space.intersect_ray(query)
+	return hit
 
 func _reset_visual_grounding() -> void:
 	$Visual.basis = Basis.IDENTITY
@@ -142,6 +158,7 @@ func _receive_contact_velocity(new_velocity: Vector3) -> void:
 		player_state.speed_mps = speed_mps
 
 func _move_with_car_contacts(delta: float) -> bool:
+	if delta <= 0.0: return false
 	# CharacterBody sliding treats another car like an immovable wall. Resolve
 	# the closing velocity between cars instead of adopting that zeroed speed.
 	var incoming := velocity
@@ -149,9 +166,19 @@ func _move_with_car_contacts(delta: float) -> bool:
 	wall_impact_this_step = {}
 	if not _suspension_owns_support():
 		_try_surface_step(Vector3(velocity.x,0,velocity.z)*delta)
+	# Godot integrates using the engine's tick, even when a driver runs less often.
+	# Scale only for the sweep, then restore m/s before resolving contact impulses.
+	var motion_scale := delta/maxf(get_physics_process_delta_time(),.000001)
+	velocity *= motion_scale
 	move_and_slide()
+	velocity /= motion_scale
 	if not _suspension_owns_support():
 		apply_floor_snap()
+	return _resolve_car_contacts(incoming)
+
+func _resolve_car_contacts(incoming: Vector3, swept_collision: KinematicCollision3D = null) -> bool:
+	# Shared impulse policy for normal CharacterBody slides and experimental
+	# single sweeps. Callers own movement and reset per-step contact reporting.
 	var resolved := incoming
 	var static_normals: Array[Vector3] = []
 	var static_hits: Array[Dictionary] = []
@@ -159,8 +186,8 @@ func _move_with_car_contacts(delta: float) -> bool:
 	if contact_frame != frame:
 		contact_frame = frame
 		contact_partners.clear()
-	for i in range(get_slide_collision_count()):
-		var collision := get_slide_collision(i)
+	for i in range(1 if swept_collision != null else get_slide_collision_count()):
+		var collision := swept_collision if swept_collision != null else get_slide_collision(i)
 		# A single slide can contain both floor and wall/car contacts.
 		for hit in range(collision.get_collision_count()):
 			var other = collision.get_collider(hit)

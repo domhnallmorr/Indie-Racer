@@ -57,10 +57,21 @@ var rear_usage := 0.0
 var front_load := 0.0
 var rear_load := 0.0
 # Load-resolved tyres, ordered FL, FR, RL, RR. Axle slips below are summaries.
+# Effective wear metres accumulated over every integration substep.
+# Slip work / static wheel load converts dissipated energy to equivalent metres.
+const TYRE_SCRUB_WEAR_SCALE := 0.5
+# Combined-slip demand is 1.0 at peak grip. Only post-peak scrub is amplified.
+const TYRE_SLIDE_WEAR_GAIN := 8.0
+const TYRE_SLIDE_WEAR_MAX := 9.0
+# Most rolling wear is distance-based; load transfer adds a smaller contribution.
+const TYRE_ROLLING_LOAD_SENSITIVITY := 0.25
+var wheel_wear_distances := PackedFloat64Array([0.0,0.0,0.0,0.0])
+var wheel_grip_scales := PackedFloat64Array([1.0,1.0,1.0,1.0])
 var wheel_loads := PackedFloat64Array([0.0,0.0,0.0,0.0])
 var wheel_peaks := PackedFloat64Array([0.0,0.0,0.0,0.0])
 var wheel_usage := PackedFloat64Array([0.0,0.0,0.0,0.0])
 var wheel_demand := PackedFloat64Array([0.0,0.0,0.0,0.0])
+var wheel_camber_grip := PackedFloat64Array([1.0,1.0,1.0,1.0])
 var wheel_slip_ratios := PackedFloat64Array([0.0,0.0,0.0,0.0])
 var wheel_slip_angles := PackedFloat64Array([0.0,0.0,0.0,0.0])
 var wheel_forces := PackedVector2Array([Vector2.ZERO,Vector2.ZERO,Vector2.ZERO,Vector2.ZERO])
@@ -97,6 +108,22 @@ const MAX_INTEGRATION_STEP_S := .0005
 # Apply to actual per-wheel load, never the doubled axle stiffness reference.
 const TYRE_NATIVE_LOAD_UNITS_PER_N := .469078
 const TYRE_ZERO_LOAD_EFFICIENCY := 64554.0
+# Retain the provisional polynomial below this native load. Above it, continue
+# peak force with its tangent power law: increasing force, decreasing mu, C1 join.
+# Extrapolating the polynomial instead made absolute force fall, then rise again
+# at its efficiency floor. The recovered binary is not an SI tyre calibration.
+const TYRE_LOAD_CURVE_MODEL := "icr2_load_monotone_continuation_v2"
+const TYRE_LOAD_TRANSITION_NATIVE := 4000.0
+const TYRE_LOAD_TRANSITION_EFFICIENCY := 44890.0
+const TYRE_HIGH_LOAD_EXPONENT := 17362.0/TYRE_LOAD_TRANSITION_EFFICIENCY
+
+func tyre_load_curve_metadata() -> Dictionary:
+	return {"model":TYRE_LOAD_CURVE_MODEL,"native_load_units_per_n":TYRE_NATIVE_LOAD_UNITS_PER_N,
+		"front_load_factor":1.1,"zero_load_efficiency":TYRE_ZERO_LOAD_EFFICIENCY,
+		"linear_coefficient":2.95,"quadratic_coefficient":.0004915,
+		"transition_native_load":TYRE_LOAD_TRANSITION_NATIVE,"high_load_force_exponent":TYRE_HIGH_LOAD_EXPONENT,
+		"normalization":"matched_static_weight_indy_recording","si_conversion_verified":false,
+		"high_load_continuation":"value_and_slope_matched_power_law","measured_tyre_fit":false}
 
 func configure(parameters: Dictionary) -> void:
 	p = parameters
@@ -148,7 +175,10 @@ func reset() -> void:
 	rear_lateral_transfer_n = 0
 	front_load = 0
 	rear_load = 0
+	wheel_wear_distances.fill(0.0)
+	wheel_grip_scales.fill(1.0)
 	wheel_loads.fill(0.0)
+	wheel_camber_grip.fill(1.0)
 	wheel_peaks.fill(0.0)
 	wheel_usage.fill(0.0)
 	wheel_demand.fill(0.0)
@@ -259,6 +289,7 @@ func advance(delta: float, gas: float, brake: float, steering_input: float,
 		gravity_forward: float = 0, gravity_left: float = 0, normal_gravity: float = 9.81,
 		grounded: bool = true, grip_scale: float = 1, speed_cap_mps: float = INF) -> void:
 	heading_change = 0
+	wheel_wear_distances.fill(0.0)
 	rear_coupling_dissipation_j = 0
 	if automatic and gear > 0 and shift_remaining == 0:
 		# Engine revs can remain high while the clutch reconnects after a shift.
@@ -355,7 +386,10 @@ func _integrate(dt: float, gas: float, brake: float, steering_input: float, gx: 
 		automatic_rev_match = false
 	if shift_remaining > 0:
 		opening = 0
-	throttle = move_toward(throttle,opening,p.throttle_rate_s*dt)
+	# A lift must reach the engine promptly while the driver countersteers.
+	# Retain the opening ramp, but do not keep feeding a slide for another 0.3 s.
+	var throttle_rate: float = p.get("throttle_release_rate_s",20.0) if opening < throttle else p.throttle_rate_s
+	throttle = move_toward(throttle,opening,throttle_rate*dt)
 	var ratio_value := ratio()
 	var engagement: float = clampf((rpm()-p.idle_rpm)/(p.launch_rpm-p.idle_rpm),0,1)
 	if absf(rear_omega*ratio_value) > p.idle_rpm*RPM_TO_RAD:
@@ -452,6 +486,9 @@ func _integrate(dt: float, gas: float, brake: float, steering_input: float, gx: 
 	var rr_spin: float = rear_right_omega*p.rear_radius_m
 	var rl := _wheel_force(2,(rl_spin-rl_long)/rl_reference,atan2(rear_side,rl_reference),p.rear_cornering_stiffness_n_rad,grip_scale)
 	var rr := _wheel_force(3,(rr_spin-rr_long)/rr_reference,atan2(rear_side,rr_reference),p.rear_cornering_stiffness_n_rad,grip_scale)
+	_accumulate_tyre_wear(dt,Vector4(fl_long,fr_long,rl_long,rr_long),
+		Vector4(front_side+df*s,front_side-df*s,rear_side,rear_side),
+		Vector4(fl_spin,fr_spin,rl_spin,rr_spin))
 	front = fl+fr
 	rear = rl+rr
 	rear_track_yaw_moment_nm = p.rear_track_m*.5*(rr.x-rl.x)
@@ -569,10 +606,33 @@ func _peak_force(load_n: float, grip: float, index: int = 0) -> float:
 	var native_load: float = maxf(0,load_n)*.5*TYRE_NATIVE_LOAD_UNITS_PER_N
 	if index < 2:
 		native_load *= 1.1
-	var efficiency: float = maxf(5000.0,64554.0-2.95*native_load-.0004915*native_load*native_load)
+	var efficiency: float
+	if native_load <= TYRE_LOAD_TRANSITION_NATIVE:
+		efficiency = TYRE_ZERO_LOAD_EFFICIENCY-2.95*native_load-.0004915*native_load*native_load
+	else:
+		efficiency = TYRE_LOAD_TRANSITION_EFFICIENCY*pow(native_load/TYRE_LOAD_TRANSITION_NATIVE,TYRE_HIGH_LOAD_EXPONENT-1.0)
 	return maxf(0,load_n)*p.friction_coefficient*maxf(0,grip)*efficiency/TYRE_ZERO_LOAD_EFFICIENCY
 
+func tyre_slide_wear_multiplier(demand: float) -> float:
+	# Smooth onset at the peak; bounded so a large spin cannot overflow wear.
+	var excess: float = clampf(demand-1.0,0.0,1.0)
+	return minf(TYRE_SLIDE_WEAR_MAX,1.0+TYRE_SLIDE_WEAR_GAIN*excess*excess)
+
+func _accumulate_tyre_wear(dt: float, longitudinal: Vector4, lateral: Vector4, spin: Vector4) -> void:
+	var total_load: float = wheel_loads[0]+wheel_loads[1]+wheel_loads[2]+wheel_loads[3]
+	for i in range(4):
+		if wheel_loads[i] <= 0.0:
+			continue
+		# Normalize baseline by total support so aero does not multiply rolling wear.
+		var load_ratio: float = 4.0*wheel_loads[i]/maxf(total_load,.001)
+		var rolling: float = Vector2(longitudinal[i],lateral[i]).length()*lerpf(1.0,load_ratio,TYRE_ROLLING_LOAD_SENSITIVITY)
+		var work_rate: float = absf(wheel_forces[i].x*(spin[i]-longitudinal[i]))+absf(wheel_forces[i].y*lateral[i])
+		var static_load: float = vehicle_mass_kg*9.81*(p.front_weight_fraction if i < 2 else 1.0-p.front_weight_fraction)*.5
+		wheel_wear_distances[i] += dt*(rolling+TYRE_SCRUB_WEAR_SCALE*work_rate*tyre_slide_wear_multiplier(wheel_demand[i])/maxf(static_load,1.0))
+
 func _wheel_force(index: int, slip: float, angle: float, axle_stiffness: float, grip: float) -> Vector2:
+	wheel_camber_grip[index] = suspension.rate_model.camber_grip_scale(index,angle) if suspension.travel_active() else 1.0
+	grip *= wheel_camber_grip[index]*wheel_grip_scales[index]
 	# Twice the individual load uses the existing axle reference; half the force
 	# preserves the original stiffness/force at equal loads when exponent = 1.
 	var equivalent_load := 2.0*wheel_loads[index]
@@ -588,6 +648,11 @@ func _wheel_force(index: int, slip: float, angle: float, axle_stiffness: float, 
 	wheel_demand[index] = raw.length()/maxf(peak*PI/2.0,.001) if peak > 0 else 0.0
 	return force
 
+func front_roll_fraction() -> float:
+	if suspension.travel_active():
+		return suspension.rate_model.effective(p,vehicle_mass_kg).front_roll_fraction
+	return p.front_roll_stiffness_fraction
+
 func _tyre(load_n: float, slip: float, angle: float, stiffness: float, grip: float, index: int = 0) -> Vector2:
 	if load_n <= 0 or grip <= 0:
 		return Vector2.ZERO
@@ -599,9 +664,16 @@ func _tyre(load_n: float, slip: float, angle: float, stiffness: float, grip: flo
 	var peak := _peak_force(load_n,grip,index)
 	var normalized := demand/peak
 	# Preserve small-slip stiffness, with a smooth peak at normalized demand PI/2.
-	# Both components share this envelope, so wheelspin/braking uses cornering grip.
+	# Both components share combined demand, so wheelspin/braking uses cornering grip.
 	var magnitude := sin(minf(normalized,PI/2.0))
 	if normalized > PI/2.0:
 		var excess: float = (normalized-PI/2.0)/p.post_peak_falloff
 		magnitude = p.sliding_grip_fraction+(1.0-p.sliding_grip_fraction)*exp(-excess*excess)
+		if index >= 2:
+			# Broaden rear lateral breakaway without retaining extra drive/brake
+			# force. Both components still share the combined-slip demand/budget.
+			# This is an empirical tyre calibration, not a measured compound fit.
+			var lateral_excess: float = excess/p.get("rear_lateral_falloff_scale",2.0)
+			var lateral_magnitude: float = p.sliding_grip_fraction+(1.0-p.sliding_grip_fraction)*exp(-lateral_excess*lateral_excess)
+			return Vector2(force.x*magnitude,force.y*lateral_magnitude)/demand*peak
 	return force/demand*(peak*magnitude)

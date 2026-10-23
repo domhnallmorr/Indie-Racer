@@ -13,29 +13,67 @@
       "car_spec": "res://content/car_specs/open_wheel_95.json",
       "ratings": {
         "cornering": [
-          92,
-          98
+          91,
+          95
         ],
         "braking": [
-          86,
-          98
+          89,
+          95
         ],
         "throttle": [
-          88,
-          98
+          92,
+          96
         ],
         "consistency": [
-          55,
-          85
+          85,
+          91
         ]
       },
-      "icr2_lap_s": 21.666232,
+      "icr2_lap_s": 21.083154,
       "livery": "res://content/vehicles/open_wheel/liveries/scott_sharpe_2001.png",
       "pace_reference": {
-        "qualifying_position": 10,
-        "qualifying_time_s": 20.8097,
-        "basis_time_s": 20.8097,
-        "basis": "qualifying"
+        "source": "https://doctorindy.com/wp-content/uploads/2026/04/2001_IRL_OfficialBoxScores.pdf",
+        "basis": "authored_season_estimate",
+        "race_gap_bp": 25,
+        "qualifying_gap_bp": 4,
+        "rationale": "Third in points, one win and three poles; leading qualifier and race contender.",
+        "season": {
+          "starts": 13,
+          "wins": 1,
+          "poles": 3,
+          "laps_led": 166,
+          "mean_start": 5.385,
+          "running_finishes": [
+            4,
+            8,
+            2,
+            1,
+            8,
+            5,
+            5,
+            2,
+            8,
+            2
+          ]
+        },
+        "indy_qualifying_speed_mph": 226.037
+      },
+      "indy_500_2001": {
+        "starting_position": 1,
+        "number": "8",
+        "team": "Kelley Racing",
+        "qualifying_speed_mph": 226.037,
+        "finishing_position": 33
+      },
+      "icr2_performance": {
+        "weekend_range": 0.004,
+        "stint_trend_range": 0.003,
+        "tyre_curve_range": 0.0055,
+        "qualifying_offset": -0.002094763,
+        "track_offsets": {
+          "texas": -0.001,
+          "indianapolis": -0.0005
+        }
       }
     },
     {
@@ -48,28 +86,69 @@
       "ratings": {
         "cornering": [
           92,
-          98
+          96
         ],
         "braking": [
-          86,
-          98
+          90,
+          96
         ],
         "throttle": [
-          88,
-          98
+          93,
+          97
         ],
         "consistency": [
-          55,
-          85
+          91,
+          97
         ]
       },
-      "icr2_lap_s": 21.2,
+      "icr2_lap_s": 21.030577,
       "livery": "res://content/vehicles/open_wheel/liveries/sam_hornish_2001.png",
       "pace_reference": {
-        "qualifying_position": 2,
-        "qualifying_time_s": 20.3619,
-        "basis_time_s": 20.3619,
-        "basis": "qualifying"
+        "source": "https://doctorindy.com/wp-content/uploads/2026/04/2001_IRL_OfficialBoxScores.pdf",
+        "basis": "authored_season_estimate",
+        "race_gap_bp": 0,
+        "qualifying_gap_bp": 12,
+        "rationale": "Season champion; ten podiums, three wins; strongest repeatable race baseline.",
+        "season": {
+          "starts": 13,
+          "wins": 3,
+          "poles": 2,
+          "laps_led": 763,
+          "mean_start": 4.923,
+          "running_finishes": [
+            1,
+            1,
+            4,
+            14,
+            3,
+            2,
+            2,
+            2,
+            6,
+            3,
+            3,
+            2,
+            1
+          ]
+        },
+        "indy_qualifying_speed_mph": 223.333
+      },
+      "indy_500_2001": {
+        "starting_position": 13,
+        "number": "4",
+        "team": "Panther Racing",
+        "qualifying_speed_mph": 223.333,
+        "finishing_position": 14
+      },
+      "icr2_performance": {
+        "weekend_range": 0.004,
+        "stint_trend_range": 0.003,
+        "tyre_curve_range": 0.0055,
+        "qualifying_offset": 0.0012,
+        "track_offsets": {
+          "mile_oval": -0.0005,
+          "indianapolis": 0.0015
+        }
       }
     },
     {
@@ -82,28 +161,67 @@
       "ratings": {
         "cornering": [
           92,
-          98
+          96
         ],
         "braking": [
-          86,
-          98
+          90,
+          96
         ],
         "throttle": [
-          88,
-          98
+          93,
+          97
         ],
         "consistency": [
-          55,
-          85
+          83,
+          89
         ]
       },
-      "icr2_lap_s": 21.548476,
+      "icr2_lap_s": 21.041093,
       "livery": "res://content/vehicles/open_wheel/liveries/buddy_lazier_2001.png",
       "pace_reference": {
-        "qualifying_position": 6,
-        "qualifying_time_s": 20.6966,
-        "basis_time_s": 20.6966,
-        "basis": "qualifying"
+        "source": "https://doctorindy.com/wp-content/uploads/2026/04/2001_IRL_OfficialBoxScores.pdf",
+        "basis": "authored_season_estimate",
+        "race_gap_bp": 5,
+        "qualifying_gap_bp": 30,
+        "rationale": "Four wins; close to Hornish on race pace, more variable weekend form.",
+        "season": {
+          "starts": 13,
+          "wins": 4,
+          "poles": 0,
+          "laps_led": 437,
+          "mean_start": 7.077,
+          "running_finishes": [
+            3,
+            6,
+            18,
+            4,
+            1,
+            1,
+            5,
+            1,
+            1,
+            13,
+            11
+          ]
+        },
+        "indy_qualifying_speed_mph": 224.19
+      },
+      "indy_500_2001": {
+        "starting_position": 10,
+        "number": "91",
+        "team": "Hemelgarn Racing",
+        "qualifying_speed_mph": 224.19,
+        "finishing_position": 18
+      },
+      "icr2_performance": {
+        "weekend_range": 0.004,
+        "stint_trend_range": 0.003,
+        "tyre_curve_range": 0.0055,
+        "qualifying_offset": 0.002498751,
+        "track_offsets": {
+          "mile_oval": -0.001,
+          "indianapolis": 0.0015
+        }
       }
     },
     {
@@ -115,29 +233,66 @@
       "car_spec": "res://content/car_specs/open_wheel_95.json",
       "ratings": {
         "cornering": [
-          92,
-          98
+          88,
+          92
         ],
         "braking": [
           86,
-          98
+          92
         ],
         "throttle": [
-          88,
-          98
+          89,
+          93
         ],
         "consistency": [
-          55,
-          85
+          87,
+          93
         ]
       },
-      "icr2_lap_s": 21.645512,
+      "icr2_lap_s": 21.188307,
       "livery": "res://content/vehicles/open_wheel/liveries/billy_boat_2001.png",
       "pace_reference": {
-        "qualifying_position": 7,
-        "qualifying_time_s": 20.7898,
-        "basis_time_s": 20.7898,
-        "basis": "qualifying"
+        "source": "https://doctorindy.com/wp-content/uploads/2026/04/2001_IRL_OfficialBoxScores.pdf",
+        "basis": "authored_season_estimate",
+        "race_gap_bp": 75,
+        "qualifying_gap_bp": 85,
+        "rationale": "Season starts, running finishes and leading evidence; conservative estimate for limited samples.",
+        "season": {
+          "starts": 13,
+          "wins": 0,
+          "poles": 0,
+          "laps_led": 26,
+          "mean_start": 11.077,
+          "running_finishes": [
+            5,
+            13,
+            14,
+            9,
+            5,
+            4,
+            9,
+            2,
+            6,
+            6,
+            12,
+            12
+          ]
+        },
+        "indy_qualifying_speed_mph": 221.528
+      },
+      "indy_500_2001": {
+        "starting_position": 32,
+        "number": "98",
+        "team": "Curb / Agajanian / Beck Motorsports",
+        "qualifying_speed_mph": 221.528,
+        "finishing_position": 9
+      },
+      "icr2_performance": {
+        "weekend_range": 0.004,
+        "stint_trend_range": 0.003,
+        "tyre_curve_range": 0.0055,
+        "qualifying_offset": 0.000992556,
+        "track_offsets": {}
       }
     },
     {
@@ -149,29 +304,63 @@
       "car_spec": "res://content/car_specs/open_wheel_95.json",
       "ratings": {
         "cornering": [
-          92,
-          98
+          88,
+          92
         ],
         "braking": [
           86,
-          98
+          92
         ],
         "throttle": [
-          88,
-          98
+          89,
+          93
         ],
         "consistency": [
-          55,
-          85
+          86,
+          92
         ]
       },
-      "icr2_lap_s": 21.713084,
+      "icr2_lap_s": 21.177791,
       "livery": "res://content/vehicles/open_wheel/liveries/eliseo_salazar_2001.png",
       "pace_reference": {
-        "qualifying_position": 13,
-        "qualifying_time_s": 20.8547,
-        "basis_time_s": 20.8547,
-        "basis": "qualifying"
+        "source": "https://doctorindy.com/wp-content/uploads/2026/04/2001_IRL_OfficialBoxScores.pdf",
+        "basis": "authored_season_estimate",
+        "race_gap_bp": 70,
+        "qualifying_gap_bp": 78,
+        "rationale": "Season starts, running finishes and leading evidence; conservative estimate for limited samples.",
+        "season": {
+          "starts": 13,
+          "wins": 0,
+          "poles": 0,
+          "laps_led": 82,
+          "mean_start": 9.692,
+          "running_finishes": [
+            2,
+            3,
+            5,
+            7,
+            7,
+            14,
+            7,
+            15,
+            4
+          ]
+        },
+        "indy_qualifying_speed_mph": 223.74
+      },
+      "indy_500_2001": {
+        "starting_position": 28,
+        "number": "14",
+        "team": "A. J. Foyt Racing",
+        "qualifying_speed_mph": 223.74,
+        "finishing_position": 7
+      },
+      "icr2_performance": {
+        "weekend_range": 0.004,
+        "stint_trend_range": 0.003,
+        "tyre_curve_range": 0.0055,
+        "qualifying_offset": 0.000794439,
+        "track_offsets": {}
       }
     },
     {
@@ -183,29 +372,64 @@
       "car_spec": "res://content/car_specs/open_wheel_95.json",
       "ratings": {
         "cornering": [
-          92,
-          98
+          88,
+          92
         ],
         "braking": [
           86,
-          98
+          92
         ],
         "throttle": [
-          88,
-          98
+          89,
+          93
         ],
         "consistency": [
-          55,
-          85
+          87,
+          93
         ]
       },
-      "icr2_lap_s": 21.659672,
+      "icr2_lap_s": 21.167276,
       "livery": "res://content/vehicles/open_wheel/liveries/felipe_giaffone_2001.png",
       "pace_reference": {
-        "qualifying_position": 9,
-        "qualifying_time_s": 20.8034,
-        "basis_time_s": 20.8034,
-        "basis": "qualifying"
+        "source": "https://doctorindy.com/wp-content/uploads/2026/04/2001_IRL_OfficialBoxScores.pdf",
+        "basis": "authored_season_estimate",
+        "race_gap_bp": 65,
+        "qualifying_gap_bp": 65,
+        "rationale": "Season starts, running finishes and leading evidence; conservative estimate for limited samples.",
+        "season": {
+          "starts": 13,
+          "wins": 0,
+          "poles": 0,
+          "laps_led": 51,
+          "mean_start": 10.538,
+          "running_finishes": [
+            6,
+            4,
+            10,
+            10,
+            2,
+            7,
+            11,
+            4,
+            8,
+            8
+          ]
+        },
+        "indy_qualifying_speed_mph": 221.1
+      },
+      "indy_500_2001": {
+        "starting_position": 33,
+        "number": "21",
+        "team": "Treadway Racing",
+        "qualifying_speed_mph": 221.879,
+        "finishing_position": 10
+      },
+      "icr2_performance": {
+        "weekend_range": 0.004,
+        "stint_trend_range": 0.003,
+        "tyre_curve_range": 0.0055,
+        "qualifying_offset": 0.0,
+        "track_offsets": {}
       }
     },
     {
@@ -217,29 +441,62 @@
       "car_spec": "res://content/car_specs/open_wheel_95.json",
       "ratings": {
         "cornering": [
-          92,
-          98
+          87,
+          91
         ],
         "braking": [
-          86,
-          98
+          85,
+          91
         ],
         "throttle": [
           88,
-          98
+          92
         ],
         "consistency": [
-          55,
-          85
+          84,
+          90
         ]
       },
-      "icr2_lap_s": 22.580995,
+      "icr2_lap_s": 21.219852,
       "livery": "res://content/vehicles/open_wheel/liveries/al_unser_jr_2001.png",
       "pace_reference": {
-        "qualifying_position": 23,
-        "qualifying_time_s": 21.6883,
-        "basis_time_s": 21.6883,
-        "basis": "qualifying"
+        "source": "https://doctorindy.com/wp-content/uploads/2026/04/2001_IRL_OfficialBoxScores.pdf",
+        "basis": "authored_season_estimate",
+        "race_gap_bp": 90,
+        "qualifying_gap_bp": 105,
+        "rationale": "Season starts, running finishes and leading evidence; conservative estimate for limited samples.",
+        "season": {
+          "starts": 13,
+          "wins": 1,
+          "poles": 0,
+          "laps_led": 76,
+          "mean_start": 14.154,
+          "running_finishes": [
+            6,
+            8,
+            11,
+            3,
+            4,
+            1,
+            8,
+            6
+          ]
+        },
+        "indy_qualifying_speed_mph": 221.615
+      },
+      "indy_500_2001": {
+        "starting_position": 19,
+        "number": "3",
+        "team": "Galles Racing",
+        "qualifying_speed_mph": 221.615,
+        "finishing_position": 30
+      },
+      "icr2_performance": {
+        "weekend_range": 0.004,
+        "stint_trend_range": 0.003,
+        "tyre_curve_range": 0.0055,
+        "qualifying_offset": 0.00148662,
+        "track_offsets": {}
       }
     },
     {
@@ -251,29 +508,61 @@
       "car_spec": "res://content/car_specs/open_wheel_95.json",
       "ratings": {
         "cornering": [
-          92,
-          98
+          90,
+          94
         ],
         "braking": [
-          86,
-          98
+          88,
+          94
         ],
         "throttle": [
-          88,
-          98
+          91,
+          95
         ],
         "consistency": [
-          55,
-          85
+          82,
+          88
         ]
       },
-      "icr2_lap_s": 21.708294,
+      "icr2_lap_s": 21.1147,
       "livery": "res://content/vehicles/open_wheel/liveries/eddie_cheever_2001.png",
       "pace_reference": {
-        "qualifying_position": 12,
-        "qualifying_time_s": 20.8501,
-        "basis_time_s": 20.8501,
-        "basis": "qualifying"
+        "source": "https://doctorindy.com/wp-content/uploads/2026/04/2001_IRL_OfficialBoxScores.pdf",
+        "basis": "authored_season_estimate",
+        "race_gap_bp": 40,
+        "qualifying_gap_bp": 35,
+        "rationale": "Season starts, running finishes and leading evidence; conservative estimate for limited samples.",
+        "season": {
+          "starts": 13,
+          "wins": 1,
+          "poles": 0,
+          "laps_led": 173,
+          "mean_start": 7.769,
+          "running_finishes": [
+            9,
+            6,
+            1,
+            4,
+            3
+          ]
+        },
+        "indy_qualifying_speed_mph": 222.152
+      },
+      "indy_500_2001": {
+        "starting_position": 25,
+        "number": "51",
+        "team": "Cheever Indy Racing",
+        "qualifying_speed_mph": 222.152,
+        "finishing_position": 26
+      },
+      "icr2_performance": {
+        "weekend_range": 0.004,
+        "stint_trend_range": 0.003,
+        "tyre_curve_range": 0.0055,
+        "qualifying_offset": -0.000498008,
+        "track_offsets": {
+          "texas": -0.0005
+        }
       }
     },
     {
@@ -285,29 +574,65 @@
       "car_spec": "res://content/car_specs/open_wheel_95.json",
       "ratings": {
         "cornering": [
-          92,
-          98
+          85,
+          89
         ],
         "braking": [
-          86,
-          98
+          83,
+          89
         ],
         "throttle": [
-          88,
-          98
+          86,
+          90
         ],
         "consistency": [
-          55,
-          85
+          85,
+          91
         ]
       },
-      "icr2_lap_s": 21.692781,
+      "icr2_lap_s": 21.29346,
       "livery": "res://content/vehicles/open_wheel/liveries/buzz_calkins_2001.png",
       "pace_reference": {
-        "qualifying_position": 11,
-        "qualifying_time_s": 20.8352,
-        "basis_time_s": 20.8352,
-        "basis": "qualifying"
+        "source": "https://doctorindy.com/wp-content/uploads/2026/04/2001_IRL_OfficialBoxScores.pdf",
+        "basis": "authored_season_estimate",
+        "race_gap_bp": 125,
+        "qualifying_gap_bp": 130,
+        "rationale": "Season starts, running finishes and leading evidence; conservative estimate for limited samples.",
+        "season": {
+          "starts": 13,
+          "wins": 0,
+          "poles": 0,
+          "laps_led": 0,
+          "mean_start": 14.231,
+          "running_finishes": [
+            9,
+            16,
+            3,
+            12,
+            15,
+            15,
+            10,
+            13,
+            9,
+            16,
+            9
+          ]
+        },
+        "indy_qualifying_speed_mph": 222.467
+      },
+      "indy_500_2001": {
+        "starting_position": 24,
+        "number": "12",
+        "team": "Bradley Motorsports",
+        "qualifying_speed_mph": 222.467,
+        "finishing_position": 12
+      },
+      "icr2_performance": {
+        "weekend_range": 0.004,
+        "stint_trend_range": 0.003,
+        "tyre_curve_range": 0.0055,
+        "qualifying_offset": 0.000493827,
+        "track_offsets": {}
       }
     },
     {
@@ -319,29 +644,62 @@
       "car_spec": "res://content/car_specs/open_wheel_95.json",
       "ratings": {
         "cornering": [
-          92,
-          98
+          85,
+          89
         ],
         "braking": [
-          86,
-          98
+          83,
+          89
         ],
         "throttle": [
-          88,
-          98
+          86,
+          90
         ],
         "consistency": [
-          55,
-          85
+          82,
+          88
         ]
       },
-      "icr2_lap_s": 22.09217,
+      "icr2_lap_s": 21.272429,
       "livery": "res://content/vehicles/open_wheel/liveries/airton_dare_2001.png",
       "pace_reference": {
-        "qualifying_position": 18,
-        "qualifying_time_s": 21.2188,
-        "basis_time_s": 21.2188,
-        "basis": "qualifying"
+        "source": "https://doctorindy.com/wp-content/uploads/2026/04/2001_IRL_OfficialBoxScores.pdf",
+        "basis": "authored_season_estimate",
+        "race_gap_bp": 115,
+        "qualifying_gap_bp": 115,
+        "rationale": "Season starts, running finishes and leading evidence; conservative estimate for limited samples.",
+        "season": {
+          "starts": 13,
+          "wins": 0,
+          "poles": 0,
+          "laps_led": 6,
+          "mean_start": 15.846,
+          "running_finishes": [
+            10,
+            9,
+            8,
+            19,
+            5,
+            6,
+            9,
+            7
+          ]
+        },
+        "indy_qualifying_speed_mph": 222.236
+      },
+      "indy_500_2001": {
+        "starting_position": 30,
+        "number": "88",
+        "team": "TeamXtreme",
+        "qualifying_speed_mph": 222.236,
+        "finishing_position": 8
+      },
+      "icr2_performance": {
+        "weekend_range": 0.004,
+        "stint_trend_range": 0.003,
+        "tyre_curve_range": 0.0055,
+        "qualifying_offset": 0.0,
+        "track_offsets": {}
       }
     },
     {
@@ -353,29 +711,63 @@
       "car_spec": "res://content/car_specs/open_wheel_95.json",
       "ratings": {
         "cornering": [
-          92,
-          98
+          87,
+          91
         ],
         "braking": [
-          86,
-          98
+          85,
+          91
         ],
         "throttle": [
           88,
-          98
+          92
         ],
         "consistency": [
-          55,
-          85
+          82,
+          88
         ]
       },
-      "icr2_lap_s": 21.331603,
+      "icr2_lap_s": 21.209337,
       "livery": "res://content/vehicles/open_wheel/liveries/jeff_ward_2001.png",
       "pace_reference": {
-        "qualifying_position": 3,
-        "qualifying_time_s": 20.4883,
-        "basis_time_s": 20.4883,
-        "basis": "qualifying"
+        "source": "https://doctorindy.com/wp-content/uploads/2026/04/2001_IRL_OfficialBoxScores.pdf",
+        "basis": "authored_season_estimate",
+        "race_gap_bp": 85,
+        "qualifying_gap_bp": 38,
+        "rationale": "Season starts, running finishes and leading evidence; conservative estimate for limited samples.",
+        "season": {
+          "starts": 12,
+          "wins": 0,
+          "poles": 1,
+          "laps_led": 50,
+          "mean_start": 8.75,
+          "running_finishes": [
+            7,
+            5,
+            7,
+            24,
+            12,
+            8,
+            10,
+            7,
+            4
+          ]
+        },
+        "indy_qualifying_speed_mph": 224.222
+      },
+      "indy_500_2001": {
+        "starting_position": 8,
+        "number": "35",
+        "team": "Heritage Motorsports",
+        "qualifying_speed_mph": 224.222,
+        "finishing_position": 24
+      },
+      "icr2_performance": {
+        "weekend_range": 0.004,
+        "stint_trend_range": 0.003,
+        "tyre_curve_range": 0.0055,
+        "qualifying_offset": -0.004660387,
+        "track_offsets": {}
       }
     },
     {
@@ -387,29 +779,63 @@
       "car_spec": "res://content/car_specs/open_wheel_95.json",
       "ratings": {
         "cornering": [
-          92,
-          98
+          89,
+          93
         ],
         "braking": [
-          86,
-          98
+          87,
+          93
         ],
         "throttle": [
-          88,
-          98
+          90,
+          94
         ],
         "consistency": [
-          55,
-          85
+          82,
+          88
         ]
       },
-      "icr2_lap_s": 21.651447,
+      "icr2_lap_s": 21.146245,
       "livery": "res://content/vehicles/open_wheel/liveries/robbie_buhl_2001.png",
       "pace_reference": {
-        "qualifying_position": 8,
-        "qualifying_time_s": 20.7955,
-        "basis_time_s": 20.7955,
-        "basis": "qualifying"
+        "source": "https://doctorindy.com/wp-content/uploads/2026/04/2001_IRL_OfficialBoxScores.pdf",
+        "basis": "authored_season_estimate",
+        "race_gap_bp": 55,
+        "qualifying_gap_bp": 42,
+        "rationale": "Season starts, running finishes and leading evidence; conservative estimate for limited samples.",
+        "season": {
+          "starts": 13,
+          "wins": 0,
+          "poles": 0,
+          "laps_led": 103,
+          "mean_start": 9.769,
+          "running_finishes": [
+            11,
+            15,
+            3,
+            9,
+            9,
+            5,
+            3
+          ]
+        },
+        "indy_qualifying_speed_mph": 224.213
+      },
+      "indy_500_2001": {
+        "starting_position": 9,
+        "number": "24",
+        "team": "Dreyer & Reinbold Racing",
+        "qualifying_speed_mph": 224.213,
+        "finishing_position": 15
+      },
+      "icr2_performance": {
+        "weekend_range": 0.004,
+        "stint_trend_range": 0.003,
+        "tyre_curve_range": 0.0055,
+        "qualifying_offset": -0.001292889,
+        "track_offsets": {
+          "texas": -0.001
+        }
       }
     },
     {
@@ -421,29 +847,55 @@
       "car_spec": "res://content/car_specs/open_wheel_95.json",
       "ratings": {
         "cornering": [
-          92,
-          98
+          83,
+          87
         ],
         "braking": [
-          86,
-          98
+          81,
+          87
         ],
         "throttle": [
-          88,
-          98
+          84,
+          88
         ],
         "consistency": [
-          55,
-          85
+          80,
+          86
         ]
       },
-      "icr2_lap_s": 22.659498,
+      "icr2_lap_s": 21.356551,
       "livery": "res://content/vehicles/open_wheel/liveries/shigeaki_hattori_2001.png",
       "pace_reference": {
-        "qualifying_position": 24,
-        "qualifying_time_s": 21.7637,
-        "basis_time_s": 21.7637,
-        "basis": "qualifying"
+        "source": "https://doctorindy.com/wp-content/uploads/2026/04/2001_IRL_OfficialBoxScores.pdf",
+        "basis": "authored_season_estimate",
+        "race_gap_bp": 155,
+        "qualifying_gap_bp": 160,
+        "rationale": "Season starts, running finishes and leading evidence; conservative estimate for limited samples.",
+        "season": {
+          "starts": 11,
+          "wins": 0,
+          "poles": 0,
+          "laps_led": 0,
+          "mean_start": 14.182,
+          "running_finishes": [
+            13,
+            15,
+            8,
+            10,
+            8,
+            7,
+            7,
+            15
+          ]
+        },
+        "indy_qualifying_speed_mph": 221.467
+      },
+      "icr2_performance": {
+        "weekend_range": 0.004,
+        "stint_trend_range": 0.003,
+        "tyre_curve_range": 0.0055,
+        "qualifying_offset": 0.000492368,
+        "track_offsets": {}
       }
     },
     {
@@ -455,29 +907,62 @@
       "car_spec": "res://content/car_specs/open_wheel_95.json",
       "ratings": {
         "cornering": [
-          92,
-          98
+          88,
+          92
         ],
         "braking": [
           86,
-          98
+          92
         ],
         "throttle": [
-          88,
-          98
+          89,
+          93
         ],
         "consistency": [
-          55,
-          85
+          81,
+          87
         ]
       },
-      "icr2_lap_s": 21.725474,
+      "icr2_lap_s": 21.181997,
       "livery": "res://content/vehicles/open_wheel/liveries/mark_dismore_2001.png",
       "pace_reference": {
-        "qualifying_position": 15,
-        "qualifying_time_s": 20.8666,
-        "basis_time_s": 20.8666,
-        "basis": "qualifying"
+        "source": "https://doctorindy.com/wp-content/uploads/2026/04/2001_IRL_OfficialBoxScores.pdf",
+        "basis": "authored_season_estimate",
+        "race_gap_bp": 72,
+        "qualifying_gap_bp": 28,
+        "rationale": "Led 29 Indy laps; qualifying and leading evidence retained despite low season points.",
+        "season": {
+          "starts": 13,
+          "wins": 0,
+          "poles": 1,
+          "laps_led": 54,
+          "mean_start": 8.0,
+          "running_finishes": [
+            7,
+            16,
+            13,
+            6,
+            11,
+            2
+          ]
+        },
+        "indy_qualifying_speed_mph": 224.964
+      },
+      "indy_500_2001": {
+        "starting_position": 4,
+        "number": "28",
+        "team": "Kelley Racing",
+        "qualifying_speed_mph": 224.964,
+        "finishing_position": 16
+      },
+      "icr2_performance": {
+        "weekend_range": 0.004,
+        "stint_trend_range": 0.003,
+        "tyre_curve_range": 0.0055,
+        "qualifying_offset": -0.004368546,
+        "track_offsets": {
+          "indianapolis": -0.001
+        }
       }
     },
     {
@@ -489,30 +974,61 @@
       "car_spec": "res://content/car_specs/open_wheel_95.json",
       "ratings": {
         "cornering": [
-          92,
-          98
+          86,
+          90
         ],
         "braking": [
-          86,
-          98
+          84,
+          90
         ],
         "throttle": [
-          88,
-          98
+          87,
+          91
         ],
         "consistency": [
-          55,
-          85
+          80,
+          86
         ]
       },
-      "icr2_lap_s": 21.713084,
+      "icr2_lap_s": 21.240883,
       "livery": "res://content/vehicles/open_wheel/liveries/donnie_beechler_2001.png",
       "pace_reference": {
-        "qualifying_position": null,
-        "qualifying_time_s": null,
-        "basis_time_s": 20.8547,
-        "basis": "teammate_proxy",
-        "proxy_driver_id": "Salazar"
+        "source": "https://doctorindy.com/wp-content/uploads/2026/04/2001_IRL_OfficialBoxScores.pdf",
+        "basis": "authored_season_estimate",
+        "race_gap_bp": 100,
+        "qualifying_gap_bp": 85,
+        "rationale": "Season starts, running finishes and leading evidence; conservative estimate for limited samples.",
+        "season": {
+          "starts": 9,
+          "wins": 0,
+          "poles": 0,
+          "laps_led": 1,
+          "mean_start": 15.556,
+          "running_finishes": [
+            6,
+            16,
+            7,
+            3,
+            10,
+            5,
+            5
+          ]
+        },
+        "indy_qualifying_speed_mph": 224.449
+      },
+      "indy_500_2001": {
+        "starting_position": 27,
+        "number": "84",
+        "team": "A. J. Foyt Racing",
+        "qualifying_speed_mph": 224.449,
+        "finishing_position": 25
+      },
+      "icr2_performance": {
+        "weekend_range": 0.004,
+        "stint_trend_range": 0.003,
+        "tyre_curve_range": 0.0055,
+        "qualifying_offset": -0.001485149,
+        "track_offsets": {}
       }
     },
     {
@@ -524,29 +1040,61 @@
       "car_spec": "res://content/car_specs/open_wheel_95.json",
       "ratings": {
         "cornering": [
-          92,
-          98
+          84,
+          88
         ],
         "braking": [
-          86,
-          98
+          82,
+          88
         ],
         "throttle": [
-          88,
-          98
+          85,
+          89
         ],
         "consistency": [
-          55,
-          85
+          81,
+          87
         ]
       },
-      "icr2_lap_s": 21.766912,
+      "icr2_lap_s": 21.31449,
       "livery": "res://content/vehicles/open_wheel/liveries/robbie_mcgehee_2001.png",
       "pace_reference": {
-        "qualifying_position": 16,
-        "qualifying_time_s": 20.9064,
-        "basis_time_s": 20.9064,
-        "basis": "qualifying"
+        "source": "https://doctorindy.com/wp-content/uploads/2026/04/2001_IRL_OfficialBoxScores.pdf",
+        "basis": "authored_season_estimate",
+        "race_gap_bp": 135,
+        "qualifying_gap_bp": 140,
+        "rationale": "Season starts, running finishes and leading evidence; conservative estimate for limited samples.",
+        "season": {
+          "starts": 11,
+          "wins": 0,
+          "poles": 0,
+          "laps_led": 13,
+          "mean_start": 15.182,
+          "running_finishes": [
+            8,
+            12,
+            11,
+            10,
+            4,
+            18,
+            10
+          ]
+        },
+        "indy_qualifying_speed_mph": 222.607
+      },
+      "indy_500_2001": {
+        "starting_position": 14,
+        "number": "10",
+        "team": "Cahill Racing",
+        "qualifying_speed_mph": 222.607,
+        "finishing_position": 11
+      },
+      "icr2_performance": {
+        "weekend_range": 0.004,
+        "stint_trend_range": 0.003,
+        "tyre_curve_range": 0.0055,
+        "qualifying_offset": 0.00049334,
+        "track_offsets": {}
       }
     },
     {
@@ -558,31 +1106,60 @@
       "car_spec": "res://content/car_specs/open_wheel_95.json",
       "ratings": {
         "cornering": [
-          92,
-          98
+          89,
+          93
         ],
         "braking": [
-          86,
-          98
+          87,
+          93
         ],
         "throttle": [
-          88,
-          98
+          90,
+          94
         ],
         "consistency": [
-          55,
-          85
+          81,
+          87
         ]
       },
-      "icr2_lap_s": 21.097133,
+      "icr2_lap_s": 21.125215,
       "livery": "res://content/vehicles/open_wheel/liveries/jaques_lazier_2001.png",
       "pace_reference": {
-        "qualifying_position": null,
-        "qualifying_time_s": null,
-        "basis_time_s": 20.2631,
-        "basis": "retained_estimate",
-        "proxy_driver_id": "GregRay",
-        "notes": "Previous pace estimate retained after changing to the supplied #99 livery; not a Phoenix qualifying result for Jaques."
+        "source": "https://doctorindy.com/wp-content/uploads/2026/04/2001_IRL_OfficialBoxScores.pdf",
+        "basis": "authored_season_estimate",
+        "race_gap_bp": 45,
+        "qualifying_gap_bp": 18,
+        "rationale": "Chicagoland winner and two poles; recognise late-season Menard pace despite partial season.",
+        "season": {
+          "starts": 10,
+          "wins": 1,
+          "poles": 2,
+          "laps_led": 139,
+          "mean_start": 11.2,
+          "running_finishes": [
+            22,
+            9,
+            12,
+            1
+          ]
+        },
+        "indy_qualifying_speed_mph": 222.145
+      },
+      "indy_500_2001": {
+        "starting_position": 17,
+        "number": "77",
+        "team": "Jonathan Byrd / TeamXtreme",
+        "qualifying_speed_mph": 222.145,
+        "finishing_position": 22
+      },
+      "icr2_performance": {
+        "weekend_range": 0.004,
+        "stint_trend_range": 0.003,
+        "tyre_curve_range": 0.0055,
+        "qualifying_offset": -0.002687904,
+        "track_offsets": {
+          "texas": -0.0005
+        }
       }
     },
     {
@@ -594,29 +1171,62 @@
       "car_spec": "res://content/car_specs/open_wheel_95.json",
       "ratings": {
         "cornering": [
-          92,
-          98
+          90,
+          94
         ],
         "braking": [
-          86,
-          98
+          88,
+          94
         ],
         "throttle": [
-          88,
-          98
+          91,
+          95
         ],
         "consistency": [
-          55,
+          79,
           85
         ]
       },
-      "icr2_lap_s": 21.097133,
+      "icr2_lap_s": 21.097875,
       "livery": "res://content/vehicles/open_wheel/liveries/greg_ray_2001.png",
       "pace_reference": {
-        "qualifying_position": 1,
-        "qualifying_time_s": 20.2631,
-        "basis_time_s": 20.2631,
-        "basis": "qualifying"
+        "source": "https://doctorindy.com/wp-content/uploads/2026/04/2001_IRL_OfficialBoxScores.pdf",
+        "basis": "authored_season_estimate",
+        "race_gap_bp": 32,
+        "qualifying_gap_bp": 0,
+        "rationale": "Four poles and a win; substantial leading mileage despite retirements; qualifying specialist.",
+        "season": {
+          "starts": 10,
+          "wins": 1,
+          "poles": 4,
+          "laps_led": 363,
+          "mean_start": 5.6,
+          "running_finishes": [
+            1,
+            17,
+            14,
+            13,
+            8
+          ]
+        },
+        "indy_qualifying_speed_mph": 225.194
+      },
+      "indy_500_2001": {
+        "starting_position": 2,
+        "number": "2",
+        "team": "Team Menard",
+        "qualifying_speed_mph": 225.194,
+        "finishing_position": 17
+      },
+      "icr2_performance": {
+        "weekend_range": 0.004,
+        "stint_trend_range": 0.003,
+        "tyre_curve_range": 0.0055,
+        "qualifying_offset": -0.003189793,
+        "track_offsets": {
+          "indianapolis": -0.0015,
+          "texas": 0.0005
+        }
       }
     },
     {
@@ -628,29 +1238,60 @@
       "car_spec": "res://content/car_specs/open_wheel_95.json",
       "ratings": {
         "cornering": [
-          92,
-          98
+          85,
+          89
         ],
         "braking": [
-          86,
-          98
+          83,
+          89
         ],
         "throttle": [
-          88,
-          98
+          86,
+          90
         ],
         "consistency": [
-          55,
-          85
+          77,
+          83
         ]
       },
-      "icr2_lap_s": 22.198473,
+      "icr2_lap_s": 21.26612,
       "livery": "res://content/vehicles/open_wheel/liveries/sarah_fisher_2001.png",
       "pace_reference": {
-        "qualifying_position": 21,
-        "qualifying_time_s": 21.3209,
-        "basis_time_s": 21.3209,
-        "basis": "qualifying"
+        "source": "https://doctorindy.com/wp-content/uploads/2026/04/2001_IRL_OfficialBoxScores.pdf",
+        "basis": "authored_season_estimate",
+        "race_gap_bp": 112,
+        "qualifying_gap_bp": 105,
+        "rationale": "Season starts, running finishes and leading evidence; conservative estimate for limited samples.",
+        "season": {
+          "starts": 13,
+          "wins": 0,
+          "poles": 0,
+          "laps_led": 0,
+          "mean_start": 15.692,
+          "running_finishes": [
+            2,
+            11,
+            18,
+            10,
+            12,
+            11
+          ]
+        },
+        "indy_qualifying_speed_mph": 222.548
+      },
+      "indy_500_2001": {
+        "starting_position": 15,
+        "number": "15",
+        "team": "Walker Racing",
+        "qualifying_speed_mph": 222.548,
+        "finishing_position": 31
+      },
+      "icr2_performance": {
+        "weekend_range": 0.004,
+        "stint_trend_range": 0.003,
+        "tyre_curve_range": 0.0055,
+        "qualifying_offset": -0.000692247,
+        "track_offsets": {}
       }
     },
     {
@@ -662,29 +1303,798 @@
       "car_spec": "res://content/car_specs/open_wheel_95.json",
       "ratings": {
         "cornering": [
-          92,
-          98
+          82,
+          86
         ],
         "braking": [
-          86,
-          98
+          80,
+          86
+        ],
+        "throttle": [
+          83,
+          87
+        ],
+        "consistency": [
+          77,
+          83
+        ]
+      },
+      "icr2_lap_s": 21.398612,
+      "livery": "res://content/vehicles/open_wheel/liveries/didier_andre_2001.png",
+      "pace_reference": {
+        "source": "https://doctorindy.com/wp-content/uploads/2026/04/2001_IRL_OfficialBoxScores.pdf",
+        "basis": "authored_season_estimate",
+        "race_gap_bp": 175,
+        "qualifying_gap_bp": 180,
+        "rationale": "Season starts, running finishes and leading evidence; conservative estimate for limited samples.",
+        "season": {
+          "starts": 12,
+          "wins": 0,
+          "poles": 0,
+          "laps_led": 0,
+          "mean_start": 20.083,
+          "running_finishes": [
+            10,
+            17,
+            4,
+            11,
+            12,
+            13
+          ]
+        },
+        "indy_qualifying_speed_mph": 220.985
+      },
+      "icr2_performance": {
+        "weekend_range": 0.004,
+        "stint_trend_range": 0.003,
+        "tyre_curve_range": 0.0055,
+        "qualifying_offset": 0.0004914,
+        "track_offsets": {}
+      }
+    },
+    {
+      "id": "RobbyGordon",
+      "driver_name": "Robby Gordon",
+      "number": "42",
+      "team": "Coors Light",
+      "colour": "#bfc7cf",
+      "car_spec": "res://content/car_specs/open_wheel_95.json",
+      "ratings": {
+        "cornering": [
+          87,
+          91
+        ],
+        "braking": [
+          85,
+          91
         ],
         "throttle": [
           88,
-          98
+          92
         ],
         "consistency": [
-          55,
+          79,
           85
         ]
       },
-      "icr2_lap_s": 23.760421,
-      "livery": "res://content/vehicles/open_wheel/liveries/didier_andre_2001.png",
+      "icr2_lap_s": 21.209337,
+      "livery": "res://content/vehicles/open_wheel/liveries/robby_gordon_2001.png",
+      "livery_placeholder": false,
       "pace_reference": {
-        "qualifying_position": 27,
-        "qualifying_time_s": 22.8211,
-        "basis_time_s": 22.8211,
-        "basis": "qualifying"
+        "source": "https://doctorindy.com/wp-content/uploads/2026/04/2001_IRL_OfficialBoxScores.pdf",
+        "basis": "authored_season_estimate",
+        "race_gap_bp": 85,
+        "qualifying_gap_bp": 40,
+        "rationale": "Led 22 laps at Indy; running finish alone understates competitiveness; limited sample.",
+        "season": {
+          "starts": 1,
+          "wins": 0,
+          "poles": 0,
+          "laps_led": 22,
+          "mean_start": 3.0,
+          "running_finishes": [
+            21
+          ]
+        },
+        "indy_qualifying_speed_mph": 224.994
+      },
+      "indy_500_2001": {
+        "starting_position": 3,
+        "number": "41",
+        "team": "A. J. Foyt Racing / Conseco",
+        "qualifying_speed_mph": 224.994,
+        "finishing_position": 21
+      },
+      "icr2_performance": {
+        "weekend_range": 0.004,
+        "stint_trend_range": 0.003,
+        "tyre_curve_range": 0.0055,
+        "qualifying_offset": -0.004462072,
+        "track_offsets": {
+          "indianapolis": -0.001
+        }
+      }
+    },
+    {
+      "id": "DeFerran",
+      "driver_name": "Gil de Ferran",
+      "number": "66",
+      "team": "Team Penske",
+      "colour": "#e5e8e3",
+      "car_spec": "res://content/car_specs/open_wheel_95.json",
+      "ratings": {
+        "cornering": [
+          91,
+          95
+        ],
+        "braking": [
+          89,
+          95
+        ],
+        "throttle": [
+          92,
+          96
+        ],
+        "consistency": [
+          89,
+          95
+        ]
+      },
+      "icr2_lap_s": 21.062123,
+      "livery": "res://content/vehicles/open_wheel/liveries/gil_de_ferran_2001.png",
+      "livery_placeholder": false,
+      "pace_reference": {
+        "source": "https://doctorindy.com/wp-content/uploads/2026/04/2001_IRL_OfficialBoxScores.pdf",
+        "basis": "authored_season_estimate",
+        "race_gap_bp": 15,
+        "qualifying_gap_bp": 15,
+        "rationale": "Indy runner-up; limited IRL sample, CART champion; competitive guest prior.",
+        "season": {
+          "starts": 2,
+          "wins": 0,
+          "poles": 0,
+          "laps_led": 30,
+          "mean_start": 5.0,
+          "running_finishes": [
+            2
+          ]
+        },
+        "indy_qualifying_speed_mph": 224.406
+      },
+      "indy_500_2001": {
+        "starting_position": 5,
+        "number": "66",
+        "team": "Team Penske",
+        "qualifying_speed_mph": 224.406,
+        "finishing_position": 2
+      },
+      "icr2_performance": {
+        "weekend_range": 0.004,
+        "stint_trend_range": 0.003,
+        "tyre_curve_range": 0.0055,
+        "qualifying_offset": 0.0,
+        "track_offsets": {
+          "indianapolis": -0.0018
+        }
+      }
+    },
+    {
+      "id": "Luyendyk",
+      "driver_name": "Arie Luyendyk",
+      "number": "5",
+      "team": "Treadway Racing / Meijer",
+      "colour": "#bb1c24",
+      "car_spec": "res://content/car_specs/open_wheel_95.json",
+      "ratings": {
+        "cornering": [
+          86,
+          90
+        ],
+        "braking": [
+          84,
+          90
+        ],
+        "throttle": [
+          87,
+          91
+        ],
+        "consistency": [
+          82,
+          88
+        ]
+      },
+      "icr2_lap_s": 21.240883,
+      "livery": "res://content/vehicles/open_wheel/liveries/arie_luyendyk_2001.png",
+      "livery_placeholder": false,
+      "pace_reference": {
+        "source": "https://doctorindy.com/wp-content/uploads/2026/04/2001_IRL_OfficialBoxScores.pdf",
+        "basis": "authored_season_estimate",
+        "race_gap_bp": 100,
+        "qualifying_gap_bp": 55,
+        "rationale": "Season starts, running finishes and leading evidence; conservative estimate for limited samples.",
+        "season": {
+          "starts": 1,
+          "wins": 0,
+          "poles": 0,
+          "laps_led": 1,
+          "mean_start": 6.0,
+          "running_finishes": [
+            13
+          ]
+        },
+        "indy_qualifying_speed_mph": 224.257
+      },
+      "indy_500_2001": {
+        "starting_position": 6,
+        "number": "5",
+        "team": "Treadway Racing / Meijer",
+        "qualifying_speed_mph": 224.257,
+        "finishing_position": 13
+      },
+      "icr2_performance": {
+        "weekend_range": 0.004,
+        "stint_trend_range": 0.003,
+        "tyre_curve_range": 0.0055,
+        "qualifying_offset": -0.004455446,
+        "track_offsets": {}
+      }
+    },
+    {
+      "id": "Stewart",
+      "driver_name": "Tony Stewart",
+      "number": "33",
+      "team": "Chip Ganassi Racing / Target",
+      "colour": "#40a265",
+      "car_spec": "res://content/car_specs/open_wheel_95.json",
+      "ratings": {
+        "cornering": [
+          88,
+          92
+        ],
+        "braking": [
+          86,
+          92
+        ],
+        "throttle": [
+          89,
+          93
+        ],
+        "consistency": [
+          83,
+          89
+        ]
+      },
+      "icr2_lap_s": 21.173585,
+      "livery": "res://content/vehicles/open_wheel/liveries/tony_stewart_2001.png",
+      "livery_placeholder": false,
+      "pace_reference": {
+        "source": "https://doctorindy.com/wp-content/uploads/2026/04/2001_IRL_OfficialBoxScores.pdf",
+        "basis": "authored_season_estimate",
+        "race_gap_bp": 68,
+        "qualifying_gap_bp": 55,
+        "rationale": "Season starts, running finishes and leading evidence; conservative estimate for limited samples.",
+        "season": {
+          "starts": 1,
+          "wins": 0,
+          "poles": 0,
+          "laps_led": 13,
+          "mean_start": 7.0,
+          "running_finishes": [
+            6
+          ]
+        },
+        "indy_qualifying_speed_mph": 224.248
+      },
+      "indy_500_2001": {
+        "starting_position": 7,
+        "number": "33",
+        "team": "Chip Ganassi Racing / Target",
+        "qualifying_speed_mph": 224.248,
+        "finishing_position": 6
+      },
+      "icr2_performance": {
+        "weekend_range": 0.004,
+        "stint_trend_range": 0.003,
+        "tyre_curve_range": 0.0055,
+        "qualifying_offset": -0.00129122,
+        "track_offsets": {
+          "indianapolis": -0.0005
+        }
+      }
+    },
+    {
+      "id": "Castroneves",
+      "driver_name": "H\u00e9lio Castroneves",
+      "number": "68",
+      "team": "Team Penske",
+      "colour": "#e43232",
+      "car_spec": "res://content/car_specs/open_wheel_95.json",
+      "ratings": {
+        "cornering": [
+          91,
+          95
+        ],
+        "braking": [
+          89,
+          95
+        ],
+        "throttle": [
+          92,
+          96
+        ],
+        "consistency": [
+          86,
+          92
+        ]
+      },
+      "icr2_lap_s": 21.055814,
+      "livery": "res://content/vehicles/open_wheel/liveries/helio_castroneves_2001.png",
+      "livery_placeholder": false,
+      "pace_reference": {
+        "source": "https://doctorindy.com/wp-content/uploads/2026/04/2001_IRL_OfficialBoxScores.pdf",
+        "basis": "authored_season_estimate",
+        "race_gap_bp": 12,
+        "qualifying_gap_bp": 20,
+        "rationale": "Indy winner; limited IRL sample, fourth in CART with three wins; competitive guest prior.",
+        "season": {
+          "starts": 2,
+          "wins": 1,
+          "poles": 0,
+          "laps_led": 56,
+          "mean_start": 14.0,
+          "running_finishes": [
+            1
+          ]
+        },
+        "indy_qualifying_speed_mph": 224.142
+      },
+      "indy_500_2001": {
+        "starting_position": 11,
+        "number": "68",
+        "team": "Team Penske",
+        "qualifying_speed_mph": 224.142,
+        "finishing_position": 1
+      },
+      "icr2_performance": {
+        "weekend_range": 0.004,
+        "stint_trend_range": 0.003,
+        "tyre_curve_range": 0.0055,
+        "qualifying_offset": 0.000799041,
+        "track_offsets": {
+          "indianapolis": -0.002
+        }
+      }
+    },
+    {
+      "id": "Vasser",
+      "driver_name": "Jimmy Vasser",
+      "number": "44",
+      "team": "Chip Ganassi Racing / Target",
+      "colour": "#334fb3",
+      "car_spec": "res://content/car_specs/open_wheel_95.json",
+      "ratings": {
+        "cornering": [
+          88,
+          92
+        ],
+        "braking": [
+          86,
+          92
+        ],
+        "throttle": [
+          89,
+          93
+        ],
+        "consistency": [
+          84,
+          90
+        ]
+      },
+      "icr2_lap_s": 21.167276,
+      "livery": "res://content/vehicles/open_wheel/liveries/jimmy_vasser_2001.png",
+      "livery_placeholder": false,
+      "pace_reference": {
+        "source": "https://doctorindy.com/wp-content/uploads/2026/04/2001_IRL_OfficialBoxScores.pdf",
+        "basis": "authored_season_estimate",
+        "race_gap_bp": 65,
+        "qualifying_gap_bp": 70,
+        "rationale": "Season starts, running finishes and leading evidence; conservative estimate for limited samples.",
+        "season": {
+          "starts": 1,
+          "wins": 0,
+          "poles": 0,
+          "laps_led": 0,
+          "mean_start": 12.0,
+          "running_finishes": [
+            4
+          ]
+        },
+        "indy_qualifying_speed_mph": 223.455
+      },
+      "indy_500_2001": {
+        "starting_position": 12,
+        "number": "44",
+        "team": "Chip Ganassi Racing / Target",
+        "qualifying_speed_mph": 223.455,
+        "finishing_position": 4
+      },
+      "icr2_performance": {
+        "weekend_range": 0.004,
+        "stint_trend_range": 0.003,
+        "tyre_curve_range": 0.0055,
+        "qualifying_offset": 0.000496771,
+        "track_offsets": {}
+      }
+    },
+    {
+      "id": "Herb",
+      "driver_name": "Jon Herb",
+      "number": "6",
+      "team": "Tri-Star Motorsports",
+      "colour": "#128cd0",
+      "car_spec": "res://content/car_specs/open_wheel_95.json",
+      "ratings": {
+        "cornering": [
+          81,
+          85
+        ],
+        "braking": [
+          79,
+          85
+        ],
+        "throttle": [
+          82,
+          86
+        ],
+        "consistency": [
+          75,
+          81
+        ]
+      },
+      "icr2_lap_s": 21.440674,
+      "livery": "res://content/vehicles/open_wheel/liveries/jon_herb_2001.png",
+      "livery_placeholder": false,
+      "pace_reference": {
+        "source": "https://doctorindy.com/wp-content/uploads/2026/04/2001_IRL_OfficialBoxScores.pdf",
+        "basis": "authored_season_estimate",
+        "race_gap_bp": 195,
+        "qualifying_gap_bp": 195,
+        "rationale": "Season starts, running finishes and leading evidence; conservative estimate for limited samples.",
+        "season": {
+          "starts": 6,
+          "wins": 0,
+          "poles": 0,
+          "laps_led": 0,
+          "mean_start": 21.333,
+          "running_finishes": [
+            15,
+            9
+          ]
+        },
+        "indy_qualifying_speed_mph": 222.015
+      },
+      "indy_500_2001": {
+        "starting_position": 18,
+        "number": "6",
+        "team": "Tri-Star Motorsports",
+        "qualifying_speed_mph": 222.015,
+        "finishing_position": 27
+      },
+      "icr2_performance": {
+        "weekend_range": 0.004,
+        "stint_trend_range": 0.003,
+        "tyre_curve_range": 0.0055,
+        "qualifying_offset": 0.0,
+        "track_offsets": {}
+      }
+    },
+    {
+      "id": "Junqueira",
+      "driver_name": "Bruno Junqueira",
+      "number": "50",
+      "team": "Chip Ganassi Racing / Target",
+      "colour": "#dc3c29",
+      "car_spec": "res://content/car_specs/open_wheel_95.json",
+      "ratings": {
+        "cornering": [
+          88,
+          92
+        ],
+        "braking": [
+          86,
+          92
+        ],
+        "throttle": [
+          89,
+          93
+        ],
+        "consistency": [
+          80,
+          86
+        ]
+      },
+      "icr2_lap_s": 21.188307,
+      "livery": "res://content/vehicles/open_wheel/liveries/bruno_junqueira_2001.png",
+      "livery_placeholder": false,
+      "pace_reference": {
+        "source": "https://doctorindy.com/wp-content/uploads/2026/04/2001_IRL_OfficialBoxScores.pdf",
+        "basis": "authored_season_estimate",
+        "race_gap_bp": 75,
+        "qualifying_gap_bp": 65,
+        "rationale": "Season starts, running finishes and leading evidence; conservative estimate for limited samples.",
+        "season": {
+          "starts": 1,
+          "wins": 0,
+          "poles": 0,
+          "laps_led": 0,
+          "mean_start": 20.0,
+          "running_finishes": [
+            5
+          ]
+        },
+        "indy_qualifying_speed_mph": 224.208
+      },
+      "indy_500_2001": {
+        "starting_position": 20,
+        "number": "50",
+        "team": "Chip Ganassi Racing / Target",
+        "qualifying_speed_mph": 224.209,
+        "finishing_position": 5
+      },
+      "icr2_performance": {
+        "weekend_range": 0.004,
+        "stint_trend_range": 0.003,
+        "tyre_curve_range": 0.0055,
+        "qualifying_offset": -0.000992556,
+        "track_offsets": {}
+      }
+    },
+    {
+      "id": "MichaelAndretti",
+      "driver_name": "Michael Andretti",
+      "number": "39",
+      "team": "Team Green / Motorola",
+      "colour": "#57aaaf",
+      "car_spec": "res://content/car_specs/open_wheel_95.json",
+      "ratings": {
+        "cornering": [
+          90,
+          94
+        ],
+        "braking": [
+          88,
+          94
+        ],
+        "throttle": [
+          91,
+          95
+        ],
+        "consistency": [
+          85,
+          91
+        ]
+      },
+      "icr2_lap_s": 21.110493,
+      "livery": "res://content/vehicles/open_wheel/liveries/michael_andretti_2001.png",
+      "livery_placeholder": false,
+      "pace_reference": {
+        "source": "https://doctorindy.com/wp-content/uploads/2026/04/2001_IRL_OfficialBoxScores.pdf",
+        "basis": "authored_season_estimate",
+        "race_gap_bp": 38,
+        "qualifying_gap_bp": 65,
+        "rationale": "Season starts, running finishes and leading evidence; conservative estimate for limited samples.",
+        "season": {
+          "starts": 1,
+          "wins": 0,
+          "poles": 0,
+          "laps_led": 16,
+          "mean_start": 21.0,
+          "running_finishes": [
+            3
+          ]
+        },
+        "indy_qualifying_speed_mph": 223.441
+      },
+      "indy_500_2001": {
+        "starting_position": 21,
+        "number": "39",
+        "team": "Team Green / Motorola",
+        "qualifying_speed_mph": 223.441,
+        "finishing_position": 3
+      },
+      "icr2_performance": {
+        "weekend_range": 0.004,
+        "stint_trend_range": 0.003,
+        "tyre_curve_range": 0.0055,
+        "qualifying_offset": 0.002689779,
+        "track_offsets": {
+          "indianapolis": -0.001
+        }
+      }
+    },
+    {
+      "id": "Schroeder",
+      "driver_name": "Jeret Schroeder",
+      "number": "9",
+      "team": "PDM Racing / Purity Products",
+      "colour": "#6845a5",
+      "car_spec": "res://content/car_specs/open_wheel_95.json",
+      "ratings": {
+        "cornering": [
+          81,
+          85
+        ],
+        "braking": [
+          79,
+          85
+        ],
+        "throttle": [
+          82,
+          86
+        ],
+        "consistency": [
+          77,
+          83
+        ]
+      },
+      "icr2_lap_s": 21.409128,
+      "livery": "res://content/vehicles/open_wheel/liveries/jeret_schroeder_2001.png",
+      "livery_placeholder": false,
+      "pace_reference": {
+        "source": "https://doctorindy.com/wp-content/uploads/2026/04/2001_IRL_OfficialBoxScores.pdf",
+        "basis": "authored_season_estimate",
+        "race_gap_bp": 180,
+        "qualifying_gap_bp": 170,
+        "rationale": "Season starts, running finishes and leading evidence; conservative estimate for limited samples.",
+        "season": {
+          "starts": 7,
+          "wins": 0,
+          "poles": 0,
+          "laps_led": 0,
+          "mean_start": 18.286,
+          "running_finishes": [
+            14,
+            20
+          ]
+        },
+        "indy_qualifying_speed_mph": 222.786
+      },
+      "indy_500_2001": {
+        "starting_position": 23,
+        "number": "9",
+        "team": "PDM Racing / Purity Products",
+        "qualifying_speed_mph": 222.785,
+        "finishing_position": 20
+      },
+      "icr2_performance": {
+        "weekend_range": 0.004,
+        "stint_trend_range": 0.003,
+        "tyre_curve_range": 0.0055,
+        "qualifying_offset": -0.000982318,
+        "track_offsets": {}
+      }
+    },
+    {
+      "id": "Hamilton",
+      "driver_name": "Davey Hamilton",
+      "number": "99",
+      "team": "Sam Schmidt Motorsports",
+      "colour": "#35a52e",
+      "car_spec": "res://content/car_specs/open_wheel_95.json",
+      "ratings": {
+        "cornering": [
+          82,
+          86
+        ],
+        "braking": [
+          80,
+          86
+        ],
+        "throttle": [
+          83,
+          87
+        ],
+        "consistency": [
+          79,
+          85
+        ]
+      },
+      "icr2_lap_s": 21.377582,
+      "livery": "res://content/vehicles/open_wheel/liveries/davey_hamilton_2001.png",
+      "livery_placeholder": false,
+      "pace_reference": {
+        "source": "https://doctorindy.com/wp-content/uploads/2026/04/2001_IRL_OfficialBoxScores.pdf",
+        "basis": "authored_season_estimate",
+        "race_gap_bp": 165,
+        "qualifying_gap_bp": 160,
+        "rationale": "Season starts, running finishes and leading evidence; conservative estimate for limited samples.",
+        "season": {
+          "starts": 5,
+          "wins": 0,
+          "poles": 0,
+          "laps_led": 0,
+          "mean_start": 18.6,
+          "running_finishes": [
+            12,
+            19
+          ]
+        },
+        "indy_qualifying_speed_mph": 221.696
+      },
+      "indy_500_2001": {
+        "starting_position": 26,
+        "number": "99",
+        "team": "Sam Schmidt Motorsports",
+        "qualifying_speed_mph": 221.696,
+        "finishing_position": 23
+      },
+      "icr2_performance": {
+        "weekend_range": 0.004,
+        "stint_trend_range": 0.003,
+        "tyre_curve_range": 0.0055,
+        "qualifying_offset": -0.000491884,
+        "track_offsets": {}
+      }
+    },
+    {
+      "id": "Witherill",
+      "driver_name": "Cory Witherill",
+      "number": "16",
+      "team": "Indy Regency Racing / Radio Shack",
+      "colour": "#227eb7",
+      "car_spec": "res://content/car_specs/open_wheel_95.json",
+      "ratings": {
+        "cornering": [
+          80,
+          84
+        ],
+        "braking": [
+          78,
+          84
+        ],
+        "throttle": [
+          81,
+          85
+        ],
+        "consistency": [
+          75,
+          81
+        ]
+      },
+      "icr2_lap_s": 21.461704,
+      "livery": "res://content/vehicles/open_wheel/liveries/cory_witherill_2001.png",
+      "livery_placeholder": false,
+      "pace_reference": {
+        "source": "https://doctorindy.com/wp-content/uploads/2026/04/2001_IRL_OfficialBoxScores.pdf",
+        "basis": "authored_season_estimate",
+        "race_gap_bp": 205,
+        "qualifying_gap_bp": 200,
+        "rationale": "Season starts, running finishes and leading evidence; conservative estimate for limited samples.",
+        "season": {
+          "starts": 2,
+          "wins": 0,
+          "poles": 0,
+          "laps_led": 0,
+          "mean_start": 27.5,
+          "running_finishes": [
+            19
+          ]
+        },
+        "indy_qualifying_speed_mph": 221.621
+      },
+      "indy_500_2001": {
+        "starting_position": 31,
+        "number": "16",
+        "team": "Indy Regency Racing / Radio Shack",
+        "qualifying_speed_mph": 221.621,
+        "finishing_position": 19
+      },
+      "icr2_performance": {
+        "weekend_range": 0.004,
+        "stint_trend_range": 0.003,
+        "tyre_curve_range": 0.0055,
+        "qualifying_offset": -0.000489956,
+        "track_offsets": {}
       }
     }
   ],
@@ -708,17 +2118,83 @@
     "JaquesLazier",
     "GregRay",
     "Fisher",
-    "Andre"
+    "Andre",
+    "RobbyGordon",
+    "DeFerran",
+    "Luyendyk",
+    "Stewart",
+    "Castroneves",
+    "Vasser",
+    "Herb",
+    "Junqueira",
+    "MichaelAndretti",
+    "Schroeder",
+    "Hamilton",
+    "Witherill"
   ],
   "ai_method": "ICR2",
-  "description": "2001 IRL reference liveries with Phoenix 2001 qualifying-relative AI pace, anchored to a 21.2-second Hornish target. Beechler uses a Salazar estimate; Jaques Lazier retains his previous provisional pace estimate.",
+  "description": "2001 IRL: 32 AI opponents plus the player. Existing 20 drivers retained; twelve highest-finishing missing 2001 Indy 500 starters added; Robby Gordon, both Penske drivers, Arie Luyendyk, Bruno Junqueira, Tony Stewart, Jimmy Vasser, Jon Herb, Michael Andretti, Jeret Schroeder Davey Hamilton and Cory Witherill have reference-based liveries; no plain colour placeholders remain.",
   "pace_calibration": {
-    "source": "https://en.wikipedia.org/wiki/2001_Pennzoil_Copper_World_Indy_200#Qualifying_classification",
-    "event": "Phoenix, 17 March 2001 qualifying",
-    "method": "icr2_lap_s = 21.2 * qualifying_time_s / 20.3619",
-    "anchor_driver_id": "Hornish",
-    "anchor_target_s": 21.2,
-    "anchor_qualifying_s": 20.3619,
-    "notes": "Preserves qualifying percentage gaps among roster entrants. Jaques Lazier uses Greg Ray\u2019s #2 Team Menard result as a retained provisional estimate, not a same-team comparison for his #99. Beechler did not qualify at this event: use Salazar as an explicit teammate proxy. These are pace inputs, not guaranteed measured lap times; straight-speed limits, fuel and traffic still apply."
+    "source": "https://doctorindy.com/wp-content/uploads/2026/04/2001_IRL_OfficialBoxScores.pdf",
+    "supplementary_source": "https://speedcenter.com/archive/races01/01standings.html",
+    "event": "2001 IRL season, all 13 rounds",
+    "anchor_target_s": 21.030577292,
+    "method": "Authored season race gaps; separate qualifying gaps; preserve previous field mean.",
+    "notes": "Results, running finishes, starts and laps led inform estimates. Retirements do not directly penalise speed. Limited-start guests use conservative competitive priors and Indy evidence. Grid order is not qualifying speed, particularly at Indy. Track affinities are estimates, not measured deficits."
+  },
+  "indy_500_reference": {
+    "source": "https://doctorindy.com/wp-content/uploads/2019/07/500boxscore.pdf",
+    "qualifying_speed_source": "https://en.wikipedia.org/wiki/2001_Indianapolis_500#Box_score",
+    "starter_ids": [
+      "Sharpe",
+      "GregRay",
+      "RobbyGordon",
+      "Dismore",
+      "DeFerran",
+      "Luyendyk",
+      "Stewart",
+      "JeffWard",
+      "Buhl",
+      "Lazier",
+      "Castroneves",
+      "Vasser",
+      "Hornish",
+      "McGehee",
+      "Fisher",
+      "JaquesLazier",
+      "Herb",
+      "Unser",
+      "Junqueira",
+      "MichaelAndretti",
+      "Schroeder",
+      "Calkins",
+      "Cheever",
+      "Hamilton",
+      "Beechler",
+      "Salazar",
+      "Dare",
+      "Witherill",
+      "Boat",
+      "Giaffone"
+    ],
+    "notes": "Existing 20 season entries retained, including non-starters Hattori and Andre. Add the twelve highest-finishing missing Indy 500 starters to reach 32 AI plus the player. Existing season liveries/numbers retained; event numbers recorded separately.",
+    "omitted_starters": [
+      {
+        "driver_name": "St\u00e9phan Gr\u00e9goire",
+        "finishing_position": 28
+      },
+      {
+        "driver_name": "Nicolas Minassian",
+        "finishing_position": 29
+      },
+      {
+        "driver_name": "Scott Goodyear",
+        "finishing_position": 32
+      }
+    ]
+  },
+  "rating_calibration": {
+    "basis": "season_gameplay_estimate",
+    "notes": "Consistency authored independently of qualifying. Other ratings remain modest supporting estimates; not measured driver skills."
   }
 }

@@ -34,6 +34,13 @@ seed 1223052989), then stop under turns 1/2 with the field queued behind him.
 `tools/validate_pit_merge_contacts.gd` checks the overlapping merge, road support,
 and restoration of normal contacts after separation.
 
+Road rays for suspension, visual grounding and surface grip continue past car
+chassis. Physics-space rays do not inherit body collision exceptions, so simply
+rejecting a ghost chassis hit hid the road beneath it. Wheel support then
+disappeared and reacquiring the road could launch the player upward.
+`tools/validate_pit_ghost_suspension.gd` checks continuous support and stable
+heave while driving through overlapping parked AI, plus surface grip queries.
+
 ## Wall response and future damage
 
 Wall contacts retain tangential motion, return 25% of the incoming normal speed,

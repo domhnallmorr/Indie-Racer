@@ -1,0 +1,135 @@
+Rust AI calculation trial - 11 October 2026
+
+Implementation
+--------------
+Godot 4.7.2, godot-rust 0.5.5, Rust 1.94.0/MSVC, optimized release DLL with
+default balanced safeguards. Dependencies are pinned in Cargo.lock. Windows
+x86-64 is the tested target. The original GDScript implementation remains the
+default and is selectable in the same executable as the Rust implementation.
+
+The Rust speed profile retains the static reference/tactical speeds and weights
+in native arrays. Each preview receives the current pace, fuel/tyre factor,
+lane, tow and dynamics. Pit-exit route handling stays in GDScript. The Rust
+slipstream function processes all live candidates in one call using reusable
+packed buffers. GDScript still gathers positions, checks eligibility and passes
+the data; that overhead is included in the measured tow cost.
+
+No snapshot delay or multithreading was introduced. Native arithmetic preserves
+Godot's f32 vector/f64 scalar distinction and operation order. CharacterBody3D,
+Jolt contacts, road support, player physics, racecraft, physics frequency and
+planning cadence remain unchanged. No native calls read Godot properties from
+inside the arithmetic loops.
+
+Validation
+----------
+* Rust formatting and Clippy release checks pass with warnings treated as errors.
+* 6,528 direct slipstream cases: zero numerical error, including 3,335 nonzero
+  wakes, distance/speed boundaries, dirty air, varied orientation/scale/height,
+  0-33 candidate leaders, strongest-wake selection and unused buffer tail data.
+* 8,406 speed-preview cases across all five tracks: zero numerical error against
+  the preserved GDScript calculation. Cases vary fuel, tyre condition, driver
+  pace, difficulty, lane, launch positioning and tow. Path checks also pass.
+* Existing slipstream integration test passes with both implementations checked
+  on the same inputs: player/AI, disabled/ghost/pit exclusions, dirty-air axle
+  loads, smooth build/release, speed benefit and traffic limiting.
+* Sequential full-field headless runs have identical once-per-second positions,
+  yaw, speeds, modes, indices, lanes, target lanes and ghost states for all
+  33 cars through formation and 20 seconds after green. Both reach green at
+  65.558333 simulated seconds. Zero AI support-loss, wall-impact or car-contact
+  ticks in both runs. Sampled traces are not an every-tick equivalence proof.
+
+All runs disable AI and player driving telemetry using --no-telemetry.
+Numerical tests can use --verify-ai-kernels to compute both paths on identical
+inputs; timed runs do not enable that extra work. The benchmark's --verify flag
+only captures car checkpoints. Frame timing diagnostics are retained as JSON.
+
+Instrumented source comparison
+------------------------------
+Milliseconds per physics tick, summed across 32 AI:
+
+                            GDScript     Rust       Reduction
+Speed preview                0.560       0.191      65.8%
+Tow update, incl. collection  1.846       1.734       6.0%
+Total AI update              9.940       9.465       4.8%
+
+These are nested timers from headless source runs, including instrumentation
+overhead; rows must not be added. They measure CPU throughput, not displayed
+FPS. Compare the two modes within this pair, not these absolute values against
+older profiling sessions. Unchanged movement cost is 2.879 vs 2.874 ms/tick.
+
+The speed-preview arithmetic benefits substantially from native execution.
+Slipstream's smaller gain shows that its live GDScript data collection and
+integration costs remain significant at this boundary. This trial does not
+establish the likely speedup of porting all racecraft or the complete simulator.
+
+Rendered comparison
+-------------------
+Same Windows release executable and optimized DLL for both modes. Natural Indy
+formation followed by 20 simulated seconds after green; 32 AI plus an automated
+player using the existing player physics. IRL 2001 roster, seed 1180272082,
+incidents off, 120 Hz physics, fullscreen 1920x1080, VSync on, Compatibility
+renderer, RTX 4060 Ti, normal mirrors/shadows/audio. First simulated second
+excluded. No --fixed-fps flag for rendered measurements. Runs are sequential,
+with no concurrent compilation, exports or other performance tests.
+
+Run              Formation FPS   Green FPS   Green p95 ms   Green p99 ms
+Rust 1                  59.40       43.38          31.281         32.698
+GDScript 1              59.84       39.35          33.435         34.743
+GDScript 2              59.80       38.84          33.547         34.753
+Rust 2                  59.75       42.25          32.047         33.447
+
+Runs are listed in execution order. Mean green FPS is 39.10 for GDScript and
+42.81 for Rust, a 9.5% increase within this trial build. Frames over 33.333 ms
+during green number 41/51 for GDScript and 4/12 for Rust. Two repeats establish
+an observed difference, not a precise general speedup or confidence interval.
+Formation is mostly VSync-limited. Rust 1 has a 547 ms formation hitch; Rust 2
+has a 39 ms formation maximum. This does not demonstrate hitch-free operation.
+
+The prior optimized export was also rerun twice after those four runs as a
+separate integration control:
+
+Run              Formation FPS   Green FPS   Green p95 ms   Green p99 ms
+Pre-trial 1             59.84       40.69          32.715         33.918
+Pre-trial 2             59.29       38.30          33.147         34.999
+
+Its green mean is 39.49 FPS, versus 42.81 for Rust (8.4% higher). The preserved
+export is builds/indy_pack_performance/indy_pack.exe; its pack SHA-256 is
+5266D2E57BC61463F997525AC8566E835AEC47B119E75D0F1F964EA71F32F7CA.
+These controls overlap the trial's GDScript results, so this small sample does
+not establish a dispatch-wrapper regression. They also show enough host/run
+variation that the percentage is approximate. The 41.82-42.05 FPS reported in
+the earlier work-reuse session must not substitute for a fresh control.
+
+The trial supports keeping a native speed-preview option, with a modest total
+improvement. Slipstream collection remains an obvious limit to investigate
+before a broader port: moving just the arithmetic saves little there. No claim
+is made about spread-field FPS from this packed-start fixture. A stable 60 FPS
+packed start remains unresolved. GDScript stays the default for comparison.
+
+Artifacts and reproduction
+--------------------------
+Build the library from the project root:
+
+  ./tools/build_rust_ai.ps1
+
+Build instructions and data-boundary details are in native/ai_kernels/README.md.
+The generated DLL and .gdextension descriptor live in game/ai/native/. This
+generated directory is ignored by Git; an unbuilt checkout uses GDScript.
+
+The tested export is builds/rust_ai_trial/indy_rust_trial.exe. Keep its .pck and
+game/ai/native/bin/indy_ai_kernels.dll alongside it at their relative paths.
+The Play Rust.cmd and Play GDScript.cmd launchers open the normal game menu with
+the selected implementation and AI/player telemetry off. Direct EXE launch
+uses the default GDScript mode and normal telemetry preferences.
+
+To repeat a rendered benchmark (all arguments on one line):
+
+  indy_rust_trial_console.exe -- --profile-indy-start --no-telemetry
+    --ai-kernels=rust --seconds=20 --output=C:/absolute/path/to/result.json
+
+Use --ai-kernels=gdscript for the control. Raw JSON results are saved under
+builds/rust_ai_trial/, and build/test/run logs under tmp/rust_ai/.
+
+This export used --export-pack plus the matching release executable. Pack-only
+export does not copy the native DLL; it was copied to the above relative path
+explicitly, and the exported Rust mode passed a startup smoke check.

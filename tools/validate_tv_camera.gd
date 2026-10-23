@@ -52,6 +52,20 @@ func validate() -> void:
 	camera._update_tv_camera(true)
 	check(camera.tv_camera_index != first_camera,"TV camera hands off around the circuit")
 	check(camera.followed_position() == player_index+1,"HUD position uses physical track order")
+	var ai = main.ai_cars[0]
+	var smoothing = ai.get_node("AIMotionSmoothing")
+	smoothing.begin_step()
+	ai.global_position.x += 1.0
+	smoothing.end_step(1.0/60.0)
+	ai.get_node("Driver").update_clock.pending = 1.0/120.0
+	var expected_pose: Transform3D = smoothing.render_pose()
+	camera.followed_ai = 0
+	camera.tv_mode = false
+	camera.focus_player()
+	check(camera.target.is_equal_approx(expected_pose.origin+Vector3(0,.45,0)),"Follow camera must track the displayed AI position")
+	camera._update_tv_camera(true)
+	var lead: Vector3 = -expected_pose.basis.z*clampf(absf(ai.speed_mps)*.12,0,12)
+	check(camera.target.is_equal_approx(expected_pose.origin+lead+Vector3.UP*.7),"TV camera must track the displayed AI position")
 	for failure in failures:
 		push_error(failure)
 	print("TV CAMERA CHECK PASSED: activation, physical order, cycling/wrap and trackside handoff." if failures.is_empty() else "TV CAMERA CHECK FAILED")

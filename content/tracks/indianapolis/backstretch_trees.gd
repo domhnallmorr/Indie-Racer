@@ -10,6 +10,8 @@ func _ready() -> void:
 		if strip.name == "RacingSurface":
 			road = strip.rows
 	var rng := RandomNumberGenerator.new()
+	var reference: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/tracks/indianapolis/ai/reference_paths.json"))
+	var building_distance: float = (reference.bank_turn_sections[1][1]+reference.bank_turn_sections[2][0])*.5
 	rng.seed = 5001930
 	var groups: Array = []
 	for i in range(10): groups.append([])
@@ -19,6 +21,8 @@ func _ready() -> void:
 		for member in range(count):
 			var distance := s+member*7.5
 			var setback := rng.randf_range(27,33)+member*6
+			# Keep the workshop and its forecourt clear; retain planting behind it.
+			if absf(distance-building_distance) < 52.0: setback += 35.0
 			var variant := (site+member*3)%10
 			var scale_factor := rng.randf_range(.9,1.2)
 			var transform := Transform3D(Basis(Vector3.UP,rng.randf_range(0,TAU)).scaled(Vector3.ONE*scale_factor),_position(distance,setback))

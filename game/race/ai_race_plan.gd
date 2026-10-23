@@ -26,11 +26,14 @@ func configure(driver, seed_value: int) -> void:
 	var strategy_rng := RandomNumberGenerator.new()
 	strategy_rng.seed = seed_value ^ 0x517A
 	var draw := strategy_rng.randf()
-	extra_range_laps = 0 if draw < .7 else (2 if draw < .9 else 3)
+	extra_range_laps = -2 if draw < .1 else (-1 if draw < .3 else (0 if draw < .7 else (2 if draw < .9 else 3)))
 	var state = driver.car.player_state
 	var nominal_range: float = state.fuel_capacity_gal/state.fuel_per_lap_gal
-	state.fuel_per_lap_gal = state.fuel_capacity_gal/(nominal_range+extra_range_laps)
-	var event := Rules.schedule(seed_value,driver.practice_session.race_laps)
+	# Short-range profiles must stay usable with the small debug race tanks.
+	# Keep at least one lap, or the baseline range if that is already shorter.
+	var range_laps := maxf(minf(1.0,nominal_range),nominal_range+extra_range_laps)
+	state.fuel_per_lap_gal = state.fuel_capacity_gal/range_laps
+	var event := Rules.schedule(seed_value,driver.practice_session.race_laps,driver.practice_session.incident_chance_scale())
 	failure_progress = event.progress
 	failure_type = event.kind
 	driver.car.set_meta("strategy_extra_laps",extra_range_laps)
@@ -129,6 +132,7 @@ func fail(driver, kind: int = FailureType.ENGINE) -> void:
 	var car = driver.car
 	car.set_meta("retired",true)
 	car.set_meta("pit_ghost",true)
+	preload("res://game/ai/car_contact_filter.gd").notify(car)
 	driver.car_ghost = true
 	car.collision_layer = 0
 	car.collision_mask = 0
@@ -168,6 +172,7 @@ func _begin_return(driver) -> void:
 	return_collision_mask = car.collision_mask
 	car.set_meta("withdrawing",failure_type != FailureType.PUNCTURE)
 	car.set_meta("pit_ghost",true)
+	preload("res://game/ai/car_contact_filter.gd").notify(car)
 	car.collision_layer = 0
 	car.collision_mask = 0
 	driver.service_started = -1.0

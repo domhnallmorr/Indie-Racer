@@ -1,6 +1,12 @@
 extends Node
+signal lap_completed(entry: Dictionary, seconds: float)
+signal lap_invalidated(car: Node3D)
 ## Ordered track gates; first start/finish crossing begins a timed lap.
 var entries: Array[Dictionary] = []
+var player_entries: Array[Dictionary] = []
+var ai_entries: Array[Dictionary] = []
+var ai_clock = preload("res://game/ai/update_clock.gd").new()
+var ai_sample_time := 0.0
 var gates: Array = []
 var clock := 0.0
 var track: Node3D
@@ -15,16 +21,25 @@ func configure(track_node: Node3D, session_node: Node, vehicles: Array, gates_fi
 		entries.append({"car": car, "name": "Player" if car.name == "DisplayCar" else str(car.get_meta("driver_name",String(car.name).replace("AI_", "AI "))),
 			"previous": track.to_local(car.global_position), "armed": false, "expected": 0,
 			"started": 0.0, "laps": 0, "best": 0.0, "last": 0.0, "order": entries.size()})
+		if car.human_controlled: player_entries.append(entries[-1])
+		else: ai_entries.append(entries[-1])
 
 func _physics_process(delta: float) -> void:
 	if session == null or session.status != session.Status.RUNNING:
 		return
 	var previous_time := clock
 	clock += delta
-	for entry in entries:
+	for entry in player_entries:
 		sample(entry, track.to_local(entry.car.global_position), previous_time, clock)
+	if ai_clock.advance(delta) > 0.0:
+		for entry in ai_entries:
+			sample(entry,track.to_local(entry.car.global_position),ai_sample_time,clock)
+		ai_sample_time = clock
 
 func sample(entry: Dictionary, position: Vector3, from_time: float, to_time: float) -> void:
+	if session != null and session.qualifying_control != null and not session.qualifying_control.is_active(entry.car):
+		entry.previous = position
+		return
 	if entry.get("retired",false):
 		return
 	var previous: Vector3 = entry.previous
@@ -42,28 +57,45 @@ func sample(entry: Dictionary, position: Vector3, from_time: float, to_time: flo
 		var fraction := before/(before-after)
 		var crossing := previous.lerp(position,fraction)
 		var lateral := (crossing-center).dot(normal.cross(Vector3.UP))
-		# Race pit lane runs parallel to the front straight and bypasses part of
-		# T1/T2. Accept the same ordered timing planes on its authored pavement.
+		# At Indy the pit exit passes inside the finish gate's lateral bounds.
+		# It must not arm a qualifying warm-up lap.
+		var in_pit_lane: bool = entry.car.track_data.contains_pit_lane(crossing)
+		if session != null and session.session_type != session.SessionType.RACE and in_pit_lane:
+			continue
+		# Race pit lanes cross the ordered timing planes at a lateral offset.
 		# Bound the extension so the opposite side's plane cannot reset this lap.
-		var race_pit_crossing: bool = absf(lateral) <= 50.0 and session != null and session.session_type == session.SessionType.RACE and entry.car.track_data.contains_pit_lane(crossing)
-		if (absf(lateral) > gate.half_width_m and not race_pit_crossing) or crossing.y < gate.get("min_height_m",-1) or crossing.y > gate.get("max_height_m",6):
+		var race_pit_crossing: bool = absf(lateral) <= 50.0 and session != null and session.session_type == session.SessionType.RACE and in_pit_lane
+		# Access lanes can be wider than the AI pit corridor used for zone queries.
+		# Indy also has an inside lane through T3/T4 before the pit zone begins.
+		var inner_width: float = gate.half_width_m
+		if session != null and session.session_type == session.SessionType.RACE:
+			inner_width = gate.get("race_inner_half_width_m",inner_width)
+		if ((lateral < -inner_width or lateral > gate.half_width_m) and not race_pit_crossing) or crossing.y < gate.get("min_height_m",-1) or crossing.y > gate.get("max_height_m",6):
 			continue
 		if backward:
 			entry.armed = false
 			entry.expected = 0
+			lap_invalidated.emit(entry.car)
 			continue
 		var at := lerpf(from_time,to_time,fraction)
 		if i == 0:
+			if entry.armed and entry.expected != 0:
+				lap_invalidated.emit(entry.car)
 			if entry.armed and entry.expected == 0:
 				var lap: float = at-entry.started
 				if lap > 0:
 					entry.laps += 1
+					if entry.car.player_state != null:
+						entry.car.player_state.complete_tyre_lap(entry.get("tyre_set_id",-1))
 					entry.last = lap
 					if entry.best == 0 or lap < entry.best:
 						entry.best = lap
+					lap_completed.emit(entry, lap)
 			entry.armed = true
 			entry.expected = 1
 			entry.started = at
+			if entry.car.player_state != null:
+				entry["tyre_set_id"] = entry.car.player_state.tyre_set_id
 		elif entry.armed and i == entry.expected:
 			entry.expected = (i+1)%gates.size()
 
@@ -75,6 +107,7 @@ func retire(car: Node3D, reason: String) -> void:
 			entry["retirement_time"] = clock
 
 func invalidate(car: Node3D) -> void:
+	lap_invalidated.emit(car)
 	for entry in entries:
 		if entry.car == car:
 			entry.armed = false
@@ -83,6 +116,9 @@ func invalidate(car: Node3D) -> void:
 
 func reset_for_race() -> void:
 	clock = 0.0
+	ai_sample_time = 0.0
+	ai_clock.pending = 0.0
+	ai_clock.phase = 0.0
 	for entry in entries:
 		entry.previous = track.to_local(entry.car.global_position)
 		entry["retired"] = false
@@ -95,6 +131,15 @@ func reset_for_race() -> void:
 
 func standings() -> Array[Dictionary]:
 	var sorted := entries.duplicate()
+	if session != null and session.session_type == session.SessionType.QUALIFYING:
+		sorted.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			var first: float = a.get("qualifying_total", 0.0)
+			var second: float = b.get("qualifying_total", 0.0)
+			if first == second: return a.order < b.order
+			if first == 0.0: return false
+			if second == 0.0: return true
+			return first < second)
+		return sorted
 	if session != null and session.session_type == session.SessionType.RACE:
 		sorted.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 			if a.laps != b.laps:

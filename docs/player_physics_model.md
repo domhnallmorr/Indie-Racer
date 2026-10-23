@@ -51,12 +51,15 @@ cornering stiffness `C`, longitudinal stiffness `K`, and grip multiplier `g`:
 load_scale = (Fz/reference_load)^load_stiffness_exponent
 raw_force = (K*load_scale*kappa, -C*load_scale*alpha)
 L = 0.5*Fz*0.469078 * (1.1 if front else 1.0)
-E = max(5000, 64554 - 2.95*L - 0.0004915*L^2)
+E = 64554 - 2.95*L - 0.0004915*L^2                  # L <= 4000
+E = 44890*(L/4000)^(17362/44890 - 1)                 # L > 4000
 peak = Fz*friction_coefficient*g * E/64554
 q = length(raw_force)/peak
 envelope = sin(q)                                     # q <= pi/2
 envelope = sliding + (1-sliding)*exp(-((q-pi/2)/width)^2) # q > pi/2
 force = normalized(raw_force) * peak * envelope
+# Rear post-peak lateral component only: width *= rear_lateral_falloff_scale.
+# Longitudinal component keeps the base envelope at the SAME combined q.
 ```
 
 For each wheel, evaluate this helper with `Fz = 2*wheel_load`, then halve
@@ -72,7 +75,10 @@ simplified physical hypothesis with unverified ICR2 behaviour. Individual
 slip/force telemetry records the evaluated tyre states; axle fields remain
 central summaries. Earlier handling variants and rear stagger have been retired.
 
-The load-efficiency polynomial replaces the previous 0.98 peak-force exponent.
+Above native load 4000, a value/slope-matched power continuation prevents the
+provisional polynomial from reducing absolute capacity as load increases.
+Peak force stays increasing and concave, and effective friction still falls.
+The original low-load polynomial replaces the previous 0.98 peak-force exponent.
 `friction_coefficient` is now zero-load friction, 1.7495093867, obtained from
 the recovered baseline compound factor 58200. The native load normalization
 is provisional and matches static weight in the recorded Indy run. The front
@@ -87,13 +93,24 @@ and tyre condition. Acceleration/braking and turning share one force budget:
 requesting more longitudinal force leaves less lateral force at saturation.
 Small-slip stiffness is preserved, with a smooth peak and gradual fall to
 `sliding_grip_fraction` (0.85). `post_peak_falloff` (2.0) controls the width of
-that fall in normalized combined demand. The pure lateral peak angle is
+that fall in normalized combined demand. Rear lateral force uses a broader
+post-peak width (`rear_lateral_falloff_scale=2.0`, effective width 4.0), while
+rear longitudinal and both front components keep width 2.0. No component
+exceeds its share of the common peak-force budget. This leaves small-slip
+stiffness, peak capacity and large-slip floor unchanged; wheelspin still
+consumes lateral support. The pure lateral peak angle is
 `(pi/2)*peak/(C*load_scale)`; peak longitudinal slip follows the same expression
 with `K`. This is a provisional symmetric curve, not a measured tyre fit.
 Displayed grip usage is delivered force divided by peak force: it can fall below
 100% beyond the peak. Per-wheel normalized demand is `q/(pi/2)`; values above 1
 identify post-peak sliding even when delivered force has dropped. F5 shows loads,
 usage and this sliding state; telemetry records all four corners.
+
+Throttle opening retains its 3/s ramp. Closing uses `throttle_release_rate_s=20`
+per second (50 ms for a full lift), so pedal release can unload the driveline
+promptly during a catch. This is a provisional actuator response, not a
+measured engine transient. Neither correction changes yaw directly or adds
+stability/traction assistance. See [slide recovery calibration](slide_recovery_2026_10_14.md).
 
 ## Axle loads, fuel and banks
 
@@ -159,21 +176,41 @@ See [Indy test notes](indy_suspension_test.txt) for source and tuning details.
 
 The newer Indianapolis travel stage replaces that constrained support with
 four physical road samples and sprung-body heave/roll/pitch integration.
-Corner compression and relative velocity supply spring/damper reactions;
-coupling springs retain the authored modal stiffnesses and front roll share.
+Corner compression and relative velocity supply spring/damper reactions.
+Wheel stiffness and damping equal the corner spring/damper coefficients times
+the squared motion ratio. Axle heave elements act on mean axle travel, a central
+heave element acts on weighted axle means, and each anti-roll bar acts on its
+axle's left-minus-right travel. The v7 network matches the accepted v6 planar
+body response; local single-wheel and warped-road responses change. The v9
+setup scales front and rear bars independently from a fixed reference, without
+retuning corner springs. Its 0-100 per-corner shock control scales both corner
+spring and damper coefficients by the ratio of `2047 + floor(s*2048/100)` to
+the reference setting's coefficient. That mapping comes from the EXE; its use
+in this SI network is an authored approximation. Reference shocks and 100/100
+bars preserve the previous tune. The original balance slider remains available
+in comparison modes.
+The v8 corner and heave dampers independently select bump/rebound coefficients
+from compression speed; both default to the v7 coefficient. Anti-roll damping
+remains symmetric. F10 retains per-track bump/rebound scales in an advanced
+foldout and telemetry records them each tick. Static per-wheel camber now
+adjusts the travel model's combined-slip grip and visible tyre tilt. Its
+direction-sensitive empirical curve is normalized to reproduce the old tyre
+curve at zero camber; it is not a verified ICR2 camber equation. See the travel
+notes for its formula and limits.
 Only positive normal forces from reachable road contacts enter tyre loads.
 These replace the axle transfer calculation, rather than augmenting it.
 Downforce and road-normal banking support excite heave. Aero axle moments
 also produce pitch trim, and changing road-plane angles excite body modes.
 The suspension moves the actual body vertically with floor snapping and
-surface-step lifting disabled; the upright collider remains a collision
+surface-step lifting disabled; the road-aligned collider remains a collision
 backstop. Unchecking **Heave and wheel travel** restores the equations above.
 See [travel equations and limitations](indy_suspension_travel.txt).
 
-The split conserves each axle's load and clips at zero inside-wheel load. Beyond
+The original filtered split conserves each axle's load and clips at zero inside-wheel load. Beyond
 wheel lift it does not redistribute excess roll moment or simulate rollover.
-There is no suspension travel, roll-centre geometry, unsprung mass, camber,
-left/right physical surface sampling. The model includes
+Outside the Indy travel mode there is no suspension travel or left/right
+physical surface sampling or camber. Neither mode has roll-centre geometry,
+unsprung mass or suspension-travel camber gain. The model includes
 yaw moments from unequal longitudinal wheel forces. See [tyre loads and roll
 balance](tyre_loads.md) for setup and validation.
 

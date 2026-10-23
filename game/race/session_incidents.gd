@@ -10,15 +10,22 @@ var smoke: CPUParticles3D
 func configure(scene: Node) -> void:
 	main = scene
 	process_physics_priority = -5
+	if main.session_mode == "race":
+		var ai_events: Array[String] = []
+		for car in main.ai_cars:
+			var plan = car.get_node("Driver").race_plan
+			if is_finite(plan.failure_progress):
+				ai_events.append("%s: %s at %.2f" % [car.get_meta("driver_name",car.name),plan.failure_name(),plan.failure_progress])
+		print("RACE INCIDENTS seed=",main.active_seed," laps=",main.session.race_laps," mode=",main.session.incident_mode," scale=",main.session.incident_chance_scale()," AI schedule=",ai_events)
 	if main.session_mode != "race" or main.session.incident_mode == "off":
 		return
 	if main.session.incident_mode == "everyone":
-		var event := Rules.schedule(main.active_seed ^ int("player_incidents".hash()),main.session.race_laps)
+		var event := Rules.schedule(main.active_seed ^ int("player_incidents".hash()),main.session.race_laps,main.session.incident_chance_scale())
 		failure_progress = event.progress
 		failure_type = event.kind
 	var rng := RandomNumberGenerator.new()
 	rng.seed = main.active_seed ^ 0xDEB215
-	if rng.randf() < Rules.DEBRIS_CHANCE:
+	if rng.randf() < Rules.DEBRIS_CHANCE*main.session.incident_chance_scale():
 		debris_progress = rng.randf_range(.10,.90)*main.session.race_laps
 
 func _physics_process(delta: float) -> void:

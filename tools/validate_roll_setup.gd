@@ -8,7 +8,7 @@ func _initialize() -> void:
 	call_deferred("run")
 
 func run() -> void:
-	root.set_meta("roster_selection",{"track_id":"texas","session_mode":"private_testing","seed":123})
+	root.set_meta("roster_selection",{"track_id":"michigan","session_mode":"private_testing","seed":123})
 	var main = load("res://game/main/main.tscn").instantiate()
 	root.add_child(main)
 	await process_frame

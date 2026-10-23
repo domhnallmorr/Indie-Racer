@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2375" height="2000" viewBox="-950 -800 1900 1600">
+<!-- Original authored material mask: red asphalt, green marked parking, blue concrete. -->
+<path fill="#000" d="M-950-800H950V800H-950Z"/>
+<path fill="#f00" d="M-338-29L-283-116L-83-159L-22-91H22L83-159L283-116L338-29V103Q338 119 316 119H-316Q-338 119-338 103Z"/>
+<path fill="#00f" d="M-26-100H26V127H-26Z"/>
+<path fill="#f00" d="M-320-225H320V-214H-320ZM-325-220H-313V116H-325ZM313-220H325V116H313Z"/>
+<path fill="#f00" fill-rule="evenodd" d="M85 169a85 32 0 1 0-170 0a85 32 0 1 0 170 0ZM71 169a71 19 0 1 0-142 0a71 19 0 1 0 142 0Z"/>
+<path fill="#f00" d="M-8 113H8V139H-8ZM-10 201H10V250H-10Z"/>
+<path fill="#00f" d="M-334 59H-312V81H-334Z"/>
+<g fill="#0f0">
+<path d="M-253-65H-53V-32H-253ZM53-65H253V-32H53ZM-253-18H-53V15H-253ZM53-18H253V15H53ZM-253 29H-53V62H-253ZM53 29H253V62H53Z"/>
+</g>
+<!-- Grass parking access lanes outside the original frontstretch. -->
+<g fill="none" stroke="#f00" stroke-width="7">
+<path d="M-540 460H540M-560 570H560M-575 675H575M0 410V735"/>
+</g>
+<path fill="none" stroke="#f00" stroke-width="4" d="M-480 440V705"/>
+<path fill="none" stroke="#f00" stroke-width="4" d="M-400 440V705"/>
+<path fill="none" stroke="#f00" stroke-width="4" d="M-320 440V705"/>
+<path fill="none" stroke="#f00" stroke-width="4" d="M-240 440V705"/>
+<path fill="none" stroke="#f00" stroke-width="4" d="M-160 440V705"/>
+<path fill="none" stroke="#f00" stroke-width="4" d="M-80 440V705"/>
+<path fill="none" stroke="#f00" stroke-width="4" d="M0 440V705"/>
+<path fill="none" stroke="#f00" stroke-width="4" d="M80 440V705"/>
+<path fill="none" stroke="#f00" stroke-width="4" d="M160 440V705"/>
+<path fill="none" stroke="#f00" stroke-width="4" d="M240 440V705"/>
+<path fill="none" stroke="#f00" stroke-width="4" d="M320 440V705"/>
+<path fill="none" stroke="#f00" stroke-width="4" d="M400 440V705"/>
+<path fill="none" stroke="#f00" stroke-width="4" d="M480 440V705"/>
+</svg>

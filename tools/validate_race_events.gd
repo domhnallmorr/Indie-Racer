@@ -35,7 +35,7 @@ func run() -> void:
 		plan.configure(driver,seed_value)
 		var range_laps: float = driver.car.player_state.fuel_capacity_gal/driver.car.player_state.fuel_per_lap_gal
 		check(is_equal_approx(range_laps,60+plan.extra_range_laps),"Strategy has real extra fuel range")
-		plans[plan.extra_range_laps] = true
+		plans[plan.extra_range_laps] = int(plans.get(plan.extra_range_laps,0))+1
 		if is_finite(plan.failure_progress):
 			sampled_failures += 1
 			if plan.Rules.returns_to_pits(plan.failure_type):
@@ -45,7 +45,20 @@ func run() -> void:
 		var repeat = load("res://game/race/ai_race_plan.gd").new()
 		repeat.configure(driver,seed_value)
 		check(repeat.extra_range_laps == plan.extra_range_laps and repeat.failure_progress == plan.failure_progress and repeat.failure_type == plan.failure_type,"Seed is repeatable")
-	check(plans.size() == 3 and sampled_failures > 150 and sampled_failures < 250,"Strategy mix and 20% failures")
+	check(plans.size() == 5 and sampled_failures > 150 and sampled_failures < 250,"Strategy mix and 20% failures")
+	for offset in [-2,-1,0,2,3]:
+		var expected: float = {-2:100,-1:200,0:400,2:200,3:100}[offset]
+		check(absf(float(plans.get(offset,0))-expected) < 60,"Fuel strategy frequency for offset "+str(offset))
+	# The same seeded profile is safe even when the tank holds two laps or less.
+	for nominal in [2.0,.5]:
+		for seed_value in range(100):
+			var state = driver.car.player_state
+			state.configure_fuel(driver.car.parameters.values,2.0)
+			state.fuel_per_lap_gal = state.fuel_capacity_gal/nominal
+			var small_plan = load("res://game/race/ai_race_plan.gd").new()
+			small_plan.configure(driver,seed_value)
+			var actual: float = state.fuel_capacity_gal/state.fuel_per_lap_gal
+			check(is_finite(state.fuel_per_lap_gal) and state.fuel_per_lap_gal > 0.0 and is_equal_approx(actual,maxf(minf(1.0,nominal),nominal+small_plan.extra_range_laps)),"Small-tank strategy has positive bounded range")
 	check(other_failures > sampled_failures*.35 and other_failures < sampled_failures*.65,"Events split roughly evenly between stops and pit returns")
 	var entry: Dictionary = main.lap_timing.entries[1]
 	entry.laps = 4

@@ -6,9 +6,14 @@ var tactical_speeds := PackedFloat64Array()
 var pace_scale := 1.0
 var reference_lap_s := 0.0
 var base_lap_target_s := 0.0
+var baseline_speed_scale := 1.0
+var performance = preload("res://game/ai/icr2_performance.gd").new()
 # Provisional player-data calibration: 35 gal / 105 kg cost 0.764 s per lap.
 const FUEL_PACE_PENALTY_S_PER_GAL := 0.0218
 var profile_ready := false
+const NativeAi = preload("res://game/ai/native_ai.gd")
+var native_speed_profile: RefCounted
+var groove_speed = preload("res://game/ai/groove_speed.gd").new()
 var pit_profile: Dictionary = {}
 var profile_error := ""
 var profile_speed := 0.0
@@ -19,6 +24,7 @@ var reference_min_speed := INF
 var driver_speed_weighting := "legacy"
 var tow_straight_weights := PackedFloat64Array()
 var tow_pace_weights := PackedFloat64Array()
+var tactical_pace_weights := PackedFloat64Array()
 var tow_segment_lengths := PackedFloat64Array()
 @export_enum("15 Hz:15", "30 Hz:30", "60 Hz:60") var speed_plan_hz := 60
 @export_enum("15 Hz:15", "30 Hz:30", "60 Hz:60") var steering_plan_hz := 60
@@ -101,6 +107,12 @@ func configure(vehicle: Node3D, race_data: Dictionary, delay: float, record_tele
 		push_error(profile_error)
 		return
 	reference_lap_s = float(profile.reference_lap_s)
+	var baseline = profile.get("baseline_speed_scale",1.0)
+	if not (baseline is float or baseline is int) or not is_finite(baseline) or baseline <= 0:
+		profile_error = "Invalid baseline speed scale"
+		push_error(profile_error)
+		return
+	baseline_speed_scale = float(baseline)
 	base_lap_target_s = float(entry.get("icr2_lap_s",reference_lap_s))
 	# Legacy roster times are calibrated to Mile Oval. Other tracks preserve
 	# those relative driver differences around their own track profile pace.
@@ -112,9 +124,15 @@ func configure(vehicle: Node3D, race_data: Dictionary, delay: float, record_tele
 		profile_error = "Invalid driver pace calibration"
 		push_error(profile_error)
 		return
+	var uncompressed_target := base_lap_target_s
 	base_lap_target_s = lerpf(reference_lap_s,base_lap_target_s,spread)
 	pace_scale = reference_lap_s/base_lap_target_s
+	var track_id := path.trim_suffix("/").get_base_dir().get_file()
+	# Apply the track's roster spread to qualifying and race baselines alike.
+	var qualifying_scale := uncompressed_target*spread/base_lap_target_s
+	performance.configure(int(ratings.variation_seed),str(entry.id),float(ratings.consistency),entry.get("icr2_performance",{}),track_id,qualifying_scale)
 	_cache_tow_profile()
+	groove_speed.configure(self,path,race_data.get("corner_regions",{}))
 	profile_ready = true
 	if record_telemetry:
 		DirAccess.make_dir_recursive_absolute("user://telemetry")
@@ -122,13 +140,14 @@ func configure(vehicle: Node3D, race_data: Dictionary, delay: float, record_tele
 		if diagnostic != null:
 			# Spread disk flushes across the second, as in the bicycle driver.
 			log_flush_elapsed = posmod(hash(str(car.name)),1000)/1000.0
-			diagnostic.store_line("time_s,mode,index,x_m,y_m,z_m,speed_kph,profile_kph,target_kph,line_error_m,reason,racecraft,lane,target_lane,opponent,passes,grounded,vertical_mps,collisions,floor_normal_x,floor_normal_y,floor_normal_z")
+			diagnostic.store_line("time_s,mode,index,x_m,y_m,z_m,speed_kph,profile_kph,target_kph,line_error_m,reason,racecraft,lane,target_lane,opponent,passes,grounded,vertical_mps,collisions,floor_normal_x,floor_normal_y,floor_normal_z,weekend_offset,aptitude_offset,stint_offset,race_form_offset,race_shape,race_distance_fraction,race_trend_offset,performance_offset")
 
-func _physics_process(delta: float) -> void:
+func _drive_step(delta: float) -> void:
 	if car == null or not profile_ready:
 		return
 	elapsed += delta
 	car.update_slipstream(delta)
+	_update_performance(delta)
 	if race_pit_cycle and race_plan.update(self,delta):
 		return
 	if _update_race_service():
@@ -169,25 +188,30 @@ func _physics_process(delta: float) -> void:
 		log_flush_elapsed += delta
 		if log_elapsed >= .1:
 			log_elapsed = 0
-			pending_log_rows.append("%f,%d,%d,%f,%f,%f,%f,%f,%f,%f,%s,%s,%f,%f,%s,%d,%d,%f,%d,%f,%f,%f" % [elapsed,mode,index,position.x,position.y,position.z,car.speed_mps*3.6,profile_speed*3.6,requested_speed*3.6,current_line_error,traffic_reason,racecraft.state,racecraft.lane,racecraft.target_lane,racecraft.traffic_target_name(),racecraft.passes,int(car.is_on_floor()),car.velocity.y,car.get_slide_collision_count(),car.get_floor_normal().x,car.get_floor_normal().y,car.get_floor_normal().z])
+			var support_normal: Vector3 = car.road_support_normal()
+			pending_log_rows.append("%f,%d,%d,%f,%f,%f,%f,%f,%f,%f,%s,%s,%f,%f,%s,%d,%d,%f,%d,%f,%f,%f" % [elapsed,mode,index,position.x,position.y,position.z,car.speed_mps*3.6,profile_speed*3.6,requested_speed*3.6,current_line_error,traffic_reason,racecraft.state,racecraft.lane,racecraft.target_lane,racecraft.traffic_target_name(),racecraft.passes,int(car.has_road_support()),car.velocity.y,car.movement_contact_count(),support_normal.x,support_normal.y,support_normal.z])
+			var qualifying: bool = car.player_state.session != null and car.player_state.session.session_type == car.player_state.session.SessionType.QUALIFYING
+			var race_fraction := performance_race_fraction()
+			pending_log_rows[-1] += ",%f,%f,%f,%f,%s,%f,%f,%f" % [performance.weekend,performance.qualifying_aptitude if qualifying else performance.race_aptitude,0.0 if qualifying else performance.stint,0.0 if qualifying else performance.race_form,performance.RACE_SHAPE_NAMES[performance.race_shape],race_fraction,performance.trend_offset(race_fraction),performance_pace_offset()]
 		if log_flush_elapsed >= 1:
 			_flush_diagnostic()
 			log_flush_elapsed = 0
 
 func _update_driving_plan(position: Vector3, delta: float, physics_tick: int = -1) -> void:
-	var tick := Engine.get_physics_frames() if physics_tick < 0 else physics_tick
+	var tick := simulation_tick if physics_tick < 0 else physics_tick
+	var hz := simulation_hz()
 	var changed := driving_plan_mode != int(mode) or driving_plan_ghost != car_ghost
 	# Keep pit entry/exit geometry and merge decisions responsive at full rate.
 	var full_rate := mode not in [Mode.RACING,Mode.FORMATION]
-	if mode == Mode.RACING and (speed_plan_hz < Engine.physics_ticks_per_second or steering_plan_hz < Engine.physics_ticks_per_second) and racecraft != null:
+	if mode == Mode.RACING and (speed_plan_hz < hz or steering_plan_hz < hz) and racecraft != null:
 		# Reuse the traffic snapshot: no extra projections or physics queries.
 		# Close battles need immediate path corrections and speed planning.
 		for other in racecraft.nearby:
 			if absf(other.gap) < 20.0 and absf(other.lateral-racecraft.own.y) < 4.0:
 				full_rate = true
 				break
-	var speed_interval := maxi(1,roundi(float(Engine.physics_ticks_per_second)/maxi(1,speed_plan_hz)))
-	var steering_interval := maxi(1,roundi(float(Engine.physics_ticks_per_second)/maxi(1,steering_plan_hz)))
+	var speed_interval := maxi(1,roundi(float(hz)/maxi(1,speed_plan_hz)))
+	var steering_interval := maxi(1,roundi(float(hz)/maxi(1,steering_plan_hz)))
 	if changed or full_rate or posmod(tick,steering_interval) == posmod(traffic_phase,steering_interval):
 		steering_from = driving_curvature
 		steering_target = _sample_steering_curvature(position)
@@ -197,7 +221,7 @@ func _update_driving_plan(position: Vector3, delta: float, physics_tick: int = -
 	if changed or full_rate or posmod(tick,speed_interval) == posmod(traffic_phase,speed_interval):
 		cached_profile_speed = formation_speed_kph/3.6 if mode == Mode.FORMATION else (_pit_entry_speed() if mode == Mode.PIT_ENTRY else (_pit_exit_speed() if mode == Mode.PIT_EXIT else _planned_speed()))
 	steering_blend_seconds += delta
-	driving_curvature = lerpf(steering_from,steering_target,clampf(steering_blend_seconds/(float(steering_interval)/Engine.physics_ticks_per_second),0.0,1.0))
+	driving_curvature = lerpf(steering_from,steering_target,clampf(steering_blend_seconds/(float(steering_interval)/hz),0.0,1.0))
 	driving_plan_mode = int(mode)
 	driving_plan_ghost = car_ghost
 
@@ -268,6 +292,7 @@ func _steering_lookahead() -> float:
 	return clampf(steering_lookahead_base_m+car.speed_mps*steering_lookahead_time_s,minf(5.0,steering_lookahead_base_m+1.0),steering_lookahead_max_m)
 
 func _planned_speed() -> float:
+	# Authored pit routes remain in the controller; shared speed math is native.
 	if mode == Mode.PIT_EXIT:
 		# Authored route phases; acceleration/braking limits make continuous ramps.
 		var remaining := route_distances[-1]-route_distances[index]
@@ -277,53 +302,43 @@ func _planned_speed() -> float:
 		if index < 21:
 			request = minf(request,float(pit_profile.departure_kph)/3.6)
 		return request
+	if native_speed_profile == null:
+		return 0.0
 	var position: Vector3 = car.track.to_local(car.global_position)
 	var segment := race[(index+1)%race.size()]-race[index]
 	var fraction := clampf((position-race[index]).dot(segment)/maxf(segment.length_squared(),.001),0,1)
-	var clean_air_speed := _scaled_reference_speed(lerpf(reference_speeds[index],reference_speeds[(index+1)%race.size()],fraction))
-	var lane_factor := racecraft.speed_factor()
-	var result := clean_air_speed*lane_factor
-	# Side-room protection can displace RACE even with lane == 0. It needs
-	# the same conservative envelope as an explicitly selected passing path.
 	var tactical: bool = not tactical_speeds.is_empty() and (maxf(absf(racecraft.lane),absf(racecraft.target_lane)) > .01 or racecraft.launch_weight > 0.0 or racecraft._side_room_bounds(self).z > 0.0)
-	if tactical:
-		result = minf(result,_scaled_reference_speed(lerpf(tactical_speeds[index],tactical_speeds[(index+1)%race.size()],fraction)))
-	if mode != Mode.RACING or (car.slipstream_speed_fraction < .00001 and tactical_speeds.is_empty()):
-		return result
-	# Only increase straight-line pace. Preview the same profile ahead so the
-	# tow cannot delay braking for a bend or override lane-change speed factors.
-	var tow: float = car.slipstream_speed_fraction
-	result *= 1.0+tow*tow_straight_weights[index]
-	if tactical:
-		result = minf(result,_scaled_reference_speed(lerpf(tactical_speeds[index],tactical_speeds[(index+1)%race.size()],fraction)))
-	var horizon: float = car.speed_mps*car.speed_mps/(2.0*car.braking_limit)+car.speed_mps*.5+braking_margin_m
-	var distance := -fraction*segment.length()
-	# Fuel, tyre condition and lane commitment are constant across this lookup.
-	# Static curvature/profile weights were computed once when loading the track.
-	var scale := lane_factor*base_lap_target_s/maxf(.001,target_lap_s())
-	var pace_delta := clampf(pace_scale,.98,1.02)-pace_scale
-	var braking: float = 2.0*car.braking_limit
-	var margin: float = braking_margin_m+car.speed_mps*.5
-	var result_squared := result*result
-	for step in range(1,race.size()):
-		var at := (index+step)%race.size()
-		distance += tow_segment_lengths[at]
-		if distance > horizon:
-			break
-		var future := reference_speeds[at]*(pace_scale+pace_delta*tow_pace_weights[at])*scale*(1.0+tow*tow_straight_weights[at])
-		if tactical:
-			future = minf(future,_scaled_reference_speed(tactical_speeds[at]))
-		result_squared = minf(result_squared,future*future+braking*maxf(0.0,distance-margin))
-	return sqrt(result_squared)
+	var result: float = native_speed_profile.planned_speed(index,fraction,segment.length(),pace_scale,base_lap_target_s,target_lap_s(),racecraft.speed_factor(),tactical,mode == Mode.RACING,car.slipstream_speed_fraction,car.dirty_air_speed_loss(),car.speed_mps,car.braking_limit,braking_margin_m)
+	if NativeAi.verify:
+		var expected: float = NativeAi.verification_reference.planned_speed(self)
+		NativeAi.check_speed(result,expected)
+	if groove_speed.enabled and mode == Mode.RACING:
+		var choice: float = groove_speed.effective_choice(self)
+		var cap: float = groove_speed.limit(self,fraction,choice)
+		if NativeAi.verify:
+			var expected_cap: float = NativeAi.verification_reference.groove_speed_limit(self,fraction,choice)
+			NativeAi.check_speed(minf(result,cap),minf(result,expected_cap))
+		result = minf(result,cap)
+	return result
+
+func passing_lane_viable(candidate: float, leader: Node3D, gap: float) -> bool:
+	return groove_speed.pass_viable(self,candidate,leader,gap)
 
 func _cache_tow_profile() -> void:
 	tow_straight_weights.resize(race.size())
 	tow_pace_weights.resize(race.size())
 	tow_segment_lengths.resize(race.size())
+	tactical_pace_weights.resize(tactical_speeds.size())
+	for at in range(tactical_speeds.size()):
+		tactical_pace_weights[at] = _reference_straight_weight(tactical_speeds[at])
 	for at in range(race.size()):
 		tow_straight_weights[at] = _tow_straight_weight(at)
 		tow_pace_weights[at] = _reference_straight_weight(reference_speeds[at])
 		tow_segment_lengths[at] = race[posmod(at-1,race.size())].distance_to(race[at])
+	native_speed_profile = NativeAi.create_speed_profile()
+	if native_speed_profile != null:
+		var configured: bool = native_speed_profile.configure(reference_speeds,tactical_speeds,tow_straight_weights,tow_pace_weights,tactical_pace_weights,tow_segment_lengths,driver_speed_weighting == "profile_range",reference_min_speed,reference_peak_speed)
+		assert(configured,"Native speed profile rejected track data")
 
 func _tow_straight_weight(at: int) -> float:
 	# Use a broad stencil to avoid tiny vertex noise on authored straights.
@@ -334,11 +349,12 @@ func _tow_straight_weight(at: int) -> float:
 	var bend := ((after-centre).normalized()-(centre-before).normalized()).length()/maxf(length,.001)
 	return 1.0-smoothstep(.0005,.004,bend)
 
-func _scaled_reference_speed(reference: float) -> float:
+func _scaled_reference_speed(reference: float, fuel_scale: float = -1.0) -> float:
 	# Driver ratings retain their guarded straight-line variation. Fuel is a
 	# shared car effect, so its time-derived scale applies across the profile.
 	var driver_scale := lerpf(pace_scale,clampf(pace_scale,.98,1.02),_reference_straight_weight(reference))
-	var fuel_scale := base_lap_target_s/maxf(.001,target_lap_s())
+	if fuel_scale < 0.0:
+		fuel_scale = base_lap_target_s/maxf(.001,target_lap_s())
 	return reference*driver_scale*fuel_scale
 
 func _reference_straight_weight(reference: float) -> float:
@@ -349,13 +365,41 @@ func _reference_straight_weight(reference: float) -> float:
 		straight_weight = smoothstep(.2,.85,(reference-reference_min_speed)/maxf(reference_peak_speed-reference_min_speed,.001))
 	return straight_weight
 
+func _update_performance(delta: float) -> void:
+	var session = car.player_state.session
+	if session == null or session.session_type == session.SessionType.QUALIFYING or session.status != session.Status.RUNNING or mode != Mode.RACING:
+		return
+	if session.race_control != null and session.race_control.active():
+		return
+	performance.advance(delta,car.player_state.tyre_set_id,reference_lap_s)
+
+func performance_pace_offset() -> float:
+	var session = car.player_state.session
+	return performance.offset(session != null and session.session_type == session.SessionType.QUALIFYING,performance_race_fraction())
+
+func performance_race_fraction() -> float:
+	var session = car.player_state.session
+	if session == null or session.session_type != session.SessionType.RACE or session.race_control == null:
+		return -1.0
+	return session.race_control.performance_race_fraction()
+
 func fuel_pace_penalty_s() -> float:
 	return maxf(0.0,car.player_state.fuel_gal)*FUEL_PACE_PENALTY_S_PER_GAL
 
 func target_lap_s() -> float:
-	# Apply difficulty after driver/fuel/tyre calibration so the straight-line
-	# rating clamp cannot cancel it. The tow braking preview uses this too.
-	return (base_lap_target_s+fuel_pace_penalty_s()+car.player_state.tyre_pace_penalty_s())/strength_speed_scale
+	# Apply track baseline and difficulty after driver/fuel/tyre calibration so
+	# the straight-line rating clamp cannot cancel them. Shared by native speed
+	# planning, groove limits and the tow braking preview.
+	return (base_lap_target_s*(1.0+performance_pace_offset())+fuel_pace_penalty_s()+tyre_pace_penalty_s())/(baseline_speed_scale*strength_speed_scale)
+
+func tyre_pace_penalty_s() -> float:
+	var state = car.player_state
+	var curve := 0.0
+	if state.tyre_wear_active():
+		# Cap the time reference on long circuits so tyre degradation stays
+		# monotonic rather than amplifying this character beyond the wear model.
+		curve = minf(base_lap_target_s,40.0)*performance.tyre_curve_offset(state.tyre_condition)
+	return maxf(0.0,state.tyre_pace_penalty_s()+curve)
 
 func effective_pace_scale() -> float:
 	return reference_lap_s/maxf(.001,target_lap_s())

@@ -11,6 +11,12 @@ var status: Status = Status.NOT_STARTED
 var remaining_seconds := 0.0
 var race_control: Node
 var incident_mode := "everyone"
+var scale_incidents_with_race_length := false
+var full_distance_laps := 200
+var qualifying_control: Node
+
+func incident_chance_scale() -> float:
+	return preload("res://game/race/incident_rules.gd").distance_scale(race_laps,full_distance_laps,scale_incidents_with_race_length)
 
 func start_practice() -> void:
 	session_type = SessionType.PRACTICE
@@ -20,7 +26,7 @@ func start_practice() -> void:
 
 func start_qualifying() -> void:
 	session_type = SessionType.QUALIFYING
-	remaining_seconds = 600.0
+	remaining_seconds = 0.0
 	status = Status.RUNNING
 
 func start_private_testing() -> void:
@@ -53,7 +59,7 @@ func _process(delta: float) -> void:
 	advance(delta)
 
 func advance(delta: float) -> void:
-	if status != Status.RUNNING or session_type == SessionType.RACE:
+	if status != Status.RUNNING or session_type in [SessionType.RACE, SessionType.QUALIFYING]:
 		return
 	remaining_seconds = maxf(0.0, remaining_seconds - maxf(0.0, delta))
 	if remaining_seconds == 0.0:

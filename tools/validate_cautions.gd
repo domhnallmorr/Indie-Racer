@@ -109,7 +109,7 @@ func run() -> void:
 				break
 		check(control.phase == control.Phase.OPEN,"Second pickup and field bunching complete")
 		main.lap_timing.entries[1].laps = main.session.race_laps
-		main._physics_process(0.0)
+		main._physics_process(1.0/60)
 		check(main.session.status == main.session.Status.FINISHED and not control.active(),"Race may finish under yellow")
 	print("CAUTIONS ","PASSED" if failures.is_empty() else failures)
 	main.free()

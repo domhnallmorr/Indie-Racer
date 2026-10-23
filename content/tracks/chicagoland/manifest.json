@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "type": "track",
+  "id": "chicagoland",
+  "display_name": "Chicagoland Speedway (Placeholder)",
+  "scene": "scenes/track.tscn",
+  "description": "ICR2-derived Chicagoland layout with first-pass early-2000s grandstands, fencing, four-garage infield and grass camping banks. Private Testing only.",
+  "units": "metres",
+  "length_m": 2407.0695572,
+  "direction": "counterclockwise",
+  "supported_session_modes": [
+    "private_testing"
+  ],
+  "development_status": "placeholder",
+  "road_outer_lateral_m": -8.2296,
+  "road_inner_lateral_m": 8.2296,
+  "racing_width_m": 16.4592,
+  "pit_boxes": 1
+}

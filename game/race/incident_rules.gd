@@ -6,11 +6,14 @@ const DEBRIS_CHANCE := 0.08
 const LIMP_SPEED_MPS := 100.0/3.6
 const NAMES := ["Engine failure", "Other", "Transmission failure", "Half-shaft failure", "Turbo failure", "Electronics failure", "Puncture", "Spin / crash"]
 
-static func schedule(seed_value: int, laps: int) -> Dictionary:
+static func distance_scale(laps: int, full_distance_laps: int, enabled: bool) -> float:
+	return clampf(float(laps)/maxi(1,full_distance_laps),0.0,1.0) if enabled else 1.0
+
+static func schedule(seed_value: int, laps: int, scale: float = 1.0) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value ^ 0xFA17
 	var at := INF
-	if rng.randf() < EVENT_CHANCE:
+	if rng.randf() < EVENT_CHANCE*clampf(scale,0.0,1.0):
 		at = rng.randf_range(.05,.95)*laps
 	var type_rng := RandomNumberGenerator.new()
 	type_rng.seed = seed_value ^ 0x07E2

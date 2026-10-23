@@ -96,7 +96,7 @@ func _ready() -> void:
 	fuel_button = _button(setup_page,"Fuel Load",_open_fuel)
 	wings_button = _button(setup_page,"Wings",_open_wings)
 	gearing_button = _button(setup_page,"Gearing",_open_gearing)
-	roll_button = _button(setup_page,"Roll Balance",_open_roll)
+	roll_button = _button(setup_page,"Suspension / Roll Balance",_open_roll)
 	_button(setup_page,"Back to Main Menu",_home)
 	fuel_page = _page(layout)
 	var row := HBoxContainer.new()
@@ -134,9 +134,15 @@ func _ready() -> void:
 	gearing_scroll.add_child(gearing)
 	_button(gearing_page,"Back to Car Setup",_open_setup.bind("gearing"))
 	roll_page = _page(layout)
+	var roll_scroll := ScrollContainer.new()
+	roll_scroll.custom_minimum_size.y = 370
+	roll_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	roll_scroll.follow_focus = true
+	roll_page.add_child(roll_scroll)
 	roll = preload("res://game/ui/roll_setup.gd").new()
 	roll.shell = self
-	roll_page.add_child(roll)
+	roll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	roll_scroll.add_child(roll)
 	_button(roll_page,"Back to Car Setup",_open_setup.bind("roll"))
 	var hint := Label.new()
 	hint.text = "ENTER: use monitor   •   Arrows / Tab: navigate   •   ESC: back"
@@ -241,7 +247,7 @@ func _open_gearing() -> void:
 
 func _open_roll() -> void:
 	roll.refresh()
-	_show_page(roll_page,roll.front.get_line_edit())
+	_show_page(roll_page,roll.front.get_line_edit() if roll.legacy_row.visible else roll.front_bar.get_line_edit())
 
 func _fuel(amount: float) -> void:
 	if available():

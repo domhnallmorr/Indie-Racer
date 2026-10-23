@@ -1,4 +1,6 @@
 extends Node3D
+var ai_motion_clock = preload("res://game/ai/update_clock.gd").new()
+var ai_mix_clock = preload("res://game/ai/update_clock.gd").new()
 ## Sampled V8 mixer. Only the viewed car uses cockpit audio; opponents stay spatial.
 @export_range(-40.0, 0.0) var engine_volume_db := -12.0
 const Bank = preload("res://game/vehicle/engine_sound_bank.gd")
@@ -74,13 +76,16 @@ func _add_perspective(perspective: String) -> void:
 			add_child(player)
 			var phase := float(posmod(get_instance_id() + id.hash(), 10007)) / 10007.0
 			voices[id] = {"player": player, "level": 0.0,
-				"phase": phase * player.stream.get_length(), "natural_rpm": float(row[3]),
+				"phase": phase * player.stream.get_length(), "length": player.stream.get_length(), "natural_rpm": float(row[3]),
 				"perspective": perspective, "key": row[0]}
 
 func _is_cockpit_camera(camera: Camera3D) -> bool:
 	return is_instance_valid(cockpit) and camera != null and camera == cockpit.camera
 
 func _physics_process(delta: float) -> void:
+	if not vehicle.human_controlled:
+		delta = ai_motion_clock.advance(delta)
+		if delta <= 0.0: return
 	var speed := absf(float(vehicle.speed_mps))
 	var displacement := global_position - previous_position
 	if motion_ready and displacement.length() < maxf(25.0, delta*200.0):
@@ -123,6 +128,9 @@ func _update_doppler(camera: Camera3D, delta: float) -> void:
 	doppler_pitch = target if cut else lerpf(doppler_pitch, target, 1.0-exp(-delta/0.025))
 
 func _process(delta: float) -> void:
+	if not vehicle.human_controlled:
+		delta = ai_mix_clock.advance(delta)
+		if delta <= 0.0: return
 	var state := _engine_state(delta)
 	# Preserve pitch while the engine fades out rather than diving toward zero.
 	if state.z > 0.0:
@@ -141,8 +149,10 @@ func _process(delta: float) -> void:
 		distance_gain = 1.0-smoothstep(MAX_DISTANCE-100.0, MAX_DISTANCE, distance)
 	var revs := clampf((audible_rpm-2500.0)/11300.0, 0.0, 1.0)
 	var loudness := gain * lerpf(0.55, 1.0, audible_load) * lerpf(0.85, 1.0, revs)
-	var exterior := Bank.mix("outside", audible_rpm, audible_load)
-	var interior := Bank.mix("inside", audible_rpm, audible_load) if interior_mix > 0.0 else {}
+	# A zero perspective gain makes every target zero. Keep the normal fade
+	# and phase advancement, without mixing inaudible banks around the track.
+	var exterior := Bank.mix("outside", audible_rpm, audible_load) if distance_gain > 0.0 and interior_mix < 1.0 and loudness > 0.0 else {}
+	var interior := Bank.mix("inside", audible_rpm, audible_load) if interior_mix > 0.0 and loudness > 0.0 else {}
 	for id in voices:
 		var voice: Dictionary = voices[id]
 		var onboard: bool = voice.perspective == "inside"
@@ -154,9 +164,10 @@ func _process(delta: float) -> void:
 		voice.level = move_toward(float(voice.level), target, delta/0.025)
 		var player: Node = voice.player
 		var motion_pitch := 1.0 if onboard else doppler_pitch
-		player.pitch_scale = clampf(audible_rpm / float(voice.natural_rpm) * motion_pitch, 0.1, 4.0)
-		voice.phase = fmod(float(voice.phase) + delta*player.pitch_scale, player.stream.get_length())
+		var pitch := clampf(audible_rpm / float(voice.natural_rpm) * motion_pitch, 0.1, 4.0)
+		voice.phase = fmod(float(voice.phase) + delta*pitch, float(voice.length))
 		if float(voice.level) > SILENCE:
+			player.pitch_scale = pitch
 			player.volume_db = engine_volume_db + linear_to_db(float(voice.level))
 			if not onboard:
 				# Clamp distance amplification, not the individual blend weights.

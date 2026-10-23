@@ -48,6 +48,31 @@ func load_roster(path: String) -> bool:
 				errors.append("Invalid livery texture: "+entry.id)
 				continue
 		var ratings = entry.get("ratings", {})
+		if entry.has("icr2_performance"):
+			var settings = entry.icr2_performance
+			if not settings is Dictionary:
+				errors.append("Invalid ICR2 performance settings: "+entry.id)
+				continue
+			for key in settings:
+				if key not in ["weekend_range","qualifying_offset","track_offsets","stint_trend_range","tyre_curve_range"]:
+					valid = false
+			for key in ["weekend_range","qualifying_offset","stint_trend_range","tyre_curve_range"]:
+				if not settings.has(key):
+					continue
+				var value = settings[key]
+				if not (value is int or value is float) or not is_finite(float(value)) or absf(float(value)) > 0.01 or (key != "qualifying_offset" and value < 0):
+					valid = false
+			var offsets = settings.get("track_offsets",{})
+			if not offsets is Dictionary:
+				valid = false
+			else:
+				for key in offsets:
+					var value = offsets[key]
+					if not key is String or not key.is_valid_identifier() or not (value is int or value is float) or not is_finite(float(value)) or absf(float(value)) > 0.005:
+						valid = false
+			if not valid:
+				errors.append("Invalid ICR2 performance settings: "+entry.id)
+				continue
 		if not ratings is Dictionary:
 			ratings = {}
 		for key in RATINGS:

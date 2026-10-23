@@ -1,29 +1,102 @@
 # Practice and race tyre wear
 
-Practice and races use one tyre-condition value per car, starting at 100%. Wear is linear in
-distance travelled on track while the session is running, including caution laps.
-Formation, pit-lane travel, stationary service and qualifying do not
-consume tyres. Cautions use the same wear per metre and therefore less per second.
+Practice, private testing and races track four tyre conditions, ordered FL, FR,
+RL, RR. Formation, pit-lane travel, stationary service and qualifying do not
+consume tyres. Conditions are clamped to 0-100%; service replaces all four.
+
+The player and bicycle physics use each wheel's contact load and slip velocities.
+Each physics substep accumulates effective wear metres:
+
+- Rolling wear = contact speed * time * (0.75 + 0.25 * load ratio), where
+  load ratio = 4 * wheel load / total contact load.
+  Loaded outside tyres wear faster; unloaded tyres do not wear. Normalizing by
+  total load keeps downforce from multiplying the baseline rolling wear.
+- Extra scrub wear = 0.5 * slip work / static wheel load * slide multiplier. Slip work sums absolute
+  longitudinal force * wheelspin/lock-up velocity and lateral force * sideways
+  contact velocity, integrated over time. Normal cornering scrub contributes;
+  large slides, wheelspin and locked wheels increase it. Stationary wheelspin
+  can wear a loaded tyre; airborne wheelspin cannot.
+- The slide multiplier is exactly 1 up to peak combined-slip demand (1.0).
+  Above peak it is `1 + 8 * clamp(demand - 1, 0, 1)^2`, capped at 9.
+  Demand 1.25 gives 1.5x scrub wear, 1.5 gives 3x, and 2.0 or above gives 9x.
+  This amplifies only scrub wear; rolling wear is unchanged. It uses force
+  demand rather than delivered grip usage, which falls after breakaway.
+  Lateral slides, wheelspin, lock-ups and mixed slip share the same curve.
+  Wear accumulates for the actual time spent sliding, with no delayed threshold
+  or lingering penalty after recovery. A short excursion costs less than a
+  sustained slide; unloaded contacts still do not wear.
+- Each wheel's condition scales its own tyre force capacity, so front wear
+  changes front grip and rear wear changes rear grip. No second aggregate grip
+  penalty is applied to the physical car.
+
+The scrub coefficient `TYRE_SCRUB_WEAR_SCALE` in `bicycle_model.gd` is provisional
+(gameplay tuning, not measured rubber loss). Wear uses every physics substep
+rather than a single final slip sample. Physical contact travel can differ from
+actual chassis distance during collisions; fuel still uses actual travel.
+
+Profile-driven AI has no contact-slip simulation and currently consumes equal
+rolling wear on all four tyres from distance. Its pace penalty uses average
+condition. It does not invent sliding estimates from the racing line.
 
 Initial tuning lives in `game/vehicle/player_state.gd`:
 
 - Baseline: one percentage point per 1,609.344 metres, or 100 nominal mile laps
   from fresh to fully worn. Fuel capacity does not change tyre life.
+- Indianapolis scales tyre life by 35/24 to match its 35-lap full-tank fuel range.
+  Wear per metre is 24/35 of the previous value for both player and AI, preserving
+  end-of-stint condition at the same driving style. This applies to contact/slip
+  wear as well as profile AI distance wear, and persists with smaller race tanks.
 - Every car, including the player, receives a seeded wear multiplier in practice
   and races. A separate random stream preserves fuel and failure draws. The
   multiplier persists through pit stops; the same session seed and car identity
   repeat the setups, independently of grid position.
-- Player and bicycle AI: grip falls linearly from 1.00 to 0.92. The bicycle AI
+- Player and bicycle AI: each tyre's grip follows `1 - 0.30 * (1 - condition)^2`.
+  Grip is 100% fresh, 92.5% at half condition, 80.8% at 20% condition and 70%
+  when exhausted. The bicycle AI
   planner also accounts for the reduced grip.
 - Reference-profile AI: target lap time gains up to 2.0 seconds, separately from
   the existing fuel-weight penalty. These are provisional gameplay values, not a
   measured equivalence to the player's grip loss.
 
 Both player and AI get fresh tyres when their existing 10–13 second fuel service
-completes. There is no additional service time. F4's tyre page shows condition as a percentage and a decreasing bar (green above 50%, amber above 25%, red at 25% or below). Practice pit-box arrivals restore fresh tyres for the next stint.
+completes. There is no additional service time. F4's tyre page shows four corner percentages, plus an average percentage and decreasing bar (green above 50%, amber above 25%, red at 25% or below). Practice pit-box arrivals restore fresh tyres for the next stint.
 At zero condition the penalty stays capped; there are no punctures or retirements.
-AI pit decisions remain fuel-driven. Compounds, temperature, individual wheels,
-driving-style wear and tyre-driven pit strategy are future extensions.
+AI pit decisions remain fuel-driven. Compounds, flat spots and tyre-driven pit strategy are future
+extensions. Telemetry appends `fl_condition`, `fr_condition`, `rl_condition`, and
+`rr_condition` columns (0-1).
+
+## Simple tyre temperature
+
+Practice, private testing and races start with cold tyres, with no warmers.
+Every replacement set is also cold. All four tyres share one warm-up state:
+
+| Full laps on this set | Temperature progress | Temperature grip factor | Profile AI lap penalty |
+| --- | --- | --- | --- |
+| 0 | 0% | 90% | +2.0 s |
+| 1 | 25% | 92.5% | +1.5 s |
+| 2 | 50% | 95% | +1.0 s |
+| 3 | 75% | 97.5% | +0.5 s |
+| 4+ | 100% | 100% | +0.0 s |
+
+These are provisional gameplay settings in `player_state.gd`. Temperature grip
+multiplies each physical tyre's existing wear and puncture factors; profile AI
+adds its temperature penalty to its wear and fuel penalties. No grip or pace
+bonus remains once fully warm. The AI time penalty is a tuning approximation,
+not a measured equivalent of the player's physical grip reduction.
+
+Only a valid full lap through the ordered timing gates earns heat. The first
+start/finish crossing arms the timer; it gives no heat. A set changed partway
+through a lap must complete a subsequent full lap. Reverse crossings, skipped
+gates and laps completed in the pit lane earn no heat. Formation does not heat
+tyres; valid caution laps do. There is no cooling, overheating or speed-dependent
+heating. Qualifying retains its existing fixed grip and disabled tyre wear.
+
+F4 displays cold/warming/at-temperature status, completed warm-up laps and the
+temperature grip factor alongside tyre condition. Telemetry appends
+`tyre_warmup_laps`, `tyre_temperature_fraction` (0-1), and
+`tyre_temperature_grip`, with warm-up constants in the run metadata.
+
+Validation: `--headless --path . --script res://tools/validate_tyre_temperature.gd`.
 
 Variation settings live in `content/vehicles/open_wheel/physics/tyre_wear.cfg`:
 
@@ -40,6 +113,32 @@ this disables variation, not wear itself. Bounds must be finite and positive,
 with minimum no greater than maximum. Equal bounds give a fixed multiplier.
 Missing or invalid configuration warns and falls back to baseline wear.
 Settings are loaded at session start; start a new session after editing.
-Fresh-tyre grip and maximum worn-tyre penalties are unchanged.
+At full temperature, fresh-tyre grip is unchanged; fully worn physical tyres
+lose 30% capacity. The profile AI wear penalty remains the provisional two seconds,
+with a separate cold-tyre penalty during warm-up.
 
 Validation: `--headless --path . --script res://tools/validate_tyre_wear.gd`.
+
+Indy calibration (16 October 2026): the first four-wheel tuning exhausted the
+right rear with 8.45 gallons remaining. The recorded stint ended with 5.47 gal
+and FL/FR/RL/RR at 55.5/6.3/23.2/0%. Strong linear load weighting and the initial
+4.0 scrub coefficient consumed tyres too quickly in normal oval cornering.
+The revised load sensitivity is 0.25 and scrub coefficient is 0.5. Replaying
+recorded contact totals and extrapolating to 35 gallons leaves the worst tyre
+at about 19% even with the maximum 1.15 wear multiplier. This is a projection
+at recorded forces and driving; stronger worn grip loss can change future
+slip, pace and wear, so an on-track stint remains necessary for final tuning.
+
+`tools/analyse_tyre_stint.py path/to/practice.csv` summarizes a single stint;
+`tools/fixtures/indy_tyre_stint_2026_10_16.json` retains the recorded contact
+integrals for the wear regression. Telemetry metadata now records the wear
+multiplier, coefficients and grip curve to support further comparisons.
+
+Post-peak calibration: a controlled 90 m/s, 2000 N front contact test produces
+about 2.66x total wear at twice peak demand versus peak demand, including the
+real tyre curve's force falloff. This is an illustrative test, not a fixed total
+wear multiplier: actual total wear depends on contact load, force and slip speed.
+The recorded Indy fixture includes post-peak weighted scrub integrals; its
+full-tank projection still leaves more than 15% on each tyre at 1.15 wear rate.
+Telemetry wear metadata identifies this model as `load_scrub_v3` and records
+its post-peak gain and cap.

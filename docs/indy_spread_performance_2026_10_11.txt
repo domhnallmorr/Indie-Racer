@@ -1,0 +1,117 @@
+Indianapolis spread-field performance — 11 October 2026
+
+Scope: 32 active IRL 2001 AI cars plus the player, initially distributed around
+Indianapolis. Packed-field performance is outside this follow-up's acceptance
+case. Physics remains at 120 Hz with Jolt; normal mirrors, shadows, geometry,
+player suspension/tyre physics and audio remain enabled.
+
+Changes enabled in normal play
+
+* Enable the existing Indy AI road support lookup by default. Supported AI still
+  use CharacterBody3D move_and_slide for wall/car movement. The sweep prototype
+  remains disabled. Off-road, airborne and pit cases retain physical support.
+  The player's original road collider and handling are unchanged.
+* Cache the static track transform and each support operation's car transform,
+  avoiding repeated SceneTree access/inversion for the same four samples.
+* Reject positions outside conservative pit-zone bounding rectangles before
+  running the existing exact polygon/corridor queries. Bounds refresh on reload;
+  the 10 cm polygon padding only broadens the rejection bounds, not the zone.
+* Batch AI chassis pieces that share materials. Keep rotating wheel branches and
+  their tyre lettering separate. For this roster, 1,760 source meshes become 672
+  batches; all 262,496 affected triangles and original materials are retained.
+  Hide and suspend transform notifications on the replaced, script-free leaf
+  meshes. Changing only their render layers removed draws but still incurred
+  transform updates and made the first trial slower.
+* Skip mixing audio banks whose perspective gain is zero. Preserve voice release,
+  RPM/load/Doppler updates and phase advancement; cache fixed sample lengths and
+  submit pitch changes only for playing/resuming voices.
+
+Godot's VisualInstance3D transform notification submits a rendering-server
+transform for visible instances; changing render layers alone does not hide an
+instance. Reference consulted while checking this implementation:
+https://github.com/godotengine/godot/blob/master/scene/3d/visual_instance_3d.cpp
+Pure visual leaves are restored with their original layers/notifications when
+batching is toggled off; visibility restoration refreshes their world transform.
+Track batching retains its previous behaviour.
+
+Validation
+
+* validate_pit_query_bounds.gd: 40,679 positions across all five tracks match the
+  exhaustive original queries, including boundaries and successive track loads.
+* validate_indy_road_lookup.gd: 115,075 checks pass. Maximum physical-ray height
+  difference 0.162 mm; maximum normal difference 0.0343 degrees. Includes banked
+  visual tyre clearance, wall/car contacts, road edges, airborne/landing and pits.
+* validate_ai_visual_batches.gd: all 32 cars preserve triangle/material counts,
+  wheel animation and restored visibility/notifications. Frozen front/rear images
+  differ by mean 0.00165/0.00127 channel levels out of 255; fewer than 0.006% of
+  pixels differ by more than 8 levels. These are raster precision differences.
+* validate_visual_batches.gd: existing track geometry test still passes, retaining
+  275,776 triangles across 8,112 original meshes and 239 batches.
+* validate_engine_audio.gd: sample, blending, Doppler, camera-cut, shutdown/restart
+  and distance-culling checks pass. Its final headless run reports a non-fatal
+  ObjectDB exit-leak warning; no script/runtime errors.
+* validate_indy_ai_sweep_field.gd --layout=spread --seconds=120: every AI completes
+  at least three laps; zero support-loss ticks, wall impacts or car contacts;
+  minimum finishing speed 91.50 m/s. Maximum body/lookup height discrepancy
+  0.0092 mm. This is a correctness test, not an FPS measurement.
+
+Measurement method
+
+All rendered comparisons run sequentially, fullscreen 1920x1080, VSync enabled,
+Godot 4.7.2 Compatibility renderer, NVIDIA RTX 4060 Ti. Each uses the same seed
+1180272082 and 10 simulation seconds of warm-up. The fixture deploys and unghosts
+all 32 AI, disables random incidents and pit cycling, and pilots the player's
+normal physics car around the track. It does not replay a human-driven lap.
+Fresh isolated userdata keeps prior saved setup changes out of the comparison.
+Source runs use the editor executable outside the editor. They are distinct from
+the release export. No benchmark runs alongside another benchmark or heavy test.
+Physics/process monitors are periodic snapshots, not additive isolated CPU timers.
+
+Raw JSON, logs and before/after images: builds/indy_spread_performance/.
+The baseline_* files use the retained pre-change release from
+builds/ai_swept_movement/ with physical road, lookup and sweep switches respectively.
+Final runs use defaults, with no experimental movement/lookup override.
+
+Repeat the final release test from the project directory:
+  builds/indy_spread_performance/indy_spread_console.exe --fullscreen --resolution 1920x1080 -- --profile-indy --layout=spread --hz=120 --seconds=180 --warmup=10 --moving-player --output=res://builds/indy_spread_performance/repeat.json
+Or run tools/profile_indy_practice.tscn from Godot with the same user arguments,
+omitting --profile-indy. Do not use --fixed-fps for rendered measurements.
+Diagnostic controls: --no-indy-road-lookup, --no-ai-visual-batches, --no-3d,
+--no-shadows and --no-engine-audio. These controls are not used for final timings.
+
+Rendered results (milliseconds for frame percentiles)
+
+Case                            Sample s   Mean FPS    p95      p99    Draw median
+Old release, physical road          30       33.47      39.413      41.627   4537
+Old release, lookup                 30       58.33      19.922      38.324   4750
+Old release, lookup + sweeps        30       58.17      20.983      37.869   4756
+Pit/transform changes, release      60       59.35      18.124      33.513   5069
+Pit/transform changes, source       60       52.46      24.567      25.564   5029
+Source, first batch attempt         60       49.97      25.227      26.683   3174
+Source, unbatched control           60       52.58      24.477      26.320   5032
+Source, batches + sleeping sources  60       58.51      20.944      33.695   3204
+FINAL RELEASE (normal defaults)    180       59.92      17.312      18.873   3114
+FINAL SOURCE (normal defaults)     120       58.71      20.016      33.211   3119
+
+The final release records 180.008 simulation seconds in 180.017 wall seconds,
+with 10,786 rendered frames. Every complete 10-second window averages at least
+59.11 FPS. All AI finish grounded, with at least four laps and a minimum finishing
+speed of 89.56 m/s; the player finishes at 316.54 km/h with four laps.
+There are 34 frames above 33.333 ms and one above 50 ms (worst 98.167 ms).
+This establishes near-60 FPS sustained spread-field play on this machine; it
+does not establish completely hitch-free pacing or performance for a packed grid.
+
+The final source run's slowest complete 10-second window averages 57.09 FPS,
+with 70 frames above 33.333 ms and none above 50 ms. Running directly from the
+project still has less margin than the release export. This does not measure
+additional overhead from an attached editor debugger or an embedded game window.
+
+Short diagnostic source runs before batching measured 59.75 FPS with 3D drawing
+disabled, 58.46 with engine-audio callbacks disabled, and 57.61 with shadows
+disabled. Their draw medians were 282, 4741 and 2194 respectively. These locate
+remaining costs; disabling those features is not part of the shipped defaults.
+
+The exporter completed its pack and the resulting release ran successfully.
+It also emitted the previously observed safe-save diagnostic; no editor/antivirus
+settings were changed to suppress it. The final rendered runs have no errors or
+warnings in their logs.

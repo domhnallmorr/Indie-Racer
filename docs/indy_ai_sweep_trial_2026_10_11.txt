@@ -1,0 +1,105 @@
+Indianapolis AI movement prototype -- 11 October 2026
+
+Status: experimental and off by default. This is an independently implemented
+movement trial inspired by the compact simulation data found in ICR2, not a
+reconstruction of its AI or collision algorithms.
+
+Implementation
+
+The existing Indy road lookup owns supported road height and banking. When its
+capture/footprint checks pass, reference AI uses an explicit movement loop of
+at most four move_and_collide sweeps instead of move_and_slide. It reuses the
+existing equal-mass car impulse and wall restitution/friction policy, extracted
+into basic_car.gd's _resolve_car_contacts helper. The remaining motion is
+clipped against blockers without zeroing the resolved racing-speed state.
+
+The CharacterBody3D node remains as the collision identity; other cars, player
+movement, pit exceptions and Godot's collision backend still see the same
+body. This trial bypasses the slide solver on supported Indy road, rather than
+replacing the complete engine collision system. Current table support, visual
+grounding and 120 Hz integration are retained. Unsupported footprints, pits,
+ghost cars, airborne positions and excessive drift use the original path.
+The player retains its existing movement and suspension model.
+
+Activation
+
+Set debug/performance/indy_ai_swept_movement=true in Project Settings and
+restart the session, or launch with -- --indy-ai-swept-movement. This also
+requests the road lookup. Other tracks do not bind an Indy support table and
+retain their existing movement.
+
+For comparison, -- --indy-road-lookup --no-indy-ai-swept-movement selects the
+previous lookup-plus-slide path. --no-indy-road-lookup forces original movement
+even when the sweep setting is enabled. Both project defaults remain false.
+
+Validation completed
+
+validate_indy_road_lookup.gd with --indy-ai-swept-movement: 115,075 checks pass,
+including triangle/ray comparison, real-road rear/side contact, banked visual
+support, real outer wall contact, edge fallback, falling/landing and pit-ghost
+restoration.
+
+validate_indy_ai_sweeps.gd: 2,010 checks pass. AI/AI rear and side contacts plus
+AI/player contacts in both update orders preserve racing momentum without
+vertical launches. Prescribed player movement isolates the shared contact path;
+it does not constitute a full player tyre/suspension driving test. A 150 m/s
+impact against a 5 cm barrier does not tunnel, glancing motion retains speed,
+stationary support holds and pit ghosting restores native movement. 719 actual
+sweeps run on the sampled car; none exhaust the four-sweep budget.
+
+compare_car_contact_rates.gd --track=indianapolis --hz=120 with the experiment
+off: the existing AI/AI, AI/player and player/AI fixtures pass after the shared
+contact-helper extraction. This fixture retains its existing ObjectDB exit
+leak warning.
+
+validate_indy_ai_sweep_field.gd: sequential 64-second headless packed-field
+runs pass for both lookup controls and the prototype. All 32 AI complete at
+least one lap. Both report zero support-loss ticks, zero wall-impact ticks,
+28 car-contact body ticks and the same final minimum speed (93.98046 m/s).
+Maximum table-support height discrepancy is 0.0091 mm in both runs. The
+prototype executes 245,704 supported movement ticks with zero exhausted
+budgets. These recorded behaviour metrics match exactly; full trajectories
+were not exported for an equivalence claim. Maximum reference-line error is
+8.2693 m in both reports, including alternate lanes in the pack fixture.
+This deployed field test does not exercise natural practice pit departures.
+
+Windows release performance comparison
+
+Same newly exported release pack for both controls, Jolt, Compatibility
+renderer, 120 Hz, fullscreen 1920x1080, VSync, moving cockpit player, normal
+mirrors/shadows, all 32 AI deployed and unghosted, two-wide pack, seed
+1180272082. Ten simulation seconds warm-up and twenty measured. No profiler,
+timing wrappers, fixed-FPS flag or concurrent benchmarks. Runs are sequential
+lookup / sweep / sweep / lookup. This controls the additional movement change;
+it is not a comparison against the default physical-road path.
+
+Case              Mean FPS    p99 frame ms    Median physics monitor ms
+Lookup A          15.06       73.068          8.130
+Sweep A           16.01       72.354          7.983
+Sweep B           15.11       73.720          8.234
+Lookup B          15.35       72.941          8.230
+
+Every car finishes grounded and at racing speed in all four samples. Both
+sweep samples execute over 115,000 sweeps across warm-up and measurement,
+with zero budget-exhaustion ticks. Each has only 24 native-fallback ticks.
+
+These overlapping results do not demonstrate a convincing packed-field FPS
+improvement. Replacing the remaining slide solver alone is not the solution
+once road support is bypassed. The trial remains disabled. Residual traffic,
+slipstream, scheduling and rendering submission costs require isolation before
+a broader movement rewrite is justified. No guarantee of deterministic long
+race trajectories, pile-up safety or a human handling assessment is implied.
+
+Raw results and logs: builds/ai_swept_movement/. The release fixture is
+indy_sweep_console.exe with indy_sweep.exe and indy_sweep.pck alongside it.
+The export retained the pre-existing editor safe-save diagnostic; the packed
+game loaded, recorded all four comparisons and exited successfully.
+
+Reproduction (substitute the installed Godot console executable)
+
+godot --headless --path . --fixed-fps 240 --script tools/validate_indy_ai_sweeps.gd -- --indy-ai-swept-movement
+godot --headless --path . --fixed-fps 240 --script tools/validate_indy_ai_sweep_field.gd -- --indy-ai-swept-movement
+builds/ai_swept_movement/indy_sweep_console.exe --fullscreen --resolution 1920x1080 -- --profile-indy --indy-ai-swept-movement --layout=pack --hz=120 --warmup=10 --seconds=20 --moving-player --output=ABSOLUTE_JSON_PATH
+
+Use --indy-road-lookup instead of --indy-ai-swept-movement for the control.
+Headless fixed-FPS tests validate behaviour; their FPS is not rendered FPS.

@@ -1,0 +1,97 @@
+Tyre high-load correction -- 23 October 2026
+
+Diagnosis
+
+The provisional native-load efficiency polynomial was being extrapolated as
+a standalone friction coefficient. It made absolute rear force decrease
+above 10.471 kN vertical load (front: 9.519 kN), even with unchanged slip,
+grip and condition. At still greater loads, a minimum-efficiency clamp made
+absolute force increase again. Atlanta's measured 12-14.6 kN outside-rear
+loads fall directly in this descending region. No explicit tyre overload or
+carcass failure was being modeled to justify that capacity collapse.
+
+The original docs/icr2_tyre_binary_review.txt explicitly warns that the
+recovered polynomial affects other parts of the original response and must
+not be copied blindly as a standalone friction coefficient. Its SI load
+conversion is unverified. The problem is our extrapolation, not a proven
+bug in the original game's tyre simulation.
+
+Correction in game/vehicle/bicycle_model.gd
+
+Let n be native wheel load, with the existing front scaling, and let
+E(n)=64554-2.95*n-.0004915*n*n. Keep this formula through n0=4000.
+For n>n0 use E(n)=44890*(n/4000)^(p-1), p=17362/44890=0.38676765.
+
+The exponent is the logarithmic slope of n*E(n) at the join; it is derived
+from the preserved polynomial, not fitted to achieve a particular Atlanta
+lap speed. The join is before the force maximum and preserves the original
+formula through 8.527 kN rear / 7.752 kN front. Force and its first derivative
+are continuous. Total capacity stays increasing and concave, and effective
+friction decreases. Adding aero or bank support can no longer reduce total
+capacity through this load curve. Load transfer still reduces axle capacity.
+Post-peak slip falloff, tyre temperatures, assists and wing setups are unchanged.
+
+At 90% cold grip, rear force capacity is now approximately:
+Vertical load          Old capacity          New capacity
+10 kN                  9.73 kN               9.93 kN
+12 kN                  9.48 kN              10.65 kN
+14 kN                  8.19 kN              11.31 kN
+16 kN                  5.75 kN              11.91 kN
+
+This remains a provisional gameplay curve. It is not a measured IndyCar tyre
+fit and does not establish a real Atlanta speed target. Empirical tyre model
+documentation likewise distinguishes rated load, force peak and load-dependent
+coefficients; it does not supply coefficients for our tyre:
+https://www.mathworks.com/help/sdl/ref/tireroadinteractionmagicformula.html
+
+Recorded-input validation on real collision geometry
+
+tools/validate_atlanta_high_load.gd reconstructs four short entries from the
+two Atlanta recordings. It seeds body, wheel, engine and suspension state,
+then drives the real car with the recorded inputs and free position, yaw,
+heave and tyre loads. It does not prescribe the recorded route or loads.
+The legacy branch differs only in its peak-force calculation. Small initial
+sample/state errors are checked against the original recording.
+
+120 Hz results:                       Old peak sideslip    New peak sideslip
+~300 km/h clean entry                 1.948 degrees        1.947 degrees
+~315 km/h clean entry                 2.066 degrees        2.018 degrees
+~357 km/h partially warmed entry      8.253 degrees        1.987 degrees
+~354 km/h cold entry                  8.672 degrees        2.033 degrees
+
+The high-speed legacy replays match recorded sideslip within 0.105 degrees
+and position within 0.216 m. No replay loses suspension support. Windows end
+before the large countersteering response intended for the original slide;
+they demonstrate entry improvement, not completed high-speed laps.
+
+The same entries also pass at 240 Hz. Corrected peak sideslip differs from
+120 Hz by at most .024 degrees; the full sideslip traces differ by at most
+.024 degrees. Both high-speed corrected entries stay near 2 degrees.
+
+Reproduce at 120 Hz:
+Godot --headless --path . --fixed-fps 120 --script tools/validate_atlanta_high_load.gd
+Optional 240 Hz: --fixed-fps 240 with trailing -- --hz=240.
+Fixture: tools/fixtures/atlanta_high_load.json and matching CFG.
+Output: builds/atlanta_analysis/load_curve_replays_120.json (or _240.json).
+
+Other checks
+
+Passed: tyre-load conservation, monotonicity, concavity and continuity sweep
+to 50 kN per wheel; bicycle launch/braking; oversteer/recovery; fully assisted
+stability; driveline convergence; gear changes; rear differential and telemetry;
+player driving integration; activation and road support on all 15 tracks.
+
+Existing failures were checked rather than relaxed:
+- validate_cornering.gd demands a radius below 122 m. Both original and new
+  curves produce exactly 126.4680069 m in this lower-load case.
+- validate_lift_off.gd retains failed historical Texas bounds with both curves.
+  For example, entry peak sideslip improves from 53.27 to 26.32 degrees,
+  while remaining outside its old bound.
+- validate_integration_accuracy.gd cannot complete: its older step-doubling
+  fixture lacks wheel_forces, which the replay harness now reads. That fixture
+  is independent of this change. Driveline refinement and the real-track
+  120/240 Hz entries provide separate numerical checks.
+
+Telemetry now identifies icr2_load_monotone_continuation_v2 and records the
+join, exponent, provisional normalization and non-measured status. Saved
+user setups were not overwritten. Restart the running game to load the change.

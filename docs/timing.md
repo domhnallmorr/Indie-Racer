@@ -1,5 +1,76 @@
 # Practice lap timing
 
+## Indianapolis race access lanes
+
+Race timing gates include a 35 m inward extent at Indianapolis, covering the
+authored NorthSlowLane through Turns 3/4 and the full pit-out pavement through
+Turns 1/2. These surfaces extend beyond both the normal 20 m gates and the AI
+pit-zone corridor. Previously, driving these lanes could miss a checkpoint and
+discard a completed race lap. The outward extent and non-race gate widths are
+unchanged; ordered checkpoints and height bounds still apply.
+
+`tools/validate_indy_race_scoring.gd` checks 75 scored laps with two pit cycles
+at three positions across the actual authored lane surfaces, plus shortcut
+rejection. `tools/validate_indy_incident_schedule.gd` checks naturally scheduled
+events and cautions with Indy, 200 laps and distance scaling enabled. Race
+startup logs include the seed, incident mode, scale and AI schedule for diagnosis.
+
+## Solo qualifying
+
+Qualifying is an attempt-based session, with all entrants including the player
+drawn into a shuffled running order using the session seed. The same seed
+reproduces the order; a different seed changes the draw. Exact time ties use
+this drawn order. Only the active entrant can leave its stall, drive,
+or record timing crossings. There is no ten-minute session countdown or pace car.
+AI attempts use their normal driving simulation with traffic tactics, drafting
+and dirty air disabled.
+
+Each car receives fresh tyres and a fixed low fuel load: six circuit-lap
+equivalents, calculated from consumption per metre, capped at the car's normal
+tank capacity. This covers pit transit, warm-up, two timed laps and reserve.
+Tank capacity and race fuel settings are preserved; fuel adjustments are locked
+for qualifying.
+
+Leave the stall through the pit monitor as usual. The first forward finish-line
+crossing begins one complete warm-up lap. The next crossing starts timed lap one;
+the following two crossings complete timed laps one and two. The grid is ordered
+by their unrounded **sum**, with exact ties retaining entrant order. Both laps
+must be completed consecutively in the same attempt. Ordered checkpoints remain
+mandatory. Reverse crossings, missed checkpoints at the finish, a reset with R,
+returning to the garage, fuel exhaustion, or exceeding ten minutes after departure
+end the attempt without a qualifying total. Partial attempts rank below all
+completed attempts, in entrant order. Waiting for the player's initial departure
+does not count against that limit.
+
+After an attempt, the car is cleared directly to its stall before the next car
+is released. There is no driven cooldown lap. The TV camera follows each active
+AI entrant, both before and after the player's turn.
+The HUD shows your place in the running order. Press **F6**, or click the
+bottom-left fast-forward button, to toggle **8×** speed during AI attempts.
+The simulation still drives every lap, with physics tick cadence increased to
+preserve the simulation step size. Fast-forward continues across AI entrants
+and automatically returns to normal speed for the player's turn, at session
+completion, or when leaving qualifying. Your turn switches to the cockpit;
+you can prepare and leave the stall at normal speed.
+Press **9** for both timed laps, total,
+gap and attempt status; the table scrolls for large fields and narrow windows.
+When all entrants finish, the weekend menu shows combined times and the race
+uses the resulting grid. Individual laps and attempt status are also retained
+in the weekend results. Restarting qualifying starts a fresh set of attempts.
+
+`game/race/qualifying_control.gd` owns release and attempt states;
+`game/race/lap_timing.gd` supplies validated, interpolated lap-completion events.
+`tools/validate_qualifying.gd` checks rules, UI, saved results and race grid
+handoff. `tools/validate_qualifying_live.gd` drives actual AI attempts at the
+mile oval, Texas and Indianapolis (run headless with `--fixed-fps 60`).
+`tools/validate_qualifying_pit_exit.gd` reproduces the player's Indianapolis pit
+exit crossing inside the finish gate's width and verifies that it cannot arm
+timing or end the out-lap. Non-race sessions exclude pit-lane gate crossings;
+race sessions retain pit-lane scoring. The HUD retains the player's attempt
+result or failure reason while the AI runs.
+
+## Practice and race displays
+
 The bottom-right driving panel starts on **Lap Timing**. Click its tabs or use
 **F1** (Lap Timing), **F2** (Standings), **F3** (Fuel), and **F4** (Tyres) to change the display
 without interrupting driving. It hides while the full session menu is open and

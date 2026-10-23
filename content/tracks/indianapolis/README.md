@@ -1,5 +1,83 @@
 # Indianapolis Motor Speedway
 
+A starter's flag stand sits on the outside wall at the start/finish bricks,
+based on the user's photograph. The approximate 6.3 m-high rounded platform
+has pale tubular rails, a single flanged support column, cantilever braces,
+rear access ladder, twin-light mast and a small hanging timing camera.
+Six material batches provide decorative geometry above the catchfence.
+`tools/capture_indianapolis_flag_stand.gd` captures detail, approach and
+start/finish alignment views in `tmp`.
+
+Forty-five mixed trees form a loose infield belt behind the backstraight
+spectator bank, from approximately 1640 m to 2280 m around the circuit.
+Trunks sit 13–35 m beyond the bank's rear toe, with varied sizes, rotation
+and paired clusters. Ten MultiMesh batches reuse the outside planting's
+tree meshes. `tools/capture_indianapolis_infield_trees.gd` captures overhead,
+driver and spectator-bank views in `tmp`.
+
+An orange broadcast cherry picker stands behind the Turn 1 end of South Vista
+on the Turn 1–2 short chute (reference distance 744 m). Its carrier is 52 m
+outside the racing edge, beyond the rear stairs. A telescopic boom raises a
+camera operator and broadcast camera to a 31 m platform, visible above the
+grandstand from the circuit. Wheels, deployed stabilisers, hydraulic ram,
+guardrails and camera equipment use nine material batches without collision.
+This is authored event scenery, with approximate dimensions.
+`tools/capture_indianapolis_broadcast_lift.gd` checks placement and captures
+overview, basket and track views in `tmp`.
+
+A 30 cm white speed-limit line spans the 17 m pit road, centred 6 m before
+the pit-wall nose. The 80 km/h zone starts at that marker. The former long
+divider's pale base now matches the asphalt, removing the broad stripe on
+the approach. `tools/indianapolis_pit_layout.py` derives the marker and zone
+from the current wall; `tools/capture_indy_pit_entry.gd` checks the boundary
+and captures overhead and driver views.
+
+AI pit departures accelerate to a 240 km/h cruise after the 80 km/h pit-speed
+zone, then ramp toward the racing-line speed over the final 600 m before joining.
+The former 140 km/h cruise held cars back through turns 1 and 2. Stall departure
+remains capped at 55 km/h and the merge still yields to traffic.
+`tools/validate_indy_pit_exit_speed.gd` checks departure pace, route tracking,
+the pit limiter and blocked/cleared merges; `--baseline` compares the old cruise.
+
+A decorative overhead utility line follows the outside of the backstraight
+from behind the Turn 2 stands to behind the Turn 3 stands (reference distances
+1100–2520 m). Thirty-five 18 m timber poles sit 12 m beyond the outer wall
+along the open straight, in front of the maintenance building's 30 m setback.
+The line transitions to a 65 m setback behind the grandstands at both ends,
+remaining clear of the Turn 2 suites. Crossarms,
+insulators, three gently sagging conductors, a lower communications cable and
+end stays are batched into four scenery meshes. Placement and dimensions are
+authored approximations. `tools/capture_indianapolis_power.gd` captures detail,
+track-level and overview views in `tmp`.
+
+An empty grass viewing bank follows the infield side from 315 m after Turn 2
+exit to the midpoint of the Turn 3–4 short chute (reference 1619.734–2812.839 m).
+Its photo-estimated profile rises 2.4 m above surrounding ground over an 18 m
+slope, has a 4 m crest, and slopes back down over 18 m. The toe starts 24 m
+inside the racing edge, clear of the inner wall and north slow lane. Both ends
+blend to ground over 75 m. It uses the shared turf material, matching collision
+geometry and no spectators. `tools/capture_indianapolis_grass_bank.gd` checks
+surface support and captures the backstraight, Turn 3, end taper and overview.
+
+A photo-inspired, unlettered water tower stands on the southward extension of
+the backstraight's outer wall. Its corrected lateral placement follows the
+user's marked screenshot, retaining the 390 m southward setback beyond the
+south perimeter. Its approximate 52 m height and 23 m tank diameter are
+estimated from the photograph. The pale tank, conical underside, central pipe,
+eight supporting legs and four levels of cross-bracing are decorative scenery.
+`tools/capture_indianapolis_water_tower.gd` reports the horizontal placement and
+saves close and track-level views in `tmp`.
+
+The backstraight midpoint now includes a photo-inspired maintenance workshop,
+with its front facade 30 m outside the outer wall (reference distance 1807.233 m).
+The approximate 42 m workshop has three recessed bays, grey blockwork, vents,
+bollards and a low hipped roof; an attached 24 m office wing has a lower roof.
+A paved forecourt, carts, parked cars and shrubs complete the site. Nearby trees
+are moved behind the building. Its golf-course affiliation is unconfirmed;
+the model follows the supplied photographs rather than a surveyed footprint.
+`tools/capture_indianapolis_maintenance.gd` saves front, track-level and approach
+views in `tmp`. The building is decorative scenery beyond the track barrier.
+
 Select **Indianapolis Motor Speedway** in Weekend Setup. The content catalog
 automatically discovers this package. Reference length is 4023.36 m (2.5 miles).
 
@@ -15,8 +93,11 @@ textures and scenery are not included.
 | Long straights | 0 degrees away from transitions | 50 ft / 15.24 m |
 
 Widths are horizontal, excluding the apron. A **provisional 12 ft / 3.6576 m
-flat apron** is provided throughout; the user supplied no Indianapolis apron
-dimension. The inner racing edge anchors the bank at ground height.
+apron** is provided throughout; the user supplied no Indianapolis apron
+dimension. A cubic cross-section matches the banking slope at the road edge
+and returns smoothly to level at the infield edge. Its maximum dip is 8.9 cm;
+24 lateral segments give the visual mesh and collision the same rounded shape.
+The inner white line sits 0.6 m toward the outer wall from the banking edge.
 
 Banking follows the user's extracted ICR2 `banking_profile.csv`, with linear
 interpolation between its 1,582 samples. Source distances are scaled from
@@ -25,22 +106,54 @@ This includes the wider full-bank plateaus, banked short chutes, and slight
 negative entry camber (minimum about -0.1573 degrees). The source CSV and its
 SHA-256 hash are preserved in the package and `source.json` for reproducible builds.
 Horizontal width changes retain the existing 220 m quintic transitions,
-starting 40 m before turns and ending 40 m after them. The flat apron remains
+starting 40 m before turns and ending 40 m after them. The apron remains
 anchored to the inner racing edge. Visual and collision geometry share the
 same approximately 2 m samples, and AI reference/groove/corridor heights are
 regenerated from that banking.
+
+Track, apron and pit paving use a local-coordinate asphalt shader with fine
+aggregate, larger grain and weathering. The racing surface adds subtle paving
+seams and feathered rubber following the authored AI groove in all four turns,
+fading over 65 m at each corner boundary. Lap/lateral coordinates and groove
+offsets are vertex attributes; no additional collision geometry is introduced.
+Grass strips and the surrounding ground share the existing turf atlas at a
+3 m scale, with mirrored tiling and broad colour variation. Both materials
+fade fine detail with pixel footprint to reduce distant shimmer.
 
 MIN/MAX bounds map to car-centre limits 1.7 m from each road edge. RACE preserves
 its relative lateral position between those limits, with 12 m smoothing. Passing
 lanes are newly authored and maintain the controller's required separation.
 Imported speeds are retained (reference lap about 39.172 seconds). Roster-relative
-driver variation uses the existing anchor; player pace and gearing still need
-driving feedback.
+driver variation uses the existing anchor. `baseline_speed_scale: 1.03` raises
+runtime AI race pace by 3% based on October 16 player/AI telemetry; the imported
+speed samples, driver spread and strength slider sensitivity are preserved.
+Strength 100 now corresponds to approximately the former 112. The multiplier
+also applies to fuel/tyre-adjusted speed planning and braking previews; pit
+limits and formation speeds retain their existing settings. Equal-fuel,
+fresh-tyre driving feedback is still needed to refine this provisional tuning.
 
 The initial package includes walls, catch fencing, timing gates, a two-wide grid,
-26 pit boxes and a pace-car box. The authored adjacent pit road follows the
+33 pit boxes and a separate pace-car box. Each bay is 14.3 m long and 6 m
+wide, with stopping targets centred between matching yellow boundaries.
+The 33 race bays occupy 471.9 m; the row extends upstream along the straight
+and the pace-car bay follows the final race bay. The pit-service and 80 km/h
+zones cover the expanded row. `python tools/indianapolis_pit_layout.py` updates
+the existing package without rebuilding racing geometry or AI data; the full
+generator applies the same layout. `tools/validate_indianapolis_pit_layout.gd`
+checks all 33 spawns, service targets, pavement and zone coverage, and saves
+`tmp/indianapolis_33_pit_boxes.png` when run with rendering.
+The authored adjacent pit road follows the
 frontstretch and continues through turns 1/2 to a backstretch merge. The pit
 limit is 80 km/h. Paved access covers the AI's entry and exit blends.
+The 2001 race screenshots guide the pit-out depiction: a grass divider through
+Turn 1, paved separation in the short chute, and returning grass near the Turn 2
+apex. The latter tapers away 150 m after the geometric Turn 2 exit. Pit-out
+narrows to 10 m with yellow edges and a white guide, plus infield grass panels
+and two approximate paved access breaks in the short chute. Widths and taper
+positions are visual estimates. `python tools/indianapolis_pit_out.py` reapplies
+these surfaces and the rounded apron without rebuilding the racing surface or
+AI paths. The full builder applies the same changes. Run
+`tools/validate_indianapolis_pit_out.gd` for collision probes and rendered views.
 The 17 m pit pavement now sits beside the apron with a 0.55 m concrete divider,
 removing the frontstretch grass gap. Boxes move 14.5 m toward the straight.
 The pit wall is 1.05 m high, starts 290 m after Turn 4's geometric exit,
@@ -48,17 +161,69 @@ and ends 25 m before Turn 1, while the pit route
 continues through Turns 1/2. A continuous inner wall follows the infield edge
 of the apron/pits, with open entry/rejoin routes. After Turn 2 the inner wall
 holds its infield offset along the entire backstretch, leaving the grass intact;
-it blends back to the existing inner boundary through Turn 3.
+it now holds that offset through Turns 3/4 and the pit-entry approach.
+A screenshot-inspired north slow lane starts 220 m before Turn 3, tapering
+inward over 160 m to an 8 m paved lane separated from the apron by a 9.8424 m
+grass verge. The verge tapers away over the final 100 m into the existing
+pit-entry paving. The inner wall sits 21.5 m inside the racing edge, behind
+the lane. Grass, paving and the relocated barrier have matching collisions.
+These widths are authored approximations from the supplied Google Maps image.
+`python tools/indianapolis_slow_lane.py` reapplies this layout to the existing
+geometry without rebuilding AI/session data; the full generator also applies it.
+`tools/capture_indianapolis_slow_lane.gd` checks surface/wall collisions and,
+when run with rendering, saves north-end overview and entry images in `tmp`.
 A roughly 30 m scoring pylon sits on the divider 75 m after start/finish.
 Its two faces show decorative position numbers, not live race standings.
 These placements use the supplied photograph as an approximate visual reference.
-Grandstands now include 16 approximate IMS sections: covered Paddock/A/B/E
-stands, open C/H/J stands, the southwest/south/southeast and
+Grandstands now include 16 approximate IMS sections: covered Paddock/A/B/E/C
+stands, open H/J stands, the southwest/south/southeast and
 northeast/north/northwest vistas, plus Tower Terrace and Pit Road Terrace.
 They have stepped seating, the project's shared crowd atlas, aisle steps,
 railings, open steel supports and canopy trusses. The east backstretch retains
-the large gap shown on the reference map. The infield terrace fronts sit 43 m
-inside the racing edge, clear of the authored pit road and boxes.
+the large gap shown on the reference map. Pit Road Terrace sits 43 m inside
+the racing edge; Tower Terrace sits 32.525 m inside, clear of pit road and boxes.
+
+The main covered stand begins 440 m after the geometric Turn 4 exit and runs
+continuously to the midpoint/apex of Turn 1 (766.906 m along the track reference).
+Paddock/A/B/E retain their section names but share exact endpoints, a continuous
+roof and matching tier profiles. The supplied street-view photo guides a 24-row
+lower bowl and separate 20-row upper deck with an open gap, exposed lattice
+girders, columns, knee braces, roof trusses/purlins, pale benches and aisle rails.
+Southwest Vista starts beyond the extended covered stand to avoid overlap.
+Dimensions and steel details are visual approximations. The capture tool checks
+two tiers in each covered section, exact extent/continuity and no scenery collisions.
+
+The C Stand placeholder is now a separate 170 m double-tier stand immediately
+upstream of the Paddock, toward Turn 4, with a 10 m gap to the main grandstand.
+The supplied second street-view photo guides its pale lower benches, individual
+cream/red upper seats, glazed upper rear gallery and exposed steel frame.
+The upper tier has 10 rows at 0.30 m rise, half the previous seating depth,
+and is uncovered. Only the rear gallery has a narrow roof with a 0.6 m eave;
+it stops behind the seats. The adjoining main grandstand retains its canopy.
+It occupies reference distances 3576.069–3746.069 m. The capture tool verifies
+the length and gap and saves `indianapolis_stands_c_stand.png` and
+`indianapolis_stands_c_stand_gap.png` in `tmp` for visual review.
+
+Tower Terrace on the infield/Turn 4 side of the Pagoda is now 380 m long,
+ending 20 m before the nearest edge of the Pagoda's widest roof. Its continuous
+32-row lower seating supports six separate shallow eight-row upper sections,
+each 57.5 m long with five 7 m gaps. The upper gaps also separate the glazed
+rear rooms and their short eaves. Pale benches, aisles, rails and exposed steel
+rakers follow the supplied street-view reference; structural details and the
+upper gap widths are visual approximations. The six upper sections are separate
+material-batched nodes. The capture tool verifies length, count and clearances,
+and saves `indianapolis_stands_tower_terrace*.png` in `tmp`.
+
+Tower Terrace's gap to the infield face of the pit wall is now 10.475 m,
+half its original 20.95 m clearance. Its longitudinal layout and Pagoda gap
+are unchanged. Indianapolis `pit_stations.gd` adds 33 shared team workstations
+behind the infield wall, one aligned with each race box, with canopies, desks,
+equipment and two three-tyre stacks per station (66 stacks / 198 tyres).
+Canopy colours follow assigned cars; tyres use a shared MultiMesh. These props
+have no collision bodies. The pit-layout validation checks all workstation
+mesh bounds between wall and terrace and within each 14.3 m bay, as well as
+33 spawns and 297 pavement/service-zone probes. The close preview is
+`tmp/indianapolis_pit_canopies.png`.
 
 Placement and canopy grouping are reference-inspired approximations, not a
 surveyed replica or an exact reconstruction of the 2000 seating configuration.

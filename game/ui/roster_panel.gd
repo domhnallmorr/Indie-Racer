@@ -8,6 +8,7 @@ var preview := Label.new()
 var start := Button.new()
 var paths: Array[String] = []
 var record_ai := CheckButton.new()
+var record_player := CheckButton.new()
 var session_choice := OptionButton.new()
 const SESSION_MODES = ["practice", "race", "qualifying", "private_testing"]
 
@@ -36,6 +37,9 @@ func _ready() -> void:
 	session_choice.add_item("%d-lap rolling-start race" % practice.track_data.race_laps)
 	session_choice.add_item("10-minute qualifying")
 	session_choice.add_item("Private Testing")
+	var track_id: String = str(get_tree().root.get_meta("roster_selection", {}).get("track_id", "mile_oval"))
+	for index in range(SESSION_MODES.size()):
+		session_choice.set_item_disabled(index, not ContentCatalog.supports_session(track_id, SESSION_MODES[index]))
 	session_choice.select(SESSION_MODES.find(practice.session_mode))
 	column.add_child(session_choice)
 	column.add_child(choices)
@@ -60,9 +64,13 @@ func _ready() -> void:
 	var current := Label.new()
 	current.text = "Current session seed: "+str(practice.active_seed)
 	column.add_child(current)
+	record_player.text = "Record player telemetry"
+	record_player.button_pressed = practice.player_telemetry_enabled
+	record_player.tooltip_text = "Applies on restart. F11 toggles player recording while driving."
+	column.add_child(record_player)
 	record_ai.text = "Record AI telemetry"
 	record_ai.button_pressed = practice.ai_telemetry_enabled
-	record_ai.tooltip_text = "Applies on restart. Player recording remains on F11."
+	record_ai.tooltip_text = "Applies on restart."
 	column.add_child(record_ai)
 	_update_start_text()
 	column.add_child(start)
@@ -73,7 +81,7 @@ func _ready() -> void:
 		if selected_file != practice.roster_file or session_choice.selected == 2:
 			selection.erase("qualifying_grid")
 			selection.erase("qualifying_results")
-		selection.merge({"file":selected_file,"seed":int(seed_input.value),"ai_telemetry":record_ai.button_pressed,"session_mode":SESSION_MODES[session_choice.selected],"race_laps":practice.track_data.race_laps,"max_fuel_capacity_gal":practice.max_fuel_capacity_gal}, true)
+		selection.merge({"file":selected_file,"seed":int(seed_input.value),"ai_telemetry":record_ai.button_pressed,"player_telemetry":record_player.button_pressed,"session_mode":SESSION_MODES[session_choice.selected],"race_laps":practice.track_data.race_laps,"max_fuel_capacity_gal":practice.max_fuel_capacity_gal}, true)
 		get_tree().root.set_meta("roster_selection", selection)
 		get_tree().reload_current_scene())
 	var weekend := Button.new()

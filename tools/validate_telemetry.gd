@@ -19,9 +19,11 @@ func run() -> void:
 	var rows := 0
 	assert("assisted_steering_lock_deg" in header,"Effective input range is recorded")
 	for corner in ["fl","fr","rl","rr"]:
-		for suffix in ["_load_n","_peak_n","_usage","_demand"]:
+		for suffix in ["_load_n","_peak_n","_usage","_demand","_condition"]:
 			assert(corner+suffix in header,"Missing per-tyre diagnostic")
 	assert("front_roll_stiffness_fraction" in header)
+	for column in ["ffb_enabled","ffb_active","ffb_faulted","ffb_gain","ffb_raw","ffb_target","ffb_filtered","ffb_last_sent","ffb_send_age_ms","ffb_updates","ffb_clipped"]:
+		assert(column in header,"Missing force-feedback diagnostic: "+column)
 	for column in ["automatic_gears","direct_wheel_steering","clutch_engagement","clutch_torque_min_nm","clutch_torque_max_nm","engine_opening","integration_steps"]:
 		assert(column in header,"Missing driveline/input diagnostic: "+column)
 	while not file.eof_reached():
@@ -30,6 +32,8 @@ func run() -> void:
 			continue
 		assert(row.size() == header.size())
 		assert(float(row[1]) > 0)
+		assert(float(row[header.find("ffb_active")]) == 0,"Headless telemetry cannot apply hardware force")
+		assert(float(row[header.find("ffb_last_sent")]) == 0,"Inactive backend records zero force")
 		assert(float(row[header.find("integration_steps")]) >= 1)
 		assert(is_finite(float(row[header.find("clutch_torque_min_nm")])) and is_finite(float(row[header.find("clutch_torque_max_nm")])))
 		assert(float(row[header.find("clutch_torque_min_nm")]) <= float(row[header.find("clutch_torque_max_nm")]))
@@ -45,5 +49,11 @@ func run() -> void:
 	var metadata := ConfigFile.new()
 	assert(metadata.load(player.telemetry.path.get_basename()+".cfg") == OK)
 	assert(metadata.get_value("run","integration").scheme == "bounded_euler_v1","Log identifies the numerical solver separately from car setup")
+	assert(metadata.get_value("run","force_feedback").rack_reference_nm == 800.0,"Telemetry records the FFB normalization used")
+	var wear: Dictionary = metadata.get_value("run","tyre_wear")
+	assert(wear.model == "load_scrub_v3" and wear.grip_wear_exponent == 2.0)
+	assert(wear.slide_wear_gain == 8.0 and wear.slide_wear_max == 9.0)
+	assert(is_equal_approx(wear.scrub_scale,player.sim.TYRE_SCRUB_WEAR_SCALE))
+	assert(is_equal_approx(wear.wear_rate,player.player_state.tyre_wear_rate))
 	print("TELEMETRY PASSED: ", rows, " rows, ",header.size()," columns, tow fields, metadata and clean stop")
 	quit()

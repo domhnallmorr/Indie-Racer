@@ -142,8 +142,12 @@ func followed_subject() -> Node3D:
 
 func focus_player() -> void:
 	var subject := followed_subject()
-	target = subject.global_position + Vector3(0, .45, 0)
+	target = _subject_render_pose(subject).origin + Vector3(0, .45, 0)
 	_update_camera()
+
+func _subject_render_pose(subject: Node3D) -> Transform3D:
+	var smoothing := subject.get_node_or_null("AIMotionSmoothing")
+	return smoothing.render_pose() if smoothing != null else subject.global_transform
 
 func _activate_tv() -> void:
 	tv_mode = true
@@ -188,7 +192,8 @@ func _update_tv_camera(force_switch := false) -> void:
 			positions.append(Vector3(p[0],p[1],p[2]))
 	else:
 		positions.assign(TV_CAMERA_POSITIONS)
-	var local_subject := track.to_local(subject.global_position)
+	var subject_pose := _subject_render_pose(subject)
+	var local_subject := track.to_local(subject_pose.origin)
 	var best_index := 0
 	var best_distance := INF
 	for i in range(positions.size()):
@@ -205,7 +210,7 @@ func _update_tv_camera(force_switch := false) -> void:
 	var previous_position := global_position
 	global_position = track.to_global(positions[tv_camera_index])
 	var speed: float = absf(float(subject.get("speed_mps"))) if subject.get("speed_mps") != null else 0.0
-	var lead := -subject.global_basis.z * clampf(speed*.12,0.0,12.0)
-	target = subject.global_position + lead + Vector3.UP*.7
+	var lead := -subject_pose.basis.z * clampf(speed*.12,0.0,12.0)
+	target = subject_pose.origin + lead + Vector3.UP*.7
 	look_at(target)
 	_reset_doppler_after_cut(previous_position)

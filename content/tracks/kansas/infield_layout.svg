@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2160" height="1360" viewBox="-540 -340 1080 680">
+  <!-- Authored material mask: red asphalt, green hauler bays, blue concrete. -->
+  <path fill="#000000" d="M-540-340H540V340H-540Z"/>
+  <path fill="#ff0000" d="M-335-173Q-362-160-362-132V115Q-355 138-330 138H330Q355 138 362 115V-132Q362-160 335-173Z"/>
+  <path fill="#ff0000" d="M-300-173V-220H300V-173H289V-207H-289V-173Z"/>
+  <path fill="#ff0000" d="M-38-210H38V-140H-38ZM-25 130H25V250H-25Z"/>
+  <path fill="#0000ff" d="M-46-150H46V138H-46Z"/>
+  <path fill="#0000ff" d="M-65 154H-35V176H-65Z"/>
+  <g fill="#00ff00">
+    <path d="M-310 35H-65V65H-310ZM65 35H310V65H65Z"/>
+    <path d="M-310-55H-65V-25H-310ZM65-55H310V-25H65Z"/>
+    <path d="M-310-145H-65V-115H-310ZM65-145H310V-115H65Z"/>
+  </g>
+</svg>

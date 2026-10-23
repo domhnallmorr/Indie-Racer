@@ -14,10 +14,10 @@ func run() -> void:
 	# is still on track. Also exercise a human pole sitter after qualifying.
 	main.formation_leader = main.player
 	main.player.global_position = main.get_node("MileOval").to_global(main.track_data.green_point+Vector3(2,0,0))
-	main._physics_process(0.0)
+	main._physics_process(1.0/60)
 	check(main.session.status == main.session.Status.FORMATION,"Human leader cannot get green before pace car clears")
 	main.pace_car.clear_of_track = true
-	main._physics_process(0.0)
+	main._physics_process(1.0/60)
 	check(main.session.status == main.session.Status.RUNNING,"Human leader receives green once pace car clears")
 	if "--start-only" in OS.get_cmdline_user_args():
 		print("PACE START INTERLOCK failures=",failures)
@@ -31,7 +31,7 @@ func run() -> void:
 	main.player.global_transform = main.get_node("MileOval").global_transform*main.track_data.pit_box_transform()
 	main.player.reset_dynamics()
 	var pace = main.pace_car
-	check(main.track_data.pit_boxes.size() == 26,"26 assignable racing boxes")
+	check(main.track_data.pit_boxes.size() == 33,"33 assignable racing boxes")
 	check(main.track_data.pace_car_box.origin.x+2.5 < main.track_data.speed_exit_x,"Pace bay before limiter exit")
 	for box in main.track_data.pit_boxes:
 		var p := Vector3(box.position[0],box.position[1],box.position[2])

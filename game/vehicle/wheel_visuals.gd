@@ -1,4 +1,5 @@
 extends Node
+var ai_clock = preload("res://game/ai/update_clock.gd").new()
 ## Shared by player and AI: signed road-speed rolling about each hub's axle.
 var vehicle: Node3D
 var wheels: Array[Dictionary] = []
@@ -34,6 +35,9 @@ func _ready() -> void:
 				wheel.add_child(marking)
 
 func _process(delta: float) -> void:
+	if not vehicle.human_controlled:
+		delta = ai_clock.advance(delta)
+		if delta <= 0.0: return
 	advance_distance(float(vehicle.get("speed_mps")) * delta)
 
 func advance_distance(distance: float) -> void:

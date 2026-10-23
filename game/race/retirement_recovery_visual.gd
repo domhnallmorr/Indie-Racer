@@ -1,4 +1,5 @@
 extends Node3D
+var update_clock = preload("res://game/ai/update_clock.gd").new()
 ## Cosmetic recovery only: no bodies, timing entries, or race-control decisions.
 const TRUCK = preload("res://content/vehicles/safety_crew/recovery_truck.gd")
 const PICKUP_LAP := 2
@@ -48,6 +49,8 @@ func handoff() -> void:
 	original.hide()
 
 func _physics_process(delta: float) -> void:
+	delta = update_clock.advance(delta)
+	if delta <= 0.0: return
 	if stage == Stage.DONE:
 		return
 	if control.active() and control.caution_count == caution_number and pace.phase in [pace.Phase.DEPLOYING,pace.Phase.CAUTION]:

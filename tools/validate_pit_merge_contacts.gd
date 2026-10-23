@@ -41,8 +41,11 @@ func validate() -> void:
 	check(other in car.get_collision_exceptions() and car in other.get_collision_exceptions(),"Both update orders must retain reciprocal collision exceptions")
 	car.speed_mps = 85
 	car.velocity = Vector3(-85,0,0)
-	for tick in range(30):
-		car.reference_step(1.0/60.0,85,0)
+	# CharacterBody3D uses the engine tick delta internally. Match the manual
+	# step to it as well, including when the project runs at 120 Hz.
+	var hz := Engine.physics_ticks_per_second
+	for tick in range(hz/2):
+		car.reference_step(1.0/float(hz),85,0)
 		driver._update_car_collisions()
 		other_driver._update_car_collisions()
 		check(car.global_position.y > .5,"Merged car must remain above the road skin")
@@ -62,6 +65,7 @@ func validate() -> void:
 				observer._update_car_collisions()
 			var excluded: bool = flags.x != 0 or flags.y != 0
 			check((other in car.get_collision_exceptions()) == excluded and (car in other.get_collision_exceptions()) == excluded,"Cached collision pair must track both ghost flags and update orders")
+			check(car.get_collision_exceptions().count(other) == int(excluded) and other.get_collision_exceptions().count(car) == int(excluded),"Both drivers must keep exactly one exception per ghost pair, including on Jolt")
 	print("MICHIGAN MERGE at=",car.global_position," speed=",car.speed_mps," ghost=",driver.car_ghost)
 	main.free()
 	for failure in failures:

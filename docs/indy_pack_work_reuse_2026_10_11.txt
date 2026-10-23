@@ -1,0 +1,121 @@
+Indianapolis race-start work reuse - 11 October 2026
+
+Scope
+-----
+Remove repeated AI calculations while retaining 120 Hz physics, existing
+planning/traffic cadence, player physics, CharacterBody3D contacts, road geometry,
+mirrors, shadows and audio. AI and player driving telemetry were disabled in
+every run via --no-telemetry. The FPS display and benchmark retain frame timing
+diagnostics; no AI/player CSV telemetry is opened by these runs.
+
+Changes
+-------
+* Compute the live fuel/tyre pace factor once per braking preview. Reuse the
+  interpolated tactical cap before/after tow, and cache static tactical profile
+  weights at configuration time. Live driver pace and difficulty still apply.
+* Reuse traffic's sampled corridor edges for launch and side-room protection.
+  Ordered curvature samples reuse their existing interpolation indices for the
+  inner/outer edges instead of repeating binary searches.
+* Share collision-exception bookkeeping across the field. Scan ghost flags once
+  per physics tick; a ghost transition updates both directions of affected pairs
+  immediately. Retirement and recovery notify the shared filter within the tick.
+  Merge clearance still uses the original overlap query. Standalone drivers or
+  drivers with a different rival set retain the original per-driver path.
+
+Method
+------
+New tools/profile_indy_race_start.tscn runs the natural Indy formation and the
+first 20 simulated seconds after green. IRL 2001 roster, seed 1180272082, incidents
+off, 32 AI and a moving player using the existing player physics with an automated
+driver. No artificial packing, teleporting, forced green or lower planning rates.
+Green occurs at simulation time 65.558333 seconds in baseline and optimized runs.
+The first simulated second is excluded from frame statistics.
+
+Windows release, Godot 4.7.2/Jolt, OpenGL Compatibility, RTX 4060 Ti,
+fullscreen 1920x1080, VSync enabled, normal mirrors/shadows/audio. Each benchmark
+runs alone, without a concurrent export, test or other benchmark. Rendered runs
+do not use --fixed-fps; headless verification uses --fixed-fps 120.
+
+Rendered comparison
+-------------------
+First pair:
+                               Before       After
+Formation FPS                   59.41        59.97
+Green launch FPS                39.45        42.05
+Green p95 frame time (ms)        33.158       31.845
+Green p99 frame time (ms)        34.248       33.707
+Green frames over 33.333 ms      30           12
+Green physics monitor (ms)       6.536        6.268
+
+Reverse-order repeat (optimized first, then baseline):
+                               Before       After
+Formation FPS                   59.86        59.87
+Green launch FPS                38.03        41.82
+Green p95 frame time (ms)        33.744       32.429
+Green p99 frame time (ms)        36.876       33.434
+Green frames over 33.333 ms      56           12
+Green physics monitor (ms)       6.497        6.157
+
+Across both samples the launch averages about 38.74 -> 41.93 FPS (+8.2%).
+The useful evidence is the repeatable separation: baseline 38.03-39.45 FPS,
+optimized 41.82-42.05 FPS. Two short runs do not characterize all race traffic.
+These results show a modest improvement, not a stable-60 packed race start.
+The physics monitor is an engine snapshot, not an isolated CPU profiler.
+The green scene still reports roughly 5,125 draw calls across its views.
+No graphics settings or car movement rules were relaxed to achieve this gain.
+
+Headless instrumented comparison
+-------------------------------
+Milliseconds per physics tick summed across 32 AI, same natural start:
+                               Before       After
+Total AI driver update           5.316        5.054
+Collision bookkeeping            0.242        0.097
+Traffic speed checks             0.403        0.295
+Speed planner                    0.334        0.316
+
+Timers are nested and add overhead. Do not sum the rows or interpret headless
+throughput as displayed FPS. The total saving is about 0.262 ms/tick (4.9%).
+The sample's modest planner saving reflects how often its tactical branch runs;
+it is not a claim about every track or racing situation.
+
+Validation
+----------
+* The baseline and optimized headless traces have identical once-per-second
+  positions, yaw, speed, driver mode, path index, lane, target lane and ghost
+  state for all 33 cars, through formation and 20 seconds after green.
+* Both runs: zero AI road-support-loss ticks, wall-impact ticks or car-contact
+  ticks; same green time. These sampled traces are not an every-tick proof.
+* validate_pack_work_reuse: 8,406 speed cases across all five tracks, varied
+  fuel, tyre wear, pace, difficulty, tow and lanes; zero speed error. Reused
+  corridor/curvature previews also have zero position error against direct
+  sampling. The uncached braking formula is retained in tools/fixtures.
+* validate_car_contact_filter: 264 checks, including multiple same-tick ghost
+  transitions in both orders, a player body without a Driver, reciprocal
+  exceptions, duplicate prevention and next-tick external metadata discovery.
+* validate_pit_merge_contacts: passes; clearance restores contacts and 85 m/s
+  forward motion. Its manual movement step now matches the engine tick delta
+  (previously hard-coded 1/60 despite project physics running at 120 Hz).
+* validate_expanded_incidents: passes pit returns, repair, retirement, crashes,
+  player recovery and incident modes.
+* validate_driving_plan_cadence and validate_traffic_cadence: pass unchanged.
+* Headless instrumented runs report the existing two ObjectDB objects at exit;
+  this appears in both baseline and optimized runs.
+
+Artifacts and reproduction
+--------------------------
+builds/indy_pack_performance/baseline.exe + baseline.pck preserve the before build.
+builds/indy_pack_performance/indy_pack.exe + indy_pack.pck contain the changes.
+Start indy_pack.exe normally for the usual game menu. To repeat the benchmark:
+
+  indy_pack_console.exe -- --profile-indy-start --no-telemetry --seconds=20
+    --output=C:/absolute/path/to/result.json
+
+Keep the arguments on one line. An absolute output path works in both exports.
+Source fixture:
+
+  Godot_console.exe --headless --path . --fixed-fps 120
+    res://tools/profile_indy_race_start.tscn -- --no-telemetry --verify
+    --instrument --seconds=20 --output=res://builds/indy_pack_performance/check.json
+
+Raw results are in builds/indy_pack_performance/*headless.json and
+*rendered*.json. Logs are in tmp/indy_pack_performance/.

@@ -1,4 +1,9 @@
 extends Node
+const UpdateClock = preload("res://game/ai/update_clock.gd")
+var update_clock = UpdateClock.new()
+var visual_smoothing: Node
+var simulation_tick := 0
+var simulated_seconds := 0.0
 ## Route-following driver; supplies inputs to the same controller as the player.
 enum Mode { WAITING, PIT_EXIT, RACING, FORMATION, PIT_ENTRY }
 var mode: Mode = Mode.WAITING
@@ -21,13 +26,18 @@ var stint_start_laps := 0
 var pit_entry_index := 0
 var pit_entry_lane_distance := 0.0
 var pit_entry_start_speed := 0.0
+var pit_entry_fast_apron := false
 
 func _texas_pits() -> bool:
 	return car.track_data.reference_paths_file == "res://content/tracks/texas/ai/reference_paths.json"
+
+func _indy_pits() -> bool:
+	return car.track_data.reference_paths_file == "res://content/tracks/indianapolis/ai/reference_paths.json"
 var pit_approach_join_index := 0
 var completed_stints := 0
 var car_ghost := false
 var collision_exclusion_states: Dictionary = {}
+var contact_filter: RefCounted
 var release_delay := 4.0
 var elapsed := 0.0
 var car
@@ -207,6 +217,21 @@ func _build_departure() -> void:
 	merge_gate_m = route_distances[gate_index]-30.0
 
 func _physics_process(delta: float) -> void:
+	if car == null: return
+	# Automated benchmark pilots still drive the human car at the player's rate.
+	if not car.human_controlled:
+		delta = update_clock.advance(delta)
+		if delta <= 0.0: return
+	simulation_tick += 1
+	simulated_seconds += delta
+	if visual_smoothing != null: visual_smoothing.begin_step()
+	_drive_step(delta)
+	if visual_smoothing != null: visual_smoothing.end_step(delta)
+
+func simulation_hz() -> int:
+	return Engine.physics_ticks_per_second if car != null and car.human_controlled else UpdateClock.physics_hz()
+
+func _drive_step(delta: float) -> void:
 	if car == null:
 		return
 	elapsed += delta
@@ -483,9 +508,9 @@ func _nearest_point(position: Vector3) -> Vector3:
 	return Geometry3D.get_closest_point_to_segment(position,race[index],race[(index+1)%race.size()])
 
 func _advance_traffic(delta: float, physics_tick: int = -1) -> void:
-	# A shared clock keeps phases aligned even after waiting or pit service.
-	traffic_tick = Engine.get_physics_frames() if physics_tick < 0 else physics_tick
-	var interval := maxi(1,roundi(float(Engine.physics_ticks_per_second)/maxi(1,traffic_update_hz)))
+	# Count executed driver steps: global tick phases can starve throttled cars.
+	traffic_tick = simulation_tick if physics_tick < 0 else physics_tick
+	var interval := maxi(1,roundi(float(simulation_hz())/maxi(1,traffic_update_hz)))
 	traffic_elapsed += delta
 	var changed := traffic_last_mode != int(mode) or traffic_last_ghost != car_ghost
 	traffic_refresh = not traffic_cache_valid or changed or posmod(traffic_tick,interval) == posmod(traffic_phase,interval)
@@ -678,9 +703,9 @@ func _configure_pit_approach() -> void:
 		if race[i].distance_squared_to(entry) < race[nearest].distance_squared_to(entry):
 			nearest = i
 	pit_approach_join_index = nearest
-	while fposmod(race_distances[nearest]-race_distances[pit_approach_join_index],race_length_m) < 70.0:
+	while fposmod(race_distances[nearest]-race_distances[pit_approach_join_index],race_length_m) < (120.0 if _indy_pits() else 70.0):
 		pit_approach_join_index = posmod(pit_approach_join_index-1,race.size())
-	var approach := fposmod(race_distances[nearest]-(950.0 if _texas_pits() else 300.0),race_length_m)
+	var approach := fposmod(race_distances[nearest]-(950.0 if _texas_pits() else (460.0 if _indy_pits() else 300.0)),race_length_m)
 	for i in range(race.size()):
 		if absf(race_distances[i]-approach) < absf(race_distances[pit_entry_index]-approach):
 			pit_entry_index = i
@@ -702,6 +727,10 @@ func _update_car_collisions() -> void:
 		wants_ghost = _overlaps_rival()
 	car_ghost = wants_ghost
 	car.set_meta("pit_ghost",car_ghost)
+	if contact_filter != null and rivals == contact_filter.cars:
+		contact_filter.refresh()
+		contact_filter.update_car(car)
+		return
 	for other in rivals:
 		if other == car:
 			continue
@@ -713,11 +742,17 @@ func _update_car_collisions() -> void:
 			continue
 		collision_exclusion_states[other_id] = excluded
 		if excluded:
-			car.add_collision_exception_with(other)
-			other.add_collision_exception_with(car)
+			# Both drivers update this pair. Jolt stores duplicate exceptions,
+			# so adding it twice would leave contacts disabled after one removal.
+			if not other in car.get_collision_exceptions():
+				car.add_collision_exception_with(other)
+			if not car in other.get_collision_exceptions():
+				other.add_collision_exception_with(car)
 		else:
-			car.remove_collision_exception_with(other)
-			other.remove_collision_exception_with(car)
+			while other in car.get_collision_exceptions():
+				car.remove_collision_exception_with(other)
+			while car in other.get_collision_exceptions():
+				other.remove_collision_exception_with(car)
 
 func _overlaps_rival() -> bool:
 	var body_shape: CollisionShape3D = car.get_node("CollisionShape3D")
@@ -805,6 +840,7 @@ func _begin_pit_entry(inside_return: bool = false, minimum_approach_m: float = 0
 	# Texas telemetry: leave the backstraight early and hold the flat apron
 	# through turns 3/4 before the second braking phase into pit road.
 	inside_return = inside_return or _texas_pits()
+	pit_entry_fast_apron = _indy_pits() and not inside_return and posmod(index-pit_entry_index,race.size()) < 8
 	pit_entry_start_speed = maxf(0.0,car.speed_mps)
 	if race_pit_cycle and practice_session.race_control != null and practice_session.race_control.active():
 		practice_session.race_control.commit_pit(car)
@@ -820,15 +856,26 @@ func _begin_pit_entry(inside_return: bool = false, minimum_approach_m: float = 0
 	route.append(start)
 	var cursor := (index+1)%race.size()
 	var lateral_offset := start-(_inside_return_point(index) if inside_return else race[index])
+	if pit_entry_fast_apron:
+		lateral_offset = start-_indy_entry_apron_point(index)
 	var travelled := 0.0
+	# Indy peels off through the remainder of Turn 4. The short generic
+	# connector keeps the car on RACE until just before the pit-path origin.
 	while cursor != (pit_approach_join_index+1)%race.size() or travelled < minimum_approach_m:
 		travelled += race[cursor].distance_to(race[posmod(cursor-1,race.size())])
 		var point := _inside_return_point(cursor) if inside_return else race[cursor]
 		var transition_m := 250.0 if _texas_pits() else (120.0 if inside_return else 80.0)
-		route.append(point+lateral_offset*maxf(0.0,1.0-travelled/transition_m))
+		var blend := maxf(0.0,1.0-travelled/transition_m)
+		if pit_entry_fast_apron:
+			point = _indy_entry_apron_point(cursor)
+			var t := clampf(travelled/280.0,0.0,1.0)
+			blend = 1.0-t*t*(3.0-2.0*t)
+		route.append(point+lateral_offset*blend)
 		cursor = (cursor+1)%race.size()
 	start = route[-1]
 	var tangent := (race[(pit_approach_join_index+1)%race.size()]-race[pit_approach_join_index]).normalized()
+	if pit_entry_fast_apron:
+		tangent = (_indy_entry_apron_point((pit_approach_join_index+1)%race.size())-_indy_entry_apron_point(pit_approach_join_index)).normalized()
 	if inside_return:
 		tangent = (_inside_return_point((pit_approach_join_index+1)%race.size())-_inside_return_point(pit_approach_join_index)).normalized()
 	var end_tangent := (pit[1]-pit[0]).normalized()
@@ -861,12 +908,23 @@ func _begin_pit_entry(inside_return: bool = false, minimum_approach_m: float = 0
 	for i in range(route.size()-1):
 		route_distances.append(route_distances[-1]+route[i].distance_to(route[i+1]))
 	index = 0
-	if _texas_pits():
+	if _texas_pits() or pit_entry_fast_apron:
 		# The pit-path origin is the apron approach, not the limiter line.
 		for i in range(route.size()):
 			if car.track_data.contains_speed_limit_zone(route[i]):
 				pit_entry_lane_distance = route_distances[i]
 				break
+
+func _indy_entry_apron_point(at_index: int) -> Vector3:
+	# The corridor's inner bound is 1.7 m outside the inside paint. Another 3.5 m
+	# inward puts the car in the middle of Indy's 3.66 m paved apron.
+	var point := _inside_return_point(at_index)
+	if racecraft.enabled:
+		var inward: Vector3 = racecraft.inner[at_index]-racecraft.outer[at_index]
+		inward.y = 0.0
+		point = racecraft.inner[at_index]+inward.normalized()*3.5
+	point.y = .008
+	return point
 
 func _inside_return_point(at_index: int) -> Vector3:
 	if racecraft.enabled:
@@ -885,6 +943,17 @@ func _pit_entry_speed() -> float:
 	var progress := route_distances[index]+offset
 	var remaining := maxf(0.0,route_distances[-1]-progress)
 	var lane_speed: float = car.track_data.speed_limit_kph/3.6
+	if pit_entry_fast_apron:
+		# The path starts on the unrestricted entry apron, 190 m before the
+		# painted limiter line. Keep entry speed while peeling off, then brake
+		# on that apron, with separate planning for the assigned stall.
+		var lane_envelope := sqrt(lane_speed*lane_speed+2.0*16.0*maxf(0.0,pit_entry_lane_distance-progress-12.0))
+		var stall_envelope := sqrt(2.0*3.0*remaining)
+		var stall_turn := sqrt(64.0+2.0*3.0*maxf(0.0,remaining-40.0))
+		if remaining > 150.0:
+			stall_envelope = sqrt(900.0+2.0*16.0*(remaining-150.0))
+			stall_turn = sqrt(724.0+2.0*16.0*(remaining-150.0))
+		return minf(minf(pit_entry_start_speed,lane_envelope),minf(stall_envelope,stall_turn))
 	if _texas_pits():
 		var apron_speed := 235.0/3.6
 		# Distance-based braking preserves a continuous request at commitment.

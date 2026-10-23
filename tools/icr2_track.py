@@ -52,6 +52,23 @@ class Track:
         i = max(0, bisect.bisect_right(self.starts, distance) - 1)
         return i, (distance - self.starts[i]) / self.sections[i][2]
 
+    def height(self, distance, lateral=0):
+        """TRK altitude in source units, with positive altitude pointing up.
+
+        Each lateral control line stores a cubic in normalized section distance.
+        Interpolate those heights laterally; outside the control lines clamp to
+        the nearest height, as in icr2tools/trk_utils.py:get_alt.
+        """
+        section, fraction = self.section_at(distance)
+        lateral = max(self.dlats[0], min(self.dlats[-1], lateral))
+        lower = min(len(self.dlats)-2, max(0, bisect.bisect_right(self.dlats, lateral)-1))
+        blend = (lateral-self.dlats[lower]) / (self.dlats[lower+1]-self.dlats[lower])
+        heights = []
+        for index in (lower, lower+1):
+            a, b, c, d = self.elevations[section][index][:4]
+            heights.append(((a*fraction+b)*fraction+c)*fraction+d)
+        return heights[0] + blend*(heights[1]-heights[0])
+
     def start(self, i):
         sec = self.sections[i]
         if sec[0] == 1:

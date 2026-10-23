@@ -15,7 +15,7 @@ This duplicates the two paint materials per instance, installs the same image in
 
 ## 2001 IRL roster
 
-Select **2001 IRL** in F12 and restart practice to use the growing season roster, currently Scott Sharpe (#8 Delphi) Sam Hornish Jnr. (#4 Panther Racing / Pennzoil), Buddy Lazier (#91 Hemelgarn Racing), Billy Boat (#98 CURB Records), Eliseo Salazar (#14 Harrah's), Felipe Giaffone (#21 Hollywood), Al Unser Jr. (#3 Starz), Eddie Cheever (#51 Excite), Buzz Calkins (#12 Bradley), Airton Daré (#88 Bar None), Jeff Ward (#35 Aerosmith / Menards), Robbie Buhl (#24 Purex), Shigeaki Hattori (#55 Epson), Mark Dismore (#28 Delphi), Donnie Beechler (#84 Harrah's), Robbie McGehee (#10), Jaques Lazier (#99 Sam Schmidt), Greg Ray (#2 Team Menard), Sarah Fisher (#15 Walker Racing / Kroger), and Didier André (#32 Galles Racing / PlayStation 2). It contains twenty AI entries plus the player; the original test rosters are still available.
+Select **2001 IRL** in F12 and restart practice to use the growing season roster, currently Scott Sharpe (#8 Delphi) Sam Hornish Jnr. (#4 Panther Racing / Pennzoil), Buddy Lazier (#91 Hemelgarn Racing), Billy Boat (#98 CURB Records), Eliseo Salazar (#14 Harrah's), Felipe Giaffone (#21 Hollywood), Al Unser Jr. (#3 Starz), Eddie Cheever (#51 Excite), Buzz Calkins (#12 Bradley), Airton Daré (#88 Bar None), Jeff Ward (#35 Aerosmith / Menards), Robbie Buhl (#24 Purex), Shigeaki Hattori (#55 Epson), Mark Dismore (#28 Delphi), Donnie Beechler (#84 Harrah's), Robbie McGehee (#10), Jaques Lazier (#99 Sam Schmidt), Greg Ray (#2 Team Menard), Sarah Fisher (#15 Walker Racing / Kroger), and Didier André (#32 Galles Racing / PlayStation 2). Together with Robby Gordon, the two Penske entries, Arie Luyendyk and the three Target entries, Jon Herb, Michael Andretti, Jeret Schroeder Davey Hamilton and Cory Witherill below, all thirty-two entries now have detailed liveries, for 32 AI entries plus the player; the original test rosters are still available.
 
 Sam's `sam_hornish_2001.png` uses golden yellow paint, outlined Pennzoil lettering, a Chevrolet bowtie, Rexhall endplate badges, a simplified panther outline and nose number 4, reconstructed from the supplied side photograph. Unseen surfaces are inferred; the existing chassis and default helmet remain. Ratings are benchmark values rather than historical performance data.
 
@@ -101,4 +101,50 @@ The mesh generator packs the atlas; geometry changes and rebuilds may repack it.
 
 ### Didier André / Galles Racing / PlayStation 2 #32
 
-`didier_andre_2001.png` follows the supplied side photograph with pearl-white bodywork, black nose tip and engine-cover cap, thin red shoulder trim, red front-wing surfaces, PlayStation 2 sidepod lettering and white-backed 32 numbers. Small badges and unseen surfaces are approximated on the existing chassis; the default helmet remains. Rebuild with `python tools/build_andre_livery.py`; render four views with `tools/capture_car_2001.gd -- --andre`. The roster now contains twenty AI entries plus the player, within the existing pit capacity.
+`didier_andre_2001.png` follows the supplied side photograph with pearl-white bodywork, black nose tip and engine-cover cap, thin red shoulder trim, red front-wing surfaces, PlayStation 2 sidepod lettering and white-backed 32 numbers. Small badges and unseen surfaces are approximated on the existing chassis; the default helmet remains. Rebuild with `python tools/build_andre_livery.py`; render four views with `tools/capture_car_2001.gd -- --andre`. This addition brought the roster to twenty AI entries plus the player.
+
+### Full 33-car 2001 field
+
+The **2001 IRL** roster now has 32 AI entries plus the player. The existing 20 drivers, including Hattori and Didier André, are retained. Twelve additions were chosen by highest final finishing position among missing [2001 Indy 500 starters](https://doctorindy.com/wp-content/uploads/2019/07/500boxscore.pdf): Hélio Castroneves, Gil de Ferran, Michael Andretti, Jimmy Vasser, Bruno Junqueira, Tony Stewart, Arie Luyendyk, Cory Witherill, Jeret Schroeder, Robby Gordon, Davey Hamilton and Jon Herb. Grégoire, Minassian and Goodyear are omitted to keep the total at 33 including you.
+
+All added entries now have reference-based liveries; no entries are marked `livery_placeholder: true`. The original placeholder generator remains available as `tools/build_irl_2001_placeholders.py`. Existing artwork and season numbers are retained (including Jaques #99); `indy_500_2001` records the actual event number and starting/finishing positions separately. This is an expanded season field rather than a reproduction of the historical Indy grid. All five current tracks provide 33 race pit boxes within the original pit-row span, with a separate pace-car bay. `tools/validate_irl_2001_field.gd` checks practice and race spawns on each track.
+
+### Robby Gordon / Coors Light #42
+
+`robby_gordon_2001.png` follows the supplied #42 photograph: silver bodywork and front wing, blue engine cover and rear wing, red shoulder and nose trim, Coors Light sidepod/front-wing lettering, and BE COOL engine-cover lettering. Sponsor lettering and unseen surfaces are approximated on the existing chassis. The displayed number is 42; the separate `indy_500_2001` record retains event number 41 and its original team. Rebuild with `python tools/build_gordon_livery.py`; capture four runtime views with `tools/capture_car_2001.gd -- --gordon`. This replaced one of the original twelve placeholders.
+
+### Gil de Ferran #66 and Hélio Castroneves #68 / Team Penske
+
+`gil_de_ferran_2001.png` and `helio_castroneves_2001.png` share the supplied #68 reference design: white bodywork, red nose band and diagonal rear panels, Mobil 1 and UnitedAuto engine-cover lettering, and Penske Racing rear-wing badges. Each texture carries its own number and driver name. Small sponsor details and unseen surfaces are approximated on the existing chassis. Rebuild both with `python tools/build_penske_liveries.py`; render with `tools/capture_car_2001.gd -- --deferran` or `--castroneves`. Both Penske placeholders are replaced.
+
+### Arie Luyendyk / Treadway Racing / Meijer #5
+
+`arie_luyendyk_2001.png` uses the two supplied front/pit photographs for its red nose and rear wing, cream-white sides and airbox, yellow borders, front-wing Meijer lettering and black #5 panels. The third side photograph, which the user believes may be from 2002/2003, guides the obscured Meijer sidepod placement and secondary sponsor layout. This is an approximate reconstruction for the 2001 roster, not a verified event-exact scheme; fine lettering and unseen surfaces are inferred. Rebuild with `python tools/build_luyendyk_livery.py`; capture four views using `tools/capture_car_2001.gd -- --luyendyk`. This replaces the Luyendyk placeholder.
+
+### Bruno Junqueira #50 and Tony Stewart #33 / Target
+
+`bruno_junqueira_2001.png` and `tony_stewart_2001.png` use shared red Target artwork with white bullseyes, yellow lightning on the sidepod decks, yellow nose rails, black-on-white number panels, and approximate Fujifilm, Coca-Cola, Energizer, Cheerios, Brita and Home Depot marks. Both supplied reference photographs show #33; the #50 version follows the requested shared scheme with Bruno’s number and name. Fine badges and unseen surfaces are inferred on the existing chassis. Rebuild the Target variants with `python tools/build_target_liveries.py`; capture with `tools/capture_car_2001.gd -- --junqueira` or `--stewart`. The Target variants replace three original placeholders.
+
+### Jimmy Vasser #44 / Target
+
+`jimmy_vasser_2001.png` uses the same Target design as Bruno Junqueira and Tony Stewart, with #44 nose/airbox numbers and JIMMY VASSER lettering. Rebuild with `python tools/build_target_liveries.py`; capture four runtime views with `tools/capture_car_2001.gd -- --vasser`. This replaces the Vasser placeholder.
+
+### Jon Herb #6 / Tri-Star Motorsports
+
+`jon_herb_2001.png` adapts [Tyce Carlson’s 2001 Tri-Star #60 reference](https://www.speedsport-magazine.com/motorsport/formula-level1/indycar/2001/photo-tristar-motorsports-dallara-ir-01-oldsmobile-carlson-74_-_74.html) with the user’s approval. It follows the navy bodywork/wings, white-over-red nose and shoulder stripes, silver rear endplates and white-backed number panel, changed to #6 with JON HERB lettering. Obscured sides use inferred TRI STAR MOTORSPORTS lettering; small badges and unseen surfaces are approximated. This is a same-team reference adaptation, not a verified replica of Herb’s Indy 500 car. Rebuild with `python tools/build_herb_livery.py`; capture with `tools/capture_car_2001.gd -- --herb`. This replaces the Herb placeholder.
+
+### Michael Andretti #39 / Motorola
+
+`michael_andretti_2001.png` follows the supplied side photograph: blue lower body and front wing, white upper body and rear wing, a red nose tip and thin stepped red trim, white Motorola sidepod lettering, Archipelago engine-cover/cockpit branding, Klein Tools wing badges and black #39 panels. Hidden sponsor lettering and unseen surfaces are approximated; the reference photograph itself is not used as texture artwork. Rebuild with `python tools/build_michael_andretti_livery.py`; capture four views with `tools/capture_car_2001.gd -- --michael`.
+
+### Jeret Schroeder #9 / PDM Racing
+
+`jeret_schroeder_2001.png` reconstructs the supplied front views with silver-white bodywork, twin navy nose stripes, dark wings, red mirror caps and endplate accents, outlined #9 panels, and Firehawk rear-wing lettering. The first photograph guides the wing treatment because the references differ. Minimal PDM Racing side branding and small badges are inferred where the photographs obscure them; this is an approximate reconstruction. Rebuild with `python tools/build_schroeder_livery.py`; capture four views with `tools/capture_car_2001.gd -- --schroeder`.
+
+### Davey Hamilton #99 / Sam Schmidt Motorsports
+
+`davey_hamilton_2001.png` adapts the existing Jaques Lazier yellow/red Sam Schmidt artwork with Davey Hamilton lettering and #99. It shares the Sprint PCS, Firestone and Rexhall treatment; this is a team-livery adaptation rather than a separately verified Hamilton reference. Rebuild with `python tools/build_jaques_livery.py --hamilton`; capture with `tools/capture_car_2001.gd -- --hamilton`.
+
+### Cory Witherill #16
+
+`cory_witherill_2001.png` follows the supplied photographs with navy bodywork, fluorescent yellow engine cover and nose panel, white-bordered yellow sidepod ovals, red nose tip and mirrors, outlined #16 numbers and driver lettering. Fine unreadable sponsor badges are omitted; unseen surfaces are inferred on the existing chassis. Rebuild with `python tools/build_witherill_livery.py`; capture with `tools/capture_car_2001.gd -- --witherill`. This replaces the final roster placeholder.

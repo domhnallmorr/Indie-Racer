@@ -23,6 +23,11 @@ config/features=PackedStringArray("4.7", "GL Compatibility")
 ContentCatalog="*res://game/content/content_catalog.gd"
 WindowControls="*res://game/main/window_controls.gd"
 
+[debug]
+
+performance/indy_ai_road_lookup=true
+performance/indy_ai_swept_movement=false
+
 [display]
 
 window/size/viewport_width=1280
@@ -34,6 +39,7 @@ window/stretch/aspect="expand"
 [physics]
 
 common/physics_ticks_per_second=120
+3d/physics_engine="Jolt Physics"
 
 [rendering]
 

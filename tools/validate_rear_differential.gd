@@ -165,7 +165,7 @@ func ui_and_telemetry() -> void:
 		check(float(row[header.find("rear_diff_preload_nm")]) == 25,"CSV records session settings")
 	var metadata := ConfigFile.new()
 	assert(metadata.load(player.telemetry.path.get_basename()+".cfg") == OK)
-	check(metadata.get_value("run","tyre_load_curve").model == "icr2_load_polynomial_trial_v1","Metadata identifies the tyre load trial")
+	check(metadata.get_value("run","tyre_load_curve").model == "icr2_load_monotone_continuation_v2","Metadata identifies the monotone tyre load curve")
 	check(metadata.get_value("run","rear_differential").icr2_verified == false,"Metadata identifies experimental clutch hypothesis")
 	if "--capture" in OS.get_cmdline_user_args():
 		scene.get_node("HUD/RaceUI").open_page("controls")

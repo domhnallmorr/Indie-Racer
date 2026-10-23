@@ -153,7 +153,7 @@ theme_override_constants/margin_bottom = 24
 
 [node name="Layout" type="VBoxContainer" parent="Center/WeekendSetup/Panel/Margin"]
 layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 6
 
 [node name="Heading" type="Label" parent="Center/WeekendSetup/Panel/Margin/Layout"]
 layout_mode = 2
@@ -187,7 +187,7 @@ text = "RACE LENGTH (LAPS)"
 [node name="LapsSelect" type="SpinBox" parent="Center/WeekendSetup/Panel/Margin/Layout"]
 layout_mode = 2
 min_value = 1.0
-max_value = 200.0
+max_value = 1000.0
 step = 1.0
 rounded = true
 
@@ -236,6 +236,10 @@ text = "RACE INCIDENTS"
 layout_mode = 2
 size_flags_horizontal = 3
 tooltip_text = "Failures, punctures and spins. Off also disables random debris cautions."
+
+[node name="IncidentScale" type="CheckBox" parent="Center/WeekendSetup/Panel/Margin/Layout"]
+layout_mode = 2
+text = "Scale incidents with race length (100%)"
 
 [node name="Continue" type="Button" parent="Center/WeekendSetup/Panel/Margin/Layout"]
 layout_mode = 2

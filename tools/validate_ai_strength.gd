@@ -18,13 +18,15 @@ func validate() -> void:
 			var driver = car.get_node("Driver")
 			assert(driver.profile_ready)
 			assert(is_equal_approx(driver.strength_speed_scale,1.0+(strength-100)*.0025))
-			var baseline: float = driver.base_lap_target_s+driver.fuel_pace_penalty_s()+car.player_state.tyre_pace_penalty_s()
+			var baseline: float = driver.base_lap_target_s*(1.0+driver.performance_pace_offset())+driver.fuel_pace_penalty_s()+car.player_state.tyre_pace_penalty_s()
 			assert(is_equal_approx(driver.target_lap_s(),baseline/driver.strength_speed_scale))
 			driver.practice_cycle = false
 			driver.rivals.clear()
 			car.collision_layer = 0
 			fixture.place(car,100,0,85)
-		for tick in range(7200):
+		# Allow out-lap/timing initialization plus four slower-strength laps,
+		# independently of the project's physics rate.
+		for tick in range(180*Engine.physics_ticks_per_second):
 			await physics_frame
 			for i in range(main.ai_cars.size()):
 				var car = main.ai_cars[i]

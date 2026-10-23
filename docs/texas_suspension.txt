@@ -1,0 +1,56 @@
+Texas player suspension -- 15 October 2026
+
+Texas now loads the same indy_icr2_setup_suspension_v9 profile as Indianapolis
+for the human player. AI and the other tracks keep their existing models.
+The existing per-track mechanical save keys keep Texas and Indy tunes separate.
+Saved dynamic/travel comparison toggles are still respected.
+
+J/K soften/stiffen the front bar and U/I soften/stiffen the rear, in 5% steps
+between 50% and 150%. The cockpit LCD shows the live settings. Changes last
+for the session; pit setup Apply saves them. The Texas pit suspension page
+also exposes corner shocks, camber and the existing comparison options.
+
+Validation uses isolated APPDATA under tmp so personal setups are untouched.
+Run with the installed Godot console executable, --headless --path . and:
+
+  --fixed-fps 120 --script tools/validate_texas_suspension.gd -- --hz=120
+  --fixed-fps 120 --script tools/validate_texas_suspension.gd -- --hz=60
+  --script tools/validate_live_anti_roll_bars.gd -- --texas
+  --script tools/validate_icr2_suspension_ui.gd -- --texas
+
+The banking test parks on both 5-degree straights and the 20/24-degree turns.
+All four road samples remain present, weight balances along the road normal,
+and maximum rendered tyre-to-road gap is below 0.01 mm in these parked cases.
+It then prescribes a full 100 m/s (360 km/h) reference-path traversal, carrying
+the integrated ride height and using real wheel rays and collision movement.
+Front-bar changes are applied during the traversal.
+
+60 Hz: zero lost-support or chassis-contact frames, peak road-relative roll
+0.2364 degrees, peak heave speed 0.2199 m/s, peak wheel load 10,918.5 N.
+120 Hz: zero lost-support or chassis-contact frames, peak road-relative roll
+0.1394 degrees, peak heave speed 0.2245 m/s, peak wheel load 12,620.2 N.
+Both traverse the 24-degree peak and all entry/exit transitions.
+These prescribed-path checks establish support and integration stability;
+they do not measure driver feel or establish handling at the grip limit.
+
+Live-bar tests cover all four keys, race mode, echo suppression, limits,
+physical stiffness changes, motion continuity, LCD values, pit persistence
+and separation of Texas/Indianapolis saves. Texas's full suspension setup UI,
+Indianapolis suspension regression, and Michigan legacy setup checks pass.
+
+Free-driving diagnostic: tools/compare_track_lap_rates.gd -- --track=texas
+--utilisation=1.05 completes a feedback-driven lap at both 60 and 120 Hz
+in 26.8333 s, including the fixture's steering pulse and lift. At 120 Hz
+there are zero lost-support frames or wall events, peak road-relative roll
+1.2234 degrees and peak sideslip 2.8820 degrees. This is an automated route
+pilot, not a human driving assessment or official lap timing.
+
+Limits: the default .92 pilot completes at 60 Hz but spins at 120 Hz after
+22.4167 s without losing suspension support before termination. The Texas
+pilot already has documented failures in physics_rate_followup_2026_10_10.md.
+Replaying the same recorded 60 Hz steering inputs without feedback at 120 Hz
+leaves the line and crashes for both planner settings. Such failed replays
+do not establish rate equivalence or handling quality; they are not counted
+as passing laps. No tyre, steering, suspension-rate or pilot tuning was
+changed to make these diagnostics pass. Full diagnostic data is written to
+builds/lap_rates_texas_92.json and builds/lap_rates_texas_105.json.

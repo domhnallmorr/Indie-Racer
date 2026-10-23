@@ -3,6 +3,7 @@ const Config = preload("res://game/vehicle/physics_config.gd")
 const Model = preload("res://game/vehicle/bicycle_model.gd")
 const Gearing = preload("res://game/vehicle/gearing_setup.gd")
 const Slipstream = preload("res://game/vehicle/slipstream.gd")
+var slipstream_sampler = preload("res://game/vehicle/slipstream_sampler.gd").new()
 @export var slipstream_enabled := true
 @export var dirty_air_enabled := true
 @export_dir var physics_directory := "res://content/vehicles/open_wheel/physics"
@@ -27,6 +28,7 @@ var suspension_collision_rest := Transform3D.IDENTITY
 var suspension_collision_cached := false
 var suspension_wheels: Array[Node3D] = []
 var suspension_wheel_origins := PackedVector3Array()
+var suspension_wheel_bases: Array[Basis] = []
 @export var wind_world_mps := Vector3.ZERO
 
 static func valid_roll_balance(value: Variant) -> bool:
@@ -45,10 +47,12 @@ func load_suspension_setup(track_key: String) -> void:
 	sim.suspension.enabled = false
 	sim.suspension.profile_id = "disabled"
 	sim.suspension.reset()
-	if human_controlled and track_key.get_base_dir().get_file() == "indianapolis":
+	# Every player track uses the current suspension; track_key scopes saved setups.
+	if human_controlled:
 		if not sim.suspension.configure_indy("res://content/vehicles/open_wheel/physics/indy_suspension.cfg"):
-			push_error("Could not load Indianapolis suspension prototype")
+			push_error("Could not load player suspension profile for "+track_key)
 			return
+		var rates = sim.suspension.rate_model
 		var saved := ConfigFile.new()
 		if saved.load("user://mechanical_setups.cfg") == OK:
 			var active = saved.get_value(track_key,"dynamic_roll_pitch",true)
@@ -57,6 +61,21 @@ func load_suspension_setup(track_key: String) -> void:
 			var travel = saved.get_value(track_key,"wheel_travel",true)
 			if travel is bool:
 				sim.suspension.wheel_travel_enabled = travel
+			var bump = saved.get_value(track_key,"bump_damping_scale",rates.bump_damping_scale)
+			var rebound = saved.get_value(track_key,"rebound_damping_scale",rates.rebound_damping_scale)
+			if not rates.valid_damping_scale(bump): bump = rates.bump_damping_scale
+			if not rates.valid_damping_scale(rebound): rebound = rates.rebound_damping_scale
+			rates.set_damping_scales(float(bump),float(rebound))
+		var bars = saved.get_value(track_key,"bar_scales_front_rear",[1.0,1.0])
+		var shocks = saved.get_value(track_key,"shock_settings_fl_fr_rl_rr",Array(rates.reference_shocks))
+		var cambers = saved.get_value(track_key,"camber_deg_fl_fr_rl_rr",[0.0,0.0,0.0,0.0])
+		var reference_front = saved.get_value(track_key,"bar_reference_front_fraction",sim.p.front_roll_stiffness_fraction)
+		if not valid_roll_balance(reference_front): reference_front = sim.p.front_roll_stiffness_fraction
+		bars = rates.normalize_saved_bars(bars)
+		if not rates.valid_values(shocks,4,0,100): shocks = Array(rates.reference_shocks)
+		if not rates.valid_values(cambers,4,-5,5): cambers = [0.0,0.0,0.0,0.0]
+		rates.set_icr2_setup(bars,shocks,cambers,float(reference_front))
+		rates.effective(sim.p,sim.vehicle_mass_kg)
 		# Keep grounded wheels in the road-aligned Visual frame. Only chassis
 		# meshes and the cockpit receive the reduced body-mode rotation.
 		if suspension_visual == null:
@@ -70,6 +89,7 @@ func load_suspension_setup(track_key: String) -> void:
 				var wheel: Node3D = $Visual.find_child(wheel_name,true,false)
 				suspension_wheels.append(wheel)
 				suspension_wheel_origins.append(wheel.position)
+				suspension_wheel_bases.append(wheel.basis)
 	_update_support_mode()
 
 func _suspension_owns_support() -> bool:
@@ -131,8 +151,8 @@ func _sample_suspension_road(delta: float) -> void:
 		var at := global_position+right*local.x-forward*local.z
 		var query := PhysicsRayQueryParameters3D.create(at+Vector3.UP*.6,at-Vector3.UP*2.0,1)
 		query.exclude = [get_rid()]
-		var hit := get_world_3d().direct_space_state.intersect_ray(query)
-		var ok: bool = not hit.is_empty() and hit.normal.dot(Vector3.UP) >= cos(floor_max_angle) and not hit.collider is CharacterBody3D
+		var hit := _intersect_road_ray(query)
+		var ok: bool = not hit.is_empty() and hit.normal.dot(Vector3.UP) >= cos(floor_max_angle)
 		present[i] = int(ok)
 		points.append(hit.position if ok else at-suspension_normal*sim.suspension.ride_height_m)
 		if ok: normals += hit.normal
@@ -182,19 +202,38 @@ func _sample_suspension_road(delta: float) -> void:
 	previous_suspension_road_basis = road_basis
 	sim.suspension.begin_frame(gaps,speeds,present)
 
-func save_suspension_enabled(active: bool, travel: bool = true) -> Error:
+func save_suspension_enabled(active: bool, travel: bool = true, bump: float = -1.0, rebound: float = -1.0, corner_setup: Dictionary = {}) -> Error:
 	if not can_adjust_aero() or sim.suspension.profile_id == "disabled":
 		return ERR_UNAVAILABLE
+	var rates = sim.suspension.rate_model
+	# Existing toggle callers preserve damping rather than resetting the tune.
+	if bump == -1.0: bump = rates.bump_damping_scale
+	if rebound == -1.0: rebound = rates.rebound_damping_scale
+	if not rates.valid_damping_scale(bump) or not rates.valid_damping_scale(rebound):
+		return ERR_INVALID_PARAMETER
+	var bars = corner_setup.get("bars",rates.bar_scales)
+	var shocks = corner_setup.get("shocks",rates.shock_settings)
+	var cambers = corner_setup.get("cambers",rates.camber_deg)
+	if not rates.valid_icr2_setup(bars,shocks,cambers) or not rates.valid_bar_settings(bars): return ERR_INVALID_PARAMETER
 	var saved := ConfigFile.new()
 	var error := saved.load("user://mechanical_setups.cfg")
 	if error != OK and error != ERR_FILE_NOT_FOUND:
 		return error
 	saved.set_value(roll_setup_key,"dynamic_roll_pitch",active)
 	saved.set_value(roll_setup_key,"wheel_travel",travel)
+	saved.set_value(roll_setup_key,"bump_damping_scale",bump)
+	saved.set_value(roll_setup_key,"rebound_damping_scale",rebound)
+	saved.set_value(roll_setup_key,"bar_scales_front_rear",Array(bars))
+	saved.set_value(roll_setup_key,"bar_reference_front_fraction",rates.bar_reference_front_fraction)
+	saved.set_value(roll_setup_key,"shock_settings_fl_fr_rl_rr",Array(shocks))
+	saved.set_value(roll_setup_key,"camber_deg_fl_fr_rl_rr",Array(cambers))
 	error = saved.save("user://mechanical_setups.cfg")
 	if error == OK:
 		sim.suspension.enabled = active
 		sim.suspension.wheel_travel_enabled = travel
+		rates.set_damping_scales(bump,rebound)
+		rates.set_icr2_setup(bars,shocks,cambers)
+		rates.effective(sim.p,sim.vehicle_mass_kg)
 		sim.reset()
 		_update_support_mode()
 	return error
@@ -221,6 +260,10 @@ func _update_visual_grounding(delta: float) -> void:
 			# Follow any road within geometric reach even during damper unloading.
 			origin.y = maxf(road_y,mounted.y-sim.suspension.rebound_travel_m) if sim.suspension.road_present[i] else mounted.y-sim.suspension.rebound_travel_m
 		suspension_wheels[i].position = origin
+		# The wheel nodes have road-aligned axes; their meshes carry the tyre
+		# orientation. Static camber is relative to this road plane.
+		var camber: float = sim.suspension.rate_model.camber_deg[i] if _suspension_owns_support() else 0.0
+		suspension_wheels[i].basis = Basis(Vector3.BACK,deg_to_rad(camber)*(1.0 if i%2 == 0 else -1.0))*suspension_wheel_bases[i]
 	if has_node("Cockpit"):
 		$Cockpit.transform = $Visual.transform*suspension_visual.transform*Transform3D(Basis.IDENTITY,$Visual.get_meta("cockpit_offset",Vector3.ZERO))
 
@@ -230,6 +273,7 @@ func _reset_visual_grounding() -> void:
 		suspension_visual.transform = Transform3D.IDENTITY
 	for i in range(suspension_wheels.size()):
 		suspension_wheels[i].position = suspension_wheel_origins[i]
+		suspension_wheels[i].basis = suspension_wheel_bases[i]
 	previous_suspension_points.clear()
 	previous_suspension_present.clear()
 	previous_suspension_road_basis = _suspension_world_road_basis(Vector3.UP)
@@ -359,6 +403,8 @@ func _physics_process(delta: float) -> void:
 	if human_controlled and driving_enabled and physics_ready:
 		var inputs: Vector3 = wheel_input.controls()
 		drive_step(delta, inputs.x, inputs.y, inputs.z, wheel_input.steering_from_wheel)
+	elif is_instance_valid(wheel_input):
+		wheel_input.stop_force_feedback()
 
 func drive_step(delta: float, throttle_input: float, brake_input: float, steering: float, direct_wheel_steering := false) -> void:
 	if not physics_ready:
@@ -390,8 +436,9 @@ func drive_step(delta: float, throttle_input: float, brake_input: float, steerin
 		brake_input = 1.0
 		steering = 0.0
 	update_zone_state()
-	sim.slipstream_target = Slipstream.sample(self)
-	sim.dirty_air_target = Slipstream.sample(self,true) if human_controlled and dirty_air_enabled else 0.0
+	slipstream_sampler.update(self,delta,human_controlled and dirty_air_enabled)
+	sim.slipstream_target = slipstream_sampler.target
+	sim.dirty_air_target = slipstream_sampler.dirty_air_target
 	if _suspension_owns_support():
 		_sample_suspension_road(delta)
 	var normal := suspension_normal if _suspension_owns_support() else (get_floor_normal() if is_on_floor() else Vector3.UP)
@@ -404,7 +451,9 @@ func drive_step(delta: float, throttle_input: float, brake_input: float, steerin
 	# acceleration supplies the extra tyre load when turning into banking.
 	sim.turn_normal_factors = Vector2(Vector3.UP.cross(forward).dot(normal),Vector3.UP.cross(left).dot(normal))
 	var gravity := Vector3.DOWN*9.81
-	var grip: float = _surface_grip()*player_state.tyre_grip_multiplier()
+	var grip: float = _surface_grip()
+	for i in range(4):
+		sim.wheel_grip_scales[i] = player_state.tyre_grip_multiplier(i)
 	var grounded: bool = sim.suspension.has_support() if _suspension_owns_support() else is_on_floor()
 	# Normal + tangent gravity must still sum to world-down while airborne;
 	# keeping only the bank-normal component would make freefall drift uphill.
@@ -413,6 +462,8 @@ func drive_step(delta: float, throttle_input: float, brake_input: float, steerin
 	var cap: float = track_data.speed_limit_kph/3.6 if player_state.is_in_pit_speed_zone else INF
 	sim.advance(delta,throttle_input,brake_input,steering,gravity_components.x,
 		gravity_components.y,gravity_components.z,grounded,grip,cap)
+	if human_controlled and is_instance_valid(wheel_input):
+		wheel_input.update_force_feedback(delta,grounded)
 	var road_basis_before_yaw := _suspension_world_road_basis(normal)
 	rotate_y(sim.heading_change)
 	if _suspension_owns_support():
@@ -446,7 +497,7 @@ func drive_step(delta: float, throttle_input: float, brake_input: float, steerin
 		sim.v = planar.y
 	speed_mps = Vector2(sim.u,sim.v).length()*(-1.0 if sim.u < 0 else 1.0)
 	player_state.speed_mps = speed_mps
-	player_state.consume_distance(Vector2(travelled.x,travelled.z).length()*delta)
+	player_state.consume_distance(Vector2(travelled.x,travelled.z).length()*delta,sim.wheel_wear_distances)
 	telemetry.record(self, delta, Vector3(throttle_input, brake_input, steering), normal, gravity_components, grip, grounded, travelled)
 	_update_visual_grounding(delta)
 
@@ -464,7 +515,7 @@ func _receive_contact_velocity(new_velocity: Vector3) -> void:
 func _surface_grip() -> float:
 	var query := PhysicsRayQueryParameters3D.create(global_position+Vector3.UP*.3,global_position-Vector3.UP)
 	query.exclude = [get_rid()]
-	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	var hit := _intersect_road_ray(query)
 	if not hit.is_empty() and String(hit.collider.get_parent().name).begins_with("Ground"):
 		surface_name = "grass"
 		return parameters.values.grass_grip_multiplier
@@ -475,6 +526,9 @@ func _contact_mass_kg() -> float:
 	return sim.vehicle_mass_kg
 
 func reset_dynamics() -> void:
+	if is_instance_valid(wheel_input):
+		wheel_input.stop_force_feedback()
+	slipstream_sampler.reset()
 	_reset_wall_contacts()
 	_reset_visual_grounding()
 	sim.reset()
@@ -484,7 +538,26 @@ func reset_dynamics() -> void:
 	contact_drift = Vector3.ZERO
 	contact_partners.clear()
 
+func can_adjust_live_bars() -> bool:
+	return human_controlled and driving_enabled and _suspension_owns_support() and sim.suspension.rate_model.independent_bars
+
+func adjust_live_bar(axle: int, direction: int) -> bool:
+	if not can_adjust_live_bars() or axle < 0 or axle > 1 or direction not in [-1,1]:
+		return false
+	var rates = sim.suspension.rate_model
+	var bars: PackedFloat64Array = rates.bar_scales.duplicate()
+	bars[axle] = clampf(snappedf(bars[axle]+direction*rates.BAR_SETUP_STEP,rates.BAR_SETUP_STEP),rates.BAR_SETUP_MIN,rates.BAR_SETUP_MAX)
+	# Change only the live spring network. Keep body motion, road samples,
+	# tyres and driveline states continuous; pit Apply can persist this tune.
+	return rates.set_icr2_setup(bars,rates.shock_settings,rates.camber_deg)
+
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and not event.ctrl_pressed and not event.alt_pressed and not event.meta_pressed:
+		var key: int = event.keycode if event.keycode != 0 else event.physical_keycode
+		var adjustment: Array = {KEY_J:[0,-1],KEY_K:[0,1],KEY_U:[1,-1],KEY_I:[1,1]}.get(key,[])
+		if not adjustment.is_empty() and adjust_live_bar(adjustment[0],adjustment[1]):
+			get_viewport().set_input_as_handled()
+			return
 	if player_state != null and player_state.pit_stall_state == player_state.StallState.STOPPED:
 		return
 	if not human_controlled or not physics_ready or not driving_enabled or not event is InputEventKey or not event.pressed or event.echo:

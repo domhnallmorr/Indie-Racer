@@ -21,6 +21,11 @@ func refresh() -> void:
 	vehicles = _scan_packages("vehicle")
 
 
+func supports_session(track_id: String, mode: String) -> bool:
+	var supported: Array = tracks.get(track_id, {}).get("supported_session_modes", [])
+	return supported.is_empty() or mode in supported
+
+
 func _scan_packages(kind: String) -> Dictionary:
 	var found: Dictionary = {}
 	var root: String = ROOTS[kind]

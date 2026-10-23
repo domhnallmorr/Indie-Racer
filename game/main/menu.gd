@@ -16,6 +16,7 @@ const RosterData = preload("res://game/race/roster_data.gd")
 @onready var laps_select: SpinBox = $Center/WeekendSetup/Panel/Margin/Layout/LapsSelect
 @onready var fuel_select: SpinBox = $Center/WeekendSetup/Panel/Margin/Layout/FuelSelect
 @onready var incident_select: OptionButton = $Center/WeekendSetup/Panel/Margin/Layout/IncidentRow/IncidentSelect
+@onready var incident_scale: CheckBox = $Center/WeekendSetup/Panel/Margin/Layout/IncidentScale
 @onready var strength_select: HSlider = $Center/WeekendSetup/Panel/Margin/Layout/StrengthRow/StrengthSelect
 @onready var strength_label: Label = $Center/WeekendSetup/Panel/Margin/Layout/StrengthRow/StrengthLabel
 @onready var race_summary: Label = $Center/WeekendMenu/Panel/Margin/Layout/Summary
@@ -27,6 +28,9 @@ var options_wheel: CanvasLayer
 func _ready() -> void:
 	# Release templates reject scene-path overrides; expose the repeatable
 	# profiler only through an explicit diagnostic command-line argument.
+	if "--profile-indy-start" in OS.get_cmdline_user_args():
+		get_tree().change_scene_to_file.call_deferred("res://tools/profile_indy_race_start.tscn")
+		return
 	if "--profile-indy" in OS.get_cmdline_user_args():
 		get_tree().change_scene_to_file.call_deferred("res://tools/profile_indy_practice.tscn")
 		return
@@ -42,6 +46,11 @@ func _ready() -> void:
 	incident_select.add_item("AI only")
 	incident_select.add_item("Everyone")
 	incident_select.select(maxi(0,["off","ai_only","everyone"].find(selection.get("incident_mode","everyone"))))
+	incident_scale.button_pressed = bool(selection.get("scale_incidents_with_race_length",false))
+	track_select.item_selected.connect(func(_index: int): _update_incident_scale())
+	laps_select.value_changed.connect(func(_value: float): _update_incident_scale())
+	incident_scale.toggled.connect(func(_enabled: bool): _update_incident_scale())
+	_update_incident_scale()
 	strength_select.value_changed.connect(_on_strength_changed)
 	strength_select.value = selection.get("ai_strength", 100)
 	_on_strength_changed(strength_select.value)
@@ -107,19 +116,34 @@ func _show_screen(screen: Screen) -> void:
 		$Options/Layout/Back.grab_focus()
 	else:
 		race_summary.text = "%s  •  %d laps  •  %d gal tank" % [selected_track_name, int(laps_select.value),int(fuel_select.value)]
+		var track_id: String = str(track_select.get_item_metadata(track_select.selected))
+		for entry in [["Practice", "practice"], ["Qualifying", "qualifying"], ["Race", "race"]]:
+			var button: Button = weekend_screen.get_node("Panel/Margin/Layout/"+entry[0])
+			button.disabled = not ContentCatalog.supports_session(track_id, entry[1])
+			button.tooltip_text = "This placeholder currently supports Private Testing only." if button.disabled else ""
+		if not ContentCatalog.supports_session(track_id, "practice"):
+			race_summary.text += "\nPlaceholder — Private Testing only"
 		if roster_select.selected >= 0:
 			race_summary.text += "\n" + roster_select.get_item_text(roster_select.selected)
 		race_summary.text += "\nAI strength: %d" % int(strength_select.value)
 		race_summary.text += "  •  Incidents: "+incident_select.get_item_text(incident_select.selected)
+		if incident_scale.button_pressed:
+			race_summary.text += "\nIncident scaling: %d%% of full-distance chance" % roundi(_incident_scale_factor()*100.0)
 		var results: Array = get_tree().root.get_meta("roster_selection", {}).get("qualifying_results", [])
 		var result_label: Label = $Center/WeekendMenu/Panel/Margin/Layout/ResultsScroll/Results
 		result_label.text = "QUALIFYING RESULTS\n"
 		for i in range(results.size()):
 			var entry: Dictionary = results[i]
-			result_label.text += "%d. %s  %s\n" % [i+1, entry.name, preload("res://game/race/lap_timing.gd").format_lap(entry.best)]
+			var time_text: String = preload("res://game/race/lap_timing.gd").format_lap(entry.get("total", entry.best))
+			if entry.has("total") and entry.total == 0.0:
+				time_text = entry.get("status", "No time")
+			result_label.text += "%d. %s  %s\n" % [i+1, entry.name, time_text]
 		$Center/WeekendMenu/Panel/Margin/Layout/ResultsScroll.visible = not results.is_empty()
 		if results.is_empty():
-			$Center/WeekendMenu/Panel/Margin/Layout/Practice.grab_focus()
+			if ContentCatalog.supports_session(track_id, "practice"):
+				$Center/WeekendMenu/Panel/Margin/Layout/Practice.grab_focus()
+			else:
+				$Center/WeekendMenu/Panel/Margin/Layout/PrivateTesting.grab_focus()
 		else:
 			$Center/WeekendMenu/Panel/Margin/Layout/Race.grab_focus()
 
@@ -128,6 +152,20 @@ func _on_race_weekend_pressed() -> void:
 
 func _on_strength_changed(value: float) -> void:
 	strength_label.text = "AI STRENGTH: %d" % int(value)
+
+func _full_distance_laps() -> int:
+	var track_id := str(track_select.get_item_metadata(track_select.selected))
+	var package: Dictionary = ContentCatalog.tracks.get(track_id,{})
+	var path := str(package.get("package_path","res://content/tracks/mile_oval"))+"/session.json"
+	var data = JSON.parse_string(FileAccess.get_file_as_string(path))
+	return maxi(1,int(data.get("race",{}).get("full_distance_laps",200))) if data is Dictionary else 200
+
+func _incident_scale_factor() -> float:
+	return preload("res://game/race/incident_rules.gd").distance_scale(int(laps_select.value),_full_distance_laps(),incident_scale.button_pressed)
+
+func _update_incident_scale() -> void:
+	incident_scale.text = "Scale incidents with race length (%d%%)" % roundi(_incident_scale_factor()*100.0)
+	incident_scale.tooltip_text = "Scale failures, punctures, scripted spins and debris by laps / full distance (%d laps). Capped at 100%%. Physical collisions are unchanged." % _full_distance_laps()
 
 func _on_options_pressed() -> void:
 	_show_screen(Screen.OPTIONS)
@@ -142,6 +180,7 @@ func _on_setup_continue_pressed() -> void:
 	get_tree().root.set_meta("roster_selection", {"file": roster_select.get_item_metadata(roster_select.selected),
 		"track_id":track_select.get_item_metadata(track_select.selected),
 		"incident_mode":["off","ai_only","everyone"][incident_select.selected],
+		"scale_incidents_with_race_length":incident_scale.button_pressed,
 		"ai_strength":int(strength_select.value)})
 	selected_track_name = track_select.get_item_text(track_select.selected)
 	_show_screen(Screen.WEEKEND)
@@ -153,6 +192,8 @@ func _on_weekend_back_pressed() -> void:
 	_show_screen(Screen.SETUP)
 
 func _on_start_session(mode: String) -> void:
+	if not ContentCatalog.supports_session(str(track_select.get_item_metadata(track_select.selected)), mode):
+		return
 	var selection: Dictionary = get_tree().root.get_meta("roster_selection", {}).duplicate(true)
 	selection.merge({
 		"file": roster_select.get_item_metadata(roster_select.selected),
@@ -162,6 +203,7 @@ func _on_start_session(mode: String) -> void:
 		"max_fuel_capacity_gal": float(fuel_select.value),
 		"ai_strength": int(strength_select.value),
 		"incident_mode": ["off","ai_only","everyone"][incident_select.selected],
+		"scale_incidents_with_race_length": incident_scale.button_pressed,
 	}, true)
 	if mode == "qualifying":
 		selection.erase("qualifying_grid")

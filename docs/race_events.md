@@ -1,9 +1,12 @@
 # Race strategies and retirements
 
 Each AI gets a repeatable race plan from its driver variation seed. Independent
-draws choose standard fuel range (70%), two extra nominal laps per tank (20%), or
-three extra laps (10%). The extra range comes from lower consumption at the same
-tank capacity; pit entry still reserves enough fuel to reach the assigned box.
+draws choose two fewer laps (10%), one fewer lap (20%), standard fuel range (40%),
+two extra laps (20%), or three extra laps (10%). Range changes come from higher
+or lower consumption at the same tank capacity; pit entry still reserves enough
+fuel to reach the assigned box. Shorter profiles have a minimum range of one
+lap, or the unchanged baseline when a very small tank already covers less than
+one lap. At Indy, a full tank therefore covers 33, 34, 35, 37, or 38 green laps.
 These are simple fuel-efficiency profiles with no pace penalty yet. Player fuel
 use, practice and qualifying are unchanged.
 
@@ -12,6 +15,17 @@ apply only during races. Off also disables random debris cautions. Each eligible
 car has one 20% chance of a scheduled event between 5% and 95% of race distance.
 AI fuel plans retain their independent seed stream. The player uses the same
 event rules with a separate seed and keeps its normal fuel consumption.
+
+Setup also offers **Scale incidents with race length** (default off). When on,
+the event and debris chances are multiplied by `race laps / full_distance_laps`,
+capped at 100%. The full-distance reference lives in each track's `session.json`
+under `race.full_distance_laps`, independently of the selected race length.
+Indianapolis uses 200 laps: a 100-lap race has a 10% event chance per car and a
+4% debris chance, half the normal 20% and 8%. Event types and their timing within
+the race retain the same seeded draws. Physical collisions are unchanged.
+The setup checkbox shows the current percentage; the weekend summary and saved
+weekend retain the option. Michigan and Richmond use 250 laps, Surfers Paradise
+65, and the remaining current tracks use a 200-lap gameplay reference.
 
 The event mix below shares that single budget; adding types does not add
 independent failure chances. These are provisional gameplay weights.

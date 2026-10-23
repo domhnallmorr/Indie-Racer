@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="2100" viewBox="-600 -700 1200 1400">
+<!-- Authored material mask in track x/z: red paving, green hauler bays, blue concrete. -->
+<path fill="#000" d="M-600-700H600V700H-600Z"/>
+<path fill="#f00" d="M-135-283H110Q130-283 130-260V260Q130 283 110 283H-135Z"/>
+<path fill="#f00" d="M-180-305H-167V305H-180ZM-175-289H130V-277H-175ZM-175 277H130V289H-175Z"/>
+<path fill="#f00" d="M-175-280Q-230-340-85-370L-84-357Q-211-335-163-280ZM-175 280Q-230 340-85 370L-84 357Q-211 335-163 280Z"/>
+<path fill="#00f" d="M-90-20H140V30H-90Z"/>
+<g fill="#0f0"><path d="M-118 70H-84V263H-118ZM-64 70H-30V263H-64ZM-10 70H24V263H-10ZM1-261H35V-49H1Z"/></g>
+<path fill="#f00" d="M120-10H185V20H120ZM110 260H130V288H110Z"/>
+<!-- Outer parking/concourse: period grass parking and access lanes. -->
+<path fill="#f00" d="M292-155H332V160H292ZM330-155H342V160H330ZM310-160L430-300L440-292L322-150ZM310 160L430 300L440 292L322 150Z"/>
+<path fill="#f00" d="M-375-260H-350V275H-375Z"/>
+</svg>

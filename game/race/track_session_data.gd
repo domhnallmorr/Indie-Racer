@@ -11,7 +11,12 @@ var speed_zone := PackedVector2Array()
 var speed_limit_kph := 80.0
 var speed_exit_x := 195.0
 var pit_sections: Array[Rect2] = []
+var pit_lane_bounds := Rect2()
+var pit_box_bounds := Rect2()
+var speed_zone_bounds := Rect2()
+var query_bounds_ready := false
 var race_laps := 10
+var full_distance_laps := 200
 var pace_speed_kph := 80.0
 var grid_origin := Vector3(150.0,0.025,-125.0)
 var grid_heading_deg := 90.0
@@ -23,10 +28,12 @@ var path_based_pits := false
 var reference_paths_file := "res://content/tracks/mile_oval/ai/reference_paths.json"
 var limiter_pose := Transform3D.IDENTITY
 var circuit_length_m := 1609.344
+var full_tank_range_laps := 0.0
 var _grid_road: Array = []
 const PIT_SECTION_SEGMENTS := 20
 
 func load_config(path: String) -> Error:
+	query_bounds_ready = false
 	_grid_road.clear()
 	pit_boxes.clear()
 	pit_path.clear()
@@ -37,6 +44,9 @@ func load_config(path: String) -> Error:
 	if not data is Dictionary or data.get("schema_version") != 1 or data.get("units") != "metres":
 		return ERR_INVALID_DATA
 	path_based_pits = bool(data.get("path_based_pits",false))
+	full_tank_range_laps = float(data.get("full_tank_range_laps",0.0))
+	if not is_finite(full_tank_range_laps) or full_tank_range_laps < 0.0:
+		return ERR_INVALID_DATA
 	reference_paths_file = path.get_base_dir()+"/ai/reference_paths.json"
 	var race: Variant = data.get("race",{})
 	if not race is Dictionary:
@@ -50,6 +60,9 @@ func load_config(path: String) -> Error:
 		if float(grid.row_spacing_m) <= 0 or float(grid.lane_spacing_m) <= 0 or not _numbers(race.get("green_point"),3):
 			return ERR_INVALID_DATA
 		race_laps = int(race.laps)
+		if not _number(race.get("full_distance_laps",200)) or int(race.get("full_distance_laps",200)) < 1:
+			return ERR_INVALID_DATA
+		full_distance_laps = int(race.get("full_distance_laps",200))
 		pace_speed_kph = float(race.pace_speed_kph)
 		grid_origin = Vector3(grid.origin[0],grid.origin[1],grid.origin[2])
 		grid_heading_deg = float(grid.heading_deg)
@@ -123,6 +136,11 @@ func load_config(path: String) -> Error:
 		for i in range(first+1,mini(first+PIT_SECTION_SEGMENTS+1,pit_path.size())):
 			bounds = bounds.expand(Vector2(pit_path[i].x,pit_path[i].z))
 		pit_sections.append(bounds.grow(half_width+.001))
+	pit_box_bounds = _polygon_bounds(pit_box_area)
+	speed_zone_bounds = _polygon_bounds(speed_zone)
+	pit_lane_bounds = pit_box_bounds
+	for bounds in pit_sections: pit_lane_bounds = pit_lane_bounds.merge(bounds)
+	query_bounds_ready = true
 	# Generated tracks carry the same sampled road used by rendering/collision.
 	# Read it before spawning; physics ray queries are not ready during _ready.
 	var geometry_file := path.get_base_dir().path_join("geometry.json")
@@ -157,7 +175,17 @@ func pit_approach_index(p: Vector3, before_m: float = 35.0) -> int:
 	return at
 
 func contains_speed_limit_zone(local_position: Vector3) -> bool:
-	return Geometry2D.is_point_in_polygon(Vector2(local_position.x, local_position.z), speed_zone) and contains_pit_lane(local_position)
+	var point := Vector2(local_position.x,local_position.z)
+	if query_bounds_ready and not speed_zone_bounds.has_point(point): return false
+	return Geometry2D.is_point_in_polygon(point, speed_zone) and contains_pit_lane(local_position)
+
+func _polygon_bounds(polygon: PackedVector2Array) -> Rect2:
+	var bounds := Rect2(polygon[0],Vector2.ZERO)
+	for point in polygon: bounds = bounds.expand(point)
+	# Geometry2D admits near-edge points at float tolerance (including just
+	# beyond Texas's box polygon). Keep a conservative 10 cm rejection margin;
+	# the original polygon/distance query still decides the actual boundary.
+	return bounds.grow(.1)
 
 func pit_box_transform(index: int = 0) -> Transform3D:
 	var box: Dictionary = pit_boxes[index]
@@ -204,7 +232,8 @@ func contains_pit_lane(local_position: Vector3) -> bool:
 	if local_position.y < min_height or local_position.y > max_height:
 		return false
 	var point := Vector2(local_position.x, local_position.z)
-	if Geometry2D.is_point_in_polygon(point, pit_box_area):
+	if query_bounds_ready and not pit_lane_bounds.has_point(point): return false
+	if (not query_bounds_ready or pit_box_bounds.has_point(point)) and Geometry2D.is_point_in_polygon(point, pit_box_area):
 		return true
 	# Keep the uncached path usable by small programmatic track fixtures.
 	if pit_sections.is_empty():

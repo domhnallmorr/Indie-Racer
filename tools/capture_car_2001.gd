@@ -28,8 +28,40 @@ func capture() -> void:
 	var ray := "--ray" in OS.get_cmdline_user_args()
 	var fisher := "--fisher" in OS.get_cmdline_user_args()
 	var andre := "--andre" in OS.get_cmdline_user_args()
-	var custom_skin := andre or fisher or ray or jaques or sharpe or hornish or lazier or boat or salazar or giaffone or unser or cheever or calkins or dare or ward or buhl or hattori or dismore or beechler or mcgehee
+	var gordon := "--gordon" in OS.get_cmdline_user_args()
+	var deferran := "--deferran" in OS.get_cmdline_user_args()
+	var castroneves := "--castroneves" in OS.get_cmdline_user_args()
+	var luyendyk := "--luyendyk" in OS.get_cmdline_user_args()
+	var junqueira := "--junqueira" in OS.get_cmdline_user_args()
+	var stewart := "--stewart" in OS.get_cmdline_user_args()
+	var vasser := "--vasser" in OS.get_cmdline_user_args()
+	var herb := "--herb" in OS.get_cmdline_user_args()
+	var michael := "--michael" in OS.get_cmdline_user_args()
+	var schroeder := "--schroeder" in OS.get_cmdline_user_args()
+	var hamilton := "--hamilton" in OS.get_cmdline_user_args()
+	var witherill := "--witherill" in OS.get_cmdline_user_args()
+	var custom_skin := deferran or castroneves or gordon or andre or fisher or ray or jaques or sharpe or hornish or lazier or boat or salazar or giaffone or unser or cheever or calkins or dare or ward or buhl or hattori or dismore or beechler or mcgehee
 	var prefix := "lazier_2001_" if lazier else ("hornish_2001_" if hornish else ("sharpe_2001_" if sharpe else "car_2001_"))
+	custom_skin = custom_skin or luyendyk or junqueira or stewart or vasser or herb or michael or schroeder or hamilton
+	if hamilton:
+		prefix = "hamilton_2001_"
+	if witherill:
+		custom_skin = true
+		prefix = "witherill_2001_"
+	if schroeder:
+		prefix = "schroeder_2001_"
+	if michael:
+		prefix = "michael_2001_"
+	if herb:
+		prefix = "herb_2001_"
+	if vasser:
+		prefix = "vasser_2001_"
+	if junqueira:
+		prefix = "junqueira_2001_"
+	if stewart:
+		prefix = "stewart_2001_"
+	if luyendyk:
+		prefix = "luyendyk_2001_"
 	if boat:
 		prefix = "boat_2001_"
 	if salazar:
@@ -64,6 +96,12 @@ func capture() -> void:
 		prefix = "fisher_2001_"
 	if andre:
 		prefix = "andre_2001_"
+	if gordon:
+		prefix = "gordon_2001_"
+	if deferran:
+		prefix = "deferran_2001_"
+	if castroneves:
+		prefix = "castroneves_2001_"
 	if custom_skin:
 		var skin := "buddy_lazier_2001.png" if lazier else ("sam_hornish_2001.png" if hornish else "scott_sharpe_2001.png")
 		if boat:
@@ -100,6 +138,30 @@ func capture() -> void:
 			skin = "sarah_fisher_2001.png"
 		if andre:
 			skin = "didier_andre_2001.png"
+		if gordon:
+			skin = "robby_gordon_2001.png"
+		if deferran:
+			skin = "gil_de_ferran_2001.png"
+		if castroneves:
+			skin = "helio_castroneves_2001.png"
+		if luyendyk:
+			skin = "arie_luyendyk_2001.png"
+		if junqueira:
+			skin = "bruno_junqueira_2001.png"
+		if stewart:
+			skin = "tony_stewart_2001.png"
+		if vasser:
+			skin = "jimmy_vasser_2001.png"
+		if herb:
+			skin = "jon_herb_2001.png"
+		if michael:
+			skin = "michael_andretti_2001.png"
+		if schroeder:
+			skin = "jeret_schroeder_2001.png"
+		if hamilton:
+			skin = "davey_hamilton_2001.png"
+		if witherill:
+			skin = "cory_witherill_2001.png"
 		assert(preload("res://content/vehicles/open_wheel/liveries/apply_livery.gd").apply(car,load("res://content/vehicles/open_wheel/liveries/"+skin)) == 14)
 	var low := Vector3(INF,INF,INF)
 	var high := Vector3(-INF,-INF,-INF)

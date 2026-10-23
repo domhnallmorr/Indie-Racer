@@ -1,0 +1,108 @@
+AI simulation capped at 60 Hz
+11 October 2026
+
+Scope
+-----
+AI driver steps now run at 60 Hz by default, including movement/contact
+sweeps, path progress, speed/steering planning, road support and visual
+grounding, pit-zone checks, ghost state, pit service and retirement logic.
+Close rivals and pit entry/exit no longer promote planning to 120 Hz.
+
+AI lap-gate sampling, vehicle state, engine-audio motion/mixing and wheel
+visual updates are also capped at 60 Hz. Pace-car movement, caution management,
+session formation/finish checks and cosmetic recovery use the same clock.
+Rendering itself is not rate-limited by this change.
+
+Slipstream candidate searches remain 10 Hz and traffic/racecraft decisions
+remain 15 Hz. Existing lower-frequency authored planning settings are retained.
+The shared clock preserves elapsed time rather than throwing away skipped
+delta values. Traffic/planning phase scheduling counts executed driver steps,
+so skipping alternate engine ticks cannot starve half of the traffic phases.
+
+Player physics and the Godot physics world remain at 120 Hz. Engine callbacks
+still enter the inexpensive AI clock guard at that frequency; the actual AI
+work happens at 60 Hz. A player contact can still apply an impulse to an AI
+car during the player's own step. This does not run the AI controller again.
+
+CharacterBody3D is retained. Its move_and_slide integrates using the engine
+timestep, so movement velocity is temporarily scaled for the accumulated AI
+step and restored to physical metres/second before the custom contact response.
+This preserves distance travelled without doubling reported speed or impulses.
+AI timing uses its previous sampling time when interpolating gate crossings.
+
+Comparison and launch
+---------------------
+The export is builds/ai_60hz/indy_ai_60hz.exe. Play Rust.cmd and Play GDScript.cmd
+both use 60 Hz AI and turn off AI/player telemetry. GDScript remains the default
+backend when no backend flag is supplied. Rust uses the unchanged release DLL.
+Keep the PCK and game/ai/native/bin/indy_ai_kernels.dll beside the executable
+at their supplied relative paths.
+
+Play Rust 120Hz control.cmd selects --ai-hz=120 for a same-build rate comparison.
+Both rates keep slipstream searches at 10 Hz. Earlier exports remain available
+in builds/rust_ai_10hz/ and builds/rust_ai_trial/. The 120 Hz flag restores the
+previous update rates; it is not a promise of identical old simulation traces.
+
+Rendered benchmark (run each case sequentially, from the export directory):
+  indy_ai_60hz_console.exe -- --profile-indy-start --no-telemetry
+    --ai-kernels=rust --seconds=20 --output=res://rust_60_rendered.json
+Add --ai-hz=120 for the control; replace rust with gdscript for the other backend.
+Do not add --fixed-fps, --instrument or --verify-ai-kernels when measuring FPS.
+
+Validation
+----------
+All runs disable driving telemetry. Cadence tests cover 60/120/240 Hz engine
+rates, eight traffic phases, lower planning frequencies, close rivals, pits,
+the human-car pilot and render rates including 144 FPS. Both the default cap
+and the 120 Hz comparison setting pass.
+
+Mixed-rate real-body tests pass: 60 Hz AI / 120 Hz player rear contacts in both
+directions, AI/AI and player/AI sideswipes, separation, momentum retention and
+solid-barrier rebounds. A 70 m/s AI travels 70 metres in one simulated second.
+The new warm-up exposed a fixture setup issue: the stationary player parked
+itself in its original pit stall before the contact scenarios. Each scenario
+now releases its pit brake and restarts its engine when placing the car.
+
+Existing planning, traffic cadence, slipstream, pit-merge contacts, engine audio,
+live lap timing, caution pit opening, expanded incidents and pace-car tests pass.
+
+The instrumented 33-car Indianapolis fixture completes natural formation and
+20 seconds after green with zero AI car contacts, wall impacts or road-support
+losses. Green occurs at 65.575 s. Each of 32 AI cars executes 5,134 steps while
+the human-car pilot executes 10,269; the remaining half AI step is accumulated
+for the next update. Recorded rates are AI 60, player/world 120, slipstream 10 Hz.
+The instrumented AI total is 5.508 ms per 120 Hz engine tick, summed over all AI.
+Nested sub-timers include movement 1.505 ms, contacts 0.579 ms, grounding 0.497 ms,
+tow 0.290 ms, planning 0.142 ms and racecraft 1.377 ms; do not add nested timers.
+Headless results measure throughput, not displayed FPS.
+
+Results and logs are in builds/ai_60hz/ and tmp/ai_60hz/. Pack export uses a
+workspace-local TEMP/TMP directory; the first sandbox-temp attempt could not
+write project.binary and was replaced by a successful export. The native DLL
+is copied explicitly for pack-only export and checked by the exported runtime.
+
+Rendered results
+----------------
+Sequential runs of the same Windows release export, RTX 4060 Ti, 1920x1080,
+VSync enabled, normal mirrors/shadows/audio, 33 cars and seed 1180272082.
+Each run includes natural formation and the first 20 seconds after green.
+Both telemetry recorders are off; per-car driving CSV count remains zero.
+The existing lightweight frame-diagnostics JSON is still written at exit.
+
+Backend / AI rate       Formation FPS   Green FPS   Green p95 ms   Green p99 ms
+Rust / 120 Hz                  59.51       48.47          26.121         31.249
+Rust / 60 Hz                   59.98       59.96          17.512         33.410
+GDScript / 60 Hz               59.99       59.94          17.665         33.439
+
+The Rust pair improves mean green FPS by 23.7%, reaching the 60 Hz VSync limit
+on average. This is one paired comparison, not a guarantee of stable 60 FPS.
+The 60 Hz run still has 12 of 1,200 green frames above 33.333 ms, versus 5 of
+972 in the control; its worst green frame is 33.902 ms versus 39.817 ms.
+The high-percentile result shows occasional uneven frames remain even though
+typical frame time improves substantially. Formation averages near 60 in both;
+the control has one 546 ms hitch that is absent from the 60 Hz run.
+GDScript also reaches the VSync limit on average, with 15 of 1,200 green frames
+above 33.333 ms and a 34.114 ms worst frame. This capped test does not establish
+equal CPU headroom for the two backends. All three exported results confirm
+their selected backend/rate, 120 Hz engine, 10 Hz wake searches, 1080p window,
+disabled AI/player telemetry and successful completion.

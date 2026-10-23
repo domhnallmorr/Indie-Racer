@@ -1,0 +1,2949 @@
+{
+  "source": "https://doctorindy.com/wp-content/uploads/2026/04/2001_IRL_OfficialBoxScores.pdf",
+  "events": [
+    {
+      "round": 1,
+      "track": "phoenix",
+      "scheduled_laps": 200,
+      "entries": [
+        {
+          "finish": 1,
+          "start": 2,
+          "number": "4",
+          "description": "Sam Hornish Jr.               Pennzoil Panther Racing",
+          "laps": 200,
+          "status": "Running",
+          "led": 140
+        },
+        {
+          "finish": 2,
+          "start": 13,
+          "number": "14",
+          "description": "Eliseo Salazar                   Harrah's A.J. Foyt Racing",
+          "laps": 200,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 3,
+          "start": 6,
+          "number": "91",
+          "description": "Buddy Lazier                     Tae-Bo/Coors Light/Delta Faucet/Hemelgarn Racing",
+          "laps": 200,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 4,
+          "start": 10,
+          "number": "8",
+          "description": "Scott Sharp                      Delphi Automotive Systems",
+          "laps": 200,
+          "status": "Running",
+          "led": 1
+        },
+        {
+          "finish": 5,
+          "start": 7,
+          "number": "98",
+          "description": "Billy Boat                       CURB Records/Ash Kicker Racing",
+          "laps": 200,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 6,
+          "start": 9,
+          "number": "21",
+          "description": "Felipe Giaffone                  Hollywood",
+          "laps": 199,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 7,
+          "start": 3,
+          "number": "35",
+          "description": "Jeff Ward                        Heritage Motorsports/Firestone/Menards",
+          "laps": 199,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 8,
+          "start": 16,
+          "number": "10",
+          "description": "Robby McGehee                    Olympus/Opalescence/Cahill Racing",
+          "laps": 198,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 9,
+          "start": 11,
+          "number": "12",
+          "description": "Buzz Calkins                     Bradley Food Marts/Sav-O-Mat",
+          "laps": 197,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 10,
+          "start": 18,
+          "number": "88",
+          "description": "Airton Dar\u00e9                      1-800-BAR-NONE TeamXtreme",
+          "laps": 197,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 11,
+          "start": 8,
+          "number": "24",
+          "description": "Robbie Buhl                      Dreyer & Reinbold Racing Team Purex",
+          "laps": 196,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 12,
+          "start": 20,
+          "number": "99",
+          "description": "Davey Hamilton                   Sam Schmidt Motorsports Racing Special",
+          "laps": 192,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 13,
+          "start": 24,
+          "number": "55",
+          "description": "Shigeaki Hattori                 EPSON",
+          "laps": 192,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 14,
+          "start": 26,
+          "number": "30",
+          "description": "Brandon Erwin                    WorldBestBuy.com/McCormack Motorsports",
+          "laps": 185,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 15,
+          "start": 19,
+          "number": "6",
+          "description": "Tyce Carlson                     Tri Star Motorsports Inc.",
+          "laps": 162,
+          "status": "Mechanical",
+          "led": 0
+        },
+        {
+          "finish": 16,
+          "start": 14,
+          "number": "92",
+          "description": "Stan Wattles                     Hemelgarn Racing",
+          "laps": 157,
+          "status": "Accident",
+          "led": 0
+        },
+        {
+          "finish": 17,
+          "start": 21,
+          "number": "15",
+          "description": "Sarah Fisher                     Walker Racing/Kroger Special",
+          "laps": 145,
+          "status": "Engine",
+          "led": 0
+        },
+        {
+          "finish": 18,
+          "start": 17,
+          "number": "68",
+          "description": "Helio Castroneves                Penske Auto Center Special",
+          "laps": 142,
+          "status": "Engine",
+          "led": 4
+        },
+        {
+          "finish": 19,
+          "start": 12,
+          "number": "51",
+          "description": "Eddie Cheever Jr.                #51 Excite@Home Indy Race Car",
+          "laps": 133,
+          "status": "Throttle",
+          "led": 0
+        },
+        {
+          "finish": 20,
+          "start": 25,
+          "number": "31",
+          "description": "Casey Mears                      Galles Racing SportsLine.com",
+          "laps": 133,
+          "status": "Electrical",
+          "led": 0
+        },
+        {
+          "finish": 21,
+          "start": 4,
+          "number": "7",
+          "description": "Stephan Gregoire                 Tokheim/Jack K. Elrod Co./Nada Guides",
+          "laps": 131,
+          "status": "Accident",
+          "led": 9
+        },
+        {
+          "finish": 22,
+          "start": 1,
+          "number": "2",
+          "description": "Greg Ray                         Johns Manville/Menards",
+          "laps": 121,
+          "status": "Engine",
+          "led": 43
+        },
+        {
+          "finish": 23,
+          "start": 23,
+          "number": "3",
+          "description": "Al Unser Jr.                     Galles Racing Starz SuperPak",
+          "laps": 104,
+          "status": "Engine",
+          "led": 0
+        },
+        {
+          "finish": 24,
+          "start": 5,
+          "number": "66",
+          "description": "Gil de Ferran                    Penske Auto Center Special",
+          "laps": 76,
+          "status": "Accident",
+          "led": 3
+        },
+        {
+          "finish": 25,
+          "start": 15,
+          "number": "28",
+          "description": "Mark Dismore                     Delphi Automotive Systems/Bryant Heating & Cooling",
+          "laps": 75,
+          "status": "Accident",
+          "led": 0
+        },
+        {
+          "finish": 26,
+          "start": 22,
+          "number": "9",
+          "description": "Jeret Schroeder                  Summit Packaging",
+          "laps": 74,
+          "status": "Accident",
+          "led": 0
+        },
+        {
+          "finish": 27,
+          "start": 27,
+          "number": "32",
+          "description": "Didier Andr\u00e9                     Galles Racing",
+          "laps": 53,
+          "status": "Handling",
+          "led": 0
+        }
+      ]
+    },
+    {
+      "round": 2,
+      "track": "homestead",
+      "scheduled_laps": 200,
+      "entries": [
+        {
+          "finish": 1,
+          "start": 5,
+          "number": "4",
+          "description": "Sam Hornish Jr.               Pennzoil Panther Racing",
+          "laps": 200,
+          "status": "Running",
+          "led": 142
+        },
+        {
+          "finish": 2,
+          "start": 7,
+          "number": "15",
+          "description": "Sarah Fisher                    Walker Racing/Kroger Special",
+          "laps": 200,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 3,
+          "start": 6,
+          "number": "14",
+          "description": "Eliseo Salazar                  Harrah's A.J. Foyt Racing",
+          "laps": 200,
+          "status": "Running",
+          "led": 16
+        },
+        {
+          "finish": 4,
+          "start": 4,
+          "number": "21",
+          "description": "Felipe Giaffone                 Hollywood",
+          "laps": 199,
+          "status": "Running",
+          "led": 1
+        },
+        {
+          "finish": 5,
+          "start": 1,
+          "number": "35",
+          "description": "Jeff Ward                       Heritage Motorsports/Firestone/Menards",
+          "laps": 199,
+          "status": "Running",
+          "led": 40
+        },
+        {
+          "finish": 6,
+          "start": 19,
+          "number": "3",
+          "description": "Al Unser Jr.                    Galles Racing Starz SuperPak",
+          "laps": 199,
+          "status": "Running",
+          "led": 1
+        },
+        {
+          "finish": 7,
+          "start": 9,
+          "number": "28",
+          "description": "Mark Dismore                    Delphi Automotive Systems/Bryant Heating & Cooling",
+          "laps": 199,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 8,
+          "start": 8,
+          "number": "8",
+          "description": "Scott Sharp                     Delphi Automotive Systems",
+          "laps": 198,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 9,
+          "start": 16,
+          "number": "51",
+          "description": "Eddie Cheever Jr.               #51 Excite@Home Indy Race Car",
+          "laps": 198,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 10,
+          "start": 26,
+          "number": "32",
+          "description": "Didier Andr\u00e9                    Galles Racing",
+          "laps": 196,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 11,
+          "start": 24,
+          "number": "31",
+          "description": "Casey Mears                     Galles Racing SportsLine.com",
+          "laps": 196,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 12,
+          "start": 22,
+          "number": "10",
+          "description": "Robby McGehee                   Cahill Racing",
+          "laps": 196,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 13,
+          "start": 12,
+          "number": "98",
+          "description": "Billy Boat                      CURB Records",
+          "laps": 196,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 14,
+          "start": 14,
+          "number": "9",
+          "description": "Jeret Schroeder                 Purity Products",
+          "laps": 195,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 15,
+          "start": 21,
+          "number": "55",
+          "description": "Shigeaki Hattori                EPSON",
+          "laps": 193,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 16,
+          "start": 15,
+          "number": "12",
+          "description": "Buzz Calkins                    Bradley Food Marts/Sav-O-Mat",
+          "laps": 193,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 17,
+          "start": 25,
+          "number": "30",
+          "description": "Brandon Erwin                   WorldBestBuy.com/McCormack Motorsports",
+          "laps": 190,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 18,
+          "start": 18,
+          "number": "27",
+          "description": "John Hollansworth Jr.           Blueprint Racing Special",
+          "laps": 189,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 19,
+          "start": 13,
+          "number": "99",
+          "description": "Davey Hamilton                  Sam Schmidt Motorsports Racing Special",
+          "laps": 185,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 20,
+          "start": 3,
+          "number": "91",
+          "description": "Buddy Lazier                    Tae-Bo/Coors Light/Delta Faucet",
+          "laps": 175,
+          "status": "Accident",
+          "led": 0
+        },
+        {
+          "finish": 21,
+          "start": 2,
+          "number": "2",
+          "description": "Greg Ray                        Johns Manville/Menards",
+          "laps": 161,
+          "status": "Accident",
+          "led": 0
+        },
+        {
+          "finish": 22,
+          "start": 11,
+          "number": "7",
+          "description": "Stephan Gregoire                Tokheim/Jack K. Elrod Co./NADA Guides",
+          "laps": 69,
+          "status": "Mechanical",
+          "led": 0
+        },
+        {
+          "finish": 23,
+          "start": 20,
+          "number": "88",
+          "description": "Airton Dar\u00e9                     1-800-BAR-NONE",
+          "laps": 62,
+          "status": "Engine",
+          "led": 0
+        },
+        {
+          "finish": 24,
+          "start": 23,
+          "number": "24",
+          "description": "Robbie Buhl                     Team Purex Dreyer & Reinbold Racing",
+          "laps": 9,
+          "status": "Electrical",
+          "led": 0
+        },
+        {
+          "finish": 25,
+          "start": 17,
+          "number": "6",
+          "description": "Jon Herb                        Immke/Tri Star Motorsports Inc.",
+          "laps": 3,
+          "status": "Fire",
+          "led": 0
+        },
+        {
+          "finish": 26,
+          "start": 10,
+          "number": "92",
+          "description": "Stan Wattles                    Hemelgarn Racing",
+          "laps": 0,
+          "status": "Accident",
+          "led": 0
+        }
+      ]
+    },
+    {
+      "round": 3,
+      "track": "atlanta",
+      "scheduled_laps": 200,
+      "entries": [
+        {
+          "finish": 1,
+          "start": 1,
+          "number": "2",
+          "description": "Greg Ray                          Johns Manville/Menards",
+          "laps": 200,
+          "status": "Running",
+          "led": 184
+        },
+        {
+          "finish": 2,
+          "start": 13,
+          "number": "8",
+          "description": "Scott Sharp                   Delphi Automotive Systems",
+          "laps": 200,
+          "status": "Running",
+          "led": 5
+        },
+        {
+          "finish": 3,
+          "start": 8,
+          "number": "12",
+          "description": "Buzz Calkins                  Bradley Food Marts/Sav-O-Mat",
+          "laps": 200,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 4,
+          "start": 6,
+          "number": "4",
+          "description": "Sam Hornish Jr.               Pennzoil Panther Dallara",
+          "laps": 199,
+          "status": "Running",
+          "led": 1
+        },
+        {
+          "finish": 5,
+          "start": 7,
+          "number": "14",
+          "description": "Eliseo Salazar                Harrah's A.J. Foyt Racing",
+          "laps": 199,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 6,
+          "start": 9,
+          "number": "91",
+          "description": "Buddy Lazier                  Tae-Bo/Coors Light/Delta Faucet",
+          "laps": 199,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 7,
+          "start": 2,
+          "number": "35",
+          "description": "Jeff Ward                     Heritage Motorsports/Firestone/Menards",
+          "laps": 199,
+          "status": "Running",
+          "led": 10
+        },
+        {
+          "finish": 8,
+          "start": 5,
+          "number": "55",
+          "description": "Shigeaki Hattori              EPSON",
+          "laps": 198,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 9,
+          "start": 11,
+          "number": "88",
+          "description": "Airton Dar\u00e9                   1-800-BAR-NONE",
+          "laps": 197,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 10,
+          "start": 15,
+          "number": "21",
+          "description": "Felipe Giaffone               Hollywood",
+          "laps": 182,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 11,
+          "start": 18,
+          "number": "15",
+          "description": "Sarah Fisher                  Walker Racing/Kroger Special",
+          "laps": 178,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 12,
+          "start": 16,
+          "number": "92",
+          "description": "Stan Wattles                  Hemelgarn Racing",
+          "laps": 147,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 13,
+          "start": 20,
+          "number": "32",
+          "description": "Didier Andr\u00e9                  Galles Racing",
+          "laps": 139,
+          "status": "Clutch",
+          "led": 0
+        },
+        {
+          "finish": 14,
+          "start": 17,
+          "number": "98",
+          "description": "Billy Boat                    CURB Records",
+          "laps": 109,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 15,
+          "start": 21,
+          "number": "7",
+          "description": "Stephan Gregoire              Tokheim/Jack K. Elrod Co./NADA Guides",
+          "laps": 95,
+          "status": "Mechanical",
+          "led": 0
+        },
+        {
+          "finish": 16,
+          "start": 25,
+          "number": "6",
+          "description": "Jon Herb                      Tri Star Motorsports Inc.",
+          "laps": 77,
+          "status": "Engine",
+          "led": 0
+        },
+        {
+          "finish": 17,
+          "start": 14,
+          "number": "3",
+          "description": "Al Unser Jr.                  Galles Racing Starz SuperPak",
+          "laps": 52,
+          "status": "Accident",
+          "led": 0
+        },
+        {
+          "finish": 18,
+          "start": 12,
+          "number": "99",
+          "description": "Davey Hamilton                Sam Schmidt Motorsports Racing Special",
+          "laps": 52,
+          "status": "Accident",
+          "led": 0
+        },
+        {
+          "finish": 19,
+          "start": 22,
+          "number": "9",
+          "description": "Jeret Schroeder               Purity Products Summit Packaging",
+          "laps": 52,
+          "status": "Accident",
+          "led": 0
+        },
+        {
+          "finish": 20,
+          "start": 19,
+          "number": "24",
+          "description": "Robbie Buhl                   Team Purex Dreyer & Reinbold Racing",
+          "laps": 52,
+          "status": "Accident",
+          "led": 0
+        },
+        {
+          "finish": 21,
+          "start": 10,
+          "number": "10",
+          "description": "Robby McGehee                 Cahill Racing",
+          "laps": 52,
+          "status": "Accident",
+          "led": 0
+        },
+        {
+          "finish": 22,
+          "start": 24,
+          "number": "16",
+          "description": "Cory Witherill                WSA/MOTORS/ Indy Regency Racing",
+          "laps": 51,
+          "status": "Accident",
+          "led": 0
+        },
+        {
+          "finish": 23,
+          "start": 27,
+          "number": "31",
+          "description": "Casey Mears                   Galles Racing SportsLine.com",
+          "laps": 51,
+          "status": "Accident",
+          "led": 0
+        },
+        {
+          "finish": 24,
+          "start": 3,
+          "number": "51",
+          "description": "Eddie Cheever Jr.             #51 Excite@Home Indy Race Car",
+          "laps": 34,
+          "status": "Engine",
+          "led": 0
+        },
+        {
+          "finish": 25,
+          "start": 23,
+          "number": "11",
+          "description": "Jack Miller                   Olympus/Opalescence/Cahill Racing",
+          "laps": 28,
+          "status": "Accident",
+          "led": 0
+        },
+        {
+          "finish": 26,
+          "start": 4,
+          "number": "28",
+          "description": "Mark Dismore                  Delphi Automotive Systems/Bryant Heating & Cooling",
+          "laps": 15,
+          "status": "Engine",
+          "led": 0
+        },
+        {
+          "finish": 27,
+          "start": 26,
+          "number": "30",
+          "description": "Brandon Erwin                 WorldBestBuy.com/McCormack Motorsports",
+          "laps": 3,
+          "status": "Accident",
+          "led": 0
+        }
+      ]
+    },
+    {
+      "round": 4,
+      "track": "indianapolis",
+      "scheduled_laps": 200,
+      "entries": [
+        {
+          "finish": 1,
+          "start": 11,
+          "number": "68",
+          "description": "Helio Castroneves           Marlboro Team Penske",
+          "laps": 200,
+          "status": "Running",
+          "led": 52
+        },
+        {
+          "finish": 2,
+          "start": 5,
+          "number": "66",
+          "description": "Gil de Ferran                 Marlboro Team Penske",
+          "laps": 200,
+          "status": "Running",
+          "led": 27
+        },
+        {
+          "finish": 3,
+          "start": 21,
+          "number": "39",
+          "description": "Michael Andretti              Motorola/Archipelago",
+          "laps": 200,
+          "status": "Running",
+          "led": 16
+        },
+        {
+          "finish": 4,
+          "start": 12,
+          "number": "44",
+          "description": "Jimmy Vasser                  Target Chip Ganassi Racing",
+          "laps": 200,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 5,
+          "start": 20,
+          "number": "50",
+          "description": "Bruno Junqueira               Target Chip Ganassi Racing",
+          "laps": 200,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 6,
+          "start": 7,
+          "number": "33",
+          "description": "Tony Stewart                  Target Chip Ganassi Racing",
+          "laps": 200,
+          "status": "Running",
+          "led": 13
+        },
+        {
+          "finish": 7,
+          "start": 28,
+          "number": "14",
+          "description": "Eliseo Salazar                Harrah's A.J. Foyt Racing",
+          "laps": 199,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 8,
+          "start": 30,
+          "number": "88",
+          "description": "Airton Dar\u00e9                   1-800-BAR NONE TeamXtreme",
+          "laps": 199,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 9,
+          "start": 32,
+          "number": "98",
+          "description": "Billy Boat                    CURB Records",
+          "laps": 199,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 10,
+          "start": 33,
+          "number": "21",
+          "description": "Felipe Giaffone               Hollywood",
+          "laps": 199,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 11,
+          "start": 14,
+          "number": "10",
+          "description": "Robby McGehee                 Cahill Racing Cure Autism Now",
+          "laps": 199,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 12,
+          "start": 24,
+          "number": "12",
+          "description": "Buzz Calkins                  Bradley Food Marts/Sav-O-Mat",
+          "laps": 198,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 13,
+          "start": 6,
+          "number": "5",
+          "description": "Arie Luyendyk                 Meijer",
+          "laps": 198,
+          "status": "Running",
+          "led": 1
+        },
+        {
+          "finish": 14,
+          "start": 13,
+          "number": "4",
+          "description": "Sam Hornish Jr.               Pennzoil Panther Dallara",
+          "laps": 196,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 15,
+          "start": 9,
+          "number": "24",
+          "description": "Robbie Buhl                   Team Purex Dreyer & Reinbold Racing",
+          "laps": 196,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 16,
+          "start": 4,
+          "number": "28",
+          "description": "Mark Dismore                  Delphi Automotive Systems/Bryant Heating & Cooling",
+          "laps": 195,
+          "status": "Running",
+          "led": 29
+        },
+        {
+          "finish": 17,
+          "start": 2,
+          "number": "2",
+          "description": "Greg Ray                      Johns Manville/Menards",
+          "laps": 192,
+          "status": "Running",
+          "led": 40
+        },
+        {
+          "finish": 18,
+          "start": 10,
+          "number": "91",
+          "description": "Buddy Lazier                  Tae-Bo/Coors Light/Life Fitness/Delta Faucet",
+          "laps": 192,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 19,
+          "start": 31,
+          "number": "16",
+          "description": "Cory Witherill                Radio Shack",
+          "laps": 187,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 20,
+          "start": 23,
+          "number": "9",
+          "description": "Jeret Schroeder               Purity Products",
+          "laps": 187,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 21,
+          "start": 3,
+          "number": "41",
+          "description": "Robby Gordon                  Team Conseco/Foyt Racing/RCR Childress Racing",
+          "laps": 184,
+          "status": "Running",
+          "led": 22
+        },
+        {
+          "finish": 22,
+          "start": 17,
+          "number": "77",
+          "description": "Jaques Lazier                 Classmates.com/Jonathan Byrd's Cafeteria",
+          "laps": 183,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 23,
+          "start": 26,
+          "number": "99",
+          "description": "Davey Hamilton                Sam Schmidt Motorsports Racing Special",
+          "laps": 182,
+          "status": "Engine",
+          "led": 0
+        },
+        {
+          "finish": 24,
+          "start": 8,
+          "number": "35",
+          "description": "Jeff Ward                     Aerosmith/Heritage Motorsports/Firestone/Menards",
+          "laps": 168,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 25,
+          "start": 27,
+          "number": "84",
+          "description": "Donnie Beechler               Harrah's A.J. Foyt Racing",
+          "laps": 160,
+          "status": "Oil Leak",
+          "led": 0
+        },
+        {
+          "finish": 26,
+          "start": 25,
+          "number": "51",
+          "description": "Eddie Cheever Jr.             #51 Excite@Home Indy Race Car",
+          "laps": 108,
+          "status": "Electrical",
+          "led": 0
+        },
+        {
+          "finish": 27,
+          "start": 18,
+          "number": "6",
+          "description": "Jon Herb                      Tri Star Motorsports Inc.",
+          "laps": 104,
+          "status": "Accident",
+          "led": 0
+        },
+        {
+          "finish": 28,
+          "start": 29,
+          "number": "36",
+          "description": "Stephan Gregoire              Heritage Motorsports/Delco Remy/Firestone/Menards",
+          "laps": 86,
+          "status": "Oil Leak",
+          "led": 0
+        },
+        {
+          "finish": 29,
+          "start": 22,
+          "number": "49",
+          "description": "Nicolas Minassian             Target Chip Ganassi Racing",
+          "laps": 74,
+          "status": "Gearbox",
+          "led": 0
+        },
+        {
+          "finish": 30,
+          "start": 19,
+          "number": "3",
+          "description": "Al Unser Jr.                  Galles Racing Starz SuperPak Budweiser",
+          "laps": 16,
+          "status": "Accident",
+          "led": 0
+        },
+        {
+          "finish": 31,
+          "start": 15,
+          "number": "15",
+          "description": "Sarah Fisher                  Walker Racing Kroger Special",
+          "laps": 7,
+          "status": "Accident",
+          "led": 0
+        },
+        {
+          "finish": 32,
+          "start": 16,
+          "number": "52",
+          "description": "Scott Goodyear                #52 Thermos\u00ae Grill2Go\u2122 Cheever Indy Racing Infiniti",
+          "laps": 7,
+          "status": "Accident",
+          "led": 0
+        },
+        {
+          "finish": 33,
+          "start": 1,
+          "number": "8",
+          "description": "Scott Sharp                   Delphi Automotive Systems",
+          "laps": 0,
+          "status": "Accident",
+          "led": 0
+        }
+      ]
+    },
+    {
+      "round": 5,
+      "track": "texas",
+      "scheduled_laps": 200,
+      "entries": [
+        {
+          "finish": 1,
+          "start": 2,
+          "number": "8",
+          "description": "Scott Sharp                       Delphi Automotive Systems",
+          "laps": 200,
+          "status": "Running",
+          "led": 33
+        },
+        {
+          "finish": 2,
+          "start": 14,
+          "number": "21",
+          "description": "Felipe Giaffone                Hollywood",
+          "laps": 200,
+          "status": "Running",
+          "led": 1
+        },
+        {
+          "finish": 3,
+          "start": 4,
+          "number": "4",
+          "description": "Sam Hornish Jr.                Pennzoil Panther Dallara",
+          "laps": 200,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 4,
+          "start": 13,
+          "number": "91",
+          "description": "Buddy Lazier                   Tae-Bo/Coors Light/Delta Faucet",
+          "laps": 200,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 5,
+          "start": 10,
+          "number": "98",
+          "description": "Billy Boat                     CURB Records",
+          "laps": 200,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 6,
+          "start": 6,
+          "number": "11",
+          "description": "Donnie Beechler                Harrah's A.J. Foyt Racing",
+          "laps": 200,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 7,
+          "start": 9,
+          "number": "14",
+          "description": "Eliseo Salazar                 Harrah's A.J. Foyt Racing",
+          "laps": 200,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 8,
+          "start": 11,
+          "number": "3",
+          "description": "Al Unser Jr.                   Galles Racing Starz SuperPak",
+          "laps": 200,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 9,
+          "start": 19,
+          "number": "77",
+          "description": "Jaques Lazier                  Classmates.com/Jonathan Byrd's Cafeteria",
+          "laps": 199,
+          "status": "Running",
+          "led": 4
+        },
+        {
+          "finish": 10,
+          "start": 5,
+          "number": "55",
+          "description": "Shigeaki Hattori               EPSON",
+          "laps": 198,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 11,
+          "start": 20,
+          "number": "2",
+          "description": "Greg Ray                       Johns Manville/Menards",
+          "laps": 195,
+          "status": "Accident",
+          "led": 86
+        },
+        {
+          "finish": 12,
+          "start": 3,
+          "number": "51",
+          "description": "Eddie Cheever Jr.              #51 Cheever Indy Racing Infiniti",
+          "laps": 195,
+          "status": "Accident",
+          "led": 69
+        },
+        {
+          "finish": 13,
+          "start": 24,
+          "number": "81",
+          "description": "Billy Roe                      Zali Racing",
+          "laps": 195,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 14,
+          "start": 17,
+          "number": "10",
+          "description": "Robby McGehee                  Cahill Racing",
+          "laps": 188,
+          "status": "Accident",
+          "led": 0
+        },
+        {
+          "finish": 15,
+          "start": 16,
+          "number": "12",
+          "description": "Buzz Calkins                   Bradley Food Marts/Sav-O-Mat",
+          "laps": 188,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 16,
+          "start": 7,
+          "number": "35",
+          "description": "Jeff Ward                      Heritage Motorsports/Firestone/Menards",
+          "laps": 184,
+          "status": "Half shaft",
+          "led": 0
+        },
+        {
+          "finish": 17,
+          "start": 21,
+          "number": "32",
+          "description": "Didier Andr\u00e9                   Galles Racing",
+          "laps": 184,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 18,
+          "start": 18,
+          "number": "15",
+          "description": "Sarah Fisher                   Walker Racing Kroger Special",
+          "laps": 176,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 19,
+          "start": 12,
+          "number": "88",
+          "description": "Airton Dar\u00e9                    1-800-BAR-NONE",
+          "laps": 145,
+          "status": "Running",
+          "led": 5
+        },
+        {
+          "finish": 20,
+          "start": 1,
+          "number": "28",
+          "description": "Mark Dismore                   Delphi Automotive Systems/Bryant Heating & Cooling",
+          "laps": 132,
+          "status": "Engine",
+          "led": 2
+        },
+        {
+          "finish": 21,
+          "start": 8,
+          "number": "24",
+          "description": "Robbie Buhl                    Team Purex Dreyer & Reinbold Racing",
+          "laps": 116,
+          "status": "Electrical",
+          "led": 0
+        },
+        {
+          "finish": 22,
+          "start": 23,
+          "number": "30",
+          "description": "Brandon Erwin                  McCormack Motorsports/Team Calcium",
+          "laps": 72,
+          "status": "Handling",
+          "led": 0
+        },
+        {
+          "finish": 23,
+          "start": 15,
+          "number": "6",
+          "description": "Jeret Schroeder                Tri Star Motorsports Inc.",
+          "laps": 71,
+          "status": "Accident",
+          "led": 0
+        },
+        {
+          "finish": 24,
+          "start": 22,
+          "number": "99",
+          "description": "Davey Hamilton                 Sam Schmidt Motorsports Racing Special",
+          "laps": 71,
+          "status": "Accident",
+          "led": 0
+        }
+      ]
+    },
+    {
+      "round": 6,
+      "track": "pikes_peak",
+      "scheduled_laps": 200,
+      "entries": [
+        {
+          "finish": 1,
+          "start": 5,
+          "number": "91",
+          "description": "Buddy Lazier                    Tae-Bo/Coors Light/Delta Faucet",
+          "laps": 200,
+          "status": "Running",
+          "led": 44
+        },
+        {
+          "finish": 2,
+          "start": 3,
+          "number": "4",
+          "description": "Sam Hornish Jr.                 Pennzoil Panther Dallara",
+          "laps": 200,
+          "status": "Running",
+          "led": 152
+        },
+        {
+          "finish": 3,
+          "start": 4,
+          "number": "24",
+          "description": "Robbie Buhl                     Team Purex Dreyer & Reinbold Racing",
+          "laps": 200,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 4,
+          "start": 8,
+          "number": "98",
+          "description": "Billy Boat                      CURB Records",
+          "laps": 200,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 5,
+          "start": 13,
+          "number": "88",
+          "description": "Airton Dar\u00e9                     1-800-BAR-NONE",
+          "laps": 198,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 6,
+          "start": 10,
+          "number": "51",
+          "description": "Eddie Cheever Jr.               #51 Cheever Indy Racing Infiniti",
+          "laps": 198,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 7,
+          "start": 9,
+          "number": "21",
+          "description": "Felipe Giaffone                 Hollywood",
+          "laps": 198,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 8,
+          "start": 2,
+          "number": "8",
+          "description": "Scott Sharp                     Delphi Automotive Systems",
+          "laps": 197,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 9,
+          "start": 15,
+          "number": "99",
+          "description": "Richie Hearn                    Sam Schmidt Motorsports Racing Special",
+          "laps": 197,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 10,
+          "start": 14,
+          "number": "15",
+          "description": "Sarah Fisher                    Walker Racing Kroger Special",
+          "laps": 197,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 11,
+          "start": 17,
+          "number": "3",
+          "description": "Al Unser Jr.                    Galles Racing Starz SuperPak",
+          "laps": 196,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 12,
+          "start": 18,
+          "number": "35",
+          "description": "Jeff Ward                       Heritage Motorsports/Firestone/Menards",
+          "laps": 196,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 13,
+          "start": 6,
+          "number": "28",
+          "description": "Mark Dismore                    Delphi Automotive Systems/Bryant Heating & Cooling",
+          "laps": 196,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 14,
+          "start": 11,
+          "number": "14",
+          "description": "Eliseo Salazar                  Harrah's A.J. Foyt Racing",
+          "laps": 194,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 15,
+          "start": 7,
+          "number": "12",
+          "description": "Buzz Calkins                    Bradley Food Marts/Sav-O-Mat",
+          "laps": 193,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 16,
+          "start": 16,
+          "number": "11",
+          "description": "Donnie Beechler                 Harrah's A.J. Foyt Racing",
+          "laps": 192,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 17,
+          "start": 12,
+          "number": "77",
+          "description": "Jaques Lazier                   Classmates.com/Jonathan Byrd's Cafeteria",
+          "laps": 145,
+          "status": "Engine",
+          "led": 0
+        },
+        {
+          "finish": 18,
+          "start": 1,
+          "number": "2",
+          "description": "Greg Ray                        Johns Manville/Menards",
+          "laps": 132,
+          "status": "Handling",
+          "led": 4
+        },
+        {
+          "finish": 19,
+          "start": 19,
+          "number": "32",
+          "description": "Didier Andr\u00e9                    Galles Racing",
+          "laps": 104,
+          "status": "Mechanical",
+          "led": 0
+        },
+        {
+          "finish": 20,
+          "start": 20,
+          "number": "81",
+          "description": "Billy Roe                       Zali Racing",
+          "laps": 34,
+          "status": "Oil Pressure",
+          "led": 0
+        },
+        {
+          "finish": 21,
+          "start": 21,
+          "number": "55",
+          "description": "Shigeaki Hattori                EPSON",
+          "laps": 0,
+          "status": "Did not start",
+          "led": 0
+        }
+      ]
+    },
+    {
+      "round": 7,
+      "track": "richmond",
+      "scheduled_laps": 250,
+      "entries": [
+        {
+          "finish": 1,
+          "start": 4,
+          "number": "91",
+          "description": "Buddy Lazier                    Tae-Bo/Coors Light/Delta Faucet",
+          "laps": 250,
+          "status": "Running",
+          "led": 224
+        },
+        {
+          "finish": 2,
+          "start": 6,
+          "number": "4",
+          "description": "Sam Hornish Jr.                  Pennzoil Panther Dallara",
+          "laps": 250,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 3,
+          "start": 11,
+          "number": "3",
+          "description": "Al Unser Jr.                     Galles Racing Starz SuperPak",
+          "laps": 250,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 4,
+          "start": 14,
+          "number": "32",
+          "description": "Didier Andr\u00e9                     Galles Racing",
+          "laps": 250,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 5,
+          "start": 10,
+          "number": "8",
+          "description": "Scott Sharp                      Delphi Automotive Systems",
+          "laps": 249,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 6,
+          "start": 13,
+          "number": "28",
+          "description": "Mark Dismore                     Delphi Automotive Systems/Bryant Heating & Cooling",
+          "laps": 249,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 7,
+          "start": 15,
+          "number": "11",
+          "description": "Donnie Beechler                  A.J. Foyt Racing",
+          "laps": 247,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 8,
+          "start": 19,
+          "number": "35",
+          "description": "Jeff Ward                        Heritage Motorsports/Firestone/Menards",
+          "laps": 247,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 9,
+          "start": 9,
+          "number": "24",
+          "description": "Robbie Buhl                      Team Purex Dreyer & Reinbold Racing",
+          "laps": 247,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 10,
+          "start": 16,
+          "number": "12",
+          "description": "Buzz Calkins                     Bradley Food Marts/Sav-O-Mat",
+          "laps": 239,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 11,
+          "start": 8,
+          "number": "21",
+          "description": "Felipe Giaffone                  Hollywood",
+          "laps": 215,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 12,
+          "start": 7,
+          "number": "14",
+          "description": "Eliseo Salazar                   Harrah's A.J. Foyt Racing",
+          "laps": 213,
+          "status": "Accident",
+          "led": 26
+        },
+        {
+          "finish": 13,
+          "start": 3,
+          "number": "51",
+          "description": "Eddie Cheever Jr.                #51 Cheever Indy Racing Infiniti",
+          "laps": 213,
+          "status": "Accident",
+          "led": 0
+        },
+        {
+          "finish": 14,
+          "start": 18,
+          "number": "55",
+          "description": "Shigeaki Hattori                 EPSON",
+          "laps": 199,
+          "status": "Accident",
+          "led": 0
+        },
+        {
+          "finish": 15,
+          "start": 5,
+          "number": "88",
+          "description": "Airton Dar\u00e9                      1-800-BAR-NONE",
+          "laps": 182,
+          "status": "Accident",
+          "led": 0
+        },
+        {
+          "finish": 16,
+          "start": 12,
+          "number": "6",
+          "description": "Jeret Schroeder                  Tri Star Motorsports Inc.",
+          "laps": 126,
+          "status": "Accident",
+          "led": 0
+        },
+        {
+          "finish": 17,
+          "start": 2,
+          "number": "15",
+          "description": "Sarah Fisher                     Walker Racing Kroger Special",
+          "laps": 107,
+          "status": "Accident",
+          "led": 0
+        },
+        {
+          "finish": 18,
+          "start": 20,
+          "number": "98",
+          "description": "Billy Boat                       CURB Records",
+          "laps": 31,
+          "status": "Oil pressure",
+          "led": 0
+        },
+        {
+          "finish": 19,
+          "start": 1,
+          "number": "99",
+          "description": "Jaques Lazier                    Sam Schmidt Motorsports Racing Special",
+          "laps": 13,
+          "status": "Accident",
+          "led": 0
+        },
+        {
+          "finish": 20,
+          "start": 17,
+          "number": "81",
+          "description": "Billy Roe                        Zali Racing",
+          "laps": 9,
+          "status": "Handling",
+          "led": 0
+        },
+        {
+          "finish": 21,
+          "start": 21,
+          "number": "2",
+          "description": "Greg Ray                         Johns Manville/Menards",
+          "laps": 0,
+          "status": "Did not start",
+          "led": 0
+        }
+      ]
+    },
+    {
+      "round": 8,
+      "track": "kansas",
+      "scheduled_laps": 200,
+      "entries": [
+        {
+          "finish": 1,
+          "start": 2,
+          "number": "51",
+          "description": "Eddie Cheever Jr.             #51 Cheever Indy Racing Infiniti",
+          "laps": 200,
+          "status": "Running",
+          "led": 104
+        },
+        {
+          "finish": 2,
+          "start": 5,
+          "number": "4",
+          "description": "Sam Hornish Jr.                Pennzoil Panther Dallara",
+          "laps": 200,
+          "status": "Running",
+          "led": 28
+        },
+        {
+          "finish": 3,
+          "start": 11,
+          "number": "11",
+          "description": "Donnie Beechler                A.J. Foyt Racing",
+          "laps": 200,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 4,
+          "start": 6,
+          "number": "21",
+          "description": "Felipe Giaffone                Hollywood",
+          "laps": 200,
+          "status": "Running",
+          "led": 2
+        },
+        {
+          "finish": 5,
+          "start": 12,
+          "number": "91",
+          "description": "Buddy Lazier                   Tae-Bo/Coors Light/Delta Faucet",
+          "laps": 200,
+          "status": "Running",
+          "led": 13
+        },
+        {
+          "finish": 6,
+          "start": 22,
+          "number": "88",
+          "description": "Airton Dar\u00e9                    1-800-BAR-NONE/TeamXtreme",
+          "laps": 200,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 7,
+          "start": 3,
+          "number": "14",
+          "description": "Eliseo Salazar                 Harrah\u2019s A.J. Foyt Racing",
+          "laps": 200,
+          "status": "Running",
+          "led": 32
+        },
+        {
+          "finish": 8,
+          "start": 9,
+          "number": "55",
+          "description": "Shigeaki Hattori               EPSON",
+          "laps": 200,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 9,
+          "start": 8,
+          "number": "98",
+          "description": "Billy Boat                     CURB Records",
+          "laps": 200,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 10,
+          "start": 14,
+          "number": "10",
+          "description": "Robby McGehee                  Cahill Racing",
+          "laps": 200,
+          "status": "Running",
+          "led": 11
+        },
+        {
+          "finish": 11,
+          "start": 7,
+          "number": "28",
+          "description": "Mark Dismore                   Delphi Automotive Systems/Bryant Heating & Cooling",
+          "laps": 199,
+          "status": "Running",
+          "led": 10
+        },
+        {
+          "finish": 12,
+          "start": 17,
+          "number": "15",
+          "description": "Sarah Fisher                   Walker Racing Kroger Special",
+          "laps": 197,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 13,
+          "start": 18,
+          "number": "12",
+          "description": "Buzz Calkins                   Bradley Food Marts/Sav-O-Mat",
+          "laps": 191,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 14,
+          "start": 10,
+          "number": "2",
+          "description": "Greg Ray                       Johns Manville/Menards",
+          "laps": 180,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 15,
+          "start": 20,
+          "number": "9",
+          "description": "Jeret Schroeder                High Plains Corp. AMVETS PDM Racing",
+          "laps": 147,
+          "status": "Accident",
+          "led": 0
+        },
+        {
+          "finish": 16,
+          "start": 16,
+          "number": "32",
+          "description": "Didier Andr\u00e9                   Galles Racing",
+          "laps": 138,
+          "status": "Mechanical",
+          "led": 0
+        },
+        {
+          "finish": 17,
+          "start": 1,
+          "number": "8",
+          "description": "Scott Sharp                    Delphi Automotive Systems",
+          "laps": 136,
+          "status": "Accident",
+          "led": 0
+        },
+        {
+          "finish": 18,
+          "start": 13,
+          "number": "99",
+          "description": "Jaques Lazier                  Sam Schmidt Motorsports Racing Special",
+          "laps": 123,
+          "status": "Engine",
+          "led": 0
+        },
+        {
+          "finish": 19,
+          "start": 19,
+          "number": "6",
+          "description": "Jon Herb                       Tri Star Motorsports Inc.",
+          "laps": 101,
+          "status": "Engine",
+          "led": 0
+        },
+        {
+          "finish": 20,
+          "start": 15,
+          "number": "3",
+          "description": "Al Unser Jr.                   Galles Racing Starz SuperPak",
+          "laps": 82,
+          "status": "Electrical",
+          "led": 0
+        },
+        {
+          "finish": 21,
+          "start": 4,
+          "number": "24",
+          "description": "Robbie Buhl                    Team Purex Dreyer & Reinbold Racing",
+          "laps": 54,
+          "status": "Engine",
+          "led": 0
+        },
+        {
+          "finish": 22,
+          "start": 21,
+          "number": "81",
+          "description": "Billy Roe                            Zali Racing",
+          "laps": 14,
+          "status": "Engine",
+          "led": 0
+        }
+      ]
+    },
+    {
+      "round": 9,
+      "track": "nashville",
+      "scheduled_laps": 200,
+      "entries": [
+        {
+          "finish": 1,
+          "start": 6,
+          "number": "91",
+          "description": "Buddy Lazier                     Tae-Bo/Coors Light/Delta Faucet",
+          "laps": 200,
+          "status": "Running",
+          "led": 71
+        },
+        {
+          "finish": 2,
+          "start": 4,
+          "number": "98",
+          "description": "Billy Boat                    CURB Records",
+          "laps": 200,
+          "status": "Running",
+          "led": 26
+        },
+        {
+          "finish": 3,
+          "start": 14,
+          "number": "99",
+          "description": "Jaques Lazier                 Sam Schmidt Motorsports Racing Special",
+          "laps": 199,
+          "status": "Accident",
+          "led": 1
+        },
+        {
+          "finish": 4,
+          "start": 11,
+          "number": "10",
+          "description": "Robby McGehee                 Cahill Racing",
+          "laps": 199,
+          "status": "Running",
+          "led": 2
+        },
+        {
+          "finish": 5,
+          "start": 13,
+          "number": "8",
+          "description": "Scott Sharp                   Delphi Automotive Systems",
+          "laps": 199,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 6,
+          "start": 2,
+          "number": "4",
+          "description": "Sam Hornish Jr.               Pennzoil Panther Dallara",
+          "laps": 198,
+          "status": "Running",
+          "led": 86
+        },
+        {
+          "finish": 7,
+          "start": 16,
+          "number": "55",
+          "description": "Shigeaki Hattori              EPSON",
+          "laps": 197,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 8,
+          "start": 9,
+          "number": "21",
+          "description": "Felipe Giaffone               Hollywood",
+          "laps": 195,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 9,
+          "start": 15,
+          "number": "12",
+          "description": "Buzz Calkins                  Bradley Food Marts/Sav-O-Mat",
+          "laps": 193,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 10,
+          "start": 10,
+          "number": "11",
+          "description": "Donnie Beechler               A.J. Foyt Racing",
+          "laps": 190,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 11,
+          "start": 12,
+          "number": "14",
+          "description": "Eliseo Salazar                Harrah's A.J. Foyt Racing",
+          "laps": 148,
+          "status": "Engine",
+          "led": 8
+        },
+        {
+          "finish": 12,
+          "start": 21,
+          "number": "81",
+          "description": "Billy Roe                     Zali Racing Belterra Casino Resort",
+          "laps": 146,
+          "status": "Radiator",
+          "led": 0
+        },
+        {
+          "finish": 13,
+          "start": 7,
+          "number": "24",
+          "description": "Robbie Buhl                   Team Purex Dreyer & Reinbold Racing",
+          "laps": 145,
+          "status": "Radiator",
+          "led": 0
+        },
+        {
+          "finish": 14,
+          "start": 19,
+          "number": "3",
+          "description": "Al Unser Jr.                  Galles Racing Starz SuperPak",
+          "laps": 103,
+          "status": "Accident",
+          "led": 0
+        },
+        {
+          "finish": 15,
+          "start": 5,
+          "number": "51",
+          "description": "Eddie Cheever Jr.             #51 Cheever Indy Racing Infiniti",
+          "laps": 102,
+          "status": "Accident",
+          "led": 0
+        },
+        {
+          "finish": 16,
+          "start": 3,
+          "number": "28",
+          "description": "Mark Dismore                  Delphi Automotive Systems/Bryant Heating & Cooling",
+          "laps": 102,
+          "status": "Accident",
+          "led": 0
+        },
+        {
+          "finish": 17,
+          "start": 18,
+          "number": "88",
+          "description": "Airton Dar\u00e9                   1-800-BAR-NONE/TeamXtreme",
+          "laps": 102,
+          "status": "Accident",
+          "led": 0
+        },
+        {
+          "finish": 18,
+          "start": 1,
+          "number": "2",
+          "description": "Greg Ray                      Johns Manville/Menards",
+          "laps": 98,
+          "status": "Accident",
+          "led": 6
+        },
+        {
+          "finish": 19,
+          "start": 17,
+          "number": "15",
+          "description": "Sarah Fisher                  Walker Racing Kroger Special",
+          "laps": 82,
+          "status": "Handling",
+          "led": 0
+        },
+        {
+          "finish": 20,
+          "start": 8,
+          "number": "35",
+          "description": "Jeff Ward                     Heritage Motorsports Firestone Menards",
+          "laps": 81,
+          "status": "Engine",
+          "led": 0
+        },
+        {
+          "finish": 21,
+          "start": 20,
+          "number": "32",
+          "description": "Didier Andr\u00e9                  Galles Racing",
+          "laps": 17,
+          "status": "Suspension",
+          "led": 0
+        }
+      ]
+    },
+    {
+      "round": 10,
+      "track": "kentucky",
+      "scheduled_laps": 200,
+      "entries": [
+        {
+          "finish": 1,
+          "start": 11,
+          "number": "91",
+          "description": "Buddy Lazier                     Tae-Bo/Coors Light/Delta Faucet",
+          "laps": 200,
+          "status": "Running",
+          "led": 84
+        },
+        {
+          "finish": 2,
+          "start": 1,
+          "number": "8",
+          "description": "Scott Sharp                       Delphi Automotive Systems",
+          "laps": 200,
+          "status": "Running",
+          "led": 105
+        },
+        {
+          "finish": 3,
+          "start": 8,
+          "number": "4",
+          "description": "Sam Hornish Jr.                   Pennzoil Panther Dallara",
+          "laps": 200,
+          "status": "Running",
+          "led": 5
+        },
+        {
+          "finish": 4,
+          "start": 9,
+          "number": "3",
+          "description": "Al Unser Jr.                      Galles Racing Starz SuperPak",
+          "laps": 200,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 5,
+          "start": 22,
+          "number": "11",
+          "description": "Donnie Beechler                   A.J. Foyt Racing",
+          "laps": 200,
+          "status": "Running",
+          "led": 1
+        },
+        {
+          "finish": 6,
+          "start": 6,
+          "number": "98",
+          "description": "Billy Boat                        CURB Records",
+          "laps": 200,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 7,
+          "start": 18,
+          "number": "55",
+          "description": "Shigeaki Hattori                  EPSON",
+          "laps": 200,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 8,
+          "start": 12,
+          "number": "21",
+          "description": "Felipe Giaffone                   Hollywood",
+          "laps": 200,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 9,
+          "start": 4,
+          "number": "24",
+          "description": "Robbie Buhl                       Team Purex Dreyer & Reinbold Racing",
+          "laps": 199,
+          "status": "Running",
+          "led": 5
+        },
+        {
+          "finish": 10,
+          "start": 7,
+          "number": "35",
+          "description": "Jeff Ward                         Heritage Motorsports Firestone Menards",
+          "laps": 198,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 11,
+          "start": 17,
+          "number": "32",
+          "description": "Didier Andr\u00e9                      Galles Racing",
+          "laps": 198,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 12,
+          "start": 13,
+          "number": "99",
+          "description": "Jaques Lazier                     Sam Schmidt Motorsports Racing Special",
+          "laps": 198,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 13,
+          "start": 5,
+          "number": "2",
+          "description": "Greg Ray                          Johns Manville/Menards",
+          "laps": 197,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 14,
+          "start": 21,
+          "number": "81",
+          "description": "Billy Roe                         Zali Racing Belterra Casino Resort",
+          "laps": 196,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 15,
+          "start": 14,
+          "number": "14",
+          "description": "Eliseo Salazar                    Harrah\u2019s A.J. Foyt Racing",
+          "laps": 196,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 16,
+          "start": 19,
+          "number": "12",
+          "description": "Buzz Calkins                      Bradley Food Marts/Sav-O-Mat",
+          "laps": 195,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 17,
+          "start": 15,
+          "number": "5",
+          "description": "Rick Treadway                     Meijer",
+          "laps": 190,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 18,
+          "start": 10,
+          "number": "10",
+          "description": "Robby McGehee                     Cahill Racing",
+          "laps": 157,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 19,
+          "start": 20,
+          "number": "15",
+          "description": "Sarah Fisher                      Walker Racing Kroger Special",
+          "laps": 154,
+          "status": "Gearbox",
+          "led": 0
+        },
+        {
+          "finish": 20,
+          "start": 16,
+          "number": "88",
+          "description": "Airton Dar\u00e9                       1-800-BAR-NONE/TeamXtreme",
+          "laps": 133,
+          "status": "Oil pressure",
+          "led": 0
+        },
+        {
+          "finish": 21,
+          "start": 3,
+          "number": "51",
+          "description": "Eddie Cheever Jr.                 #51 Cheever Indy Racing Infiniti",
+          "laps": 105,
+          "status": "CV joint",
+          "led": 0
+        },
+        {
+          "finish": 22,
+          "start": 2,
+          "number": "28",
+          "description": "Mark Dismore                   Delphi Automotive Systems/Bryant Heating & Cooling",
+          "laps": 31,
+          "status": "Accident",
+          "led": 0
+        }
+      ]
+    },
+    {
+      "round": 11,
+      "track": "gateway",
+      "scheduled_laps": 200,
+      "entries": [
+        {
+          "finish": 1,
+          "start": 8,
+          "number": "3",
+          "description": "Al Unser Jr.                       Galles Racing Starz SuperPak",
+          "laps": 200,
+          "status": "Running",
+          "led": 75
+        },
+        {
+          "finish": 2,
+          "start": 19,
+          "number": "28",
+          "description": "Mark Dismore                       Delphi Automotive Systems/Bryant Heating & Cooling",
+          "laps": 200,
+          "status": "Running",
+          "led": 8
+        },
+        {
+          "finish": 3,
+          "start": 1,
+          "number": "4",
+          "description": "Sam Hornish Jr.                    Pennzoil Panther Dallara",
+          "laps": 200,
+          "status": "Running",
+          "led": 81
+        },
+        {
+          "finish": 4,
+          "start": 9,
+          "number": "51",
+          "description": "Eddie Cheever Jr.                  #51 Cheever Indy Racing Infiniti",
+          "laps": 200,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 5,
+          "start": 14,
+          "number": "24",
+          "description": "Robbie Buhl                        Team Purex Dreyer & Reinbold Racing",
+          "laps": 199,
+          "status": "Running",
+          "led": 35
+        },
+        {
+          "finish": 6,
+          "start": 5,
+          "number": "98",
+          "description": "Billy Boat                         CURB Records",
+          "laps": 199,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 7,
+          "start": 12,
+          "number": "35",
+          "description": "Jeff Ward                          Heritage Motorsports Firestone Menards",
+          "laps": 199,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 8,
+          "start": 3,
+          "number": "8",
+          "description": "Scott Sharp                        Delphi Automotive Systems",
+          "laps": 199,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 9,
+          "start": 10,
+          "number": "88",
+          "description": "Airton Dar\u00e9                        1-800-BAR-NONE/TeamXtreme",
+          "laps": 199,
+          "status": "Running",
+          "led": 1
+        },
+        {
+          "finish": 10,
+          "start": 18,
+          "number": "10",
+          "description": "Robby McGehee                      Cahill Racing",
+          "laps": 197,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 11,
+          "start": 15,
+          "number": "15",
+          "description": "Sarah Fisher                       Walker Racing Kroger Special",
+          "laps": 195,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 12,
+          "start": 20,
+          "number": "32",
+          "description": "Didier Andr\u00e9                       Galles Racing",
+          "laps": 193,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 13,
+          "start": 2,
+          "number": "91",
+          "description": "Buddy Lazier                       Tae-Bo/Coors Light/Delta Faucet",
+          "laps": 190,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 14,
+          "start": 16,
+          "number": "11",
+          "description": "Donnie Beechler                    A.J. Foyt Racing",
+          "laps": 186,
+          "status": "Accident",
+          "led": 0
+        },
+        {
+          "finish": 15,
+          "start": 11,
+          "number": "55",
+          "description": "Shigeaki Hattori                   EPSON",
+          "laps": 185,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 16,
+          "start": 13,
+          "number": "2",
+          "description": "Jaques Lazier                      Johns Manville/Menards",
+          "laps": 139,
+          "status": "Engine",
+          "led": 0
+        },
+        {
+          "finish": 17,
+          "start": 4,
+          "number": "14",
+          "description": "Eliseo Salazar                     Harrah\u2019s A.J. Foyt Racing",
+          "laps": 127,
+          "status": "Engine",
+          "led": 0
+        },
+        {
+          "finish": 18,
+          "start": 23,
+          "number": "44",
+          "description": "Anthony Lazzaro                    Parsons\u2019 Project",
+          "laps": 77,
+          "status": "Engine",
+          "led": 0
+        },
+        {
+          "finish": 19,
+          "start": 22,
+          "number": "92",
+          "description": "Chris Menninga                     Hemelgarn/Metro Racing",
+          "laps": 50,
+          "status": "Accident",
+          "led": 0
+        },
+        {
+          "finish": 20,
+          "start": 6,
+          "number": "21",
+          "description": "Felipe Giaffone                    Hollywood",
+          "laps": 44,
+          "status": "Mechanical",
+          "led": 0
+        },
+        {
+          "finish": 21,
+          "start": 17,
+          "number": "99",
+          "description": "Alex Barron                        Sam Schmidt Motorsports Racing Special",
+          "laps": 41,
+          "status": "Accident",
+          "led": 0
+        },
+        {
+          "finish": 22,
+          "start": 7,
+          "number": "12",
+          "description": "Buzz Calkins                     Bradley Food Marts/Sav-O-Mat",
+          "laps": 40,
+          "status": "Suspension",
+          "led": 0
+        },
+        {
+          "finish": 23,
+          "start": 21,
+          "number": "81",
+          "description": "Billy Roe                            Juno Online Services/Blair.com/Zali Racing",
+          "laps": 32,
+          "status": "Handling",
+          "led": 0
+        }
+      ]
+    },
+    {
+      "round": 12,
+      "track": "chicagoland",
+      "scheduled_laps": 200,
+      "entries": [
+        {
+          "finish": 1,
+          "start": 1,
+          "number": "2",
+          "description": "Jaques Lazier                   Johns Manville/Menards",
+          "laps": 200,
+          "status": "Running",
+          "led": 116
+        },
+        {
+          "finish": 2,
+          "start": 8,
+          "number": "4",
+          "description": "Sam Hornish Jr.                  Pennzoil Panther Dallara",
+          "laps": 200,
+          "status": "Running",
+          "led": 13
+        },
+        {
+          "finish": 3,
+          "start": 2,
+          "number": "51",
+          "description": "Eddie Cheever Jr.                #51 Cheever Indy Racing Infiniti",
+          "laps": 200,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 4,
+          "start": 10,
+          "number": "35",
+          "description": "Jeff Ward                        Heritage Motorsports Firestone Menards",
+          "laps": 200,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 5,
+          "start": 17,
+          "number": "11",
+          "description": "Donnie Beechler                  A.J. Foyt Racing",
+          "laps": 200,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 6,
+          "start": 20,
+          "number": "99",
+          "description": "Richie Hearn                     Sam Schmidt Motorsports Racing Special",
+          "laps": 199,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 7,
+          "start": 13,
+          "number": "34",
+          "description": "Laurent Redon                    Mi-Jack",
+          "laps": 199,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 8,
+          "start": 12,
+          "number": "3",
+          "description": "Al Unser Jr.                     Galles Racing Starz SuperPak",
+          "laps": 199,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 9,
+          "start": 18,
+          "number": "12",
+          "description": "Buzz Calkins                     Bradley Food Marts/Sav-O-Mat",
+          "laps": 199,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 10,
+          "start": 6,
+          "number": "21",
+          "description": "Felipe Giaffone                  Hollywood",
+          "laps": 198,
+          "status": "Engine",
+          "led": 34
+        },
+        {
+          "finish": 11,
+          "start": 9,
+          "number": "91",
+          "description": "Buddy Lazier                     Tae-Bo/Coors Light/Delta Faucet",
+          "laps": 198,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 12,
+          "start": 11,
+          "number": "98",
+          "description": "Billy Boat                       CURB Records",
+          "laps": 198,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 13,
+          "start": 21,
+          "number": "32",
+          "description": "Didier Andr\u00e9                     Galles Racing",
+          "laps": 198,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 14,
+          "start": 15,
+          "number": "5",
+          "description": "Rick Treadway                    Meijer",
+          "laps": 198,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 15,
+          "start": 24,
+          "number": "18",
+          "description": "Jon Herb                         Star Registry",
+          "laps": 192,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 16,
+          "start": 23,
+          "number": "92",
+          "description": "Chris Menninga                   Hemelgarn/Metro Racing",
+          "laps": 191,
+          "status": "Running",
+          "led": 0
+        },
+        {
+          "finish": 17,
+          "start": 5,
+          "number": "28",
+          "description": "Mark Dismore                     Delphi Automotive Systems/Bryant Heating & Cooling",
+          "laps": 164,
+          "status": "Accident",
+          "led": 5
+        },
+        {
+          "finish": 18,
+          "start": 7,
+          "number": "14",
+          "description": "Eliseo Salazar                   Harrah\u2019s A.J. Foyt Racing",
+          "laps": 162,
+          "status": "Accident",
+          "led": 0
+        },
+        {
+          "finish": 19,
+          "start": 19,
+          "number": "88",
+          "description": "Airton Dar\u00e9                      1-800-BAR-NONE/TeamXtreme",
+          "laps": 147,
+          "status": "Bell Housing",
+          "led": 0
+        },
+        {
+          "finish": 20,
+          "start": 16,
+          "number": "10",
+          "description": "Robby McGehee                    Cahill Racing",
+          "laps": 108,
+          "status": "Suspension",
+          "led": 0
+        },
+        {
+          "finish": 21,
+          "start": 14,
+          "number": "55",
+          "description": "Shigeaki Hattori                 EPSON",
+          "laps": 104,
+          "status": "Gearbox",
+          "led": 0
+        },
+        {
+          "finish": 22,
+          "start": 4,
+          "number": "24",
+          "description": "Robbie Buhl                      Team Purex Dreyer & Reinbold Racing",
+          "laps": 102,
+          "status": "Gearbox",
+          "led": 32
+        },
+        {
+          "finish": 23,
+          "start": 25,
+          "number": "81",
+          "description": "Billy Roe                        Juno Online Services/Blair.com/Zali Racing",
+          "laps": 89,
+          "status": "Gearbox",
+          "led": 0
+        },
+        {
+          "finish": 24,
+          "start": 22,
+          "number": "15",
+          "description": "Sarah Fisher                     Walker Racing Kroger Special",
+          "laps": 37,
+          "status": "Electrical",
+          "led": 0
+        },
+        {
+          "finish": 25,
+          "start": 3,
+          "number": "8",
+          "description": "Scott Sharp                      Delphi Automotive Systems",
+          "laps": 29,
+          "status": "Accident",
+          "led": 0
+        }
+      ]
+    },
+    {
+      "round": 13,
+      "track": "texas",
+      "scheduled_laps": 200,
+      "entries": [
+        {
+          "finish": 1,
+          "start": 1,
+          "number": "4",
+          "description": "Sam Hornish Jr. Pennzoil Panther Dallara",
+          "laps": 200,
+          "status": "Running",
+          "led": 115
+        },
+        {
+          "finish": 2,
+          "start": 3,
+          "number": "8",
+          "description": "Scott Shar p Delphi Automotive Systems",
+          "laps": 200,
+          "status": "Runnin g",
+          "led": 22
+        },
+        {
+          "finish": 3,
+          "start": 14,
+          "number": "24",
+          "description": "Robbie Buhl Team Purex Dre yer & Reinbold Racing",
+          "laps": 200,
+          "status": "Runnin g",
+          "led": 31
+        },
+        {
+          "finish": 4,
+          "start": 5,
+          "number": "14",
+          "description": "Eliseo Salaza r Harrah\u2019s A.J. Foyt Racing",
+          "laps": 200,
+          "status": "Runnin g",
+          "led": 0
+        },
+        {
+          "finish": 5,
+          "start": 23,
+          "number": "5",
+          "description": "Rick Treadwa y Big Tex Trailers",
+          "laps": 200,
+          "status": "Runnin g",
+          "led": 0
+        },
+        {
+          "finish": 6,
+          "start": 7,
+          "number": "3",
+          "description": "Al Unser Jr. Galles Racin g Starz SuperPak",
+          "laps": 200,
+          "status": "Runnin g",
+          "led": 0
+        },
+        {
+          "finish": 7,
+          "start": 12,
+          "number": "88",
+          "description": "Airton Dar\u00e9 1-800-BAR-NONE",
+          "laps": 199,
+          "status": "Runnin g",
+          "led": 0
+        },
+        {
+          "finish": 8,
+          "start": 13,
+          "number": "11",
+          "description": "Gre g Ray A.J. Foyt Racing",
+          "laps": 197,
+          "status": "Runnin g",
+          "led": 0
+        },
+        {
+          "finish": 9,
+          "start": 25,
+          "number": "18",
+          "description": "Jon Herb Star Re gistry",
+          "laps": 191,
+          "status": "Runnin g",
+          "led": 0
+        },
+        {
+          "finish": 10,
+          "start": 11,
+          "number": "12",
+          "description": "Buzz Calkins Bradle y Food Marts/Sav-O-Mat",
+          "laps": 176,
+          "status": "En gine",
+          "led": 0
+        },
+        {
+          "finish": 11,
+          "start": 24,
+          "number": "34",
+          "description": "Laurent Redon Mi-Jack",
+          "laps": 168,
+          "status": "En gine",
+          "led": 0
+        },
+        {
+          "finish": 12,
+          "start": 4,
+          "number": "98",
+          "description": "Bill y Boat CURB Records",
+          "laps": 159,
+          "status": "Runnin g",
+          "led": 0
+        },
+        {
+          "finish": 13,
+          "start": 17,
+          "number": "99",
+          "description": "Anthony Lazzaro Sam Schmidt Motorsports Racing Special",
+          "laps": 155,
+          "status": "En gine",
+          "led": 0
+        },
+        {
+          "finish": 14,
+          "start": 19,
+          "number": "10",
+          "description": "Robb y McGehee Cahill Racing",
+          "laps": 151,
+          "status": "En gine",
+          "led": 0
+        },
+        {
+          "finish": 15,
+          "start": 20,
+          "number": "32",
+          "description": "Didier Andr\u00e9 Galles Racin g",
+          "laps": 140,
+          "status": "Accident",
+          "led": 0
+        },
+        {
+          "finish": 16,
+          "start": 15,
+          "number": "55",
+          "description": "Shi geaki Hattori EPSON",
+          "laps": 113,
+          "status": "Handlin g",
+          "led": 0
+        },
+        {
+          "finish": 17,
+          "start": 2,
+          "number": "91",
+          "description": "Budd y Lazier Tae-Bo/Coors Light/Delta Faucet",
+          "laps": 102,
+          "status": "En gine",
+          "led": 1
+        },
+        {
+          "finish": 18,
+          "start": 8,
+          "number": "51",
+          "description": "Eddie Cheever Jr. #51 Cheever Ind y Racing Infiniti",
+          "laps": 91,
+          "status": "Electrical",
+          "led": 0
+        },
+        {
+          "finish": 19,
+          "start": 22,
+          "number": "92",
+          "description": "Chris Mennin ga Hemelgarn/Metro Racing/Planet Hollywood",
+          "laps": 85,
+          "status": "Suspension",
+          "led": 0
+        },
+        {
+          "finish": 20,
+          "start": 9,
+          "number": "2",
+          "description": "Jaques Lazie r Johns Manville/Menards",
+          "laps": 70,
+          "status": "Suspension",
+          "led": 18
+        },
+        {
+          "finish": 21,
+          "start": 6,
+          "number": "21",
+          "description": "Felipe Giaffone Holl ywood",
+          "laps": 69,
+          "status": "En gine",
+          "led": 13
+        },
+        {
+          "finish": 22,
+          "start": 21,
+          "number": "81",
+          "description": "Billy Roe Juno Online Services/Blair.com/Zali Racing",
+          "laps": 44,
+          "status": "Fuel Pressure",
+          "led": 0
+        },
+        {
+          "finish": 23,
+          "start": 16,
+          "number": "28",
+          "description": "Mark Dismore Delphi Automotive S ystems/Bryant Heating & Cooling",
+          "laps": 41,
+          "status": "Fuel Pressure",
+          "led": 0
+        },
+        {
+          "finish": 24,
+          "start": 10,
+          "number": "35",
+          "description": "Jeff Ward Herita ge Motorsports Firestone Menards",
+          "laps": 19,
+          "status": "Suspension",
+          "led": 0
+        },
+        {
+          "finish": 25,
+          "start": 18,
+          "number": "15",
+          "description": "Sarah Fishe r Walker Racing Kroger Special",
+          "laps": 0,
+          "status": "Accident",
+          "led": 0
+        }
+      ]
+    }
+  ]
+}

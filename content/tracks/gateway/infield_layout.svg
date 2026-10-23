@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="4096" height="2389" viewBox="-800 -750 2400 1400">
+<!-- Original authored material mask in track metres. Red asphalt, green hauler apron, blue concrete. -->
+<rect x="-800" y="-750" width="2400" height="1400" fill="black"/>
+<path d="M -275,-111 L 110,-95 Q 143,-77 125,-23 L -245,-15 Q -300,-25 -295,-65 Z" fill="red"/>
+<path d="M -221,-94 L 111,-80 L 111,-18 L -221,-18 Z" fill="lime"/>
+<path d="M -285,-116 Q -337,-91 -330,-38 Q -331,15 -271,18 L -153,3 Q -108,-5 -79,22 Q -57,43 -29,31 Q 3,16 24,32 L 49,72 Q 58,95 94,100 L 267,119 Q 332,114 354,63 Q 385,-2 348,-53 Q 320,-89 268,-95 L 181,-85 Q 143,-79 128,-35 Q 115,-9 78,-13 L -245,-14" fill="none" stroke="red" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 24,32 Q 2,42 4,60 Q 7,78 50,76" fill="none" stroke="red" stroke-width="10"/>
+<path d="M -420,-354 H 1160 V -332 H -420 Z" fill="red"/>
+<path d="M -570,-420 H -350 V -310 H -570 Z" fill="red"/>
+<path d="M -600,-520 H 190 V -440 H -600 Z" fill="red"/>
+<path d="M -720,176 L 1480,528" fill="none" stroke="red" stroke-width="35"/>
+<path d="M -720,176 L 1480,528" fill="none" stroke="black" stroke-width="5"/>
+<path d="M -610,-230 Q -660,40 -570,190 L -300,255" fill="none" stroke="red" stroke-width="10"/>
+</svg>

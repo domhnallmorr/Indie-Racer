@@ -1,0 +1,91 @@
+Slipstream sampling at 10 Hz - 11 October 2026
+
+Implementation
+--------------
+The normal gameplay wake search now runs at 10 Hz for reference AI, bicycle AI
+and player cars. Player dirty air uses the same schedule. The wake formula,
+Rust/GDScript choice, build/release time constants, AI coast allowance, player
+aerodynamics, contact handling, planning rates and 120 Hz physics are unchanged.
+
+Each car retains its target between queries. It samples immediately on first
+activation/reset, then uses a stable name-based phase to spread searches across
+physics ticks. At 120 Hz each active car searches every 12 ticks. A long delta
+causes one current search, not multiple catch-up searches. Follower exclusions
+are checked on each sampler update and clear the target without scanning the
+field. Source movement or eligibility changes are reflected by the next sample,
+within 100 ms at the normal physics rate. Existing smoothing still fades the
+effect gradually; this change intentionally permits that extra sampling delay.
+
+The raw stateless Slipstream.sample query remains available unchanged for
+formula tests. Gameplay uses slipstream_sampler.gd to schedule those queries.
+No shared world snapshot or threads are introduced. Rust remains optional;
+GDScript remains the default. Use --slipstream-hz=120 for the full-rate control.
+
+Validation
+----------
+All tests and game runs use --no-telemetry for both AI and player.
+
+* validate_slipstream_sampling passes at 60/120/240 Hz supplied timesteps:
+  steady sampling frequency, immediate first target, held target values,
+  exit detection within 100 ms, dirty-air disable, pit/ghost/retired/disabled/
+  low-speed follower exclusions, reactivation, reset, long delta and smoothing
+  at every physics tick. Rust shadow comparison reports zero target differences.
+* The full-rate override passes the same cadence/smoothing fixture in GDScript.
+* validate_slipstream passes separately in GDScript and Rust: geometry, drag/
+  downforce, speed benefit, smooth build/release, player/reference AI/bicycle AI,
+  pack caps, exclusions, full-rate AI smoothing and sampler reset wiring.
+* The 33-car Indy natural-start fixture completes formation and 20 simulated
+  seconds after green with zero AI support-loss, wall-impact or car-contact
+  ticks. Green occurs at 65.558333 simulated seconds. It records 709-832 target
+  samples per car over the whole run; cars become eligible at different times.
+  Sampled trajectories are saved but are not expected to match the 120 Hz run:
+  wake targets intentionally update less often.
+
+Instrumented 10 Hz source result: total AI update 7.006 ms per physics tick,
+tow update 0.364 ms, summed across 32 AI. Tow includes zone checks, sampling
+and smoothing. These are nested headless timers with instrumentation overhead,
+not rendered FPS. Absolute comparisons with earlier sessions are unreliable.
+
+Rendered comparison
+-------------------
+Same Windows release executable and Rust DLL, 33-car Indy natural formation
+and first 20 simulated seconds after green, seed 1180272082, incidents off,
+120 Hz physics, fullscreen 1920x1080, VSync, Compatibility/RTX 4060 Ti and
+normal mirrors/shadows/audio. No --fixed-fps, instrumentation or shadow
+verification in these rendered tests. AI and player telemetry are off.
+Runs are sequential with no concurrent compilation or other performance runs.
+
+Backend / wake rate      Formation FPS   Green FPS   Green p95 ms   Green p99 ms
+Rust / 120 Hz                   59.20       40.07          32.891         34.079
+Rust / 10 Hz                    59.97       48.69          25.611         26.772
+GDScript / 10 Hz                59.94       45.44          27.988         32.799
+
+The Rust pair improves green FPS by about 21.5%. This is one fresh paired
+comparison, not a stable-speedup guarantee; previous sessions showed host/run
+variation. Green frames over 33.333 ms fall from 23 to 2. The control also has
+a 547 ms formation hitch; the 10 Hz run's formation maximum is 41 ms. A stable
+60 FPS packed start and hitch-free gameplay are not established.
+The GDScript 10 Hz run completes with four green frames over 33.333 ms.
+Each rendered result confirms the selected backend/rate, 120 Hz physics,
+1920x1080 window and disabled AI/player telemetry. No driving CSV files are
+created in the isolated test user-data directory.
+
+Export and reproduction
+-----------------------
+The new export is builds/rust_ai_10hz/indy_rust_10hz.exe. Play Rust.cmd and
+Play GDScript.cmd launch the normal menu with the chosen backend, 10 Hz wake
+sampling and both telemetry recorders off. The earlier 120 Hz trial export
+remains in builds/rust_ai_trial/ for reference.
+
+Keep the .pck and game/ai/native/bin/indy_ai_kernels.dll with the executable at
+their relative paths. The unchanged release Rust DLL is copied explicitly
+because pack-only export does not copy it. Runtime checks confirm it loads.
+
+Rendered benchmark command (one line, from the export directory):
+  indy_rust_10hz_console.exe -- --profile-indy-start --no-telemetry
+    --ai-kernels=rust --seconds=20 --output=res://result.json
+
+Add --slipstream-hz=120 for the control or use --ai-kernels=gdscript for the
+script implementation. The result JSON reports the sample rate, per-car sample
+counts, backend and telemetry flags. Raw results are in builds/rust_ai_10hz/;
+test, export and benchmark logs are in tmp/rust_ai/10hz/.

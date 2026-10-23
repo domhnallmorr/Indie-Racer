@@ -1,27 +1,37 @@
 @tool
 extends Node3D
-## Surfaces and collisions use the imported samples; level road collision
-## strips omit redundant interior triangles without changing the visual mesh.
+## Surfaces and collisions retain the imported samples and shared edge vertices.
 ## Build visuals in the 3D editor too; physics is only needed during play.
 var camera_positions: Array = []
 var bank_focus := Vector3.ZERO
 var pit_focus := Vector3.ZERO
 var overview_distance := 1750.0
+var _grass_material: ShaderMaterial
+var _road_material: ShaderMaterial
+var _paving_materials: Dictionary = {}
+var _racing_line: Array = []
+const ASPHALT = preload("res://content/tracks/indianapolis/asphalt.gdshader")
 
 func _ready() -> void:
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/tracks/indianapolis/geometry.json"))
 	camera_positions = data.cameras
 	bank_focus = _v(data.bank_focus)
 	pit_focus = _v(data.pit_focus)
+	_prepare_surface_materials()
 	for strip in data.strips:
 		_build_strip(strip)
+	_build_strip(preload("res://content/tracks/indianapolis/spectator_bank.gd").build(data))
+	if not Engine.is_editor_hint() and preload("res://game/vehicle/indy_road_lookup.gd").enabled():
+		var lookup = preload("res://game/vehicle/indy_road_lookup.gd").new()
+		lookup.build(get_node("RacingSurface"),self)
+		set_meta("ai_road_lookup",lookup)
 	var ground := MeshInstance3D.new()
 	ground.name = "Ground"
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(10000,10000)
 	ground.mesh = plane
 	ground.position.y = -.2
-	ground.material_override = _material("#50643a")
+	ground.material_override = _grass_material
 	add_child(ground)
 	if not Engine.is_editor_hint():
 		ground.create_trimesh_collision()
@@ -40,14 +50,45 @@ func _material(colour: String) -> StandardMaterial3D:
 	mat.roughness = .95
 	return mat
 
+func _prepare_surface_materials() -> void:
+	var reference: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/tracks/indianapolis/ai/reference_paths.json"))
+	var racing: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/tracks/indianapolis/ai/race_line.json"))
+	_racing_line = racing.points
+	_road_material = ShaderMaterial.new()
+	_road_material.shader = ASPHALT
+	_road_material.set_shader_parameter("racing_surface",true)
+	var starts := Vector4.ZERO
+	var ends := Vector4.ZERO
+	for i in range(4):
+		starts[i] = reference.bank_turn_sections[i][0]
+		ends[i] = reference.bank_turn_sections[i][1]
+	_road_material.set_shader_parameter("turn_starts",starts)
+	_road_material.set_shader_parameter("turn_ends",ends)
+	_grass_material = ShaderMaterial.new()
+	_grass_material.shader = preload("res://content/tracks/indianapolis/grass.gdshader")
+	_grass_material.set_shader_parameter("atlas",preload("res://content/tracks/mile_oval/backstraight/material_atlas.png"))
+
+func _surface_material(data: Dictionary) -> Material:
+	if data.name == "RacingSurface": return _road_material
+	if data.colour == "#50643a": return _grass_material
+	if data.collision and data.colour in ["#4b4c4b", "#555653"]:
+		if not _paving_materials.has(data.colour):
+			var material := ShaderMaterial.new()
+			material.shader = ASPHALT
+			var tone := Vector3(.39,.395,.39) if data.colour == "#555653" else Vector3(.355,.36,.355)
+			material.set_shader_parameter("asphalt_tone",tone)
+			_paving_materials[data.colour] = material
+		return _paving_materials[data.colour]
+	var material := _material(data.colour)
+	if data.get("double_sided",false): material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return material
+
 func _build_strip(data: Dictionary) -> void:
 	var rows: Array = data.rows
 	var builder := SurfaceTool.new()
 	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var mat := _material(data.colour)
-	if data.get("double_sided",false):
-		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	builder.set_material(mat)
+	builder.set_material(_surface_material(data))
+	var racing_surface: bool = data.name == "RacingSurface"
 	var bricks: bool = data.name == "YardOfBricks"
 	if bricks:
 		var brick_material := ShaderMaterial.new()
@@ -62,8 +103,20 @@ func _build_strip(data: Dictionary) -> void:
 			var b := _v(rows[i+1][j])
 			var c := _v(rows[i+1][j+1])
 			var d := _v(rows[i][j+1])
-			for p in [a,c,b,a,d,c]:
+			var vertices := [a,c,b,a,d,c]
+			var row_indices := [i,i+1,i+1,i,i,i+1]
+			for vertex_index in range(6):
+				var p: Vector3 = vertices[vertex_index]
 				builder.set_uv(Vector2(p.x,p.z))
+				if racing_surface:
+					var row_index: int = row_indices[vertex_index]
+					var edge := _v(rows[row_index][-1])
+					var outward := _v(rows[row_index][0])-edge
+					outward.y = 0
+					var width := outward.length()
+					outward /= width
+					builder.set_uv(Vector2(4023.36*row_index/(rows.size()-1),(p-edge).dot(outward)))
+					builder.set_uv2(Vector2((_v(_racing_line[row_index])-edge).dot(outward),width))
 				if bricks:
 					builder.set_uv(Vector2((p-uv_origin).dot(uv_forward),(p-uv_origin).dot(uv_across)))
 				builder.add_vertex(p)
@@ -86,4 +139,3 @@ func _build_strip(data: Dictionary) -> void:
 
 func _v(p: Array) -> Vector3:
 	return Vector3(p[0],p[1],p[2])
-

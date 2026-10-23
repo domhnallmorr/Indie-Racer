@@ -29,6 +29,35 @@ func run() -> void:
 	monitor.roll.dynamic_body.button_pressed = true
 	monitor.roll._apply()
 	check(car.sim.suspension.enabled,"UI re-enables prototype")
+	check(monitor.roll.bump.value == 100 and monitor.roll.rebound.value == 100,"Damping defaults retain v7")
+	monitor.roll.bump.get_line_edit().text = "75"
+	monitor.roll.rebound.get_line_edit().text = "125"
+	monitor.roll._apply()
+	var rates = car.sim.suspension.rate_model
+	check(rates.bump_damping_scale == .75 and rates.rebound_damping_scale == 1.25,"F10 applies independent damping settings")
+	car.load_suspension_setup(main.track_session_file)
+	check(rates.bump_damping_scale == .75 and rates.rebound_damping_scale == 1.25,"Damping settings persist per track")
+	check(car.save_suspension_enabled(true,true,NAN,1) == ERR_INVALID_PARAMETER,"Reject nonfinite damping")
+	check(car.save_suspension_enabled(true,true,.1,1) == ERR_INVALID_PARAMETER,"Reject out-of-range damping")
+	car.save_suspension_enabled(false,false)
+	car.save_suspension_enabled(true,true)
+	check(rates.bump_damping_scale == .75 and rates.rebound_damping_scale == 1.25,"Comparison toggles preserve damping tune")
+	car.sim.u = 5
+	check(car.save_suspension_enabled(true,true,1,1) == ERR_UNAVAILABLE,"Damping adjustment blocked while moving")
+	monitor.roll._process(0)
+	check(not monitor.roll.bump.editable and not monitor.roll.rebound.editable,"Damping controls disabled while moving")
+	car.sim.u = 0
+	var saved := ConfigFile.new()
+	saved.load("user://mechanical_setups.cfg")
+	saved.set_value(main.track_session_file,"bump_damping_scale","invalid")
+	saved.set_value(main.track_session_file,"rebound_damping_scale",-3)
+	saved.save("user://mechanical_setups.cfg")
+	car.load_suspension_setup(main.track_session_file)
+	check(rates.bump_damping_scale == 1 and rates.rebound_damping_scale == 1,"Malformed saved damping falls back to profile")
+	monitor.roll.refresh()
+	monitor.roll._apply()
+	check(rates.bump_damping_scale == 1 and rates.rebound_damping_scale == 1,"Refresh discards stale damping entry text")
+	check(monitor.roll.get_parent() is ScrollContainer,"Expanded suspension page scrolls within pit monitor")
 	monitor.close()
 	car.set_physics_process(false)
 	for i in range(25):
@@ -55,13 +84,14 @@ func run() -> void:
 	var csv := FileAccess.open(car.telemetry.path,FileAccess.READ)
 	var header := csv.get_csv_line()
 	check("body_roll_deg" in header and "body_pitch_deg" in header and "dynamic_roll_pitch" in header,"Suspension telemetry columns")
+	check("bump_damping_scale" in header and "rebound_damping_scale" in header,"Live damping telemetry columns")
 	while not csv.eof_reached():
 		var row := csv.get_csv_line()
 		if row.size() > 1: check(row.size() == header.size(),"Telemetry row alignment")
 	car.reset_dynamics()
 	check(car.suspension_visual.transform.is_equal_approx(Transform3D.IDENTITY),"Reset clears chassis visual")
-	car.load_suspension_setup("res://content/tracks/texas/session.json")
-	check(not car.sim.suspension.enabled,"Other tracks retain prior physics")
+	car.load_suspension_setup("res://content/tracks/michigan/session.json")
+	check(car._suspension_owns_support(),"Michigan also uses current travel suspension")
 	for failure in failures: push_error(failure)
-	if failures.is_empty(): print("INDY SUSPENSION PASSED: track activation, pit comparison, persistence, chassis/wheel separation, cockpit, telemetry, reset.")
+	if failures.is_empty(): print("INDY SUSPENSION PASSED: track activation, pit comparison, damping UI/persistence/restrictions, chassis/wheel separation, cockpit, telemetry, reset.")
 	quit(0 if failures.is_empty() else 1)

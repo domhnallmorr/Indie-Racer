@@ -14,7 +14,9 @@ var tabs: Array[Button] = []
 var lap_values: Dictionary = {}
 var fuel_values: Dictionary = {}
 var tyre_value: Label
+var tyre_temperature: Label
 var tyre_bar: ProgressBar
+var tyre_rows: Array[Array] = []
 var tyre_fill: StyleBoxFlat
 var standing_rows: Array[Array] = []
 var refresh_time := 0.0
@@ -38,6 +40,7 @@ func _ready() -> void:
 	add_child(column)
 	title = _label(column, "Lap Timing", 25, AMBER)
 	status = _label(column, "", 13, MUTED)
+	status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	var host := Control.new()
 	host.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_child(host)
@@ -52,7 +55,7 @@ func _ready() -> void:
 	lap_grid.add_theme_constant_override("v_separation", 12)
 	pages[0].add_child(lap_grid)
 	for key in ["Lap", "Current", "To go", "Last", "Position", "Best"]:
-		_label(lap_grid, key + ":", 17, AMBER)
+		_label(lap_grid, ({"Last": "Lap 1", "Best": "Total"}.get(key, key) if practice.session_mode == "qualifying" else key) + ":", 17, AMBER)
 		lap_values[key] = _label(lap_grid, "—", 17)
 		lap_values[key].size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		lap_values[key].horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -61,7 +64,7 @@ func _ready() -> void:
 	standings_grid.add_theme_constant_override("h_separation", 12)
 	standings_grid.add_theme_constant_override("v_separation", 2)
 	pages[1].add_child(standings_grid)
-	for heading in ["POS", "DRIVER", "BEST", "LAPS"]:
+	for heading in ["POS", "DRIVER", "TOTAL" if practice.session_mode == "qualifying" else "BEST", "LAPS"]:
 		_label(standings_grid, heading, 12, AMBER)
 	for unused in range(5):
 		var row: Array = []
@@ -81,7 +84,7 @@ func _ready() -> void:
 		_label(fuel_grid, key + ":", 16, AMBER).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		fuel_values[key] = _label(fuel_grid, "—", 16)
 		fuel_values[key].horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	pages[3].add_theme_constant_override("separation", 12)
+	pages[3].add_theme_constant_override("separation", 4)
 	_label(pages[3], "Tyre condition", 17, AMBER)
 	tyre_value = _label(pages[3], "100.0%", 30)
 	tyre_bar = ProgressBar.new()
@@ -97,10 +100,15 @@ func _ready() -> void:
 	tyre_fill.set_corner_radius_all(4)
 	tyre_bar.add_theme_stylebox_override("fill", tyre_fill)
 	pages[3].add_child(tyre_bar)
-	var tyre_scale := HBoxContainer.new()
-	pages[3].add_child(tyre_scale)
-	_label(tyre_scale, "0% worn out", 13, MUTED).size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_label(tyre_scale, "100% fresh", 13, MUTED)
+	var tyre_grid := GridContainer.new()
+	tyre_grid.columns = 4
+	tyre_grid.add_theme_constant_override("h_separation",16)
+	tyre_grid.add_theme_constant_override("v_separation",6)
+	pages[3].add_child(tyre_grid)
+	for corner in ["FL","FR","RL","RR"]:
+		var row: Array = [_label(tyre_grid,corner,17,AMBER),_label(tyre_grid,"100.0%",17)]
+		tyre_rows.append(row)
+	tyre_temperature = _label(pages[3], "Cold tyres · 0/4 laps", 16)
 	var loads := GridContainer.new()
 	loads.columns = 4
 	loads.add_theme_constant_override("h_separation",16)
@@ -173,7 +181,7 @@ func refresh() -> void:
 		load_rows[i][2].text = "%.0f%%" % (sim.wheel_usage[i]*100.0)
 		load_rows[i][3].text = "UNLOADED" if sim.wheel_loads[i] < 1.0 else "SLIDING" if sim.wheel_demand[i] > 1.0 else "NEAR LIMIT" if sim.wheel_usage[i] > .9 else "GRIPPING"
 		load_rows[i][3].modulate = Color(1,.35,.25) if sim.wheel_demand[i] > 1.0 else AMBER if sim.wheel_usage[i] > .9 else MUTED
-	roll_balance.text = "Roll stiffness: %.0f%% front / %.0f%% rear" % [sim.p.front_roll_stiffness_fraction*100.0,(1.0-sim.p.front_roll_stiffness_fraction)*100.0]
+	roll_balance.text = "Roll stiffness: %.0f%% front / %.0f%% rear" % [sim.front_roll_fraction()*100.0,(1.0-sim.front_roll_fraction())*100.0]
 	if sim.suspension.enabled:
 		roll_balance.text += "\nBody roll %+.2f° / pitch %+.2f°" % [rad_to_deg(sim.suspension.roll),rad_to_deg(sim.suspension.pitch)]
 		if sim.suspension.travel_active():
@@ -206,6 +214,17 @@ func refresh() -> void:
 	lap_values["Current"].text = timing.format_lap(maxf(0.0, timing.clock - entry.started)) if entry.armed else "--:--.---"
 	lap_values["Last"].text = timing.format_lap(entry.last)
 	lap_values["Best"].text = timing.format_lap(entry.best)
+	if practice.qualifying_control != null:
+		status.text = practice.qualifying_control.instruction()
+		var phase := "OUT"
+		if entry.qualifying_status == "Complete": phase = "DONE"
+		elif entry.qualifying_status.begins_with("No time"): phase = "NO TIME"
+		elif entry.laps > 0: phase = "%d / 2" % mini(entry.laps, 2)
+		elif entry.armed: phase = "WARM-UP"
+		lap_values["Lap"].text = phase
+		lap_values["To go"].text = str(maxi(0, 2-entry.qualifying_laps.size()))
+		lap_values["Last"].text = timing.format_lap(entry.qualifying_laps[0] if entry.qualifying_laps.size() > 0 else 0.0)
+		lap_values["Best"].text = timing.format_lap(entry.qualifying_total)
 	# Keep the player's row and nearby competitors visible in a full field.
 	var first := clampi(player_index - 2, 0, maxi(0, sorted.size() - standing_rows.size()))
 	for row_index in range(standing_rows.size()):
@@ -213,7 +232,7 @@ func refresh() -> void:
 		var values := ["", "", "", ""]
 		if index < sorted.size():
 			var driver: Dictionary = sorted[index]
-			values = [str(index + 1), str(driver.name), timing.format_lap(driver.best), str(driver.laps)]
+			values = [str(index + 1), str(driver.name), timing.format_lap(driver.get("qualifying_total", driver.best)), str(driver.qualifying_laps.size() if practice.qualifying_control != null else driver.laps)]
 			if driver.get("retired",false):
 				values[2] = "OUT"
 		for cell in range(4):
@@ -225,14 +244,21 @@ func refresh() -> void:
 	fuel_values["Use / lap"].text = "%.2f gal" % state.fuel_per_lap_gal
 	fuel_values["Est. laps left"].text = "%.1f" % laps_left if laps_left >= 0.0 else "—"
 	fuel_values["Remaining"].modulate = Color(1, 0.35, 0.25) if laps_left >= 0.0 and laps_left < 3.0 else Color.WHITE
-	tyre_value.text = "%.1f%%" % (state.tyre_condition*100.0) if state.tyre_wear_active() else "Wear off"
+	for i in range(4):
+		var condition: float = state.tyre_conditions[i]
+		tyre_rows[i][1].text = "%.1f%%" % (condition*100.0) if state.tyre_wear_active() else "Off"
+		tyre_rows[i][1].modulate = Color(.3,.85,.45) if condition > .5 else AMBER if condition > .25 else Color(1,.35,.25)
+	tyre_value.text = "Average %.1f%%" % (state.tyre_condition*100.0) if state.tyre_wear_active() else "Wear off"
 	tyre_bar.value = state.tyre_condition*100.0
+	var heat_status: String = "At temperature" if state.tyre_warmup_laps >= state.TYRE_WARMUP_LAPS else ("Cold tyres" if state.tyre_warmup_laps == 0 else "Warming tyres")
+	tyre_temperature.text = "%s · %d/%d laps · %.1f%% temp grip" % [heat_status,state.tyre_warmup_laps,state.TYRE_WARMUP_LAPS,state.tyre_temperature_grip_multiplier()*100.0] if state.tyre_wear_active() else "Temperature off"
+	tyre_temperature.modulate = Color(.3,.85,.45) if state.tyre_warmup_laps >= state.TYRE_WARMUP_LAPS else Color(.45,.75,1.0)
 	tyre_bar.visible = state.tyre_wear_active()
 	tyre_fill.bg_color = Color(0.3, 0.85, 0.45) if state.tyre_condition > 0.5 else (AMBER if state.tyre_condition > 0.25 else Color(1.0, 0.35, 0.25))
 	fuel_values["Pit service"].text = "Fuel + tyres: %.1f s" % state.service_remaining if state.pit_stall_state == state.StallState.SERVICING else ("In pit lane" if state.is_in_pit_lane else "On track")
 	match active_page:
 		0: footer.text = "Player  •  " + ("Timed lap" if entry.armed else "Cross start/finish to begin timing")
-		1: footer.text = "Positions %d–%d of %d  •  %s" % [first + 1, mini(first + 5, sorted.size()), sorted.size(), "Race order" if racing else "Best lap order"]
+		1: footer.text = "Positions %d–%d of %d  •  %s" % [first + 1, mini(first + 5, sorted.size()), sorted.size(), "Race order" if racing else ("Combined time order" if practice.qualifying_control != null else "Best lap order")]
 		2: footer.text = "US gallons  •  Range at green pace"+("  •  Yellow burn: %.0f%%" % (state.fuel_burn_factor*100.0) if state.fuel_burn_factor < 1.0 else "")
 		3: footer.text = "Fresh tyres with pit service" if racing else ("Fresh tyres when parked in your pit box" if state.tyre_wear_active() else "Tyre wear disabled in qualifying")
 		4: footer.text = "Grip used can fall after the peak; watch SLIDING."

@@ -18,8 +18,8 @@ func place(car: Node3D, position: Vector3, angle: float, speed := 0.0) -> void:
 	car.sim.engine_omega = maxf(car.sim.rear_omega*car.sim.ratio(),2500*TAU/60)
 
 func validate() -> void:
-	Engine.physics_ticks_per_second = 240
-	Engine.time_scale = 4
+	Engine.physics_ticks_per_second = 60
+	Engine.time_scale = 1
 	var main = load("res://game/main/main.tscn").instantiate()
 	main.ai_enabled = false
 	root.add_child(main)
@@ -34,8 +34,8 @@ func validate() -> void:
 		check(absf(car.speed_mps) <= 80.0/3.6+.01,"Actual pit cap")
 	print("PIT speed=%.2f pos=%s rpm=%.0f" % [car.speed_mps*3.6,car.position,car.engine_rpm])
 	check(car.track.to_local(car.global_position).x > -10 and car.speed_mps > 18,"Player leaves stall and accelerates")
-	check(car.is_on_floor(),"Pit ground contact")
-	car.global_position = car.track.to_global(Vector3(193,.03,101))
+	check(car.sim.suspension.has_support(),"Pit suspension ground contact")
+	place(car,Vector3(193,.03,101),-PI/2,car.speed_mps)
 	for i in range(25):
 		await physics_frame
 		car.drive_step(DT,1,0,0)
@@ -68,7 +68,7 @@ func validate() -> void:
 		# would steer much further after the steering-assistance correction.
 		var steering: float = 2.5/car.sim.steering_lock_at_speed(Vector2(car.sim.u,car.sim.v).length())
 		car.drive_step(DT,.2,0,steering)
-	check(car.is_on_floor() and car.track.to_local(car.global_position).y > .5,"Banked surface support")
+	check(car.sim.suspension.has_support() and car.track.to_local(car.global_position).y > .5,"Banked surface support")
 	check(car.sim.downforce_n > 1000,"Actual-track aero")
 	car.driving_enabled = true
 	var event := InputEventKey.new()

@@ -1,4 +1,204 @@
-Indianapolis sprung-body suspension, stage 3 -- 10 October 2026
+Indianapolis sprung-body suspension -- current v9, 13 October 2026
+
+ICR2-style mechanical setup (v9)
+
+As of 18 October, bar adjustment sensitivity is halved around the unchanged
+100% reference: physical scale = 1 + 0.5 * (control scale - 1). The 50-150%
+controls therefore produce 75-125% reference bar stiffness, with 2.5% physical
+stiffness per click. LCD percentages remain adjuster settings. Roll damping
+follows the square root of this physical scale. Saved control settings retain
+their positions; telemetry sidecars record bar_adjustment_gain = 0.5.
+
+F10 -> Car Setup -> Suspension / Roll Balance now exposes independent front
+and rear anti-roll bars, and shock stiffness and static camber at each corner.
+These controls apply to the Indianapolis and Texas human player's travel model. Apply
+saves per track while parked in an eligible pit session. Other tracks and
+the older comparison models retain the 35-65% front roll-balance control.
+While driving, J/K soften/stiffen the front bar and U/I soften/stiffen the rear
+in 5% steps, bounded to 50-150%. These work in practice and races with the Indy
+travel model enabled; controls are suspended while a menu owns driving input.
+There is no auto-repeat or body/driveline reset. Adjustments stay in the current
+session (including car reset), and pit Apply can save them for future runs.
+As of 14 October, the user-selected range is 50-150% with twenty 5% increments
+(21 positions including endpoints). The LCD fills across that operating range.
+Earlier saves clamp to these endpoints and round to the nearest 5% position;
+malformed saves retain the reference defaults. Pit controls use the same range.
+The cockpit LCD shows F ARB and R ARB as growing bars with percentages.
+
+Bar controls range from 50% to 150%; their physical range is 75-125% of reference stiffness;
+100/100 preserves the previous tune. Each bar acts on left-minus-right
+travel at its own axle. Adjusting one bar leaves the other bar and corner
+springs unchanged. The existing symmetric axle roll damping scales with
+sqrt(physical bar scale). This is an authored
+dissipative roll channel, not a reconstruction of physical bar friction.
+F5 and telemetry report the resulting front share of total roll stiffness.
+
+Shocks range from 0 to 100, higher meaning stiffer. The reference FL/FR/RL/RR
+values are 85/70/75/65 from the supplied Indy setup. Each corner's effective
+spring and damper coefficient is multiplied by q(setting)/q(reference),
+where q(s) = 2047 + floor(s*2048/100). The q mapping was recovered from the
+EXE; applying that ratio to our SI spring/damper network is an approximation,
+not a recovered ICR2 force equation. Zero is the softest setting, not removal
+of the shock. Other corners and both bars remain unchanged.
+
+Camber ranges from -5 to +5 degrees; negative tilts the top of the tyre inward.
+The road-relative static angle affects both wheel appearance and the tyre's
+combined-slip grip scale. All four defaults are zero, preserving the previous
+tyre curve. This is a provisional empirical model, not a recovered ICR2 camber
+equation. In radians of slip, target = -2*tanh(slip/(PI/60)) degrees; lean is
+camber on the left and minus camber on the right. Grip scale is clamped to
+[.75, 1.03] from 1 + .006*(2*target*lean - lean^2). Lean into the requested
+turn can help; opposite or excessive lean hurts. Straight-line camber costs
+grip. There is no camber thrust, travel-induced camber gain, tyre temperature
+model, slow/fast damper split, unsprung mass or adjustable ride-height setup.
+
+The existing global bump/rebound scales remain under Advanced bump / rebound
+damping. Defaults are unchanged. Old saves migrate using their existing front
+roll fraction as the fixed bar reference; subsequent changes in the legacy
+comparison mode cannot retune these independent bars. Invalid saved groups
+fall back to defaults. Comparison toggles preserve the mechanical setup.
+
+Profile is indy_icr2_setup_suspension_v9. Telemetry adds bar scales and each
+corner's shock setting, camber angle and applied grip scale. Sidecars include
+the fixed bar reference, shock references and provisional camber constants.
+
+Validation: validate_icr2_suspension_setup checks independent/local effects,
+baseline migration, camber signs and force bounds, and atomic input rejection.
+validate_icr2_suspension_ui checks persistence, wheel tilt, comparison resets,
+legacy-reference isolation, restrictions, malformed saves and telemetry values.
+validate_live_anti_roll_bars checks all four keys, echo suppression, live race
+changes, menu/comparison restrictions, unchanged body/driveline states, bounds,
+session reset retention, pit persistence and actual LCD readouts/bar lengths.
+The rendered LCD has also been checked with the graphics driver.
+Existing rate, tyre-load, Indy UI and legacy roll-setup checks also pass.
+Default-tune scene regressions pass: spin pitch .632 degrees with 42.062 mm
+maximum compression and no stops; apron wheel step 1.041 mm; bump roll .311
+degrees. Tests use isolated user data. These checks preserve the prior tune;
+driving and telemetry are still needed to calibrate non-default camber/shocks.
+
+Earlier revisions follow for the equation and validation history.
+
+Separate bump/rebound damping (v8)
+
+Corner, front/rear axle heave and central heave dampers now choose their
+coefficient from their own compression speed. Positive speed uses bump;
+negative speed uses rebound. Force = reference coefficient * speed * scale.
+At zero speed force is zero, so changing direction has no force discontinuity.
+Both scales default to 1.0 (100%), exactly reproducing the v7 tune. Linear
+reference coefficients, motion ratios and fuel-mass compensation are retained.
+These are two directional linear branches, not high/low-speed damper curves.
+
+Axle anti-roll damping stays symmetric because its differential coordinate
+has no unique compression direction: a twist compresses one side and extends
+the other. Choosing a bump coefficient from twist sign would give different
+left/right cornering behavior. The corner dampers still use independent
+compression/extension speeds during roll. Both compression and extension
+branches always dissipate power for positive scales; static spring forces
+and stiffness do not change. Tyre contact still clips negative total normal
+loads, so altered transient unloading is possible and must be assessed by
+telemetry and driving rather than inferred from unchanged steady stiffness.
+
+F10 -> Car Setup -> Roll Balance exposes Bump damping (compression) and
+Rebound damping (extension), from 25% to 200% in 5% steps. Apply Suspension
+Setup saves these per track in mechanical_setups.cfg, only while stationary
+in the pit under the existing setup restrictions. They require Dynamic
+suspension and Heave and wheel travel. Toggle comparisons preserve the tune.
+The expanded panel scrolls and keeps the Back button outside its scrolling
+area. Defaults also live in [wheel_rates] of indy_suspension.cfg; saved track
+values override them. Invalid saved values fall back to profile values.
+
+Telemetry adds bump_damping_scale and rebound_damping_scale every tick so
+mid-session adjustments can be identified; sidecar spring_network metadata
+records the initial settings, directional_linear curve and symmetric bars.
+Profile is indy_split_damping_suspension_v8. Existing saved setups without
+the new keys load 100/100. No existing user setup files were modified during
+implementation or validation; tests used isolated user-data directories.
+
+Validation: validate_suspension_damping proves direction independence,
+unchanged static forces, dissipative mixed motions, mirrored left/right
+response, continuity at zero, rejection of invalid settings and settling
+at 25/200 and 200/25. A 75/125 single-wheel bump gives peak force 6409 N
+at 120 Hz versus 6214 N at 240 Hz (3.15% difference); the 100/100 case
+reproduces v7's 6464 N. These synthetic cases do not establish a recommended
+Indy damping tune. validate_indy_suspension additionally passes F10 entry,
+persistence, malformed saves, toggle preservation, moving-car restrictions
+and telemetry alignment. Rates, travel, spin and roll setup regressions pass.
+Real road regressions also pass with 75/125: recorded spin pitch .666 degrees,
+compression 43.76 mm, no stops; apron wheel step 1.06 mm and heave speed
+.0505 m/s. These are validation settings, not a change to the default tune.
+
+Wheel-rate and anti-roll-bar revision (v7)
+
+The travel solver now evaluates an explicit linear spring network in
+suspension_rates.gd. Corner wheel rate is spring rate times motion ratio
+squared (spring movement / wheel movement); damping follows the same ratio.
+Each axle bar uses only that axle's left-minus-right travel and speed.
+Changing the existing 35--65% front roll balance adjusts the bars without
+changing corner springs or dampers. The control requests total axle stiffness,
+including the corner springs. Configured bar rates define the total bar budget;
+the requested balance redistributes that budget after corner contributions.
+An impossible request is clamped to the passive corner-spring floor; the
+current authored configuration supports the entire existing control range.
+
+Four conventional corner springs alone cannot match the accepted independently
+authored heave/pitch/roll targets. This prototype therefore has front/rear axle
+heave elements acting on axle mean travel, and a central heave element acting
+on the front-weight-fraction-weighted axle means. These are idealized linked
+spring elements, not a reconstruction of measured IndyCar suspension hardware.
+They keep the existing heave/pitch tune without an artificial pitch-only force.
+Body inertias, loaded support height, preload, travel stops and road-frame
+transport retain the accepted implementation. No unsprung mass or tyre vertical
+compliance is added at this step.
+
+At the current authored geometry (2.82 m wheelbase, 43% front weight,
+1.65/1.60 m tracks), FL/FR wheel rates are 68.809 N/mm and RL/RR 91.213 N/mm.
+The 0.8 motion ratios are authored reference values. Axle heave rates are
+138.347/183.390 N/mm; central heave rate is 558.220 N/mm. At 50% front roll
+balance, bar stiffness is 114.819/91.734 kNm/rad, additional to corner springs.
+Derived body stiffness matches v6: heave 1.200 MN/m, pitch 1.250915 MNm/rad,
+roll .416972 MNm/rad. The fixed spring/damper network is calibrated to v6,
+not converted from ICR2's dimensionless shock settings. Symmetric linear
+bump/rebound damping retains the previous square-root mass compensation for
+fuel; independent damper curves are a later step.
+
+Edit [wheel_rates] in content/vehicles/open_wheel/physics/indy_suspension.cfg
+and restart the session to change rates. Spring/damper corner order is
+FL, FR, RL, RR; axle/bar order is front, rear. Axle/central heave coefficients
+are already at wheel-equivalent travel, so they have no extra motion ratio.
+The travel heave/pitch target fields are historical calibration values and no
+longer drive forces. roll_stiffness_scale still scales the travel roll inertia.
+The separate modal comparison keeps its previous settings. Corner changes now
+change derived body stiffness; rates are not automatically refitted to targets.
+Non-symmetric corner changes can also introduce heave/pitch/roll coupling.
+The setup panel shows wheel rates and the sidecar records the physical network,
+effective bars, modal rates and profile indy_wheel_rate_suspension_v7.
+
+Validation performed with isolated headless user data:
+- validate_suspension_rates: planar forces/damping match v6 within .000032 N
+  across 35/50/65% front balance and 700/800 kg; physical spring changes affect
+  derived modes; squared motion-ratio sensitivity, reciprocal spring forces,
+  positive elastic/damping energy and axle-local bar response pass.
+- validate_suspension_travel: banked steady corner loads match the accepted
+  transfer split within .000017 N; 10 kN aero still compresses heave 8.33 mm.
+  Single-wheel smooth bump settles; peak load 6464/6262 N at 120/240 Hz
+  (3.24% difference). Stops, unilateral loads, droop, freefall and reset pass.
+- validate_suspension_spin: recorded path peak pitch .632 degrees, compression
+  42.06 mm, no stops; normal-motion banking peak 5166 N versus legacy yaw
+  estimate 68956 N. This is a prescribed path regression, not a driver replay.
+- validate_suspension_apron: wheel step 1.04 mm, frame step .0296 degrees,
+  heave speed .0469 m/s; independent heights and yaw transport pass.
+- validate_indy_corner_support: zero floor collisions/support losses;
+  free drive pitch .151 degrees, roll 1.037 degrees.
+- validate_suspension_bump_scene: physical 30 mm left-side bump peaks at
+  .311 degrees roll and .200 m/s heave, then settles.
+- validate_indy_travel, validate_indy_suspension, validate_roll_setup and
+  validate_body_suspension pass, including pit UI/persistence and telemetry.
+
+Planar body response and steady balance are matched, but warped/single-wheel
+road input differs deliberately from v6's shared roll projection. The 120 Hz
+synthetic single-wheel peak load increased from about 5054 to 6464 N.
+Repeat normal Indy laps and an apron crossing before accepting transient feel.
+The historical driven v6 results below are a reference, not v7 driving evidence.
 
 Driven v6 validation -- practice_2026-10-10T15-18-26_8007.csv
 
@@ -35,7 +235,7 @@ Frame-time report: 9638 measured frames, mean 16.67 ms, three frames above
 performance from it. Audit details are in tmp/icr2_analysis/indy_v6_apron_event.json
 and indy_v6_driven_comparison.json.
 
-Spin support and stiff-travel revision (current profile v6)
+Spin support and stiff-travel revision (historical v6)
 
 practice_2026-10-10T15-01-46_7964.csv records yaw up to 385.7 degrees/s and
 70.8 kN of added banking load. Body yaw was being used as velocity-trajectory

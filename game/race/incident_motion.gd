@@ -16,6 +16,7 @@ func begin(car, control, crash: bool) -> void:
 	car.collision_layer = 0
 	car.collision_mask = 0
 	car.set_meta("pit_ghost",true)
+	preload("res://game/ai/car_contact_filter.gd").notify(car)
 
 func update(car, control, box: Transform3D, delta: float) -> void:
 	if recovered:

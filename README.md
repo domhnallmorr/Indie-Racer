@@ -36,7 +36,8 @@ game/
 shared/                 Reusable materials, textures, audio, and fonts
 source_art/             Blender working files, excluded from Godot import
 docs/                   Content conventions and design notes
-tools/                  Future content preparation utilities
+native/ai_kernels/      Rust calculation source and locked Cargo dependencies
+tools/                  Content tools, builds and validation fixtures
 builds/                 Local exports (ignored by Git)
 ```
 
@@ -47,7 +48,12 @@ Player and AI should eventually use the same vehicle physics with different inpu
 
 ## Open the project
 
-Import `project.godot` in Godot 4.7.2 and press F6 on the main scene or F5.
+Run `./tools/build_rust_ai.ps1` first (Rust MSVC toolchain and Windows linker
+required), then import `project.godot` in Godot 4.7.2 and press F6 on the main
+scene or F5. Rust supplies AI speed preview and slipstream calculations; the
+remaining game systems use GDScript. See [native build and verification](native/ai_kernels/README.md).
+Optional Windows steering-wheel [force feedback](docs/force_feedback.md) can be built
+with `./tools/build_force_feedback.ps1` and enabled in F10 Controls; start at 20% strength.
 The startup scene begins a [60-minute practice session](docs/practice.md) with the
 car in a text-configured pit box. [WASD driving](docs/driving.md) is available with an
 80 km/h pit limiter that ends before Turn 1. Keys 1/2/3/4 select overview, pits,

@@ -1,4 +1,5 @@
 extends SceneTree
+const NativeAi = preload("res://game/ai/native_ai.gd")
 const Tow = preload("res://game/vehicle/slipstream.gd")
 const Model = preload("res://game/vehicle/bicycle_model.gd")
 const Config = preload("res://game/vehicle/physics_config.gd")
@@ -156,6 +157,15 @@ func validate() -> void:
 	player.drive_step(1.0/60,1,0,0)
 	check(player.sim.dirty_air_target == 0 and player.sim.slipstream_target > .9,"Dirty air can be disabled independently of tow")
 	check(follower.slipstream_target > .9 and follower.slipstream_drag_reduction > 0,"Reference AI applies tow")
+	check(follower.dirty_air_target > .9 and follower.dirty_air_strength > 0,"Reference AI samples and builds dirty air")
+	follower.dirty_air_enabled = false
+	follower.update_slipstream(1.0/120)
+	check(follower.dirty_air_target == 0 and follower.dirty_air_speed_loss() == 0 and follower.slipstream_target > .9,"AI dirty air can be disabled independently of tow")
+	follower.dirty_air_enabled = true
+	for tick in range(12):
+		var previous: float = follower.slipstream_strength
+		follower.update_slipstream(1.0/120)
+		check(follower.slipstream_strength > previous,"Reference AI blends held targets every physics tick")
 	var driver = follower.get_node("Driver")
 	driver.mode = driver.Mode.RACING
 	driver._update_index(follower.track.to_local(follower.global_position))
@@ -181,6 +191,10 @@ func validate() -> void:
 		check(driver._planned_speed() <= corner_target+.0001,"Reference tow does not increase corner target")
 	follower.reset_dynamics()
 	check(follower.slipstream_speed_fraction == 0 and follower.slipstream_strength == 0,"Reference reset clears tow and coast allowance")
+	check(follower.dirty_air_target == 0 and follower.dirty_air_strength == 0,"Reference reset clears dirty air")
+	check(follower.slipstream_sampler.sample_count == 0 and follower.slipstream_sampler.target == 0,"Reference reset clears sampled wake")
+	player.reset_dynamics()
+	check(player.slipstream_sampler.sample_count == 0 and player.slipstream_sampler.dirty_air_target == 0,"Player reset clears sampled wake")
 	main.free()
 	# Bicycle AI uses the exact player drive path as well.
 	main = load("res://game/main/main.tscn").instantiate()
@@ -203,6 +217,8 @@ func validate() -> void:
 	check(follower.sim.slipstream_target > .9 and follower.sim.slipstream_drag_reduction > 0,"Bicycle AI drive step applies tow")
 	check(follower.sim.dirty_air_target == 0,"Dirty air is player-only")
 	main.free()
+	check(NativeAi.failures == 0,"Native calculation verification has no mismatches")
+	print("AI KERNEL VERIFICATION ",JSON.stringify(NativeAi.report()))
 	for failure in failures:
 		push_error(failure)
 	if failures.is_empty():

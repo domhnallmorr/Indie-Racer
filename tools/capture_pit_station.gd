@@ -11,9 +11,9 @@ func capture() -> void:
 	scene.process_mode = Node.PROCESS_MODE_DISABLED
 	scene.get_node("HUD").hide()
 	var stations = scene.get_node("MileOval/PitStations")
-	assert(stations.stations.size() == 27)
+	assert(stations.stations.size() == scene.track_data.pit_boxes.size()+1)
 	var station = stations.stations[0]
-	for i in range(27):
+	for i in range(stations.stations.size()):
 		var item = stations.stations[i]
 		assert(item.find_children("Engineer*","Sprite3D",true,false).size() == 3)
 		assert(item.position.z+1.8 < 86.75)
@@ -46,5 +46,5 @@ func capture() -> void:
 			await process_frame
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("res://builds/"+view[0]+".png")
-	print("PIT STATIONS PASSED: 27 spaced stations, 81 crew cutouts, occupied colours match assigned cars; clear service apron.")
+	print("PIT STATIONS PASSED: ",stations.stations.size()," spaced stations, ",stations.stations.size()*3," crew cutouts, occupied colours match assigned cars; clear service apron.")
 	quit()

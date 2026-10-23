@@ -39,19 +39,29 @@ func start(player: Node, directory: String = "user://telemetry") -> Error:
 	header += ",rear_differential_active,rear_left_omega_rad_s,rear_right_omega_rad_s,rear_diff_drive_lock,rear_diff_coast_lock,rear_diff_preload_nm,rear_diff_drive_phase,rear_diff_capacity_nm,rear_coupling_torque_nm,rear_coupling_dissipation_j"
 	header += ",dynamic_roll_pitch,body_roll_deg,body_pitch_deg,body_roll_rate_deg_s,body_pitch_rate_deg_s,roll_reaction_nm,pitch_reaction_nm"
 	header += ",wheel_travel_active,heave_velocity_mps,road_normal_accel_mps2"
+	header += ",bump_damping_scale,rebound_damping_scale"
+	header += ",front_bar_scale,rear_bar_scale"
+	for corner in ["fl","fr","rl","rr"]:
+		header += ","+corner+"_shock_setting,"+corner+"_camber_deg,"+corner+"_camber_grip_scale"
 	for corner in ["fl","fr","rl","rr"]:
 		header += ","+corner+"_compression_m,"+corner+"_compression_rate_mps,"+corner+"_contact,"+corner+"_bump_stop_n"
+	header += ",ffb_enabled,ffb_active,ffb_faulted,ffb_gain,ffb_raw,ffb_target,ffb_filtered,ffb_last_sent,ffb_send_age_ms,ffb_updates,ffb_clipped"
+	header += ",fl_condition,fr_condition,rl_condition,rr_condition"
+	header += ",tyre_warmup_laps,tyre_temperature_fraction,tyre_temperature_grip"
 	file.store_csv_line(PackedStringArray(header.split(",")))
 	var metadata := ConfigFile.new()
 	metadata.set_value("run", "physics", player.parameters.values)
 	metadata.set_value("run", "handling_model", player.sim.handling_model_id())
-	metadata.set_value("run", "tyre_load_curve", {"model":"icr2_load_polynomial_trial_v1",
-		"native_load_units_per_n":player.sim.TYRE_NATIVE_LOAD_UNITS_PER_N,
-		"front_load_factor":1.1,"zero_load_efficiency":player.sim.TYRE_ZERO_LOAD_EFFICIENCY,
-		"linear_coefficient":2.95,"quadratic_coefficient":.0004915,"efficiency_floor":5000.0,
-		"normalization":"matched_static_weight_indy_recording","si_conversion_verified":false})
+	metadata.set_value("run", "tyre_load_curve", player.sim.tyre_load_curve_metadata())
+	metadata.set_value("run", "tyre_wear", {"model":"load_scrub_v3","life_m":player.player_state.TYRE_LIFE_M,
+		"wear_rate":player.player_state.tyre_wear_rate,"scrub_scale":player.sim.TYRE_SCRUB_WEAR_SCALE,
+		"rolling_load_sensitivity":player.sim.TYRE_ROLLING_LOAD_SENSITIVITY,
+		"slide_wear_gain":player.sim.TYRE_SLIDE_WEAR_GAIN,"slide_wear_max":player.sim.TYRE_SLIDE_WEAR_MAX,
+		"worn_grip":player.player_state.WORN_TYRE_GRIP,"grip_wear_exponent":2.0})
 	metadata.set_value("run", "integration", {"scheme":player.sim.INTEGRATION_SCHEME,
 		"max_step_s":player.sim.MAX_INTEGRATION_STEP_S})
+	metadata.set_value("run", "tyre_temperature", {"warmup_laps":player.player_state.TYRE_WARMUP_LAPS,
+		"cold_grip":player.player_state.COLD_TYRE_GRIP,"cold_ai_penalty_s":player.player_state.COLD_TYRE_PACE_PENALTY_S})
 	metadata.set_value("run", "rear_differential", {"model":"bounded_clutch_hypothesis_v1","icr2_verified":false,
 		"active":player.sim.rear_differential_active(),"drive_lock":player.sim.rear_diff_drive_lock,
 		"coast_lock":player.sim.rear_diff_coast_lock,"preload_nm":player.sim.rear_diff_preload_nm,
@@ -60,6 +70,8 @@ func start(player: Node, directory: String = "user://telemetry") -> Error:
 	metadata.set_value("run", "suspension", player.sim.suspension.metadata())
 	metadata.set_value("run", "wind_world_mps", player.wind_world_mps)
 	metadata.set_value("run", "wheel_bindings", player.wheel_input.bindings)
+	var feedback = player.wheel_input.force_feedback
+	metadata.set_value("run", "force_feedback", {"model":feedback.MODEL_VERSION,"rack_reference_nm":feedback.RACK_REFERENCE_NM,"settings":feedback.settings.duplicate()})
 	metadata.set_value("run", "track_transform", player.track.global_transform)
 	metadata.save(path.get_basename() + ".cfg")
 	print("Telemetry recording: ", ProjectSettings.globalize_path(path))
@@ -94,7 +106,7 @@ func record(player: Node, delta: float, inputs: Vector3, normal: Vector3, gravit
 	values.append(sim.assisted_steering_lock_deg)
 	for i in range(4):
 		values.append_array([sim.wheel_loads[i],sim.wheel_peaks[i],sim.wheel_usage[i],sim.wheel_demand[i]])
-	values.append_array([sim.p.front_roll_stiffness_fraction,sim.lateral_contact_acceleration,sim.front_lateral_transfer_n,sim.rear_lateral_transfer_n])
+	values.append_array([sim.front_roll_fraction(),sim.lateral_contact_acceleration,sim.front_lateral_transfer_n,sim.rear_lateral_transfer_n])
 	values.append_array([int(sim.automatic),int(sim.direct_steering),sim.clutch,sim.clutch_torque_min_nm,sim.clutch_torque_max_nm,sim.engine_opening,sim.integration_steps])
 	values.append(sim.handling_model_id())
 	values.append_array([sim.front_left_omega,sim.front_right_omega])
@@ -108,8 +120,15 @@ func record(player: Node, delta: float, inputs: Vector3, normal: Vector3, gravit
 	values.append_array([int(sim.suspension.enabled),rad_to_deg(sim.suspension.roll),rad_to_deg(sim.suspension.pitch),
 		rad_to_deg(sim.suspension.roll_rate),rad_to_deg(sim.suspension.pitch_rate),sim.suspension.roll_reaction_nm,sim.suspension.pitch_reaction_nm])
 	values.append_array([int(sim.suspension.travel_active()),sim.suspension.heave_velocity_mps,sim.road_normal_acceleration])
+	values.append_array([sim.suspension.rate_model.bump_damping_scale,sim.suspension.rate_model.rebound_damping_scale])
+	values.append_array(Array(sim.suspension.rate_model.bar_scales))
+	for i in range(4):
+		values.append_array([sim.suspension.rate_model.shock_settings[i],sim.suspension.rate_model.camber_deg[i],sim.wheel_camber_grip[i]])
 	for i in range(4):
 		values.append_array([sim.suspension.compression[i],sim.suspension.compression_rate[i],sim.suspension.contact[i],sim.suspension.bump_stop_loads[i]])
+	values.append_array(player.wheel_input.force_feedback.telemetry_values())
+	values.append_array(Array(player.player_state.tyre_conditions))
+	values.append_array([player.player_state.tyre_warmup_laps,player.player_state.tyre_temperature_fraction(),player.player_state.tyre_temperature_grip_multiplier()])
 	var row := PackedStringArray()
 	for value in values:
 		row.append(str(value))

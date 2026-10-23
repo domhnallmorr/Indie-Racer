@@ -29,6 +29,10 @@ func setup_queue() -> void:
 	driver.desired_speed_kph = 108*3.6
 func setup_losing_attempt(gap_m: float = 30.0) -> void:
 	setup_queue()
+	# Keep slight measured progress so these fixtures isolate the historical
+	# gap-loss timer; zero-gain recovery is covered by the drafting validator.
+	fast.speed_mps = 100.3
+	driver.racecraft.stalled_attempt_s = 0.0
 	fixture.place(slow,100+gap_m,0,100)
 	fixture.place(third,300,0,100)
 	driver.desired_speed_kph = 100*3.6
@@ -50,6 +54,9 @@ func validate() -> void:
 	driver = fast.get_node("Driver")
 	driver.rivals.assign([fast,slow,third,distant])
 	var craft = driver.racecraft
+	# Isolate queue/abandonment timers on an unrestricted straight. Pre-corner
+	# cancellation now intentionally takes priority and has the Buddy fixture.
+	craft.next_corner_indices.fill(-1)
 	if "--texas" not in OS.get_cmdline_user_args():
 		setup_queue()
 		craft.opponent = distant

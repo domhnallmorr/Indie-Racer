@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2560" height="528" viewBox="0 0 320 66">
+<!-- Original colour masks for the yellow seating and two chequered flags. -->
+<rect width="320" height="66" fill="black"/>
+<rect x="20" y="0" width="280" height="33" fill="red"/>
+<path d="M50 3h12l4 6h-12Z" fill="lime"/>
+<path d="M62 3h12l4 6h-12Z" fill="blue"/>
+<path d="M74 3h12l4 6h-12Z" fill="lime"/>
+<path d="M86 3h12l4 6h-12Z" fill="blue"/>
+<path d="M98 3h12l4 6h-12Z" fill="lime"/>
+<path d="M54 9h12l4 6h-12Z" fill="blue"/>
+<path d="M66 9h12l4 6h-12Z" fill="lime"/>
+<path d="M78 9h12l4 6h-12Z" fill="blue"/>
+<path d="M90 9h12l4 6h-12Z" fill="lime"/>
+<path d="M102 9h12l4 6h-12Z" fill="blue"/>
+<path d="M58 15h12l4 6h-12Z" fill="lime"/>
+<path d="M70 15h12l4 6h-12Z" fill="blue"/>
+<path d="M82 15h12l4 6h-12Z" fill="lime"/>
+<path d="M94 15h12l4 6h-12Z" fill="blue"/>
+<path d="M106 15h12l4 6h-12Z" fill="lime"/>
+<path d="M62 21h12l4 6h-12Z" fill="blue"/>
+<path d="M74 21h12l4 6h-12Z" fill="lime"/>
+<path d="M86 21h12l4 6h-12Z" fill="blue"/>
+<path d="M98 21h12l4 6h-12Z" fill="lime"/>
+<path d="M110 21h12l4 6h-12Z" fill="blue"/>
+<path d="M66 27h12l4 6h-12Z" fill="lime"/>
+<path d="M78 27h12l4 6h-12Z" fill="blue"/>
+<path d="M90 27h12l4 6h-12Z" fill="lime"/>
+<path d="M102 27h12l4 6h-12Z" fill="blue"/>
+<path d="M114 27h12l4 6h-12Z" fill="lime"/>
+<path d="M194 3h12l4 6h-12Z" fill="lime"/>
+<path d="M206 3h12l4 6h-12Z" fill="blue"/>
+<path d="M218 3h12l4 6h-12Z" fill="lime"/>
+<path d="M230 3h12l4 6h-12Z" fill="blue"/>
+<path d="M242 3h12l4 6h-12Z" fill="lime"/>
+<path d="M198 9h12l4 6h-12Z" fill="blue"/>
+<path d="M210 9h12l4 6h-12Z" fill="lime"/>
+<path d="M222 9h12l4 6h-12Z" fill="blue"/>
+<path d="M234 9h12l4 6h-12Z" fill="lime"/>
+<path d="M246 9h12l4 6h-12Z" fill="blue"/>
+<path d="M202 15h12l4 6h-12Z" fill="lime"/>
+<path d="M214 15h12l4 6h-12Z" fill="blue"/>
+<path d="M226 15h12l4 6h-12Z" fill="lime"/>
+<path d="M238 15h12l4 6h-12Z" fill="blue"/>
+<path d="M250 15h12l4 6h-12Z" fill="lime"/>
+<path d="M206 21h12l4 6h-12Z" fill="blue"/>
+<path d="M218 21h12l4 6h-12Z" fill="lime"/>
+<path d="M230 21h12l4 6h-12Z" fill="blue"/>
+<path d="M242 21h12l4 6h-12Z" fill="lime"/>
+<path d="M254 21h12l4 6h-12Z" fill="blue"/>
+<path d="M210 27h12l4 6h-12Z" fill="lime"/>
+<path d="M222 27h12l4 6h-12Z" fill="blue"/>
+<path d="M234 27h12l4 6h-12Z" fill="lime"/>
+<path d="M246 27h12l4 6h-12Z" fill="blue"/>
+<path d="M258 27h12l4 6h-12Z" fill="lime"/>
+</svg>

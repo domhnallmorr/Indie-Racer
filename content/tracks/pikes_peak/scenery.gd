@@ -1,0 +1,350 @@
+@tool
+extends Node3D
+## First-pass PPIR scenery, fitted to the imported circuit in metres.
+## Reference/assumption notes live in README.md. All static meshes are batched
+## by material; the road, outer collision wall and pit routes are never edited.
+var _wall: Array = []
+var _distances := PackedFloat32Array()
+var _length := 0.0
+var _materials: Dictionary = {}
+var _builders: Dictionary = {}
+var _group: Node3D
+
+func build(data: Dictionary) -> void:
+	var apron: Array = []
+	var pits: Array = []
+	for strip in data.strips:
+		match str(strip.name):
+			"OuterWall": _wall = strip.rows
+			"Apron": apron = strip.rows
+			"PitRoad": pits = strip.rows
+	_distances.append(0.0)
+	for i in range(1, _wall.size()):
+		var delta := _v(_wall[i][0]) - _v(_wall[i - 1][0])
+		_length += Vector2(delta.x, delta.z).length()
+		_distances.append(_length)
+	for pair in [["Concrete", "7e8981"], ["Seats", "376257"],
+		["BenchEdge", "6c8a7e"], ["Steel", "687675"], ["DarkSteel", "344c4b"],
+		["Cream", "b0aa91"], ["Roof", "a2ada5"], ["Glass", "304b58"],
+		["Asphalt", "575956"], ["Joint", "454944"], ["Paint", "d0bc77"],
+		["White", "e3dfd1"], ["Blue", "385772"], ["Red", "874a3c"], ["Rubber", "292e2e"]]:
+		var material := StandardMaterial3D.new()
+		material.albedo_color = Color(pair[1])
+		material.roughness = 0.9
+		material.metallic_specular = 0.15
+		_materials[pair[0]] = material
+	var grass := ShaderMaterial.new()
+	grass.shader = preload("res://content/tracks/pikes_peak/prairie.gdshader")
+	grass.set_shader_parameter("infield_layout", preload("res://content/tracks/pikes_peak/infield_layout.svg"))
+	_materials["Prairie"] = grass
+	var wire := ShaderMaterial.new()
+	wire.shader = preload("res://content/tracks/pikes_peak/catch_fence.gdshader")
+	_materials["Wire"] = wire
+	_build_infield(apron, pits)
+	_build_paddock()
+	_build_stand("NorthGrandstand", -246.0, -80.0, 26)
+	_build_stand("MainGrandstand", -78.0, 78.0, 38)
+	_build_stand("SouthGrandstand", 80.0, 246.0, 26)
+	_build_fence()
+	_build_outer_verge()
+	_build_lights()
+	# Release CPU-side build buffers after committing the meshes.
+	_builders.clear()
+	_wall.clear()
+	_distances.clear()
+
+func _begin_group(title: String) -> void:
+	_group = Node3D.new()
+	_group.name = title
+	add_child(_group)
+	_builders.clear()
+
+func _builder(key: String) -> SurfaceTool:
+	if not _builders.has(key):
+		var surface := SurfaceTool.new()
+		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+		# Keep the surface material as well as the instance override: the shared
+		# static batcher appends mesh surfaces into its combined geometry.
+		surface.set_material(_materials[key])
+		_builders[key] = surface
+	return _builders[key]
+
+func _commit(collision_key := "") -> void:
+	for key in _builders:
+		var surface: SurfaceTool = _builders[key]
+		surface.generate_normals()
+		var instance := MeshInstance3D.new()
+		instance.name = key
+		instance.mesh = surface.commit()
+		instance.material_override = _materials[key]
+		_group.add_child(instance)
+		if key == "Wire" or key == "Prairie":
+			instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if key == collision_key and not Engine.is_editor_hint():
+			instance.create_trimesh_collision()
+	_builders.clear()
+
+func _v(p: Array) -> Vector3:
+	return Vector3(p[0], p[1], p[2])
+
+func _quad(key: String, a: Vector3, b: Vector3, c: Vector3, d: Vector3,
+		uv0 := Vector2.ZERO, uv1 := Vector2.ONE) -> void:
+	var builder := _builder(key)
+	var points := [a, b, c, d]
+	var uvs := [uv0, Vector2(uv1.x, uv0.y), uv1, Vector2(uv0.x, uv1.y)]
+	for i in [0, 2, 1, 0, 3, 2]:
+		builder.set_uv(uvs[i])
+		builder.add_vertex(points[i])
+
+func _triangle(key: String, a: Vector3, b: Vector3, c: Vector3) -> void:
+	if (b - a).cross(c - a).y > 0.0:
+		var swap := b
+		b = c
+		c = swap
+	var builder := _builder(key)
+	for p in [a, b, c]:
+		builder.set_uv(Vector2(p.x, p.z))
+		builder.add_vertex(p)
+
+func _box(key: String, center: Vector3, size: Vector3, basis := Basis.IDENTITY) -> void:
+	var x := basis.x * size.x * 0.5
+	var y := basis.y * size.y * 0.5
+	var z := basis.z * size.z * 0.5
+	_quad(key, center-x+y-z, center-x+y+z, center+x+y+z, center+x+y-z)
+	_quad(key, center-x-y+z, center-x-y-z, center+x-y-z, center+x-y+z)
+	_quad(key, center-x-y-z, center-x+y-z, center+x+y-z, center+x-y-z)
+	_quad(key, center+x-y+z, center+x+y+z, center-x+y+z, center-x-y+z)
+	_quad(key, center-x-y+z, center-x+y+z, center-x+y-z, center-x-y-z)
+	_quad(key, center+x-y-z, center+x+y-z, center+x+y+z, center+x-y+z)
+
+func _beam(key: String, a: Vector3, b: Vector3, radius: float) -> void:
+	var direction := (b - a).normalized()
+	var across := direction.cross(Vector3.UP)
+	if across.length_squared() < 0.01: across = direction.cross(Vector3.RIGHT)
+	across = across.normalized() * radius
+	var other := direction.cross(across).normalized() * radius
+	var offsets := [across+other, -across+other, -across-other, across-other]
+	for i in range(4):
+		var j := (i + 1) % 4
+		_quad(key, a+offsets[i], b+offsets[i], b+offsets[j], a+offsets[j])
+
+func _frame(distance: float) -> Dictionary:
+	var s := fposmod(distance, _length)
+	var i := clampi(_distances.bsearch(s) - 1, 0, _wall.size() - 2)
+	var t := (s - _distances[i]) / (_distances[i + 1] - _distances[i])
+	var base := _v(_wall[i][0]).lerp(_v(_wall[i + 1][0]), t)
+	var inside := _v(_wall[i][1]).lerp(_v(_wall[i + 1][1]), t)
+	var outward := base - inside
+	outward.y = 0.0
+	outward = outward.normalized()
+	return {"base": base, "out": outward}
+
+func _stand_point(s: float, depth: float, height: float) -> Vector3:
+	var frame := _frame(s)
+	return frame.base + frame.out * (14.0 + depth) + Vector3.UP * height
+
+func _build_stand(title: String, start: float, end: float, rows: int) -> void:
+	_begin_group(title)
+	_group.set_meta("rows", rows)
+	_group.set_meta("wall_clearance_m", 14.0)
+	var bays := ceili((end - start) / 12.0)
+	var bay_width := (end - start) / bays
+	var depth := rows * 0.88
+	var top := 1.4 + rows * 0.43
+	for bay in range(bays):
+		var s0 := start + bay * bay_width
+		var s1 := s0 + bay_width
+		for row in range(rows):
+			var d0 := row * 0.88
+			var d1 := d0 + 0.88
+			var h := 1.4 + row * 0.43
+			_quad("Concrete", _stand_point(s0,d0,h), _stand_point(s0,d1,h),
+				_stand_point(s1,d1,h), _stand_point(s1,d0,h))
+			_quad("Concrete", _stand_point(s0,d0,h-0.43), _stand_point(s0,d0,h),
+				_stand_point(s1,d0,h), _stand_point(s1,d0,h-0.43))
+			# A clear stair aisle at each bay, with a green bench and pale lip.
+			var left := s0 + 0.85
+			var right := s1 - 0.85
+			_quad("Seats", _stand_point(left,d0+0.24,h+0.26), _stand_point(left,d0+0.68,h+0.26),
+				_stand_point(right,d0+0.68,h+0.26), _stand_point(right,d0+0.24,h+0.26))
+			_quad("BenchEdge", _stand_point(left,d0+0.24,h+0.20), _stand_point(left,d0+0.24,h+0.26),
+				_stand_point(right,d0+0.24,h+0.26), _stand_point(right,d0+0.24,h+0.20))
+			_quad("Seats", _stand_point(left,d0+0.69,h+0.26), _stand_point(left,d0+0.69,h+0.54),
+				_stand_point(right,d0+0.69,h+0.54), _stand_point(right,d0+0.69,h+0.26))
+		# Rear catwalk, safety rails and exposed steel under each seating bay.
+		_quad("Concrete", _stand_point(s0,depth,top-0.43), _stand_point(s0,depth+2.0,top-0.43),
+			_stand_point(s1,depth+2.0,top-0.43), _stand_point(s1,depth,top-0.43))
+		for d in [0.0, depth+2.0]:
+			var h := 1.4 if d == 0.0 else top-0.43
+			for rail in [0.65, 1.1]:
+				_beam("Steel", _stand_point(s0,d,h+rail), _stand_point(s1,d,h+rail), 0.035)
+			_beam("Steel", _stand_point(s0,d,h), _stand_point(s0,d,h+1.1), 0.045)
+		for d in [1.0, depth*0.52, depth+1.0]:
+			var upper := _stand_point(s0,d,1.0+d*0.43/0.88)
+			var foot := Vector3(upper.x,-0.12,upper.z)
+			_beam("DarkSteel", foot, upper, 0.13)
+			_box("Concrete", foot+Vector3.UP*0.25,Vector3(1.1,0.5,1.1))
+			_beam("Steel", foot+Vector3.UP*0.5, _stand_point(s1,d,1.0+d*0.43/0.88), 0.055)
+		_beam("DarkSteel", _stand_point(s0,0,0.95), _stand_point(s0,depth,top-0.7), 0.13)
+		_beam("Steel", _stand_point(s0,0,2.5), _stand_point(s0,depth,top+0.65), 0.038)
+		for row in range(0,rows,6):
+			var h := 1.4+row*0.43
+			_beam("Steel", _stand_point(s0,row*0.88,h), _stand_point(s0,row*0.88,h+1.1), 0.035)
+	if title == "MainGrandstand":
+		# A modest continuous press/suite block above the central seating.
+		for bay in range(8):
+			var s := -42.0 + bay * 12.0
+			var frame := _frame(s)
+			var outward: Vector3 = frame.out
+			var basis := Basis(Vector3(outward.z,0,-outward.x),Vector3.UP,outward)
+			var center := _stand_point(s,depth+1.7,top+1.4)
+			_box("Cream",center,Vector3(11.95,3.5,6.0),basis)
+			_box("Glass",center-outward*3.025+Vector3.UP*0.35,Vector3(11.1,1.65,0.06),basis)
+			_box("DarkSteel",center+Vector3.UP*1.93,Vector3(12.25,0.38,6.7),basis)
+			for x in [-3.7,0.0,3.7]:
+				_box("Cream",center+basis.x*x-outward*3.09+Vector3.UP*0.35,Vector3(0.14,1.7,0.12),basis)
+		_label("PIKES PEAK INTERNATIONAL RACEWAY",_stand_point(0,depth-1.38,top+0.2),0.022,PI)
+	_commit()
+
+func _label(text: String, position_: Vector3, pixels: float, yaw: float) -> void:
+	var label := Label3D.new()
+	label.text = text
+	label.font_size = 64
+	label.pixel_size = pixels
+	label.position = position_
+	label.rotation.y = yaw
+	label.modulate = Color("eee8cc")
+	label.outline_size = 2
+	_group.add_child(label)
+
+func _build_fence() -> void:
+	_begin_group("CatchFencing")
+	var distance := 0.0
+	var next_post := 0.0
+	for i in range(_wall.size()-1):
+		var a := (_v(_wall[i][2])+_v(_wall[i][3]))*0.5
+		var b := (_v(_wall[i+1][2])+_v(_wall[i+1][3]))*0.5
+		var segment := a.distance_to(b)
+		var inward_a := (_v(_wall[i][1])-_v(_wall[i][0])).normalized()
+		var inward_b := (_v(_wall[i+1][1])-_v(_wall[i+1][0])).normalized()
+		var shoulder_a := a+Vector3.UP*2.7
+		var shoulder_b := b+Vector3.UP*2.7
+		var top_a := shoulder_a+Vector3.UP*0.9+inward_a*0.6
+		var top_b := shoulder_b+Vector3.UP*0.9+inward_b*0.6
+		_quad("Wire",a,b,shoulder_b,shoulder_a,Vector2(distance,0),Vector2(distance+segment,2.7))
+		_quad("Wire",shoulder_a,shoulder_b,top_b,top_a,Vector2(distance,2.7),Vector2(distance+segment,3.78))
+		for pair in [[a,b],[shoulder_a,shoulder_b],[top_a,top_b]]:
+			_beam("Steel",pair[0],pair[1],0.022)
+		while next_post < distance+segment:
+			var t := (next_post-distance)/segment
+			_beam("Steel",a.lerp(b,t),shoulder_a.lerp(shoulder_b,t),0.055)
+			_beam("Steel",shoulder_a.lerp(shoulder_b,t),top_a.lerp(top_b,t),0.055)
+			next_post += 4.0
+		distance += segment
+	_group.set_meta("post_spacing_m",4.0)
+	_commit()
+
+func _nearest_row(rows: Array, point: Vector3) -> int:
+	var best := 0
+	var distance := INF
+	for i in range(rows.size()-1):
+		var delta := _v(rows[i][-1])-point
+		delta.y = 0
+		if delta.length_squared() < distance:
+			distance = delta.length_squared()
+			best = i
+	return best
+
+func _build_infield(apron: Array, pits: Array) -> void:
+	_begin_group("Infield")
+	var boundary: Array[Vector3] = []
+	# Use the back of pit road, then the apron around the rest of the oval.
+	# This preserves both merge lanes and the full pit stall footprint.
+	for row in pits: boundary.append(_v(row[-1]))
+	var first := _nearest_row(apron,_v(pits[0][0]))
+	var last := _nearest_row(apron,_v(pits[-1][0]))
+	var cursor := (last+1) % (apron.size()-1)
+	while cursor != first:
+		boundary.append(_v(apron[cursor][-1]))
+		cursor = (cursor+1) % (apron.size()-1)
+	var plateau: Array[Vector3] = []
+	var polygon := PackedVector2Array()
+	for p in boundary:
+		var flat := p*0.89
+		flat.y = 0.12
+		plateau.append(flat)
+		polygon.append(Vector2(flat.x,flat.z))
+	for i in range(boundary.size()):
+		var j := (i+1) % boundary.size()
+		_triangle("Prairie",boundary[i],boundary[j],plateau[j])
+		_triangle("Prairie",boundary[i],plateau[j],plateau[i])
+	var indices := Geometry2D.triangulate_polygon(polygon)
+	for i in range(0,indices.size(),3):
+		_triangle("Prairie",plateau[indices[i]],plateau[indices[i+1]],plateau[indices[i+2]])
+	_commit("Prairie")
+
+func _build_paddock() -> void:
+	_begin_group("Paddock")
+	# Paving, road-course edges and bay markings share the grass surface.
+	# The authored SVG mask avoids depth fighting at long viewing distances.
+	# Low garages with pitched light roofs, dark door openings and green fascia.
+	for x in [-105.0,-23.0]:
+		_garage(Vector3(x,0.18,78),66.0,13.0)
+	_garage(Vector3(-188,0.18,45),24.0,12.0)
+	for i in range(6):
+		var x := -145.0+i*27.0
+		var colour: String = ["White","Blue","White","Red","White","Blue"][i]
+		_box(colour,Vector3(x,2.15,-17),Vector3(3.0,3.8,14.5))
+		_box("Roof",Vector3(x,4.12,-17),Vector3(3.05,0.15,14.55))
+		_box("Cream",Vector3(x,1.65,-6.8),Vector3(2.8,2.8,4.5))
+		_box("Glass",Vector3(x,2.3,-4.52),Vector3(2.3,0.8,0.08))
+		for z in [-22.0,-12.0,-6.0]:
+			for side in [-1.0,1.0]:
+				_box("Rubber",Vector3(x+side*1.5,0.65,z),Vector3(0.28,1.05,1.1))
+	_commit()
+
+func _garage(base: Vector3, width: float, depth: float) -> void:
+	_box("Cream",base+Vector3.UP*2.2,Vector3(width,4.4,depth))
+	for side in [-1.0,1.0]:
+		var a := base+Vector3(-width*0.5-0.6,4.55,side*(depth*0.5+0.6))
+		var b := base+Vector3(width*0.5+0.6,4.55,side*(depth*0.5+0.6))
+		var c := base+Vector3(width*0.5+0.6,5.5,0)
+		var d := base+Vector3(-width*0.5-0.6,5.5,0)
+		if side < 0: _quad("Roof",a,d,c,b)
+		else: _quad("Roof",a,b,c,d)
+		_box("DarkSteel",base+Vector3(0,4.2,side*(depth*0.5+0.05)),Vector3(width,0.5,0.16))
+		for i in range(int(width/6)):
+			var x := -width*0.5+3+i*6
+			_box("Glass",base+Vector3(x,1.65,side*(depth*0.5+0.025)),Vector3(4.3,3.3,0.06))
+
+func _build_outer_verge() -> void:
+	_begin_group("OuterVerge")
+	for i in range(_wall.size()-1):
+		var a := _v(_wall[i][0])
+		var b := _v(_wall[i+1][0])
+		var out_a := (a-_v(_wall[i][1])).normalized()
+		var out_b := (b-_v(_wall[i+1][1])).normalized()
+		var c := b+out_b*12
+		var d := a+out_a*12
+		c.y = -0.18
+		d.y = -0.18
+		_triangle("Prairie",a,b,c)
+		_triangle("Prairie",a,c,d)
+	_commit()
+
+func _build_lights() -> void:
+	_begin_group("TrackLighting")
+	for i in range(18):
+		var frame := _frame(float(i)/18.0*_length)
+		var base: Vector3 = frame.base+frame.out*8.0
+		base.y = -0.15
+		var top := base+Vector3.UP*23
+		_beam("Steel",base,top,0.16)
+		_box("Concrete",base+Vector3.UP*0.6,Vector3(1.2,1.2,1.2))
+		var out: Vector3 = frame.out
+		var across := Vector3(out.z,0,-out.x)
+		_beam("Steel",top-across*1.7,top+across*1.7,0.09)
+		for lamp in [-1.2,0.0,1.2]:
+			_box("DarkSteel",top+across*lamp,Vector3(0.8,0.7,0.65))
+			_box("White",top+across*lamp-out*0.35,Vector3(0.65,0.5,0.08),Basis(across,Vector3.UP,out))
+	_commit()

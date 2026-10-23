@@ -7,6 +7,7 @@ var failures: Array[String] = []
 var results: Array = []
 var parameters: Dictionary
 var fine_model: GDScript
+var recovery_steering_limit_deg := 8.0
 
 func check(ok: bool, message: String) -> void:
 	if not ok: failures.append(message)
@@ -15,11 +16,8 @@ func beta(sim) -> float:
 	return rad_to_deg(atan2(sim.v,absf(sim.u)))
 
 func rear_lateral_force(sim) -> float:
-	# Reconstruct the last integrated tyre force from its stored slip/load state.
-	var force := 0.0
-	for index in [2,3]:
-		force += .5*sim._tyre(2.0*sim.wheel_loads[index],sim.rear_slip_ratio,sim.rear_slip_angle,sim.p.rear_cornering_stiffness_n_rad,1.0).y
-	return force
+	# Individual wheel slip, camber and load sensitivity differ from axle summaries.
+	return sim.wheel_forces[2].y+sim.wheel_forces[3].y
 
 func make_sim(width: float, fine := false):
 	var sim = fine_model.new() if fine else Model.new()
@@ -152,12 +150,8 @@ func replay(window: Dictionary, columns: Array, width: float, refinement: int) -
 		recorded_peak = maxf(recorded_peak,absf(r.beta_deg))
 		error = maxf(error,absf(beta(sim)-r.beta_deg))
 		trace.append([r.time_s,beta(sim),rad_to_deg(sim.yaw_rate),sim.rear_slip_ratio,sim.gear,sim.rpm()])
-		var front := Vector2.ZERO
-		var rear := Vector2.ZERO
-		for index in [0,1]:
-			front += .5*sim._tyre(2.0*sim.wheel_loads[index],sim.front_slip_ratio,sim.front_slip_angle,sim.p.front_cornering_stiffness_n_rad,r.grip_scale)
-		for index in [2,3]:
-			rear += .5*sim._tyre(2.0*sim.wheel_loads[index],sim.rear_slip_ratio,sim.rear_slip_angle,sim.p.rear_cornering_stiffness_n_rad,r.grip_scale)
+		var front: Vector2 = sim.wheel_forces[0]+sim.wheel_forces[1]
+		var rear: Vector2 = sim.wheel_forces[2]+sim.wheel_forces[3]
 		var body_front_y: float = front.x*sin(sim.steer)+front.y*cos(sim.steer)
 		var front_moment: float = sim.p.wheelbase_m*(1.0-sim.p.front_weight_fraction)*body_front_y
 		var rear_moment: float = -sim.p.wheelbase_m*sim.p.front_weight_fraction*rear.y
@@ -202,7 +196,8 @@ func controlled(width: float, mode: String, delay: float, direction: float) -> D
 			brake = 0.0
 			# Identical state feedback for all widths; a reproducible synthetic
 			# correction, not a model of the human driver's reaction or skill.
-			angle = clampf(beta(sim)*.6-rad_to_deg(sim.yaw_rate)*.08,-8,8)
+			var available: float = minf(recovery_steering_limit_deg,sim.steering_lock_at_speed(Vector2(sim.u,sim.v).length()))
+			angle = clampf(beta(sim)*.6-rad_to_deg(sim.yaw_rate)*.08,-available,available)
 		sim.advance(1.0/60,gas,brake,angle/sim.steering_lock_at_speed(Vector2(sim.u,sim.v).length()))
 		if t>=1.0 and onset<0 and absf(beta(sim))>=3.0: onset=t+1.0/60
 		peak = maxf(peak,absf(beta(sim)))
@@ -216,13 +211,18 @@ func controlled(width: float, mode: String, delay: float, direction: float) -> D
 		if onset>=0 and t>=onset+delay:
 			settled = settled+1.0/60 if absf(beta(sim))<1 and absf(sim.yaw_rate)<.05 else 0.0
 			if settled>=.3 and recovered<0: recovered=t-onset-delay-.3
-		trace.append([t,beta(sim),rad_to_deg(sim.yaw_rate),sim.rear_slip_ratio,support])
+		var front: Vector2 = sim.wheel_forces[0]+sim.wheel_forces[1]
+		var front_y: float = front.x*sin(sim.steer)+front.y*cos(sim.steer)
+		trace.append([t,beta(sim),rad_to_deg(sim.yaw_rate),sim.rear_slip_ratio,support,
+			sim.p.wheelbase_m*(1.0-sim.p.front_weight_fraction)*front_y,
+			-sim.p.wheelbase_m*sim.p.front_weight_fraction*support+sim.rear_track_yaw_moment_nm,
+				rad_to_deg(sim.steer),sim.u,sim.wheel_demand[0],sim.wheel_demand[1],sim.wheel_demand[2],sim.wheel_demand[3],sim.throttle])
 	check(onset>=0,"Controlled "+mode+" test must provoke breakaway")
 	# The original early-catch contract covers up to 0.2 s. Longer delays are
 	# stress cases: report their outcome rather than require recovery by design.
 	if delay <= .2:
 		check(recovered>=0 and absf(beta(sim))<1 and sim.u>10,"Early correction must recover without stopping or reversing")
-	return {"kind":"controlled","name":mode,"width":width,"delay":delay,"onset":onset,"peak_beta":peak,"peak_yaw":peak_yaw,"end_beta":absf(beta(sim)),"end_speed":sim.u,"recovery_seconds":recovered,"max_rear_support_drop_n_s":max_support_drop,"trace_columns":["time_s","beta_deg","yaw_deg_s","rear_slip_ratio","rear_lateral_force_n"],"trace":trace}
+	return {"kind":"controlled","name":mode,"width":width,"delay":delay,"onset":onset,"peak_beta":peak,"peak_yaw":peak_yaw,"end_beta":absf(beta(sim)),"end_speed":sim.u,"recovery_seconds":recovered,"max_rear_support_drop_n_s":max_support_drop,"trace_columns":["time_s","beta_deg","yaw_deg_s","rear_slip_ratio","rear_lateral_force_n","front_axle_yaw_moment_nm","rear_yaw_moment_nm","steer_deg","speed_mps","fl_demand","fr_demand","rl_demand","rr_demand","throttle_opening"],"trace":trace}
 
 func steady_corner(width: float, high_speed: bool) -> Dictionary:
 	var sim = make_sim(width)

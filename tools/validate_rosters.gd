@@ -36,6 +36,15 @@ func validate() -> void:
 	file.close()
 	check(not roster.load_roster(FIXTURE), "Reject reversed rating range")
 	DirAccess.remove_absolute(FIXTURE)
+	var valid_roster: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/rosters/club_1996/manifest.json"))
+	for settings in [{"weekend_range":-0.1},{"weekend_range":"fast"},{"qualifying_offset":0.1},{"stint_trend_range":-0.01},{"tyre_curve_range":0.1},{"track_offsets":[]},{"track_offsets":{"texas":0.1}},{"unknown":1}]:
+		var invalid: Dictionary = valid_roster.duplicate(true)
+		invalid.entries[0]["icr2_performance"] = settings
+		file = FileAccess.open(FIXTURE,FileAccess.WRITE)
+		file.store_string(JSON.stringify(invalid))
+		file.close()
+		check(not roster.load_roster(FIXTURE), "Reject malformed ICR2 performance settings: "+str(settings))
+		DirAccess.remove_absolute(FIXTURE)
 	var main = load("res://game/main/main.tscn").instantiate()
 	main.roster_file = "res://content/rosters/club_1996/manifest.json"
 	main.roster_seed = 1234
@@ -53,15 +62,21 @@ func validate() -> void:
 	driver.laps = 1
 	driver._physics_process(1.0/60.0)
 	check(absf(driver.form-original) <= .002/60.0+.000001, "Form changes smoothly")
+	# Let startup callbacks finish while their scene still belongs to a world.
+	await process_frame
 	current_scene = main
 	var panel = main.get_node("HUD/RaceUI/Shell/Layout/Content/Pages/RosterPanel")
 	panel.choices.select(panel.paths.find("res://content/rosters/default/manifest.json"))
 	panel.seed_input.value = 5678
+	panel.record_player.button_pressed = false
+	panel.record_ai.button_pressed = false
 	panel.start.pressed.emit()
 	await process_frame
 	await process_frame
 	check(current_scene != null and current_scene.active_seed == 5678, "Selector restarts with requested seed")
 	check(current_scene.ai_cars[0].name == "AI_Blue", "Selector changes roster on restart")
+	check(not current_scene.player_telemetry_enabled and current_scene.player.telemetry.file == null, "Session selector disables player recording after restart")
+	check(not current_scene.ai_telemetry_enabled and current_scene.ai_cars[0].get_node("Driver").diagnostic == null, "Session selector disables AI recording after restart")
 	for failure in failures:
 		push_error(failure)
 	if failures.is_empty():

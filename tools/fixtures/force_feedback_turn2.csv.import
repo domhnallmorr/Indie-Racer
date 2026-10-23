@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://cfg7tgx05g7c4"
+
+[deps]
+
+files=["res://tools/fixtures/force_feedback_turn2.dt.translation", "res://tools/fixtures/force_feedback_turn2.u.translation", "res://tools/fixtures/force_feedback_turn2.steering.translation", "res://tools/fixtures/force_feedback_turn2.fl.translation", "res://tools/fixtures/force_feedback_turn2.fl.translation", "res://tools/fixtures/force_feedback_turn2.fr.translation", "res://tools/fixtures/force_feedback_turn2.fr.translation", "res://tools/fixtures/force_feedback_turn2.fl.translation", "res://tools/fixtures/force_feedback_turn2.fr.translation", "res://tools/fixtures/force_feedback_turn2.rear.translation"]
+
+source_file="res://tools/fixtures/force_feedback_turn2.csv"
+dest_files=["res://tools/fixtures/force_feedback_turn2.dt.translation", "res://tools/fixtures/force_feedback_turn2.u.translation", "res://tools/fixtures/force_feedback_turn2.steering.translation", "res://tools/fixtures/force_feedback_turn2.fl.translation", "res://tools/fixtures/force_feedback_turn2.fl.translation", "res://tools/fixtures/force_feedback_turn2.fr.translation", "res://tools/fixtures/force_feedback_turn2.fr.translation", "res://tools/fixtures/force_feedback_turn2.fl.translation", "res://tools/fixtures/force_feedback_turn2.fr.translation", "res://tools/fixtures/force_feedback_turn2.rear.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

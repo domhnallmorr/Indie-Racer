@@ -1,7 +1,7 @@
 extends "res://game/vehicle/body_suspension.gd"
 ## Sprung-body heave/roll/pitch with unilateral road contacts. No unsprung mass.
-## Four positive corner springs plus heave and anti-roll/pitch coupling springs
-## preserve the authored modal stiffnesses without counting transfer twice.
+## Explicit corner wheel rates, axle heave springs and local anti-roll bars.
+var rate_model = preload("res://game/vehicle/suspension_rates.gd").new()
 var wheel_travel_enabled := false
 var sampled := false
 var initialized := false
@@ -55,8 +55,11 @@ func configure_indy(path: String) -> bool:
 	if bump_travel_m >= ride_height_m:
 		enabled = false
 		return false
+	if not rate_model.configure(cfg):
+		enabled = false
+		return false
 	wheel_travel_enabled = true
-	profile_id = "indy_four_contact_suspension_v6"
+	profile_id = "indy_icr2_setup_suspension_v9"
 	return true
 
 func travel_active() -> bool:
@@ -85,30 +88,8 @@ func advance_travel(dt: float, mass: float, p: Dictionary, normal_gravity: float
 	var xs := PackedFloat64Array([a,a,-b,-b])
 	var ys := PackedFloat64Array([p.front_track_m*.5,-p.front_track_m*.5,p.rear_track_m*.5,-p.rear_track_m*.5])
 	var weights := PackedFloat64Array([f*.5,f*.5,(1.0-f)*.5,(1.0-f)*.5])
-	var vx := a*b
-	var vy: float = f*pow(p.front_track_m*.5,2)+(1.0-f)*pow(p.rear_track_m*.5,2)
 	var ir: float = roll_inertia_kgm2*roll_stiffness_scale*mass/p.mass_kg
 	var ip: float = pitch_inertia_kgm2*mass/p.mass_kg
-	var ch := 2.0*damping_ratio*sqrt(heave_stiffness_n_m*mass)
-	var roll_k := roll_stiffness_nm_rad*roll_stiffness_scale
-	var cr := 2.0*damping_ratio*sqrt(roll_k*ir)
-	var pitch_k := pitch_stiffness_nm_rad*pitch_stiffness_scale
-	var cp := 2.0*damping_ratio*sqrt(pitch_k*ip)
-	# Reserve positive stiffness/damping for all modal coupling springs. Both
-	# axle anti-roll contributions remain nonnegative at every allowed balance.
-	var front_roll_k: float = roll_k*p.front_roll_stiffness_fraction
-	var rear_roll_k: float = roll_k-front_roll_k
-	var front_roll_c: float = cr*p.front_roll_stiffness_fraction
-	var rear_roll_c: float = cr-front_roll_c
-	var base_k := .8*minf(heave_stiffness_n_m,minf(pitch_k/vx,
-		minf(front_roll_k/(f*pow(ys[0],2)),rear_roll_k/((1-f)*pow(ys[2],2)))))
-	var base_c := .8*minf(ch,minf(cp/vx,minf(front_roll_c/(f*pow(ys[0],2)),rear_roll_c/((1-f)*pow(ys[2],2)))))
-	var mean_c := 0.0
-	var mean_rate := 0.0
-	var pitch_c := 0.0
-	var pitch_speed := 0.0
-	var roll_c := 0.0
-	var roll_speed := 0.0
 	for i in range(4):
 		compression[i] = ride_height_m-gaps[i]+road_velocity[i]*sample_time_s-heave_delta_m-xs[i]*pitch-ys[i]*roll
 		# Changing road coordinates rotates both the gap and relative body angle.
@@ -116,23 +97,12 @@ func advance_travel(dt: float, mass: float, p: Dictionary, normal_gravity: float
 		# velocity already carries the bump input; adding frame rate again
 		# creates a second damper impulse and disturbs axle balance.
 		compression_rate[i] = road_velocity[i]-heave_velocity_mps-xs[i]*pitch_rate-ys[i]*roll_rate
-		mean_c += weights[i]*compression[i]
-		mean_rate += weights[i]*compression_rate[i]
-		pitch_c += weights[i]*xs[i]*compression[i]/vx
-		pitch_speed += weights[i]*xs[i]*compression_rate[i]/vx
-		roll_c += weights[i]*ys[i]*compression[i]/vy
-		roll_speed += weights[i]*ys[i]*compression_rate[i]/vy
+	var elastic := rate_model.forces(compression,compression_rate,p,mass)
 	var total := 0.0
 	var roll_support := 0.0
 	var pitch_support := 0.0
 	for i in range(4):
-		var spring := mass*normal_gravity*weights[i]+weights[i]*(base_k*compression[i]+base_c*compression_rate[i])
-		spring += weights[i]*((heave_stiffness_n_m-base_k)*mean_c+(ch-base_c)*mean_rate)
-		spring += weights[i]*xs[i]/vx*((pitch_k-base_k*vx)*pitch_c+(cp-base_c*vx)*pitch_speed)
-		var axle_weight: float = f if i < 2 else 1.0-f
-		var axle_k: float = front_roll_k if i < 2 else rear_roll_k
-		var axle_c: float = front_roll_c if i < 2 else rear_roll_c
-		spring += weights[i]*ys[i]/(axle_weight*ys[i]*ys[i])*((axle_k-base_k*axle_weight*ys[i]*ys[i])*roll_c+(axle_c-base_c*axle_weight*ys[i]*ys[i])*roll_speed)
+		var spring: float = mass*normal_gravity*weights[i]+elastic[i]
 		bump_stop_loads[i] = bump_stop_stiffness_n_m*maxf(0.0,compression[i]-bump_travel_m)
 		# A wheel beyond droop or with no road cannot exert force. A damper
 		# cannot pull the road upwards; all delivered normal loads are unilateral.
@@ -157,12 +127,13 @@ func advance_travel(dt: float, mass: float, p: Dictionary, normal_gravity: float
 func metadata() -> Dictionary:
 	var result := super.metadata()
 	result.merge({"wheel_travel_enabled":wheel_travel_enabled,"ride_height_m":ride_height_m,
-		"heave_stiffness_n_m":heave_stiffness_n_m,"bump_travel_m":bump_travel_m,
-		"travel_pitch_stiffness_nm_rad":pitch_stiffness_nm_rad*pitch_stiffness_scale,
-		"travel_roll_stiffness_nm_rad":roll_stiffness_nm_rad*roll_stiffness_scale,
+		"heave_stiffness_n_m":rate_model.cached.get("heave_k",0.0),"bump_travel_m":bump_travel_m,
+		"travel_pitch_stiffness_nm_rad":rate_model.cached.get("pitch_k",0.0),
+		"travel_roll_stiffness_nm_rad":rate_model.cached.get("roll_k",0.0),
 		"travel_roll_inertia_kgm2":roll_inertia_kgm2*roll_stiffness_scale,
 		"rebound_travel_m":rebound_travel_m,"bump_stop_stiffness_n_m":bump_stop_stiffness_n_m,
 		"unsprung_mass_modelled":false,"road_aligned_collision_backstop":enabled and wheel_travel_enabled})
 	result.merge({"road_frame_sampling":"four_contact_height_fit","parent_yaw_transport":true,
-		"damper_frame_rotation_counted":false,"banking_load_model":"road_normal_motion"})
+		"damper_frame_rotation_counted":false,"banking_load_model":"road_normal_motion",
+		"spring_network":rate_model.metadata(),"travel_rate_source":"wheel_springs_and_heave_elements"})
 	return result

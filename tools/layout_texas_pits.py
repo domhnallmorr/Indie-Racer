@@ -78,7 +78,9 @@ def apply_layout(package):
     write('ai/pit_out.lp.json',profile)
     boxes = session['pit_boxes']+[session['pace_car_box']]
     for i,box in enumerate(boxes):
-        box['position'] = [-117.0+9*i,.025,LANE_Z-8]
+        # Fit the full 33-car field within the original straight pit-road span.
+        x = -117.0+225.0*i/(len(session['pit_boxes'])-1) if i < len(session['pit_boxes']) else 117.0
+        box['position'] = [round(x,5),.025,LANE_Z-8]
         box['heading_deg'] = -90.0
     def rectangle(x0,x1):
         return [[x0,LANE_Z+5],[x1,LANE_Z+5],[x1,LANE_Z-12],[x0,LANE_Z-12]]

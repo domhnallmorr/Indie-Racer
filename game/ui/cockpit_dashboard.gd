@@ -30,7 +30,8 @@ func _process(delta: float) -> void:
 func sample_readouts() -> Dictionary:
 	var data := {"speed":0,"gear":"N","rpm":0.0,"redline":13800.0,"fuel":0.0,
 		"lap":"OUT","current":"--:--.---","last":"--:--.---","best":"--:--.---",
-		"session":"PRACTICE","servicing":false,"service_remaining":0.0,"limiter":false,"engine":true}
+		"session":"PRACTICE","servicing":false,"service_remaining":0.0,"limiter":false,"engine":true,
+		"bars_active":false,"front_bar":1.0,"rear_bar":1.0}
 	if not is_instance_valid(player):
 		return data
 	data.speed = clampi(int(round(absf(player.speed_mps)*3.6)),0,999)
@@ -38,9 +39,12 @@ func sample_readouts() -> Dictionary:
 	data.rpm = player.engine_rpm
 	if player.physics_ready:
 		data.redline = player.sim.p.redline_rpm
+		data.bars_active = player.sim.suspension.enabled and player.sim.suspension.wheel_travel_enabled and player.sim.suspension.rate_model.independent_bars
+		data.front_bar = player.sim.suspension.rate_model.bar_scales[0]
+		data.rear_bar = player.sim.suspension.rate_model.bar_scales[1]
 	var state = player.player_state
 	if state != null:
-		data.fuel = state.fuel_litres()
+		data.fuel = state.fuel_gal
 		data.servicing = state.pit_stall_state == state.StallState.SERVICING
 		data.service_remaining = state.service_remaining
 		data.limiter = state.is_in_pit_speed_zone
@@ -108,6 +112,15 @@ func digits(value: String, position: Vector2, height: float, color := INK, ghost
 func _tach_point(t: float) -> Vector2:
 	return Vector2(40+t*870,134-66*sin(t*PI*.5))
 
+static func bar_fill_width(scale: float) -> float:
+	return clampf((scale-.5)*160.0,0.0,160.0)
+
+func _anti_roll_bar(label: String, scale: float, y: float) -> void:
+	text_at(label,Vector2(290,y+12),16)
+	draw_rect(Rect2(354,y,160,13),GHOST)
+	draw_rect(Rect2(354,y,bar_fill_width(scale),13),INK)
+	text_at("%3d%%" % int(round(scale*100)),Vector2(526,y+12),16)
+
 func _draw() -> void:
 	if readouts.is_empty():
 		return
@@ -144,8 +157,12 @@ func _draw() -> void:
 	draw_line(Vector2(38,367),Vector2(922,367),Color("819075"),2)
 	text_at("FUEL",Vector2(54,412),23)
 	digits("%04.1f" % readouts.fuel,Vector2(133,384),32)
-	text_at("L",Vector2(238,413),21)
+	text_at("gal",Vector2(238,413),21)
+	if readouts.bars_active:
+		_anti_roll_bar("F ARB",readouts.front_bar,380)
+		_anti_roll_bar("R ARB",readouts.rear_bar,407)
 	var status := "ENGINE OFF" if not readouts.engine else ("PIT LIMIT" if readouts.limiter else "RUN")
 	if readouts.servicing:
 		status = "REFUELLING  /  %.1f s" % readouts.service_remaining
-	text_at(status,Vector2(920-font.get_string_size(status,HORIZONTAL_ALIGNMENT_LEFT,-1,21).x,412),21)
+	var status_size := 16 if readouts.bars_active else 21
+	text_at(status,Vector2(920-font.get_string_size(status,HORIZONTAL_ALIGNMENT_LEFT,-1,status_size).x,412),status_size)

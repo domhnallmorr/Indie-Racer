@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="3520" height="3200" viewBox="-1100 -1000 2200 2000">
+<!-- Locally authored mask: red paving, green hauler bays, blue concrete. -->
+<rect x="-1100" y="-1000" width="2200" height="2000" fill="black"/>
+<path fill="red" d="M-302-139H302V151H-302Z"/>
+<path fill="black" d="M-37-125H37V152H-37Z"/>
+<path fill="blue" d="M-32-130H32V130H-32Z"/>
+<path fill="black" d="M-28-106H28V-24H-28ZM-27 43H27V100H-27Z"/>
+<ellipse cx="0" cy="137" rx="29" ry="24" fill="red"/>
+<ellipse cx="0" cy="137" rx="21" ry="17" fill="black"/>
+<path d="M-292 151H292M-300-140H300" stroke="blue" stroke-width="15"/>
+<g fill="lime"><path d="M-280-129H-55V-97H-280ZM55-129H280V-97H55ZM-280 11H-55V43H-280ZM55 11H280V43H55Z"/></g>
+<path d="M-310-180H310Q342-180 342-207Q342-229 310-229H-310Q-342-229-342-207Q-342-180-310-180Z" fill="none" stroke="blue" stroke-width="7"/>
+<path d="M-104-140V-228M104-140V-228M-290-140H-370Q-397-50-350 115L-305 140M290-140H370Q397-50 350 115L305 140" fill="none" stroke="blue" stroke-width="8"/>
+<path d="M-370-140L-410-155" stroke="red" stroke-width="12"/>
+<path d="M-590-290Q-760 60-550 370Q-350 575 0 580Q350 575 550 370Q760 60 590-290Q420-520 0-520Q-420-520-590-290Z" fill="none" stroke="red" stroke-width="12"/>
+<path d="M0 424V910M-270 398L-660 900M270 398L660 900M-1040 890H1040M-960-850H960M-960-850V890M960-850V890" fill="none" stroke="red" stroke-width="12"/>
+<path d="M-850 640H-770M-570 640H-175M175 640H440M780 640H850M-800 760H-290M290 760H800M-840-650H840M-820-710H820M-800-770H800" fill="none" stroke="red" stroke-width="5"/>
+</svg>

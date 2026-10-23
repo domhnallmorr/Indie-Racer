@@ -14,6 +14,7 @@ func validate() -> void:
 	root.add_child(main)
 	var fixture = load("res://tools/validate_racecraft.gd").new()
 	var without_tow := "--without-tow" in OS.get_cmdline_user_args()
+	var without_dirty_air := "--without-dirty-air" in OS.get_cmdline_user_args()
 	var groups := ceilf(main.ai_cars.size()/3.0)
 	for i in range(main.ai_cars.size()):
 		var car = main.ai_cars[i]
@@ -21,6 +22,7 @@ func validate() -> void:
 		driver.practice_cycle = false
 		driver.race_pit_cycle = false
 		car.slipstream_enabled = not without_tow
+		car.dirty_air_enabled = not without_dirty_air
 		car.player_state.request_departure()
 		fixture.place(car,100.0+floorf(i/3.0)*driver.race_length_m/groups+(i%3)*22.0,0.0,70.0)
 	var tow_ticks := 0

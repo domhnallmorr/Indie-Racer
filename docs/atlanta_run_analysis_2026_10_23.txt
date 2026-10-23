@@ -1,0 +1,129 @@
+Atlanta player telemetry review -- 23 October 2026
+
+Source: practice_2026-10-23T18-05-52_328087.csv and matching CFG in
+the game's user telemetry directory. Duration 256.608 s; 30,793 samples.
+The preceding 18:00 session is Pikes Peak, not Atlanta.
+
+Findings
+
+Five major slides cross 10 degrees of sideslip at session times 101.133,
+148.808, 187.725, 232.583 and 247.283 s. Four occur in the Turns 3-4
+complex, the last in Turns 1-2. Their speeds at that marker are 347.8,
+348.1, 348.0, 344.6 and 342.5 km/h; initial grip saturation occurs earlier
+and generally faster. The first three approaches reach approximately
+354-355 km/h before the slide reduces speed.
+
+Corresponding front/rear wings: 7/6, 6.5/6, 6.1/6, 5/6 and 5/6 degrees.
+Rear grip demand reaches the tyre peak before the large slide in each case.
+Lowering front wing alone does not eliminate the repeated high-speed event.
+These are different attempts, not a controlled wing A/B experiment.
+
+In the two seconds preceding each marker:
+- All four suspension contact flags remain active.
+- The surface remains tarmac, with no wall impulse or braking input.
+- Maximum measured banking is about 24.07 degrees.
+- Body roll stays below 1.28 degrees and pitch below 0.44 degrees.
+- Outside-rear loads peak between 13.77 and 14.36 kN.
+- Tyre condition remains above 98.7% for the first four events and 97.1%
+  for the fifth; substantial tyre wear does not explain them.
+
+The first Turn 1 traversal is clean at approximately 291 km/h. The same
+attempt reaches the opposite end at approximately 354 km/h. At unchanged
+radius, the squared-speed component of cornering demand rises about 48%.
+This supports speed-dependent grip saturation; it does not prove that
+every corner has an identical radius or vertical profile.
+
+Physics concern exposed by the high banking
+
+The existing provisional load-efficiency polynomial in bicycle_model.gd
+does more than reduce friction coefficient with load. At sufficiently high
+load it reduces absolute available tyre force. Using the recorded friction
+coefficient and 0.90 cold grip, a rear tyre's computed force capacity is:
+
+Vertical load (kN)       Peak combined tyre force (kN)
+8                       9.09
+10                      9.73
+12                      9.48
+14                      8.19
+16                      5.75
+
+The recorded outside rear is operating on this descending part of the
+curve. More rear downforce is therefore not guaranteed to improve rear
+grip at a fixed high speed in this model. The source calls the native-load
+unit conversion unverified; this is a calibration concern, not a claim
+that the recorded response matches a real tyre. The force falloff is
+separate from the post-peak slip-angle falloff.
+
+Tyre temperature remains at 0.90 grip throughout this session. Temperature
+only advances on completed laps, and fresh/reset tyres restart cold. This
+leaves every failed opening-lap attempt at the full cold-grip penalty.
+There is no gradual partial-lap heat buildup in the current model.
+
+Track checks
+
+Ran tools/validate_atlanta.gd against Godot 4.7.2: PASS. This checks actual
+collision road and pit heights against reference points, cross-track
+banking against source samples, timing, pit departure and reset. Together
+with the contact telemetry, it provides no evidence of a missing collision
+surface or an abrupt loss of tyre contact at these spin onsets. It is not
+a proof of longitudinal curvature smoothness or a full free-driving lap.
+
+Conclusion and practical comparison
+
+Evidence points to high-speed rear grip saturation, with the provisional
+high-load tyre curve and cold grip contributing. A track geometry defect
+has not been established. A clean comparison would hold the wings fixed
+and take the initial laps near 300-310 km/h, then compare after the four
+completed warmup laps. This is a diagnostic target, not a validated setup
+or lap-speed guarantee. Avoid using a large rear-wing increase as the sole
+test because it also changes drag, terminal speed and tyre loading.
+
+No production physics or saved setups were changed in this investigation.
+Reproduce: python tools/analyse_atlanta_run.py PATH_TO_CSV
+Outputs: builds/atlanta_analysis/summary.json and first_spin.png.
+
+Follow-up: controlled-speed run at 18:18
+
+Source: practice_2026-10-23T18-18-01_9606.csv, duration 109.667 s.
+Wings remain 5 degrees front / 6 degrees rear throughout the recording.
+Start/finish crossings occur at 41.092, 70.600 and 98.192 s. The first
+crossing ends the outlap; the following two complete the tested laps.
+
+Banked-corner comparison (normal_y < .93; post-spin samples excluded):
+
+                                First timed lap       Second timed lap
+Lap time                        29.508 s              27.592 s
+Median corner speed             296.6 km/h            314.3 km/h
+Maximum corner speed            297.6 km/h            321.3 km/h
+Maximum absolute rear slip      2.13 degrees          2.47 degrees
+Maximum outside rear demand     0.651                 0.830
+Maximum outside rear load       11.14 kN              13.09 kN
+Tyre temperature grip           0.900                 0.925
+
+Demand here is the raw combined-slip demand normalized by the tyre-curve
+peak location. A value of 1 reaches peak slip demand; this is not a linear
+percentage of remaining force reserve. Actual force usage follows a
+nonlinear curve. Both tested laps stay below that threshold.
+
+Warmup increments to one lap / .925 grip at 70.608 s and two laps / .950
+grip at 98.200 s. The small offset from the x=0 crossing reflects timing
+sampling. The controlled-speed comparison also changes temperature, so it
+is not a pure speed-only A/B experiment.
+
+After the second lap, the player accelerates to 357.5 km/h. In Turns 1-2,
+outside rear demand is 1.087 at 102.658 s, with speed 356.6 km/h. Rear slip
+then grows to 10.74 degrees at 103.158 s, when speed is 349.8 km/h. The
+initial loss occurs at full throttle without braking, before the lift and
+countersteer. Tyre temperature grip is .950 at this event. It demonstrates
+that the earlier all-cold state is a contributor, not the sole explanation.
+All four contact flags remain active through the relevant speed bands;
+there is no wall impulse before the high-speed slide.
+
+Updated interpretation: the circuit is demonstrably driveable at the two
+controlled speeds with the same wings. High-speed rear saturation remains
+repeatable even with partial warmup and appears in either main turn
+complex. This supports a speed/load-dependent grip limit rather than a
+specific missing road patch. The descending high-load force curve remains
+a calibration concern, but telemetry alone does not establish how much
+it causes the breakaway versus ordinary combined-slip saturation. No
+production physics or saved setup was changed.

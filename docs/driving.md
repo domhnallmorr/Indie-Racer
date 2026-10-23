@@ -2,6 +2,10 @@
 
 **Player update:** see `player_physics.md` for the dynamic bicycle controller and
 new gearing controls. S is now brake only; V selects reverse while nearly stopped.
+For the Indianapolis and Texas player travel model, J/K soften/stiffen the front anti-roll
+bar and U/I soften/stiffen the rear, in 5% steps while driving. The cockpit LCD
+shows both live settings as growing bars and percentages. These changes remain
+for the session; pit setup Apply saves them for future runs.
 The original controller description below remains the AI implementation reference.
 
 F5 starts practice in the pit stall, in cockpit view.

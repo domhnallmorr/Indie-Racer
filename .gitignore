@@ -1,4 +1,10 @@
 .godot/
 builds/
+tmp/
+__pycache__/
+*.py[cod]
+native/**/target/
+game/ai/native/bin/
+game/input/native/bin/
 *.blend1
 *.blend2

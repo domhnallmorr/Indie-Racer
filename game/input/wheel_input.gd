@@ -13,12 +13,16 @@ var player: Node
 var menu_mode := false
 var steering_from_wheel := false
 var close_callback: Callable
+var force_feedback: Node
 
 func _ready() -> void:
 	layer = 20
 	var config := ConfigFile.new()
 	if config.load(SAVE_PATH) == OK:
 		bindings = config.get_value("wheel", "bindings", {})
+	force_feedback = preload("res://game/input/force_feedback.gd").new()
+	force_feedback.wheel = self
+	add_child(force_feedback)
 	panel = PanelContainer.new()
 	panel.position = Vector2(25, 25)
 	panel.custom_minimum_size = Vector2(610, 0)
@@ -54,6 +58,7 @@ func _ready() -> void:
 	clear.text = "Clear bindings"
 	clear.pressed.connect(func(): bindings.clear(); capture = ""; _save())
 	box.add_child(clear)
+	force_feedback.build_controls(box)
 	var close := Button.new()
 	close.text = "Close setup and return to driving (F10)"
 	if menu_mode:
@@ -78,10 +83,21 @@ func _close_setup() -> void:
 
 func _save() -> void:
 	var config := ConfigFile.new()
+	config.load(SAVE_PATH)
 	config.set_value("wheel", "bindings", bindings)
 	config.set_value("wheel", "enabled", enabled.button_pressed)
 	if config.save(SAVE_PATH) != OK:
 		push_warning("Could not save wheel calibration")
+	if is_instance_valid(force_feedback):
+		force_feedback.stop()
+
+func update_force_feedback(delta: float, grounded: bool) -> void:
+	if is_instance_valid(force_feedback):
+		force_feedback.update_from_physics(delta,grounded)
+
+func stop_force_feedback() -> void:
+	if is_instance_valid(force_feedback):
+		force_feedback.stop()
 
 func _device(binding: Dictionary) -> int:
 	for device in Input.get_connected_joypads():
@@ -123,9 +139,16 @@ func _input(event: InputEvent) -> void:
 			return
 		for control in ["shift_up", "shift_down"]:
 			var binding: Dictionary = bindings.get(control, {})
+			if is_instance_valid(force_feedback) and force_feedback.uses_native_input(binding):
+				continue
 			if event.device == _device(binding) and event.button_index == binding.get("button", -1):
-				player.sim.automatic = false
-				player.sim.select_gear(clampi(player.sim.gear + (1 if control == "shift_up" else -1), -1, 6))
+				apply_shift(control)
+
+func apply_shift(control: String) -> void:
+	if not is_instance_valid(player) or not player.driving_enabled or player.player_state.pit_stall_state in [player.player_state.StallState.STOPPED,player.player_state.StallState.SERVICING]:
+		return
+	player.sim.automatic = false
+	player.sim.select_gear(clampi(player.sim.gear+(1 if control == "shift_up" else -1),-1,6))
 
 func _confirm() -> void:
 	if capture.is_empty() or capture.begins_with("shift") or candidate.is_empty():
@@ -162,12 +185,19 @@ func axis_value(control: String) -> float:
 	var device := _device(binding)
 	if device < 0 or not binding.has("positions"):
 		return 0
+	if is_instance_valid(force_feedback) and force_feedback.uses_native_input(binding):
+		var axes: PackedFloat32Array = force_feedback.native_input.axes
+		if binding.axis < 0 or binding.axis >= axes.size():
+			return 0
+		return normalize_axis(axes[binding.axis],binding.positions,control == "steer")
 	return normalize_axis(Input.get_joy_axis(device, binding.axis), binding.positions, control == "steer")
 
 func controls() -> Vector3:
 	steering_from_wheel = false
 	if panel.is_visible_in_tree():
 		return Vector3(0, 1, 0)
+	if is_instance_valid(force_feedback) and not force_feedback.poll_inputs():
+		return Vector3(0,1,0)
 	var keyboard := Vector3(Input.get_action_strength("drive_accelerate"), Input.get_action_strength("drive_brake"), Input.get_axis("drive_right", "drive_left"))
 	if not enabled.button_pressed:
 		return keyboard

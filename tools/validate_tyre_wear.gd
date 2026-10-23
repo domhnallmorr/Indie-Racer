@@ -64,13 +64,15 @@ func validate() -> void:
 	check(is_equal_approx(state.tyre_condition,condition),"Qualifying does not wear tyres")
 	check(state.tyre_grip_multiplier() == 1.0 and state.tyre_pace_penalty_s() == 0.0,"Qualifying handling unaffected")
 	session.session_type = session.SessionType.RACE
+	state.tyre_warmup_laps = state.TYRE_WARMUP_LAPS
 	state.consume_tyre_distance(lap*200)
-	check(state.tyre_condition == 0.0 and is_equal_approx(state.tyre_grip_multiplier(),.92),"Wear and player grip have safe floors")
+	check(state.tyre_condition == 0.0 and is_equal_approx(state.tyre_grip_multiplier(),state.WORN_TYRE_GRIP),"Wear and player grip have safe floors")
 	state.start_refuelling(10.0)
 	state._physics_process(9.0)
 	check(state.tyre_condition == 0.0,"Tyres are not renewed before service completes")
 	state._physics_process(1.0)
 	check(state.tyre_condition == 1.0 and state.pit_stall_state == state.StallState.RELEASING,"Player service restores tyres before release")
+	check(state.tyre_warmup_laps == 0,"Player service fits cold tyres")
 	check(is_equal_approx(state.tyre_wear_rate,player_rate),"Player retains variation through pit stops")
 	var rates := []
 	for car in main.ai_cars:
@@ -97,6 +99,7 @@ func validate() -> void:
 		check(driver._update_race_service() and ai.tyre_condition < 1.0,"AI holds worn tyres during service")
 		driver.elapsed += 1.0
 		check(not driver._update_race_service() and ai.tyre_condition == 1.0,"AI service restores tyres")
+		check(ai.tyre_warmup_laps == 0,"AI service fits cold tyres")
 		check(is_equal_approx(ai.tyre_wear_rate,rate),"New tyres retain the car's long-run setup")
 	check(rates.size() > 1 and not is_equal_approx(rates[0],rates[1]),"AI cars have different long-run setups")
 	var config := ConfigFile.new()
@@ -123,6 +126,114 @@ func validate() -> void:
 	state.configure_tyre_wear(42,test_path)
 	check(state.tyre_wear_rate == 1.0,"Invalid bounds fall back to baseline")
 	DirAccess.remove_absolute(test_path)
+	# Four-wheel wear, asymmetric grip, and integrated slip work.
+	state.replace_tyres()
+	state.tyre_wear_rate = 1.0
+	state.engine_running = true
+	state.is_in_pit_lane = false
+	state.pit_stall_state = state.StallState.NONE
+	state.consume_tyre_distance(lap,PackedFloat64Array([lap,lap*2,0,lap*3]))
+	check(is_equal_approx(state.tyre_conditions[0],.99) and is_equal_approx(state.tyre_conditions[1],.98) and state.tyre_conditions[2] == 1.0 and is_equal_approx(state.tyre_conditions[3],.97),"Each corner consumes its own wear distance")
+	check(state.tyre_grip_multiplier(3) < state.tyre_grip_multiplier(0),"Individual wear changes individual grip")
+	var before: PackedFloat64Array = state.tyre_conditions.duplicate()
+	state.consume_tyre_distance(lap,PackedFloat64Array([lap,INF,lap,lap]))
+	check(state.tyre_conditions == before,"Invalid corner sample rejects whole update")
+	state.tyre_condition = .5
+	state.tyre_warmup_laps = state.TYRE_WARMUP_LAPS
+	check(is_equal_approx(state.tyre_grip_multiplier(),.925),"Half-worn tyres retain 92.5 percent grip")
+	state.tyre_condition = .2
+	check(is_equal_approx(state.tyre_grip_multiplier(),.808),"Twenty percent remaining has noticeable grip loss")
+	state.tyre_condition = 0
+	check(is_equal_approx(state.tyre_grip_multiplier(),.70),"Exhausted tyres lose thirty percent grip")
+	state.replace_tyres()
+	check(state.tyre_conditions == PackedFloat64Array([1,1,1,1]),"Service replaces all four tyres")
+	var sim = preload("res://game/vehicle/bicycle_model.gd").new()
+	sim.configure(main.player.parameters.values.duplicate(true))
+	sim.wheel_loads = PackedFloat64Array([1000,3000,1000,3000])
+	sim.wheel_forces.fill(Vector2(0,-2000))
+	sim._accumulate_tyre_wear(1.0,Vector4(50,50,50,50),Vector4.ZERO,Vector4(50,50,50,50))
+	var rolling: PackedFloat64Array = sim.wheel_wear_distances.duplicate()
+	check(is_equal_approx(rolling[1]/rolling[0],1.125/.875),"Outside load increases wear moderately rather than tripling it")
+	sim.wheel_wear_distances.fill(0)
+	sim._accumulate_tyre_wear(1.0,Vector4(50,50,50,50),Vector4(0,5,0,0),Vector4(50,50,50,50))
+	check(sim.wheel_wear_distances[1] > rolling[1] and is_equal_approx(sim.wheel_wear_distances[0],rolling[0]),"Lateral sliding adds wear only to sliding tyre")
+	var sliding: PackedFloat64Array = sim.wheel_wear_distances.duplicate()
+	sim.wheel_wear_distances.fill(0)
+	for unused in range(10):
+		sim._accumulate_tyre_wear(.1,Vector4(50,50,50,50),Vector4(0,5,0,0),Vector4(50,50,50,50))
+	for i in range(4):
+		check(is_equal_approx(sim.wheel_wear_distances[i],sliding[i]),"Slip wear is independent of integration subdivision")
+	for demand in [0.0,.9,1.0]:
+		check(sim.tyre_slide_wear_multiplier(demand) == 1.0,"At/below peak keeps existing scrub wear")
+	for sample in [Vector2(1.25,1.5),Vector2(1.5,3.0),Vector2(2.0,9.0),Vector2(100.0,9.0)]:
+		check(is_equal_approx(sim.tyre_slide_wear_multiplier(sample.x),sample.y),"Progressive post-peak scrub multiplier "+str(sample))
+	# Same forces and velocities isolate the effect from baseline wear.
+	sim.wheel_demand.fill(1.0)
+	sim.wheel_wear_distances.fill(0)
+	sim._accumulate_tyre_wear(1,Vector4(50,50,50,50),Vector4(0,5,0,0),Vector4(50,50,50,50))
+	check(is_equal_approx(sim.wheel_wear_distances[1],sliding[1]),"Exactly at peak preserves previous wear")
+	sim.wheel_demand[1] = 2.0
+	sim.wheel_wear_distances.fill(0)
+	sim._accumulate_tyre_wear(1,Vector4(50,50,50,50),Vector4(0,5,0,0),Vector4(50,50,50,50))
+	var post_peak: PackedFloat64Array = sim.wheel_wear_distances.duplicate()
+	var slide_rolling: float = Vector2(50,5).length()*1.125
+	check(is_equal_approx(post_peak[1]-slide_rolling,9*(sliding[1]-slide_rolling)),"Deep slide amplifies scrub ninefold, not rolling wear")
+	check(is_equal_approx(post_peak[0],sliding[0]),"Slide penalty stays local to sliding tyre")
+	sim.wheel_wear_distances.fill(0)
+	for unused in range(100):
+		sim._accumulate_tyre_wear(.01,Vector4(50,50,50,50),Vector4(0,5,0,0),Vector4(50,50,50,50))
+	check(is_equal_approx(sim.wheel_wear_distances[1],post_peak[1]),"Sustained slide accumulation is independent of tick subdivision")
+	sim.wheel_wear_distances.fill(0)
+	sim._accumulate_tyre_wear(.1,Vector4(50,50,50,50),Vector4(0,5,0,0),Vector4(50,50,50,50))
+	check(is_equal_approx(sim.wheel_wear_distances[1]*10,post_peak[1]),"Brief excursion costs proportionately less than sustained slide")
+	sim.wheel_demand.fill(0)
+	sim.wheel_wear_distances.fill(0)
+	sim.wheel_forces.fill(Vector2(1000,0))
+	sim._accumulate_tyre_wear(1,Vector4.ZERO,Vector4.ZERO,Vector4(0,0,20,0))
+	check(sim.wheel_wear_distances[2] > 0 and sim.wheel_wear_distances[0] == 0,"Stationary wheelspin wears only driven sliding contact")
+	sim.wheel_loads.fill(0)
+	sim.wheel_wear_distances.fill(0)
+	sim._accumulate_tyre_wear(1,Vector4(50,50,50,50),Vector4(5,5,5,5),Vector4.ZERO)
+	check(sim.wheel_wear_distances == PackedFloat64Array([0,0,0,0]),"Airborne tyres do not wear")
+	sim.wheel_loads.fill(2000)
+	sim.wheel_grip_scales[0] = .92
+	sim._wheel_force(0,.1,.1,90000,1)
+	sim._wheel_force(1,.1,.1,90000,1)
+	check(sim.wheel_peaks[0] < sim.wheel_peaks[1],"Worn corner has lower force capacity")
+	sim.advance(.01,0,0,0,0,0,9.81,false)
+	check(sim.wheel_wear_distances == PackedFloat64Array([0,0,0,0]),"Advance clears stale wear samples and airborne integration produces none")
+	# Exercise real tyre-curve demand, including falling force beyond the peak.
+	sim.reset()
+	sim.wheel_loads.fill(2000)
+	sim._wheel_force(0,0,.1,90000,1)
+	var peak_angle: float = .1/sim.wheel_demand[0]
+	sim._wheel_force(0,0,peak_angle,90000,1)
+	sim._accumulate_tyre_wear(1,Vector4(90,90,90,90),Vector4(90*tan(peak_angle),0,0,0),Vector4(90,90,90,90))
+	var peak_wear: float = sim.wheel_wear_distances[0]
+	var peak_force: float = sim.wheel_forces[0].length()
+	sim.wheel_wear_distances.fill(0)
+	sim._wheel_force(0,0,2*peak_angle,90000,1)
+	sim._accumulate_tyre_wear(1,Vector4(90,90,90,90),Vector4(90*tan(2*peak_angle),0,0,0),Vector4(90,90,90,90))
+	check(sim.wheel_forces[0].length() < peak_force,"Post-peak force falls in real tyre curve")
+	check(sim.wheel_wear_distances[0] > peak_wear*2,"Real deep slide wears tyre over twice as fast despite falling force")
+	print("SLIDE WEAR: demand 2 / peak total wear ratio = ",sim.wheel_wear_distances[0]/peak_wear)
+	# Replay the recorded Indy contact totals through the new coefficients.
+	# This extrapolates recorded driving to a full tank, not a new lap simulation.
+	var stint: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tools/fixtures/indy_tyre_stint_2026_10_16.json"))
+	for i in range(4):
+		var metres: float = lerpf(stint.plain_contact_m[i],stint.load_weighted_contact_m[i],sim.TYRE_ROLLING_LOAD_SENSITIVITY)+sim.TYRE_SCRUB_WEAR_SCALE*stint.post_peak_scrub_equivalent_m[i]
+		var full_tank_metres: float = metres*stint.first.fuel_gal/stint.fuel_used_gal
+		var remaining: float = 1.0-full_tank_metres/state.TYRE_LIFE_M*1.15
+		check(remaining > .15,"Recorded Indy driving lasts a full fuel stint even at fastest configured wear, wheel "+str(i))
+	sim.reset()
+	sim.u = 50
+	sim.v = 5
+	sim.front_omega = 50/sim.p.front_radius_m
+	sim.rear_omega = 50/sim.p.rear_radius_m
+	sim.advance(.01,0,0,0)
+	check(sim.wheel_wear_distances[0] > 0 and sim.wheel_wear_distances[3] > 0,"Grounded simulation integrates wear through actual wheel contacts")
+	panel.refresh()
+	check(panel.tyre_rows.size() == 4 and panel.tyre_rows[0][1].text == "100.0%","F4 exposes individual tyre conditions")
 	main.free()
 	root.set_meta("roster_selection", {"session_mode":"practice", "file":"res://content/rosters/icr2_test/manifest.json", "seed":1234})
 	var practice = load("res://game/main/main.tscn").instantiate()

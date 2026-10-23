@@ -52,8 +52,12 @@ mesh instances plus the live display. Paint follows the player's body colour.
 
 The LCD is drawn by `game/ui/cockpit_dashboard.gd` into a 960×440 viewport and
 fitted to the chamfered console aperture. It has segmented speed/gear digits,
-a sweeping RPM bar, fuel in litres, current/last/best lap times and session name.
+a sweeping RPM bar, fuel in US gallons, current/last/best lap times and session name.
 Readouts refresh at 20 Hz using the existing player state and lap-timing node.
+With the Indianapolis or Texas travel suspension enabled, F ARB and R ARB show live front/rear
+anti-roll settings as bars and percentages. Longer means stiffer;
+100% fills half the 50-150% range. J/K soften/stiffen the front, U/I the rear,
+in 5% steps. Adjustments are for the session until saved through pit setup.
 Out-laps show dashes until timing is armed; race lap numbers stop at the scheduled
 distance. Refuelling status and the remaining service time appear along the bottom.
 Unsupported water/oil readings are omitted. Speed remains km/h; this does not
@@ -79,3 +83,6 @@ views under `builds/cockpit_*.png`. The on-track images use deterministic sample
 telemetry in a frozen scene. It checks live readout mapping, lap states, accepted
 gear shifts, LCD framing, the H toggle/menu return, camera switching and mirror
 update states. Run with a graphical renderer, not `--headless`.
+
+Bar adjustment sensitivity is halved around 100%: the displayed 50–150%
+range maps to 75–125% physical stiffness, in 2.5% stiffness increments per click.

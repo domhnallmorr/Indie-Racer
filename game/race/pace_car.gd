@@ -1,4 +1,5 @@
 extends Node3D
+var update_clock = preload("res://game/ai/update_clock.gd").new()
 ## Reusable formation/caution vehicle. Routes reuse the authored pit lane.
 enum Phase { PARKED, LEADING, PULLING_AWAY, PIT_ENTRY, DEPLOYING, CAUTION }
 var phase := Phase.PARKED
@@ -95,6 +96,11 @@ func _point(p: Array) -> Vector3:
 	return Vector3(p[0],p[1]+.025,p[2])
 
 func _physics_process(delta: float) -> void:
+	delta = update_clock.advance(delta)
+	if delta <= 0.0: return
+	_advance_step(delta)
+
+func _advance_step(delta: float) -> void:
 	if phase == Phase.PARKED:
 		return
 	if phase in [Phase.DEPLOYING,Phase.CAUTION]:

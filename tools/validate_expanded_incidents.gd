@@ -73,7 +73,7 @@ func run() -> void:
 	driver.elapsed = driver.service_started+driver.service_duration_seconds+1.0
 	driver._update_race_service()
 	check(not driver.car.player_state.punctured and is_equal_approx(driver.car.player_state.fuel_gal,driver.car.player_state.fuel_capacity_gal),"AI full service replaces tyres and fills tank")
-	driver._physics_process(.016)
+	driver._physics_process(1.0/60)
 	check(driver.mode == driver.Mode.PIT_EXIT and driver.car.player_state.engine_running and not driver.race_plan.retired,"Repaired AI departs")
 	for kind in [Rules.Kind.TURBO,Rules.Kind.ELECTRONICS]:
 		var returning_driver = main.ai_cars[kind].get_node("Driver")

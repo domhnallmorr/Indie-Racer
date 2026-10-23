@@ -3,12 +3,18 @@ extends RefCounted
 var sources: Array[Dictionary] = []
 var batches: Array[MeshInstance3D] = []
 
-func build(root: Node3D) -> void:
+func build(root: Node3D, excluded_branches: Array[Node] = [], chunk_size_m := 80.0, suspend_leaf_sources := false) -> void:
 	if not batches.is_empty():
 		return
 	var groups := {}
 	for node in root.find_children("*","MeshInstance3D",true,false):
 		var source := node as MeshInstance3D
+		var excluded := false
+		for branch in excluded_branches:
+			if source == branch or branch.is_ancestor_of(source):
+				excluded = true
+				break
+		if excluded: continue
 		if not source.is_visible_in_tree() or source.mesh == null or source.skin != null:
 			continue
 		var mesh: ArrayMesh
@@ -34,8 +40,8 @@ func build(root: Node3D) -> void:
 		if not eligible:
 			continue
 		var transform := root.global_transform.affine_inverse()*source.global_transform
-		var chunk := Vector2i(floori(transform.origin.x/80),floori(transform.origin.z/80))
-		sources.append({"node":source,"layers":source.layers})
+		var chunk := Vector2i(floori(transform.origin.x/chunk_size_m),floori(transform.origin.z/chunk_size_m)) if chunk_size_m > 0 else Vector2i.ZERO
+		sources.append({"node":source,"layers":source.layers,"notify_transform":source.is_transform_notification_enabled(),"suspend_updates":suspend_leaf_sources and source.get_child_count() == 0 and source.get_script() == null})
 		for surface in range(source.mesh.get_surface_count()):
 			var material := source.get_active_material(surface)
 			var key := "%s:%s:%s:%s:%s:%s" % [chunk,material.get_instance_id() if material != null else 0,source.layers,source.cast_shadow,source.gi_mode,mesh.surface_get_format(surface)]
@@ -62,5 +68,11 @@ func build(root: Node3D) -> void:
 func set_enabled(value: bool) -> void:
 	for source in sources:
 		source.node.layers = 0 if value else source.layers
+		if source.suspend_updates:
+			# Layers alone stop drawing, but a moving car still sends every
+			# original mesh transform to RenderingServer. Pure visual leaves
+			# can sleep while batched; showing them refreshes their transform.
+			source.node.set_notify_transform(false if value else source.notify_transform)
+			source.node.visible = not value
 	for batch in batches:
 		batch.visible = value

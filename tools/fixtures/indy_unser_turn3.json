@@ -1,0 +1,63 @@
+{
+  "description": "Indy lap-one Unser T3 outside move, 2026-10-15, seed 1730605459, AI strength 110. Decision replay restores Unser to his preceding -1 lane at the first changed sample (96.0 s); other state comes from the recorded sample. Telemetry is sampled, not a full deterministic race snapshot.",
+  "sources": {
+    "Unser": "icr2_AI_Unser_18245.csv",
+    "Giaffone": "icr2_AI_Giaffone_18209.csv"
+  },
+  "samples": [
+    {
+      "time_s": 95.883333,
+      "Unser": {
+        "index": 1098,
+        "position": [
+          -389.444489,
+          0.001,
+          -348.092377
+        ],
+        "speed_kph": 377.403482,
+        "profile_kph": 399.661132,
+        "lane": -1.0,
+        "target_lane": -1.0
+      },
+      "Giaffone": {
+        "index": 1109,
+        "position": [
+          -410.510803,
+          0.001,
+          -348.092072
+        ],
+        "speed_kph": 380.373938,
+        "profile_kph": 399.307554,
+        "lane": -1.0,
+        "target_lane": -1.0
+      }
+    },
+    {
+      "time_s": 96.0,
+      "Unser": {
+        "index": 1105,
+        "position": [
+          -401.680054,
+          0.001,
+          -348.112671
+        ],
+        "speed_kph": 377.760007,
+        "profile_kph": 398.093303,
+        "lane": -0.922303,
+        "target_lane": 1.0
+      },
+      "Giaffone": {
+        "index": 1115,
+        "position": [
+          -422.842163,
+          0.001,
+          -348.132263
+        ],
+        "speed_kph": 380.705601,
+        "profile_kph": 395.487503,
+        "lane": -0.921704,
+        "target_lane": 0.0
+      }
+    }
+  ]
+}

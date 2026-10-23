@@ -35,10 +35,33 @@ func _initialize() -> void:
 			check(split.is_equal_approx(sim._tyre(sim.front_load,slip,angle,90000,1)),"Equal-load split preserves axle force")
 	# Reference values come from the independent executable/telemetry comparison.
 	# Smooth gameplay arithmetic may differ slightly from ICR2 integer rounding.
-	for row in [Vector3(2688,4334,0),Vector3(7637,9374,1),Vector3(4226,6500,2),Vector3(9330,10676,3)]:
+	for row in [Vector3(2688,4334,0),Vector3(7637,9374,1),Vector3(4226,6500,2)]:
 		var peak: float = .5*sim._peak_force(2*row.x,1,int(row.z))
 		check(absf(peak-row.y) < 8,"Indy capacity matches the plotted proposal for wheel "+str(row.z))
 	check(sim._peak_force(15000,1,0) < sim._peak_force(15000,1,2),"Front pair uses stronger load sensitivity")
+	# High banking/aero loads must add capacity with diminishing gains. The old
+	# polynomial lost absolute force above 9.52/10.47 kN, then regained it at
+	# its floor. Sweep both axles through that entire range, including the join.
+	for index in [0,2]:
+		var previous_peak := 0.0
+		var previous_mu := INF
+		var previous_slope := INF
+		for load_i in range(1,1001):
+			var load_n := load_i*50.0
+			var peak: float = .5*sim._peak_force(2*load_n,1,index)
+			var slope: float = (peak-previous_peak)/50.0
+			check(peak > previous_peak,"Added vertical load always increases absolute capacity")
+			check(peak/load_n < previous_mu,"Added load decreases effective friction")
+			check(slope <= previous_slope+.000001,"Peak force remains concave through high-load continuation")
+			previous_peak = peak
+			previous_mu = peak/load_n
+			previous_slope = slope
+		var join_load: float = 4000.0/(.469078*(1.1 if index == 0 else 1.0))
+		var at: float = .5*sim._peak_force(2*join_load,1,index)
+		var left: float = .5*sim._peak_force(2*(join_load-.01),1,index)
+		var right: float = .5*sim._peak_force(2*(join_load+.01),1,index)
+		check(absf((at-left)/.01-(right-at)/.01)<.00001,"Value and slope are continuous at load transition")
+		check(.5*sim._peak_force(28000,1,index) > .5*sim._peak_force(20000,1,index),"Atlanta outside tyre gains capacity from 10 to 14 kN")
 	for index in range(4):
 		for load_n in [.00001,100.0,12000.0,50000.0]:
 			var peak: float = .5*sim._peak_force(2*load_n,1,index)

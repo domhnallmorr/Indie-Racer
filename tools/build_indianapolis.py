@@ -13,6 +13,9 @@ from pathlib import Path
 import struct
 
 from icr2_track import Track, UNIT, dat_member
+from indianapolis_slow_lane import apply as apply_north_slow_lane
+from indianapolis_pit_out import apply as apply_pit_out
+from indianapolis_pit_layout import update_package as update_pit_layout
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = ROOT / 'content/tracks/indianapolis'
@@ -148,12 +151,13 @@ def build(source):
     write('ai/racing_corridor.json',corridor)
     write('ai/race.lp.json',{'schema_version':1,'method':'ICR2','reference_points':race,
           'speed_mps':speeds,'imported_speed_mps':speeds,'reference_lap_s':lap_time,
-          'roster_reference_lap_s':21.097133,'driver_pace_spread':.45,'driver_speed_weighting':'profile_range',
-          'source':'Indianapolis RACE.LP speeds; lateral groove remapped between MINRACE/MAXRACE to authored widths. Player pace not yet calibrated.'})
+          'roster_reference_lap_s':21.097133,'driver_pace_spread':1.0,'driver_speed_weighting':'profile_range',
+          'baseline_speed_scale':1.03,
+          'source':'Indianapolis RACE.LP speeds; lateral groove remapped between MINRACE/MAXRACE to authored widths. Runtime baseline +3% from 2026-10-16 player/AI telemetry.'})
     if not (PACKAGE/'ai/profiles.json').exists():
         write('ai/profiles.json',json.loads((ROOT/'content/tracks/mile_oval/ai/profiles.json').read_text()))
     write('ai/racecraft.json',{'schema_version':1,'overrides':{'passing_speed_factor':1.0,'lane_blend_distance_m':90}})
-    write('ai/pit_out.lp.json',{'schema_version':1,'departure_kph':55,'cruise_kph':140,'merge_acceleration_m':600})
+    write('ai/pit_out.lp.json',{'schema_version':1,'departure_kph':55,'cruise_kph':240,'merge_acceleration_m':600})
 
     # Adjacent pit lane: its outer edge meets the apron-side concrete divider.
     pit_start, pit_end = 3410.0, LAP+1550.0
@@ -166,9 +170,9 @@ def build(source):
     def polygon(samples,lo,hi):
         return [[p[0],p[2]] for p in [point(s,pit_d(s)+lo) for s in samples]+[point(s,pit_d(s)+hi) for s in reversed(samples)]]
     limiter = pose(LAP+210,pit_d(LAP+210))
-    write('session.json',{'schema_version':1,'units':'metres','path_based_pits':True,
+    write('session.json',{'schema_version':1,'units':'metres','path_based_pits':True,'full_tank_range_laps':35.0,
           'race':{'laps':10,'pace_speed_kph':100,'grid':{'origin':point(2000,INNER-width(2000)/2,.025),
-          'heading_deg':pose(2000,0)['heading_deg'],'row_spacing_m':9,'lane_spacing_m':5},
+          'heading_deg':pose(2000,0)['heading_deg'],'row_spacing_m':10.5,'lane_spacing_m':5},
           'green_point':point(LAP-230,INNER-width(LAP-230)/2),'green_normal':tangent(LAP-230,0)},
           'pit_boxes':boxes[:26],'pace_car_box':dict(boxes[26],id='pace_car_pit'),
           'pit_lane':{'path_file':'ai/reference_paths.json','half_width_m':5,'min_height_m':-.5,'max_height_m':10,
@@ -202,7 +206,7 @@ def build(source):
     strip('TrackInnerEdge',loop,[INNER-.08,INNER+.08],'#e9e4d5',False,.025)
     strip('TrackOuterEdge',loop,[lambda s:INNER-width(s)+.4,lambda s:INNER-width(s)+.55],'#e9e4d5',False,.025)
     strip('PitRoad',pit_ss,[lambda s:pit_d(s)-5,lambda s:pit_d(s)+12],'#4b4c4b')
-    strip('PitDividerBase',pit_ss,[lambda s:INNER+apron(s),lambda s:pit_d(s)-5],'#aaa99f')
+    strip('PitDividerBase',pit_ss,[lambda s:INNER+apron(s),lambda s:pit_d(s)-5],'#4b4c4b')
     # Paved access wedges connect the dedicated lane to the apron at both ends.
     # Include the driver's 70 m entry blend and 120 m exit merge. Otherwise
     # the route can dip onto the lower grass and meet a raised paving edge.
@@ -249,16 +253,17 @@ def build(source):
     suites_pose = pose(turns[1][1],INNER-width(turns[1][1])-18)
     # The building is level on the surrounding ground, not the banked road.
     suites_pose['position'][1] = .025
-    write('geometry.json',{'strips':strips,'cameras':[point(s,65,30) for s in range(0,4000,500)],
+    write('geometry.json',apply_pit_out(apply_north_slow_lane({'strips':strips,'cameras':[point(s,65,30) for s in range(0,4000,500)],
           'bank_focus':point(500,5),'pit_focus':point(0,pit_d(LAP)),'overview_distance':1750,
           'scoring_pylon':dict(pose(75,INNER+apron(75)+.275),distance_after_finish_m=75),
           'pagoda':pose(0,INNER+51),
-          'turn2_suites':suites_pose})
+          'turn2_suites':suites_pose},turns),turns))
     write('source.json',{'files':{name:hashlib.sha256((source/name).read_bytes()).hexdigest()
           for name in ['Ims2000.dat','RACE.LP','MINRACE.LP','MAXRACE.LP']},
           'source_reference_length_m':track.length*UNIT,'scale':scale,'lp_samples':len(lines['RACE']),
           'reference_lap_s':lap_time,'banking_profile':bank_source,'width_transition_m':RAMP,
           'changes':'TRK plan scaled to 2.5 miles. Banking interpolated from the user-extracted banking_profile.csv, including banked short chutes and signed entry crossfall. Requested horizontal widths retain 220 m quintic transitions and a provisional 12 ft flat apron. MIN/MAX LP bounds map to 1.7 m edge clearances; RACE retains relative lateral position and imported speeds. Pit road and passing lanes newly authored; no Indianapolis scenery imported.'})
+    update_pit_layout(PACKAGE)
     print('Built Indianapolis:',LAP,'m; reference lap',round(lap_time,3),'s; banks',sorted(set(round(bank(s),2) for s in [0,500,800,1100,2000,2510,2810,3115])))
 
 

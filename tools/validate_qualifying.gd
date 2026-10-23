@@ -10,40 +10,93 @@ func check(value: bool, message: String) -> void:
 
 func run() -> void:
 	root.size = Vector2i(1280, 720)
-	root.set_meta("roster_selection", {"session_mode": "qualifying", "seed": 42, "race_laps": 23, "max_fuel_capacity_gal": 3.0})
+	root.set_meta("roster_selection", {"session_mode": "qualifying", "seed": 42, "race_laps": 23, "max_fuel_capacity_gal": 3.0, "player_telemetry": false, "ai_telemetry": false})
 	var main = load("res://game/main/main.tscn").instantiate()
 	root.add_child(main)
 	current_scene = main
-	main.session.set_process(false)
-	check(main.session.clock_text() == "10:00", "Qualifying lasts ten minutes")
+	main.set_physics_process(false)
+	main.lap_timing.set_physics_process(false)
+	main.session.finished.disconnect(main._on_session_finished)
+	var control = main.qualifying_control
+	control.set_physics_process(false)
 	check(main.session.session_type == main.session.SessionType.QUALIFYING, "Qualifying type")
-	check(main.player_state.pit_stall_state == main.player_state.StallState.STOPPED, "Player begins in stall")
-	check(main.player_state.request_departure(), "Player can leave qualifying stall")
-	main.player_state.park_in_stall()
-	check(not main.player_state.engine_running, "Player can park again")
+	main.session.advance(9999.0)
+	check(main.session.status == main.session.Status.RUNNING, "Qualifying has no practice countdown")
+	var original_order: Array = main.lap_timing.entries.map(func(result): return result.car)
+	var drawn: Array = control.queue.map(func(result): return result.car)
+	check(drawn != original_order, "Seeded draw shuffles entrants including player")
+	check(control.running_order(main.lap_timing.entries, main.active_seed).map(func(result): return result.car) == drawn, "Same seed reproduces the draw")
+	check(control.running_order(main.lap_timing.entries, main.active_seed+1).map(func(result): return result.car) != drawn, "Different seed changes the draw")
+	var base_hz := Engine.physics_ticks_per_second
+	var base_scale := Engine.time_scale
 	for car in main.ai_cars:
-		var driver = car.get_node("Driver")
-		check(driver.practice_cycle and driver.release_delay >= 0 and driver.release_delay <= 420, "Practice AI schedule reused")
-	# Deliberate times exercise ranking, ties, and drivers without a completed lap.
-	main.lap_timing.entries[0].best = 20.0
-	main.lap_timing.entries[1].best = 22.0
-	main.lap_timing.entries[2].best = 21.0
-	main.lap_timing.entries[3].best = 22.0
+		car.get_node("Driver").set_physics_process(false)
+	while not control.is_active(main.player):
+		check(not main.player_state.request_departure(), "Player cannot depart before their turn")
+		control.toggle_fast_forward()
+		check(control.fast_forward and Engine.physics_ticks_per_second == base_hz*8 and Engine.time_scale == base_scale*8, "Fast forward preserves physics step size")
+		finish_ai(main)
+		await process_frame
+		if not control.is_active(main.player): control.set_fast_forward(false)
+	check(not control.fast_forward and Engine.time_scale == base_scale and Engine.physics_ticks_per_second == base_hz, "Player turn automatically restores normal speed")
+	control.toggle_fast_forward()
+	check(not control.fast_forward, "Cannot fast forward player attempt")
+	check(control.speed_button.disabled, "Fast forward button disabled during player turn")
+	check(Rect2(Vector2.ZERO, Vector2(root.size)).encloses(control.speed_button.get_global_rect()), "Fast forward button fits screen")
+	check(main.pace_car == null, "No pace car on solo track")
+	check(main.player_state.fuel_gal < 10.0 and main.player_state.fuel_capacity_gal == 35.0, "Low load preserves full tank capacity")
+	check(is_equal_approx(main.player_state.fuel_gal/main.player_state.fuel_per_lap_gal, 6.0), "Six lap fuel allowance on mile oval")
+	var initial_fuel: float = main.player_state.fuel_gal
+	main.player_state.set_selected_fuel(5.0)
+	check(main.player_state.fuel_gal == initial_fuel, "Qualifying fuel locked")
+	for car in main.ai_cars:
+		check(car.process_mode == Node.PROCESS_MODE_DISABLED, "Inactive AI frozen")
+		check(not car.player_state.request_departure(), "Waiting AI cannot leave stall")
+	check(main.player_state.request_departure(), "Active player can depart")
+	main.player.set_physics_process(false)
+	# Use the actual gate sampler to drive all crossings, including the warm-up.
+	var player_result: Dictionary = main.lap_timing.entries[0]
+	cross_gate(main, player_result, 0, 1.0)
+	for lap in range(3):
+		for gate in range(1, main.lap_timing.gates.size()):
+			cross_gate(main, player_result, gate, 1.0+lap*20.0+gate*4.0)
+		cross_gate(main, player_result, 0, 21.0+lap*20.0)
+		if lap == 0:
+			check(player_result.qualifying_laps.is_empty(), "Complete warm-up excluded from qualifying")
+		elif lap == 1:
+			check(player_result.qualifying_laps.size() == 1 and player_result.qualifying_total == 0.0, "One lap cannot classify")
+	check(player_result.qualifying_total == 40.0, "Two consecutive laps are summed")
+	await process_frame
+	check(not control.is_active(main.player), "Player is released only once")
+	check(main.player.process_mode == Node.PROCESS_MODE_DISABLED, "Completed player frozen in garage")
+	check(not main.player_state.request_departure(), "No second attempt")
+	# Remaining entrants: complete, invalid and tied attempts.
+	while not control.active_entry.is_empty():
+		finish_ai(main)
+		await process_frame
+		if control.active_entry.is_empty(): break
 	var expected: Array = []
-	for entry in main.lap_timing.standings():
-		expected.append(main._car_id(entry.car))
-	check(expected[0] == "player" and expected[1] == main._car_id(main.ai_cars[1]), "Fastest laps rank first")
-	check(expected[2] == main._car_id(main.ai_cars[0]) and expected[3] == main._car_id(main.ai_cars[2]), "Equal laps retain entry order ahead of untimed cars")
-	main.session.advance(599.0)
-	check(main.session.clock_text() == "00:01", "Clock counts down")
-	main.session.advance(1.0)
-	check(main.session.status == main.session.Status.FINISHED, "Ends at zero")
+	for result in main.lap_timing.standings():
+		expected.append(main._car_id(result.car))
+	check(expected[0] == "player", "Combined time ranks player on pole")
+	check(expected[-1] == main._car_id(main.ai_cars[1]), "Incomplete run below all completed runs")
+	check(expected[1] == main._car_id(control.queue.filter(func(result): return result.car != main.player and result.car != main.ai_cars[1])[0].car), "Equal totals retain drawn order")
+	var race_ui = main.get_node("HUD/RaceUI")
+	race_ui.open_page("timing")
+	var panel = race_ui.get_node("Shell/Layout/Content/Pages/TimingPanel")
+	panel.refresh()
+	check(panel.column_count == 7 and panel.rows[4].text == "0:40.000", "Timing panel shows combined result")
+	race_ui.close_shell()
+	check(not main.player.driving_enabled, "Closing menu cannot re-enable completed player")
+	check(Engine.time_scale == base_scale and Engine.physics_ticks_per_second == base_hz, "Session finish restores engine speed")
+	main._return_to_weekend(true)
 	for frame in range(8):
 		await process_frame
 	var menu = current_scene
 	check(menu.current_screen == menu.Screen.WEEKEND, "Returns to weekend")
 	check(menu.laps_select.value == 23 and menu.fuel_select.value == 3, "Settings preserved")
 	check(root.get_meta("roster_selection").qualifying_grid == expected, "Qualifying classification saved")
+	check(root.get_meta("roster_selection").qualifying_results[0].total == 40.0, "Combined result persisted")
 	check(Rect2(Vector2.ZERO, Vector2(root.size)).encloses(menu.get_node("Center/WeekendMenu/Panel").get_global_rect()), "Results menu fits screen")
 	menu._on_race_pressed()
 	for frame in range(5):
@@ -62,15 +115,36 @@ func run() -> void:
 		check(entry.car.global_position.distance_to(main.get_node("MileOval").to_global(main.track_data.grid_transform(slot).origin)) < 4, "Cars spawn in earned slots")
 	main.player.global_position = main.get_node("MileOval").to_global(Vector3(main.track_data.green_point.x + 1, 0, 125))
 	main.pace_car.clear_of_track = false
-	main._physics_process(0)
+	main._physics_process(0.1)
 	check(main.session.status == main.session.Status.FORMATION, "Player leader waits for pace car to clear")
 	main.pace_car.clear_of_track = true
-	main._physics_process(0)
+	main._physics_process(0.1)
 	check(main.session.status == main.session.Status.RUNNING, "Player leader triggers green")
 	for car in main.ai_cars:
 		check(car.get_node("Driver").mode == 2, "Green releases AI")
 	for failure in failures:
 		push_error(failure)
 	if failures.is_empty():
-		print("QUALIFYING CHECK PASSED: clock, pit controls, AI release schedule, classification, weekend return, settings, grid and player-led green.")
+		print("QUALIFYING CHECK PASSED: seeded running order, fast forward, player speed restoration, solo queue, fuel, timing, results and race grid.")
 	quit(0 if failures.is_empty() else 1)
+
+func cross_gate(main: Node, entry: Dictionary, gate_index: int, at: float) -> void:
+	var gate: Dictionary = main.lap_timing.gates[gate_index]
+	var center := Vector3(gate.point[0], gate.point[1], gate.point[2])
+	var normal := Vector3(gate.normal[0], gate.normal[1], gate.normal[2])
+	entry.previous = center-normal
+	main.lap_timing.sample(entry, center+normal, at-0.1, at+0.1)
+
+func finish_ai(main: Node) -> void:
+	var control = main.qualifying_control
+	var current: Dictionary = control.active_entry
+	if current.car == main.ai_cars[1]:
+		current.laps = 2
+		control._on_lap_completed(current, 19.0)
+		main.lap_timing.invalidate(current.car)
+		check(current.qualifying_total == 0.0, "Invalid second lap produces no time")
+	else:
+		for lap in range(1,4):
+			current.laps = lap
+			control._on_lap_completed(current, (19.0 if lap == 2 else 23.0) if current.car == main.ai_cars[0] else 21.0)
+		check(current.qualifying_total == 42.0, "Warm-up excluded from AI total")
