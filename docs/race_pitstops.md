@@ -29,9 +29,17 @@ are included in this first version; existing pit collision ghosting is retained.
 At Indianapolis, normal practice and race stops peel off through Turn 4 at
 entry speed, using a long curved connector onto the paved approach. Braking is
 planned to the painted 80 km/h limiter line, about 190 m beyond the pit-path
-origin, rather than slowing on the racing line for that origin. The assigned
-stall has its own braking envelope; early stalls need a slower arrival at the
-limiter. Failure returns retain their separate inside-lap route.
+origin, rather than slowing on the racing line for that origin. The limiter
+boundary is refined between route samples, with a 2 m braking margin. The assigned
+stall has its own braking envelope: hold lane speed until braking at 7 m/s² for
+the actual stall connector, take that connector at up to 14 m/s (50 km/h), then
+brake to rest. Failure returns retain their separate inside-lap route.
+
+The October 24 Indy entry check reduced the final 100 m from about 10.0 to
+6.4–6.5 seconds and the final 40 m from 5.8 to 3.6 seconds. From the same
+350 km/h Turn 4 commitment to the first race stall, total transit fell from
+19.7 to 14.4 seconds; limiter arrival rose from 66.2 to 80 km/h. These are
+isolated AI measurements, rather than a calibration against a recorded player stop.
 
 The player also receives a randomly sampled 10-13 second refill when stopped and aligned in their
 assigned race stall. The LCD shows the refill countdown; control is released
@@ -47,8 +55,12 @@ Regression checks:
 - `--headless --path . --script res://tools/validate_race_pitstops.gd -- --traffic`
 - Add `--full-field` to test the complete ICR2 roster.
 - `--headless --path . --script res://tools/validate_indy_pit_entry_speed.gd`
-  checks inside/racing/outside approaches at 100, 350 and 380 km/h, including
-  late commitment, paved-route clearance, limiter speed and assigned stalls.
+  checks inside/racing/outside approaches at 100, 220, 350 and 380 km/h to early,
+  middle and late stalls, including late commitment, paved-route clearance,
+  limiter arrival speed (before the speed-zone clamp), stall-approach time and
+  assigned stalls. Add `-- --race` to check race fuel commitment and service
+  initiation; `-- --quick` runs three centre-lane cases. `--baseline` skips the
+  minimum-pace assertions when measuring an older speed plan.
 
 Known integration issue: the seeded 15-car traffic test completed the race and
 all cars refuelled, but Taylor Reed fell below the track after the first rejoin.

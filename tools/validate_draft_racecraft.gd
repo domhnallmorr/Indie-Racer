@@ -44,6 +44,13 @@ func validate() -> void:
 	root.set_meta("roster_selection",{"track_id":"indianapolis","file":"res://content/rosters/irl_2001/manifest.json","seed":860551894,"ai_telemetry":false})
 	var main = load("res://game/main/main.tscn").instantiate()
 	root.add_child(main)
+	# This fixture isolates legacy tow thresholds, lane clearance and recovery.
+	# The attack-forecast fixture separately checks the new launch decision.
+	for vehicle in main.ai_cars:
+		vehicle.get_node("Driver").set_profile_planner_mode("off") # Isolate legacy tow thresholds.
+		check(not vehicle.get_node("Driver").racecraft.draft_line_seeking_enabled,"Indianapolis trial defaults to no line changes for tow seeking")
+		vehicle.get_node("Driver").racecraft.draft_line_seeking_enabled = true # Legacy behaviour fixtures below.
+		vehicle.get_node("Driver").groove_speed.attack_forecast_enabled = false
 	main.player.driving_enabled = false
 	for car in main.ai_cars:
 		car.get_node("Driver").set_physics_process(false)
@@ -87,6 +94,20 @@ func validate() -> void:
 	fixture.place(leader,straight+30,1,94)
 	craft.update(driver,DT)
 	check(craft.opponent == null and craft.draft_leader == leader and craft.target_lane == 1,"Follow the leader's established groove for a tow")
+	# Current trial: no copying a leader's lane, but an existing aligned tow
+	# and ordinary passing opportunities must remain available.
+	reset(follower)
+	fixture.place(follower,straight,0,95)
+	fixture.place(leader,straight+30,1,95)
+	craft.draft_line_seeking_enabled = false
+	craft.update(driver,DT)
+	check(craft.target_lane == 0 and craft.draft_leader == null,"Disabled seeking must not move to the leader's alternate groove")
+	reset(follower)
+	fixture.place(follower,straight,0,95)
+	fixture.place(leader,straight+30,0,94)
+	craft.update(driver,DT)
+	check(craft.target_lane == 0 and craft.draft_leader == leader,"Disabled line seeking must retain an already aligned tow")
+	# The following pull-out assertions run with seeking disabled too.
 	# The late pull-out uses closing speed and the actual track blend distance.
 	reset(follower)
 	fixture.place(follower,straight,0,95)
@@ -105,6 +126,7 @@ func validate() -> void:
 	driver.desired_speed_kph = 105*3.6
 	craft.update(driver,DT)
 	check(craft.opponent == leader and craft.target_lane != 0,"Rapid closure requires an earlier pull-out")
+	craft.draft_line_seeking_enabled = true # Remaining legacy recovery fixtures.
 	# Last-race shape: established inside attempt, 12 m back, almost equal speed.
 	reset(follower)
 	fixture.place(follower,straight,-1,95)
@@ -190,7 +212,10 @@ func validate() -> void:
 			car.get_node("Driver").race_pit_cycle = false
 			car.get_node("Driver").rivals.assign([follower,leader])
 		fixture.place(follower,driver.race_distances[1620],0,94)
-		fixture.place(leader,driver.race_distances[1620]+30,0,93)
+		# Stronger acceleration in the wake now starts building closure during
+		# the corner hold. Leave room to observe the straight's drafting phase
+		# before the safe pull-out distance is reached.
+		fixture.place(leader,driver.race_distances[1620]+45,0,93)
 		driver.pace_scale = 1.02
 		leader.get_node("Driver").pace_scale = .99
 		for car in [follower,leader]:
@@ -216,7 +241,7 @@ func validate() -> void:
 				if absf(car.get_node("Driver").racecraft.coordinates(car.get_node("Driver"),car).y) > 9:
 					edges += 1
 		check(drafting_ticks > 30 and peak_tow > .1,"Live approach must build a tow before attempting a pass")
-		check(pull_out_gap < 30 and pull_out_closing > craft.closing_speed_mps,"Live faster car must build actual closing speed and close the initial gap before pulling out")
+		check(pull_out_gap < 40 and pull_out_closing > craft.closing_speed_mps,"Live faster car must build actual closing speed and close at least 5 m of the initial 45 m gap before its speed-dependent safe pull-out")
 		check(contacts == 0 and edges == 0,"Live drafting/pull-out must avoid contacts and road departures")
 		print("INDY DRAFT LIVE ",JSON.stringify({"simulated_s":driver.simulated_seconds-approach_started_s,"drafting_ticks":drafting_ticks,"peak_tow":peak_tow,"pull_out_gap_m":pull_out_gap,"actual_closing_mps":pull_out_closing,"contacts":contacts,"edge_ticks":edges}))
 		# Recover the recorded shape in motion, rather than checking only its order.

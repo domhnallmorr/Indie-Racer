@@ -8,6 +8,9 @@ import json
 import math
 from pathlib import Path
 
+# Keep aligned with scenery.gd PIT_WALL_END: pavement up to the wall nose.
+PIT_WALL_END = 190.
+
 
 def smooth(t):
     t = max(0., min(1., t))
@@ -82,6 +85,7 @@ def apply(package):
             for j,old in enumerate(resample(baseline,25))]
     ribbons = {}
     for name, colour, collision in [('PitOutGrass','#52663a',True),
+            ('PitOutPaved','#535451',True),
             ('PitOutInfieldGrass','#52663a',True),
             ('PitOutOuterLine','#e5dfbd',False), ('PitOutInnerLine','#e5dfbd',False)]:
         ribbons[name] = dict(name=name,colour=colour,collision=collision,rows=[])
@@ -90,11 +94,15 @@ def apply(package):
         fade = 1.-smooth((s-430.)/270.)
         grass = 5.*smooth(s/100.)*(1.-smooth((s-370.)/90.))
         outer = width(s)+grass
-        inner = width(s)+(23.-5.-3.0*smooth(s/100.))*fade
+        original_inner = width(s)+(23.-5.-3.0*smooth(s/100.))*fade
+        inner = 23.*(1.-smooth((s-190.)/140.))+original_inner*smooth((s-190.)/140.)
         # Shared boundaries: grass, lane and infield never overlap.
         pit['rows'].append([point(s,outer+(inner-outer)*j/6.) for j in range(7)])
         if s <= 460:
-            ribbons['PitOutGrass']['rows'].append([point(s,width(s)),point(s,outer)])
+            if s <= PIT_WALL_END:
+                ribbons['PitOutPaved']['rows'].append([point(s,width(s)),point(s,outer)])
+            if s >= PIT_WALL_END:
+                ribbons['PitOutGrass']['rows'].append([point(s,width(s)),point(s,outer)])
         wall = inner if s <= 330 else 18.3+(width(s)+13.-18.3)*smooth((s-430.)/270.)
         wall = max(inner, wall)
         wall_boundary.append(point(s,wall))
@@ -111,10 +119,12 @@ def apply(package):
     geometry['pit_inner_boundary'] = wall_boundary
     geometry['strips'].extend(ribbons.values())
     geometry['pit_out_2001'] = dict(apron_width_m=3.3, grass_width_m=5., lane_width_m=10.,
-        merge_start_m=430., merge_end_m=700., separator_end_m=460., apron_transition='cubic tangent blend',
+        merge_start_m=430., merge_end_m=700., separator_start_m=PIT_WALL_END, separator_end_m=460., apron_transition='cubic tangent blend',
         reference='User supplied 2001 race screenshot; dimensions approximate')
     path.write_text(json.dumps(geometry,separators=(',',':'))+'\n')
     reference_path.write_text(json.dumps(reference,separators=(',',':'))+'\n')
+    from phoenix_pit_stalls import apply as add_stalls
+    add_stalls(package)
 
 
 if __name__ == '__main__':

@@ -30,6 +30,8 @@ var fuel_button: Button
 var wings_button: Button
 var fuel_minus: Button
 var focused := false
+var saved_page: VBoxContainer
+var saved_setups: VBoxContainer
 
 func _ready() -> void:
 	player = practice.player
@@ -97,7 +99,13 @@ func _ready() -> void:
 	wings_button = _button(setup_page,"Wings",_open_wings)
 	gearing_button = _button(setup_page,"Gearing",_open_gearing)
 	roll_button = _button(setup_page,"Suspension / Roll Balance",_open_roll)
+	_button(setup_page,"Save / Load Car Setup",_open_saved)
 	_button(setup_page,"Back to Main Menu",_home)
+	saved_page = _page(layout)
+	saved_setups = preload("res://game/ui/saved_setups.gd").new()
+	saved_setups.shell = self
+	saved_page.add_child(saved_setups)
+	_button(saved_page,"Back to Car Setup",_open_setup)
 	fuel_page = _page(layout)
 	var row := HBoxContainer.new()
 	fuel_page.add_child(row)
@@ -194,6 +202,8 @@ func _process(_delta: float) -> void:
 		title = "GEARING"
 	if roll_page.visible:
 		title = "ROLL BALANCE"
+	if saved_page.visible:
+		title = "SAVED CAR SETUPS"
 	heading.text = state.session.display_name().to_upper() + "  /  " + title
 	fuel.text = "FUEL  /  %02d GAL" % int(state.selected_fuel_gal)
 	depart.disabled = state.session.status != state.session.Status.RUNNING
@@ -210,6 +220,7 @@ func open() -> void:
 
 func close() -> void:
 	focused = false
+	saved_setups.overwrite.hide()
 	backdrop.hide()
 	_home()
 	if panel.get_parent() != display:
@@ -219,7 +230,7 @@ func close() -> void:
 	center.hide()
 
 func _show_page(page: VBoxContainer, first: Control) -> void:
-	for candidate in [home,setup_page,fuel_page,wings_page,gearing_page,roll_page]:
+	for candidate in [home,setup_page,fuel_page,wings_page,gearing_page,roll_page,saved_page]:
 		candidate.visible = candidate == page
 	if focused:
 		first.grab_focus()
@@ -236,6 +247,10 @@ func _open_setup(return_from: String = "") -> void:
 
 func _open_fuel() -> void:
 	_show_page(fuel_page,fuel_minus)
+
+func _open_saved() -> void:
+	saved_setups.refresh()
+	_show_page(saved_page,saved_setups.title_edit)
 
 func _open_wings() -> void:
 	_show_page(wings_page,aero.package)
@@ -276,7 +291,11 @@ func _input(event: InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed or event.echo:
 		return
 	if focused and event.keycode == KEY_ESCAPE:
-		if roll_page.visible:
+		if saved_setups.overwrite.visible:
+			saved_setups.overwrite.hide()
+		elif saved_page.visible:
+			_open_setup()
+		elif roll_page.visible:
 			_open_setup("roll")
 		elif gearing_page.visible:
 			_open_setup("gearing")

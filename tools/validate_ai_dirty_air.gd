@@ -23,6 +23,11 @@ func validate() -> void:
 	for at in range(0,driver.race.size(),5):
 		driver.index = at
 		car.global_position = car.track.to_global(driver.race[at])
+		car.slipstream_speed_fraction = 0.0
+		car.dirty_air_strength = 0.0
+		var without_tow: float = driver._planned_speed()
+		car.slipstream_speed_fraction = .032
+		check(driver._planned_speed() >= without_tow-.00001,"Tow alone must never add braking relative to the same clean-air profile")
 		for tow in [0.0,.032]:
 			car.slipstream_speed_fraction = tow
 			car.dirty_air_strength = 0.0

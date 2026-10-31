@@ -20,8 +20,17 @@ func build(data: Dictionary) -> void:
 	while index < rows.size() - 2 and distance < 262.0:
 		distance += _v(rows[index][0]).distance_to(_v(rows[index + 1][0]))
 		index += 1
-	var edge := _v(rows[index][0])
-	var outward := _v(rows[index][0]) - _v(rows[index][1])
+	# Advance exactly 10 m along the wall from the original sampled placement.
+	var target := distance + 10.0
+	var segment := _v(rows[index][0]).distance_to(_v(rows[index+1][0]))
+	while index < rows.size()-2 and distance+segment < target:
+		distance += segment
+		index += 1
+		segment = _v(rows[index][0]).distance_to(_v(rows[index+1][0]))
+	var fraction := (target-distance)/segment
+	var edge := _v(rows[index][0]).lerp(_v(rows[index+1][0]),fraction)
+	var inside := _v(rows[index][1]).lerp(_v(rows[index+1][1]),fraction)
+	var outward := edge - inside
 	outward.y = 0.0
 	outward = outward.normalized()
 	basis = Basis(Vector3.UP.cross(outward), Vector3.UP, outward)

@@ -27,12 +27,18 @@ var pit_entry_index := 0
 var pit_entry_lane_distance := 0.0
 var pit_entry_start_speed := 0.0
 var pit_entry_fast_apron := false
+var pit_entry_stall_turn_distance := 0.0
+const INDY_PIT_STALL_DECEL_MPS2 := 7.0
+const INDY_PIT_STALL_TURN_MPS := 14.0
 
 func _texas_pits() -> bool:
 	return car.track_data.reference_paths_file == "res://content/tracks/texas/ai/reference_paths.json"
 
 func _indy_pits() -> bool:
 	return car.track_data.reference_paths_file == "res://content/tracks/indianapolis/ai/reference_paths.json"
+
+func _phoenix_pits() -> bool:
+	return car.track_data.reference_paths_file == "res://content/tracks/phoenix/ai/reference_paths.json"
 var pit_approach_join_index := 0
 var completed_stints := 0
 var car_ghost := false
@@ -214,7 +220,10 @@ func _build_departure() -> void:
 	for i in range(route.size()-1):
 		route_distances.append(route_distances[-1]+route[i].distance_to(route[i+1]))
 	# Hold on the apron, before steering/lookahead starts crossing onto the road.
-	merge_gate_m = route_distances[gate_index]-30.0
+	# Phoenix's authored pit path already crosses the inner white line before
+	# its final dogleg connection. Yield before that first overlap, not at the
+	# end of the shared pit path when the car is already on the racing surface.
+	merge_gate_m = route_distances[gate_index]-(140.0 if _phoenix_pits() else 30.0)
 
 func _physics_process(delta: float) -> void:
 	if car == null: return
@@ -343,8 +352,6 @@ func _pit_exit_speed() -> float:
 		if _merge_clear():
 			if remaining <= 25.0:
 				merge_committed = true
-				if race_pit_cycle and practice_session.race_control != null:
-					practice_session.race_control.reserve_merge(car)
 		else:
 			request = minf(request,sqrt(2*decel*maxf(0,remaining-5.0)))
 	return request
@@ -539,14 +546,22 @@ func _scheduled_traffic_speed(request: float) -> float:
 
 func _traffic_speed(request: float) -> float:
 	traffic_reason = "clear"
+	if mode in [Mode.PIT_ENTRY,Mode.PIT_EXIT] and practice_session != null and practice_session.race_control != null:
+		var spaced: float = practice_session.race_control.pit_follow_speed(car,request)
+		if spaced < request: traffic_reason = "pit_following"
+		request = spaced
 	if race_pit_cycle and practice_session.race_control != null and practice_session.race_control.active():
 		request = minf(request,practice_session.race_control.target_speed(car))
-	if car_ghost:
+	if car_ghost and mode not in [Mode.PIT_ENTRY,Mode.PIT_EXIT]:
 		return request
 	if mode == Mode.RACING and racecraft.enabled:
 		return racecraft.traffic_speed(self,request)
 	for other in rivals:
-		if other == car or other.get_meta("pit_ghost",false):
+		if other == car or other.get_meta("retired",false):
+			continue
+		var other_driver = other.get_node_or_null("Driver")
+		var pit_traffic: bool = other_driver.mode in [Mode.PIT_ENTRY,Mode.PIT_EXIT] if other_driver != null else (other.player_state.is_in_pit_lane and other.player_state.pit_stall_state in [other.player_state.StallState.NONE,other.player_state.StallState.RELEASING])
+		if other.get_meta("pit_ghost",false) and not pit_traffic:
 			continue
 		var relative: Vector3 = car.global_basis.inverse() * (other.global_position-car.global_position)
 		var gap := -relative.z
@@ -559,18 +574,25 @@ func _traffic_speed(request: float) -> float:
 
 func _departure_clear() -> bool:
 	for other in rivals:
-		if other == car or other.get_meta("pit_ghost",false):
+		if other == car or other.get_meta("retired",false):
 			continue
+		var other_driver = other.get_node_or_null("Driver")
+		var pit_traffic: bool = other_driver.mode in [Mode.PIT_ENTRY,Mode.PIT_EXIT] if other_driver != null else (other.player_state.is_in_pit_lane and other.player_state.pit_stall_state in [other.player_state.StallState.NONE,other.player_state.StallState.RELEASING])
+		if other.get_meta("pit_ghost",false) and not pit_traffic:
+			continue
+		# Adjacent boxes may release together while both cars are still beside
+		# the travel lane. Reserve the short pull-out connector until its owner
+		# clears it, even though both chassis have collision exceptions.
+		if other_driver != null and other_driver.mode == Mode.PIT_EXIT and other_driver.index < 21 and car.global_position.distance_to(other.global_position) < 45.0:
+			return false
 		var relative: Vector3 = car.global_basis.inverse() * (other.global_position-car.global_position)
-		if relative.z < 6 and relative.z > -35 and relative.x > 1.5 and relative.x < 12:
+		# +Z is behind us. Protect approaching traffic as well as the car ahead.
+		if relative.z > -45 and relative.z < maxf(45.0,other.speed_mps*3.0) and relative.x > 1.5 and relative.x < 12:
 			return false
 	return true
 
 func _merge_clear() -> bool:
 	merge_blocker = ""
-	if race_pit_cycle and practice_session.race_control != null and not practice_session.race_control.may_merge(self):
-		merge_blocker = "caution_queue"
-		return false
 	var position: Vector3 = car.track.to_local(car.global_position)
 	if car.track_data.path_based_pits:
 		return _path_merge_clear(position)
@@ -641,7 +663,7 @@ func _path_merge_clear(position: Vector3) -> bool:
 		# A faster car can catch us at first overlap and be clear by the end.
 		for i in range(index,route.size()):
 			var route_lateral := (route[i]-end).dot(right)
-			if racecraft.enabled and _texas_pits():
+			if racecraft.enabled and (_texas_pits() or _phoenix_pits()):
 				# A rival rounding turn two can move across the racing corridor
 				# before arrival. Protect that corridor throughout the longer merge,
 				# rather than extrapolating its current lateral offset indefinitely.
@@ -895,6 +917,7 @@ func _begin_pit_entry(inside_return: bool = false, minimum_approach_m: float = 0
 		if point.distance_to(route[-1]) > .1:
 			route.append(point)
 	var turn := route[-1]
+	var turn_index := route.size()-1
 	for i in range(1,31):
 		var t := i/30.0
 		if car.track_data.path_based_pits:
@@ -907,12 +930,25 @@ func _begin_pit_entry(inside_return: bool = false, minimum_approach_m: float = 0
 	route_distances = PackedFloat64Array([0.0])
 	for i in range(route.size()-1):
 		route_distances.append(route_distances[-1]+route[i].distance_to(route[i+1]))
+	pit_entry_stall_turn_distance = route_distances[-1]-route_distances[turn_index]
 	index = 0
 	if _texas_pits() or pit_entry_fast_apron:
 		# The pit-path origin is the apron approach, not the limiter line.
 		for i in range(route.size()):
 			if car.track_data.contains_speed_limit_zone(route[i]):
 				pit_entry_lane_distance = route_distances[i]
+				if pit_entry_fast_apron and i > 0:
+					# Locate the painted boundary between samples; a whole route
+					# segment can otherwise move the braking point past the line.
+					var before := 0.0
+					var after := 1.0
+					for step in range(12):
+						var middle := (before+after)*.5
+						if car.track_data.contains_speed_limit_zone(route[i-1].lerp(route[i],middle)):
+							after = middle
+						else:
+							before = middle
+					pit_entry_lane_distance = lerpf(route_distances[i-1],route_distances[i],after)
 				break
 
 func _indy_entry_apron_point(at_index: int) -> Vector3:
@@ -947,12 +983,21 @@ func _pit_entry_speed() -> float:
 		# The path starts on the unrestricted entry apron, 190 m before the
 		# painted limiter line. Keep entry speed while peeling off, then brake
 		# on that apron, with separate planning for the assigned stall.
-		var lane_envelope := sqrt(lane_speed*lane_speed+2.0*16.0*maxf(0.0,pit_entry_lane_distance-progress-12.0))
-		var stall_envelope := sqrt(2.0*3.0*remaining)
-		var stall_turn := sqrt(64.0+2.0*3.0*maxf(0.0,remaining-40.0))
-		if remaining > 150.0:
-			stall_envelope = sqrt(900.0+2.0*16.0*(remaining-150.0))
-			stall_turn = sqrt(724.0+2.0*16.0*(remaining-150.0))
+		var lane_envelope := sqrt(lane_speed*lane_speed+2.0*16.0*maxf(0.0,pit_entry_lane_distance-progress-2.0))
+		# Hold lane speed until braking for the actual stall connector. The old
+		# 3 m/s² / 8 m/s plan slowed over 100 m out and crawled the final 40 m.
+		var twice_decel := 2.0*INDY_PIT_STALL_DECEL_MPS2
+		var turn_speed_squared := INDY_PIT_STALL_TURN_MPS*INDY_PIT_STALL_TURN_MPS
+		var stall_envelope := sqrt(twice_decel*remaining)
+		var stall_turn := sqrt(turn_speed_squared+twice_decel*maxf(0.0,remaining-pit_entry_stall_turn_distance))
+		# Before pit road, preserve the fast apron braking phase. Join the
+		# stall plan continuously rather than at a fixed 150 m threshold.
+		var stop_braking_distance := lane_speed*lane_speed/twice_decel
+		var turn_braking_distance := maxf(0.0,lane_speed*lane_speed-turn_speed_squared)/twice_decel
+		var stall_approach := maxf(stop_braking_distance,pit_entry_stall_turn_distance+turn_braking_distance)
+		if remaining > stall_approach:
+			stall_envelope = sqrt(lane_speed*lane_speed+2.0*16.0*(remaining-stall_approach))
+			stall_turn = stall_envelope
 		return minf(minf(pit_entry_start_speed,lane_envelope),minf(stall_envelope,stall_turn))
 	if _texas_pits():
 		var apron_speed := 235.0/3.6

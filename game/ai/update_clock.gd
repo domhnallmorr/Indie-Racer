@@ -1,7 +1,8 @@
 @static_unload
 extends RefCounted
 ## AI work uses elapsed simulation time, independently of the player's physics rate.
-static var rate_hz := 120 if "--ai-hz=120" in OS.get_cmdline_user_args() else 60
+## 30 Hz is an explicit evaluation setting; normal play remains at 60 Hz.
+static var rate_hz := 30 if "--ai-hz=30" in OS.get_cmdline_user_args() else (120 if "--ai-hz=120" in OS.get_cmdline_user_args() else 60)
 var pending := 0.0
 var phase := 0.0
 

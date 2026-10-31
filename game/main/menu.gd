@@ -24,6 +24,56 @@ const RosterData = preload("res://game/race/roster_data.gd")
 var current_screen := Screen.MAIN
 var selected_track_name := "Mile Oval"
 var options_wheel: CanvasLayer
+var race_setup_dialog: ConfirmationDialog
+var race_setup_select: OptionButton
+var race_setup_status: Label
+
+func _create_race_setup_dialog() -> void:
+	race_setup_dialog = ConfirmationDialog.new()
+	race_setup_dialog.title = "Choose Race Setup"
+	race_setup_dialog.unresizable = true
+	race_setup_dialog.ok_button_text = "Start Race"
+	race_setup_dialog.min_size = Vector2i(480,220)
+	add_child(race_setup_dialog)
+	var layout := VBoxContainer.new()
+	layout.custom_minimum_size = Vector2(440,140)
+	layout.add_theme_constant_override("separation",16)
+	race_setup_dialog.add_child(layout)
+	var help := Label.new()
+	help.text = "Load a saved car setup before joining the grid."
+	layout.add_child(help)
+	race_setup_select = OptionButton.new()
+	layout.add_child(race_setup_select)
+	race_setup_status = Label.new()
+	race_setup_status.custom_minimum_size = Vector2(440,60)
+	race_setup_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	layout.add_child(race_setup_status)
+	race_setup_select.item_selected.connect(_preview_race_setup)
+	race_setup_dialog.confirmed.connect(_start_race_with_setup)
+
+func _setup_track_key() -> String:
+	var track_id := str(track_select.get_item_metadata(track_select.selected))
+	return str(ContentCatalog.tracks.get(track_id,{}).get("package_path","res://content/tracks/mile_oval"))+"/session.json"
+
+func _preview_race_setup(index: int) -> void:
+	var data := preload("res://game/vehicle/saved_setups.gd").read(_setup_track_key(),race_setup_select.get_item_text(index)) if index > 0 else {}
+	race_setup_dialog.get_ok_button().disabled = index > 0 and data.is_empty()
+	if index == 0:
+		race_setup_status.text = "Use the latest applied track settings and a full race tank."
+	elif data.is_empty():
+		race_setup_status.text = "This saved setup is invalid and cannot be loaded."
+	else:
+		race_setup_status.text = "Wings %.2f° / %.2f°  •  Final drive %.2f\nFuel %.1f gal (limited to the race tank capacity)." % [data.front_wing_deg,data.rear_wing_deg,data.final_drive,data.fuel_gal]
+
+func _start_race_with_setup() -> void:
+	var selection: Dictionary = get_tree().root.get_meta("roster_selection",{}).duplicate(true)
+	selection.erase("race_car_setup")
+	if race_setup_select.selected > 0:
+		var data := preload("res://game/vehicle/saved_setups.gd").read(_setup_track_key(),race_setup_select.get_item_text(race_setup_select.selected))
+		if data.is_empty(): return
+		selection["race_car_setup"] = data
+	get_tree().root.set_meta("roster_selection",selection)
+	_on_start_session("race")
 
 func _ready() -> void:
 	# Release templates reject scene-path overrides; expose the repeatable
@@ -125,6 +175,9 @@ func _show_screen(screen: Screen) -> void:
 			race_summary.text += "\nPlaceholder — Private Testing only"
 		if roster_select.selected >= 0:
 			race_summary.text += "\n" + roster_select.get_item_text(roster_select.selected)
+		var track: Dictionary = ContentCatalog.tracks.get(track_id,{})
+		if track.get("limit_roster_to_pit_boxes",false):
+			race_summary.text += "\nUp to %d opponents (pit stall capacity)" % (int(track.pit_boxes)-1)
 		race_summary.text += "\nAI strength: %d" % int(strength_select.value)
 		race_summary.text += "  •  Incidents: "+incident_select.get_item_text(incident_select.selected)
 		if incident_scale.button_pressed:
@@ -221,7 +274,14 @@ func _on_qualifying_pressed() -> void:
 	_on_start_session("qualifying")
 
 func _on_race_pressed() -> void:
-	_on_start_session("race")
+	if race_setup_dialog == null: _create_race_setup_dialog()
+	race_setup_select.clear()
+	race_setup_select.add_item("Current track setup")
+	for title in preload("res://game/vehicle/saved_setups.gd").names(_setup_track_key()):
+		race_setup_select.add_item(title)
+	race_setup_select.select(0)
+	_preview_race_setup(0)
+	race_setup_dialog.popup_centered()
 
 func _on_quit_pressed() -> void:
 	get_tree().quit()

@@ -12,8 +12,19 @@ Validation: tools/validate_pace_car.gd covers capacity, bay separation, pace-car
 
 ## Indianapolis initial start
 
-Indy uses 10.5-metre row spacing. `game/race/indy_start.gd` projects the authored Turn 3 entry onto the pace-car route for its pull-away. Once the pace car is clear, the AI leader chooses a seeded launch point between the Turn 4 apex and 30 metres beyond the authored turn exit. Green follows the leader's acceleration; it does not release every driver together.
+Indy uses 100-foot (30.48-metre) spacing between row centres, also retained by
+`tools/build_indianapolis.py`. Formation pace compensates for each lane's local
+path length so the longer outside arc does not steadily pull the outside car
+back. A position correction relative to the leader and assigned row allows a
+metre of natural stagger, then adds at most 1.5 m/s of correction. Speed targets
+change at no more than 3 m/s per second after initialization, allowing the field
+to follow a human pole sitter accelerating from rest. The human leader's path
+ratio is measured from actual progress, without assuming an AI driving line.
+This applies before the initial launch;
+the existing reaction sequence takes over once the leader accelerates.
 
-Each AI reacts after 0.15–0.30 seconds of observing acceleration from the car ahead in its lane. The outside front-row car observes the pole sitter. The existing acceleration smoothing and lane-holding remain active, without adding the generic row delay a second time. A player on pole controls the formation pace and chooses the launch in the same zone. If they hesitate beyond the zone, green appears, but AI followers still wait for actual acceleration. The HUD explains the leader's role. Other circuits and caution restarts retain their existing start behaviour.
+`game/race/indy_start.gd` projects the authored Turn 3 entry onto the pace-car route for its pull-away. Once the pace car is clear, the AI leader chooses a seeded launch point between the Turn 4 apex and 30 metres beyond the authored turn exit. Green follows the leader's acceleration; it does not release every driver together.
+
+Each AI reacts after 0.15–0.30 seconds of observing acceleration from the car ahead in its lane. Acceleration is measured from that car's speed when released, so the formation corrections do not add an unintended delay to a slower lane. The outside front-row car observes the pole sitter. The existing acceleration smoothing and lane-holding remain active, without adding the generic row delay a second time. A player on pole controls the formation pace and chooses the launch in the same zone. If they hesitate beyond the zone, green appears, but AI followers still wait for actual acceleration. The HUD explains the leader's role. Other circuits and caution restarts retain their existing start behaviour.
 
 `tools/validate_indy_start.gd` checks launch boundaries, pace-car clearance, player hesitation, spacing and reaction propagation. `tools/validate_indy_start_field.gd` runs the 33-car field and checks release order, road support and contacts. Run with `--headless --fixed-fps 120 --script tools/validate_indy_start_field.gd -- --no-telemetry`; add `--player-pole` to supply a scripted human trajectory and acceleration through the player interface (this checks start coordination, not manual steering physics).

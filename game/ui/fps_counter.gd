@@ -18,6 +18,9 @@ var next_hitch := 0
 var report_context: Dictionary = {}
 
 func _ready() -> void:
+	var resources := preload("res://game/render/resource_diagnostics.gd").new()
+	resources.practice = practice
+	add_child(resources)
 	set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	offset_left = -100
 	offset_top = -32

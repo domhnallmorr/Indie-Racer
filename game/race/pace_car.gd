@@ -64,7 +64,7 @@ func _build_route(from_current: bool = false) -> void:
 		var p := _point(points[cursor])
 		route.add_point(p)
 		# Early Turn 3: switch off the lights and accelerate away.
-		if pull_away_distance == 0.0 and p.x < -float(paths.straight_length_m)/2.0 and p.z < -90.0:
+		if not track_data.path_based_pits and pull_away_distance == 0.0 and p.x < -float(paths.straight_length_m)/2.0 and p.z < -90.0:
 			pull_away_distance = route.get_baked_length()
 		if cursor == join:
 			break

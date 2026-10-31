@@ -22,6 +22,7 @@ func _initialize() -> void:
 			var driver = load("res://tools/fixtures/ai_update_rate_probe.gd").new()
 			driver.car = car
 			driver.mode = driver.Mode.RACING
+			driver.planning_full_rate_safety = true # Exercise the optional legacy guards.
 			driver.racecraft = TrafficProbe.new()
 			driver.speed_plan_hz = 15
 			driver.steering_plan_hz = 30
@@ -39,10 +40,20 @@ func _initialize() -> void:
 			driver.speed_calls = 0
 			for tick in range(engine_hz): driver._physics_process(1.0/engine_hz)
 			check(driver.speed_calls == Clock.physics_hz(),"Close-car override cannot exceed AI rate")
+			driver.planning_full_rate_safety = false
+			driver.speed_calls = 0
+			for tick in range(engine_hz): driver._physics_process(1.0/engine_hz)
+			check(driver.speed_calls == 15,"Strict experiment keeps requested planning rate near traffic")
+			driver.planning_full_rate_safety = true
 			driver.mode = driver.Mode.PIT_EXIT
 			driver.speed_calls = 0
 			for tick in range(engine_hz): driver._physics_process(1.0/engine_hz)
 			check(driver.speed_calls == Clock.physics_hz(),"Pit planning cannot exceed AI rate")
+			driver.planning_full_rate_safety = false
+			driver.speed_calls = 0
+			for tick in range(engine_hz): driver._physics_process(1.0/engine_hz)
+			check(driver.speed_calls == 15,"Strict experiment keeps requested planning rate in pits")
+			driver.planning_full_rate_safety = true
 			car.human_controlled = true
 			start = driver.simulation_tick
 			for tick in range(engine_hz): driver._physics_process(1.0/engine_hz)

@@ -15,10 +15,14 @@ func update(car, delta: float, dirty_air := false) -> void:
 	_remaining -= delta
 	# Follower exclusions take effect immediately, without scanning opponents.
 	if not Tow.eligible(car) or car.slipstream_forward_speed() <= 20.0:
+		Tow.DirtyAirWake.reset(car)
 		target = 0.0
 		dirty_air_target = 0.0
 		_initialized = false
 		return
+	# Record source geometry even when this car is not itself receiving dirty air.
+	# Searches remain at 10 Hz; these bounded path samples follow real movement.
+	Tow.DirtyAirWake.record(car)
 	if not dirty_air: dirty_air_target = 0.0
 	if _initialized and _remaining > 1e-9: return
 	target = Tow.sample(car)

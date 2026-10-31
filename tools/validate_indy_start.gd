@@ -37,7 +37,7 @@ func run() -> void:
 		track.name = "MileOval"
 		main.add_child(track)
 		main.track_data.load_config("res://content/tracks/indianapolis/session.json")
-		check(is_equal_approx(main.track_data.grid_row_spacing_m,10.5),"Indy spacing 10.5m")
+		check(is_equal_approx(main.track_data.grid_row_spacing_m,30.48),"Indy spacing 100 ft / 30.48 m")
 		for id in main.grid_ids:
 			var car := Car.new()
 			car.name = id
@@ -53,6 +53,7 @@ func run() -> void:
 		var start := Start.new()
 		start.configure(main)
 		var leader = start.cars[0]
+		start.cars[1].speed_mps = 25.0 # Lane correction can leave a car below nominal pace.
 		check(start.launch_at >= start.zone_start and start.launch_at <= start.zone_end,"Launch within T4 window")
 		leader.position = start.circuit.sample_baked(start.launch_at+1)
 		start.step(.01)
@@ -76,7 +77,7 @@ func run() -> void:
 		start.step(.01)
 		check(start.launched and start.released[0],"Leader launched")
 		check(not start.released[1] and not start.released[2],"Field is not released in unison")
-		leader.speed_mps = 32.0
+		leader.speed_mps = 33.0
 		start.step(.01)
 		check(main.session.greens == 1,"One green follows leader acceleration")
 		start.step(.1)
@@ -84,10 +85,13 @@ func run() -> void:
 		start.step(.21)
 		check(start.released[1] and start.released[2],"Front partner and next row react")
 		check(not start.released[3],"Next lane waits for actual acceleration")
-		start.cars[1].speed_mps = 32.0
+		start.cars[1].speed_mps = 25.2
+		start.step(.31)
+		check(not start.released[3],"A 0.2 m/s gain must not trigger the next row")
+		start.cars[1].speed_mps = 25.4
 		start.step(.01)
 		start.step(.31)
-		check(start.complete,"Reaction reaches entire field")
+		check(start.complete,"Reaction reaches entire field even when a corrected lane remains below nominal pace")
 		for car in main.ai_cars:
 			check(car.get_node("Driver").launches == 1,"Each AI released once")
 			check(car.get_node("Driver").racecraft.green_launch_row_delay_remaining_s == 0.0,"No duplicate row delay")

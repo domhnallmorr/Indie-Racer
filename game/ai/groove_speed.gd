@@ -2,16 +2,34 @@ extends RefCounted
 ## Optional track-authored high-groove cost. Geometry is cached once per driver.
 var enabled := false
 var weights := PackedFloat64Array()
+var inside_weights := PackedFloat64Array()
 var outside_delta_m := PackedFloat64Array()
 var free_outward_m := 1.5
 var full_outward_m := 7.0
 var maximum_speed_loss := .08
+var inside_exit_speed_loss := 0.0
 var pass_preview_s := 6.0
 var corners: Dictionary = {}
+var attack_forecast_enabled := true
+var tow_run_enabled := true
+const NativeAi = preload("res://game/ai/native_ai.gd")
+var forecast_reference: Script
+var forecast_contexts := {}
+var planning_active := false
+
+func begin_planning() -> void:
+	# All queries in this synchronous traffic update see the same live state.
+	forecast_contexts.clear()
+	planning_active = true
+
+func end_planning() -> void:
+	planning_active = false
+	forecast_contexts.clear()
 
 func configure(driver, directory: String, corner_data: Dictionary) -> void:
 	enabled = false
 	weights.clear()
+	inside_weights.clear()
 	outside_delta_m.clear()
 	corners.clear()
 	var path := directory+"groove_speed.json"
@@ -32,14 +50,24 @@ func configure(driver, directory: String, corner_data: Dictionary) -> void:
 	free_outward_m = config.free_outward_m
 	full_outward_m = config.full_outward_m
 	maximum_speed_loss = config.maximum_speed_loss
+	inside_exit_speed_loss = float(config.get("inside_exit_speed_loss",0.0))
+	var outside_release_start := float(config.get("outside_release_start",.5))
+	var outside_release_end := float(config.get("outside_release_end",1.0))
+	if not is_finite(inside_exit_speed_loss) or inside_exit_speed_loss < 0 or inside_exit_speed_loss >= .1 or not is_finite(outside_release_start) or not is_finite(outside_release_end) or outside_release_start < 0 or outside_release_end > 1 or outside_release_start >= outside_release_end:
+		push_error("Invalid groove entry/exit balance: "+path)
+		return
 	pass_preview_s = config.pass_preview_s
 	var count: int = driver.race.size()
 	weights.resize(count)
 	weights.fill(0.0)
+	inside_weights.resize(count)
+	inside_weights.fill(0.0)
 	outside_delta_m.resize(count)
+	var attack_outward := PackedVector3Array()
 	for at in range(count):
 		var across: Vector3 = driver.racecraft.outer[at]-driver.racecraft.inner[at]
 		var outward := Vector2(across.x,across.z).normalized()
+		attack_outward.append(Vector3(outward.x,0,outward.y))
 		var offset: Vector3 = driver.racecraft.outside[at]-driver.race[at]
 		outside_delta_m[at] = Vector2(offset.x,offset.z).dot(outward)
 	for region in corner_data.regions:
@@ -52,26 +80,39 @@ func configure(driver, directory: String, corner_data: Dictionary) -> void:
 			var at := (entry+step)%count
 			var distance := fposmod(driver.race_distances[at]-driver.race_distances[entry],driver.race_length_m)
 			weights[at] = smoothstep(config.corner_padding_m,config.corner_padding_m+config.corner_fade_m,distance)*smoothstep(config.corner_padding_m,config.corner_padding_m+config.corner_fade_m,length-distance)
+			# The outside car lifts on entry, then opens its radius and recovers
+			# earlier. The committed low groove pays for its tighter exit.
+			if config.has("outside_release_start"):
+				weights[at] *= 1.0-smoothstep(outside_release_start,outside_release_end,distance/length)
+			inside_weights[at] = smoothstep(.35,.65,distance/length)*smoothstep(config.corner_padding_m,config.corner_padding_m+config.corner_fade_m,length-distance)
 			if step%12 == 0:
 				samples.append(at)
 		samples.append(exit_index)
 		corners[entry] = {"length":length,"samples":samples}
-	enabled = driver.native_speed_profile.configure_groove(weights,outside_delta_m,free_outward_m,full_outward_m,maximum_speed_loss)
+	enabled = driver.native_speed_profile.configure_groove(weights,outside_delta_m,free_outward_m,full_outward_m,maximum_speed_loss,inside_weights,inside_exit_speed_loss)
 	assert(enabled,"Native planner rejected groove speed geometry")
+	assert(driver.native_speed_profile.configure_attack_geometry(driver.race,driver.racecraft.inside,driver.racecraft.outside,attack_outward,driver.race_distances),"Native forecast rejected track geometry")
 
 func speed_factor(at: int, choice: float) -> float:
 	if not enabled:
 		return 1.0
+	if choice < 0:
+		return 1.0-inside_exit_speed_loss*inside_weights[at]*smoothstep(0,1,-choice)
 	return 1.0-maximum_speed_loss*weights[at]*smoothstep(free_outward_m,full_outward_m,maxf(0,choice)*outside_delta_m[at])
 
 func effective_choice(driver) -> float:
 	# Include the physical line: side-room steering can move a car high even
 	# when its tactical target is RACE. An accepted outside move is previewed
 	# before it completes, so the car can lift ahead of the corner.
-	return maxf(0,maxf(driver.racecraft.current_lane_choice(driver),maxf(driver.racecraft.lane,driver.racecraft.target_lane)))
+	var outward: float = maxf(0,maxf(driver.racecraft.current_lane_choice(driver),maxf(driver.racecraft.lane,driver.racecraft.target_lane)))
+	if outward > 0:
+		return outward
+	# Predict the exit cost for a committed low path, without charging normal
+	# RACE tracking corrections as an intentional inside-groove decision.
+	return minf(0,minf(driver.racecraft.lane,driver.racecraft.target_lane))
 
 func limit(driver, fraction: float, choice: float) -> float:
-	if not enabled or choice <= 0 or driver.mode != driver.Mode.RACING:
+	if not enabled or is_zero_approx(choice) or driver.mode != driver.Mode.RACING:
 		return INF
 	return driver.native_speed_profile.groove_speed_limit(driver.index,fraction,driver.pace_scale,driver.base_lap_target_s/maxf(.001,driver.target_lap_s()),choice,driver.car.speed_mps,driver.car.braking_limit,driver.braking_margin_m)
 
@@ -91,6 +132,55 @@ func corner_time(driver, samples: Array, choice: float, pace_fraction: float = 1
 	return seconds
 
 func pass_viable(driver, candidate: float, leader: Node3D, gap: float) -> bool:
+	if not enabled or not attack_forecast_enabled or gap <= driver.racecraft.alongside_gap_m:
+		return outside_pass_viable(driver,candidate,leader,gap)
+	var forecast := attack_forecast(driver,candidate,leader,gap)
+	return forecast.viable and outside_pass_viable(driver,candidate,leader,gap)
+
+func _attack_snapshot(driver, start: float, tail: float) -> PackedFloat64Array:
+	var car = driver.car
+	var values: Dictionary = car.parameters.values
+	var coefficient := .5*float(values.get("air_density_kg_m3",1.225))*float(values.get("drag_area_m2",.8))/maxf(1,float(values.get("mass_kg",700.0))+car.player_state.fuel_mass_kg())
+	return PackedFloat64Array([start,car.speed_mps,driver.pace_scale,driver.base_lap_target_s/maxf(.001,driver.target_lap_s()),car.slipstream_speed_fraction,car.slipstream_drag_reduction,car.acceleration_limit,car.high_speed_acceleration_scale,coefficient,car.braking_limit,driver.braking_margin_m,tail])
+
+func attack_forecast(driver, candidate: float, leader: Node3D, gap: float, tow_hold_s: float = 0.0, goal_gap_m: float = NAN) -> Dictionary:
+	var rival = leader.get_node_or_null("Driver")
+	if rival == null or not rival.has_method("_scaled_reference_speed"):
+		return {"viable":false,"gain_m":0.0,"seconds":0.0,"closing_mps":0.0}
+	var craft = driver.racecraft
+	# Legacy callers target overlap. Active run planning can request full car
+	# clearance by supplying a negative remaining gap, using the same solver.
+	var goal: float = craft.alongside_gap_m if is_nan(goal_gap_m) else goal_gap_m
+	var entry: int = craft.next_corner_indices[driver.index]
+	var to_entry := fposmod(driver.race_distances[entry]-craft.own.x,driver.race_length_m)
+	var horizon_m := INF
+	if corners.has(entry) and to_entry/maxf(8,driver.car.speed_mps) <= pass_preview_s:
+		horizon_m = to_entry+corners[entry].length*.35
+	var key := leader.get_instance_id()
+	var context: Dictionary = forecast_contexts.get(key,{}) if planning_active else {}
+	if context.is_empty():
+		var cap: float = rival.requested_speed if rival.traffic_reason.begins_with("collision_guard_") and rival.requested_speed > 0 else INF
+		context = {"own":_attack_snapshot(driver,craft.own.x,craft.lane_blend_distance_m),"other":_attack_snapshot(rival,craft.own.x+gap,cap),"choice":rival.groove_speed.effective_choice(rival),"results":{}}
+		if planning_active: forecast_contexts[key] = context
+	var result_key := [candidate,gap,tow_hold_s,goal]
+	if context.results.has(result_key):
+		return context.results[result_key]
+	var own: PackedFloat64Array = context.own
+	var other: PackedFloat64Array = context.other
+	other[0] = craft.own.x+gap
+	var choice: float = context.choice
+	var values: PackedFloat64Array = driver.native_speed_profile.attack_forecast(rival.native_speed_profile,own,other,candidate,craft.lane,choice,gap,tow_hold_s,pass_preview_s,horizon_m,goal,craft.collision_guard_gap_m,craft._traffic_braking(driver),rival.groove_speed.enabled)
+	var result := {"viable":values[0]>0,"gain_m":values[1],"seconds":values[2],"closing_mps":values[3]}
+	if planning_active: context.results[result_key] = result
+	if NativeAi.verify:
+		if forecast_reference == null:
+			forecast_reference = load("res://tools/fixtures/attack_forecast_reference.gd")
+		NativeAi.check_attack_forecast(result,forecast_reference.attack_forecast(driver,candidate,leader,gap,tow_hold_s,goal))
+	return result
+
+const MIN_ATTACK_CLOSING_MPS := .2
+
+func outside_pass_viable(driver, candidate: float, leader: Node3D, gap: float) -> bool:
 	if not enabled or candidate <= 0 or gap <= driver.racecraft.alongside_gap_m:
 		return true
 	var craft = driver.racecraft

@@ -11,6 +11,8 @@ func direct_speed(driver) -> float:
 	var result: float = driver._scaled_reference_speed(lerpf(driver.reference_speeds[driver.index],driver.reference_speeds[(driver.index+1)%driver.race.size()],fraction))*driver.racecraft.speed_factor()
 	if car.slipstream_speed_fraction < .00001:
 		return result
+	var baseline := result
+	var clean_envelope := result
 	result *= 1.0+car.slipstream_speed_fraction*driver._tow_straight_weight(driver.index)
 	var horizon: float = car.speed_mps*car.speed_mps/(2.0*car.braking_limit)+car.speed_mps*.5+driver.braking_margin_m
 	var distance := -fraction*segment.length()
@@ -20,9 +22,10 @@ func direct_speed(driver) -> float:
 		if distance > horizon:
 			break
 		var future: float = driver._scaled_reference_speed(driver.reference_speeds[at])*driver.racecraft.speed_factor()
+		clean_envelope = minf(clean_envelope,sqrt(future*future+2.0*car.braking_limit*maxf(0.0,distance-driver.braking_margin_m-car.speed_mps*.5)))
 		future *= 1.0+car.slipstream_speed_fraction*driver._tow_straight_weight(at)
 		result = minf(result,sqrt(future*future+2.0*car.braking_limit*maxf(0.0,distance-driver.braking_margin_m-car.speed_mps*.5)))
-	return result
+	return baseline*result/maxf(.001,clean_envelope) if driver.tactical_speeds.is_empty() else result
 
 func validate() -> void:
 	var cases := 0

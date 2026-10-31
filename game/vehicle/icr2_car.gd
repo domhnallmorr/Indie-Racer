@@ -13,6 +13,9 @@ const ACCELERATION_CURVE := [Vector2(0,8), Vector2(100,8), Vector2(160,7),
 	Vector2(200,6), Vector2(240,5), Vector2(280,4), Vector2(320,2.7),
 	Vector2(360,1.2), Vector2(400,.4)]
 var braking_limit := 18.0
+# Optional track calibration, applied only to the high-speed end of the envelope.
+var high_speed_acceleration_scale := 1.0
+var straight_trait := 0.0
 const Slipstream = preload("res://game/vehicle/slipstream.gd")
 var slipstream_sampler = preload("res://game/vehicle/slipstream_sampler.gd").new()
 @export var slipstream_enabled := true
@@ -20,6 +23,7 @@ var slipstream_target := 0.0
 var slipstream_strength := 0.0
 var slipstream_drag_reduction := 0.0
 var slipstream_speed_fraction := 0.0
+var ai_draft_scale := 1.0
 @export var dirty_air_enabled := true
 var dirty_air_target := 0.0
 var dirty_air_strength := 0.0
@@ -64,7 +68,7 @@ func update_slipstream(delta: float) -> void:
 	slipstream_target = slipstream_sampler.target
 	var response := Slipstream.BUILD_TIME_S if slipstream_target > slipstream_strength else Slipstream.RELEASE_TIME_S
 	slipstream_strength = lerpf(slipstream_strength,slipstream_target,1.0-exp(-delta/response))
-	slipstream_drag_reduction = slipstream_strength*Slipstream.MAX_DRAG_REDUCTION
+	slipstream_drag_reduction = slipstream_strength*Slipstream.MAX_DRAG_REDUCTION*ai_draft_scale
 	# Reference AI has no force integration. Approximate the power-limited speed
 	# gain (drag power scales with speed cubed), building and coasting over 4 s.
 	var equilibrium := pow(1.0-slipstream_drag_reduction,-1.0/3.0)-1.0
@@ -73,7 +77,23 @@ func update_slipstream(delta: float) -> void:
 func _physics_process(_delta: float) -> void:
 	pass # The route driver owns movement.
 
-func available_acceleration(at_speed_mps: float) -> float:
+func configure_straight_performance(profile: Dictionary, identity: String, throttle_rating: float) -> bool:
+	for key in ["high_speed_acceleration_scale","acceleration_variation"]:
+		var value = profile.get(key,1.0 if key == "high_speed_acceleration_scale" else 0.0)
+		if not (value is float or value is int) or not is_finite(value): return false
+	var scale := float(profile.get("high_speed_acceleration_scale",1.0))
+	var spread := float(profile.get("acceleration_variation",0.0))
+	if not is_finite(scale) or scale <= 0 or scale > 2 or not is_finite(spread) or spread < 0 or spread > .3:
+		return false
+	# The identity draw is stable across weekends; sampled throttle adds a small
+	# weekend variation. A weaker cornering driver can still be quick here.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(identity+":straight_performance")
+	straight_trait = .65*clampf((throttle_rating-90.0)/10.0,-1,1)+.35*rng.randf_range(-1,1)
+	high_speed_acceleration_scale = scale*(1.0+spread*straight_trait)
+	return true
+
+func available_acceleration(at_speed_mps: float, wake_drag_reduction: float = -1.0) -> float:
 	var kph := maxf(0.0,at_speed_mps)*3.6
 	var acceleration: float = ACCELERATION_CURVE[-1].y
 	for i in range(1,ACCELERATION_CURVE.size()):
@@ -82,6 +102,16 @@ func available_acceleration(at_speed_mps: float) -> float:
 		if kph <= upper.x:
 			acceleration = lerpf(lower.y,upper.y,clampf((kph-lower.x)/(upper.x-lower.x),0,1))
 			break
+	acceleration *= lerpf(1.0,high_speed_acceleration_scale,smoothstep(320.0,360.0,kph))
+	# The reference controller has no force integration. Return the drag force
+	# saved by the shared wake as acceleration, rather than only lifting a cap
+	# which may already be unreachable on a finite straight.
+	var values: Dictionary = parameters.values
+	var drag_area := float(values.get("drag_area_m2",.8))
+	var density := float(values.get("air_density_kg_m3",1.225))
+	var mass := maxf(1,float(values.get("mass_kg",700.0))+player_state.fuel_mass_kg())
+	var wake := slipstream_drag_reduction if wake_drag_reduction < 0.0 else wake_drag_reduction
+	acceleration += .5*density*drag_area*at_speed_mps*at_speed_mps*wake/mass
 	return minf(acceleration_limit,acceleration)
 
 func reference_step(delta: float, target_speed: float, curvature: float) -> void:
@@ -257,6 +287,7 @@ func _visual_support_points(contacts: PackedVector3Array) -> PackedVector3Array:
 	return points
 
 func reset_dynamics() -> void:
+	Slipstream.DirtyAirWake.reset(self)
 	slipstream_sampler.reset()
 	_release_road_lookup()
 	swept_movement_active = false

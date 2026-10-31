@@ -2,6 +2,7 @@ extends Node3D
 var update_clock = preload("res://game/ai/update_clock.gd").new()
 ## Cosmetic recovery only: no bodies, timing entries, or race-control decisions.
 const TRUCK = preload("res://content/vehicles/safety_crew/recovery_truck.gd")
+const WORKER = preload("res://content/vehicles/safety_crew/recovery_worker.gd")
 const PICKUP_LAP := 2
 const FLATBED_LAP := 3
 const LOAD_SECONDS := 10.0
@@ -115,27 +116,17 @@ func _ground(point: Vector3) -> Vector3:
 func _add_crew() -> void:
 	crew = Node3D.new()
 	add_child(crew)
-	for z in [-.4,1.4]:
-		var person := Node3D.new()
+	# Follow the stopped car's actual heading, even after a sideways pull-over.
+	var car_pose := Transform3D(stranded.global_basis.orthonormalized(), stranded.global_position)
+	for i in range(2):
+		var z: float = [-.65, .95][i]
+		var person := WORKER.new()
+		person.name = "RecoveryWorker%d" % (i + 1)
+		person.pose_index = i
+		person.work_target = car_pose * Vector3(0, 0, z)
 		crew.add_child(person)
-		person.global_transform = Transform3D(incident_pose.basis,_ground(incident_pose*Vector3(-1.65,0,z)))
-		# Compact marshals in high-visibility coveralls and white helmets.
-		for part in [[Vector3(0,1.08,0),Vector3(.48,.62,.3),"eb741c"],
-			[Vector3(-.14,.43,0),Vector3(.18,.75,.22),"293c49"],
-			[Vector3(.14,.43,0),Vector3(.18,.75,.22),"293c49"],
-			[Vector3(0,1.57,0),Vector3(.3,.3,.3),"e8e7da"],
-			[Vector3(0,1.12,-.16),Vector3(.49,.1,.025),"ecee9b"],
-			[Vector3(-.32,1.07,0),Vector3(.16,.55,.2),"eb741c"],
-			[Vector3(.32,1.07,0),Vector3(.16,.55,.2),"eb741c"]]:
-			var mesh := MeshInstance3D.new()
-			var box := BoxMesh.new()
-			box.size = part[1]
-			mesh.mesh = box
-			var mat := StandardMaterial3D.new()
-			mat.albedo_color = Color(part[2])
-			mesh.material_override = mat
-			mesh.position = part[0]
-			person.add_child(mesh)
+		person.global_position = _ground(car_pose * Vector3(-1.4, 0, z))
+		person.update_facing()
 
 func _build_tow_path() -> void:
 	var track: Node3D = driver.car.track

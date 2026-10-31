@@ -112,6 +112,9 @@ func _ready() -> void:
 	player.load_gearing_setup(track_session_file)
 	player.load_roll_setup(track_session_file)
 	player.load_suspension_setup(track_session_file)
+	if session_mode == "race" and selection.has("race_car_setup"):
+		var setup_error := preload("res://game/vehicle/saved_setups.gd").apply(player,selection.race_car_setup)
+		if setup_error != OK: push_warning("Could not load selected race setup: "+error_string(setup_error))
 	_configure_track_fuel(player_state)
 	_update_pit_state()
 	_add_limiter_end_marker()
@@ -201,12 +204,20 @@ func _configure_track_fuel(state: Node) -> void:
 		state.fuel_per_lap_gal /= range_scale
 		# Preserve end-of-stint wear for player contact wear and profile AI alike.
 		state.tyre_life_m *= range_scale
+	if state == player_state and track_session_file.get_base_dir().get_file() == "indianapolis":
+		# Reduce player rolling and scrub wear by 10% at Indy.
+		state.tyre_life_m /= 0.9
 
 func _build_grid(selection: Dictionary) -> void:
 	var fallback: Array = []
 	for entry in roster.race_entries():
 		fallback.append(entry.id)
 	fallback.append("player")
+	if session_mode == "race" and selection.get("qualifying_grid",[]).is_empty() and not roster.entries.is_empty():
+		var reference: Dictionary = {}
+		if roster.data.get("ai_method","bicycle") == "ICR2":
+			reference = JSON.parse_string(FileAccess.get_file_as_string(track_session_file.get_base_dir()+"/ai/race.lp.json"))
+		fallback = preload("res://game/race/simulated_qualifying.gd").grid(roster,active_seed,track_session_file.get_base_dir().get_file(),ai_profiles,reference)
 	grid_ids = []
 	for id in selection.get("qualifying_grid", []):
 		if id in fallback and id not in grid_ids:
@@ -341,6 +352,9 @@ func _update_hud() -> void:
 func _load_roster() -> bool:
 	if not roster.load_roster(roster_file):
 		return false
+	var track_id: String = track_session_file.get_base_dir().get_file()
+	if ContentCatalog.tracks.get(track_id,{}).get("limit_roster_to_pit_boxes",false):
+		roster.limit_to_capacity(track_data.pit_boxes.size()-1)
 	if roster.entries.size()+1 > track_data.pit_boxes.size():
 		roster.errors.append("Track needs one pit box per AI plus the player")
 	var profile_data: Dictionary = roster.read_json(track_session_file.get_base_dir()+"/ai/profiles.json")
@@ -367,6 +381,8 @@ func _load_roster() -> bool:
 				var value = profile[key]
 				if not (value is int or value is float) or float(value) not in [15.0,30.0,60.0]:
 					roster.errors.append("Invalid track AI profile: "+key)
+		if profile.has("planning_full_rate_safety") and not profile.planning_full_rate_safety is bool:
+			roster.errors.append("Invalid track AI profile: planning_full_rate_safety")
 	return roster.errors.is_empty()
 
 func _spawn_ai() -> void:

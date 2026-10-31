@@ -98,5 +98,18 @@ func capture() -> void:
 	for frame in range(3): await process_frame
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("res://tmp/phoenix_turn4_bridge.png")
+	# Phoenix material/Turn 2 reference views.
+	for shot in [
+		["turn2_stand", Vector3(160,65,90), Vector3(320,19,-10)],
+		["turn2_driver", Vector3(309,4.7,85), Vector3(296,10,-38)],
+		["turn1_surface", Vector3(248,14,161), Vector3(323,3,35)],
+		["pitwall_frontstraight", Vector3(-220,100,260), Vector3(0,2,162)],
+		["pitwall_turn4", Vector3(-350,180,220), Vector3(-230,1,130)],
+		["pitwall_lane", Vector3(-105,4,157), Vector3(190,4,158)]]:
+		camera.position = shot[1]
+		camera.look_at(shot[2])
+		for frame in range(8): await process_frame
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png("res://tmp/phoenix_" + shot[0] + ".png")
 	main.free()
 	quit()

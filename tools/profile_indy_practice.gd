@@ -144,7 +144,7 @@ func profile() -> void:
 	result.total_cars = main.ai_cars.size()+1
 	result.seed = seed_value
 	result.layout = layout
-	result.note = "All 32 AI deployed and unghosted at 120 Hz, "+layout+" layout, moving cockpit player; not a replay of human laps. Headless FPS is throughput. Costs are nested; monitors are periodic snapshots."
+	result.note = ("All 32 AI deployed and unghosted; world %d Hz, AI movement %d Hz, " % [hz,preload("res://game/ai/update_clock.gd").physics_hz()])+layout+" layout, moving cockpit player; not a replay of human laps. Headless FPS is throughput. Costs are nested; monitors are periodic snapshots."
 	result.road_lookup = preload("res://game/vehicle/indy_road_lookup.gd").enabled()
 	result.swept_movement = preload("res://game/vehicle/indy_road_lookup.gd").swept_movement_enabled()
 	result.swept_ticks = 0
@@ -164,6 +164,16 @@ func profile() -> void:
 	result.ten_second_windows = windows
 	result.diagnostics = {"no_3d":"--no-3d" in args,"no_shadows":"--no-shadows" in args,"no_engine_audio":"--no-engine-audio" in args}
 	result.ai_visual_batches = main.ai_cars[0].has_meta("visual_batches")
+	result.ai_update_hz = preload("res://game/ai/update_clock.gd").physics_hz()
+	result.speed_plan_updates = main.ai_cars.map(func(car): return car.get_node("Driver").speed_plan_updates)
+	result.steering_plan_updates = main.ai_cars.map(func(car): return car.get_node("Driver").steering_plan_updates)
+	result.planning_full_rate_safety = main.ai_cars[0].get_node("Driver").planning_full_rate_safety
+	result.speed_plan_hz = main.ai_cars[0].get_node("Driver").speed_plan_hz
+	result.steering_plan_hz = main.ai_cars[0].get_node("Driver").steering_plan_hz
+	result.ai_update_counts = main.ai_cars.map(func(car): return car.get_node("Driver").simulation_tick)
+	result.wake_sample_hz = preload("res://game/vehicle/slipstream_sampler.gd").sample_hz
+	result.profile_planner_modes = main.ai_cars.map(func(car): return car.get_node("Driver").get_profile_planner_status().mode)
+	result.ai_draft_scales = main.ai_cars.map(func(car): return car.ai_draft_scale)
 	if "--instrument" in args:
 		var costs := {}
 		for car in main.ai_cars:

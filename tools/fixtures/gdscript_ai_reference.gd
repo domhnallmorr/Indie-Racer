@@ -27,11 +27,11 @@ static func planned_speed(driver) -> float:
 	# Only increase straight-line pace. Preview the same profile ahead so the
 	# tow cannot delay braking for a bend or override lane-change speed factors.
 	var tow: float = driver.car.slipstream_speed_fraction
+	var baseline: float = result
+	var clean_squared: float = result*result
 	result *= 1.0+tow*driver.tow_straight_weights[driver.index]
 	if tactical:
 		result = minf(result,tactical_cap)
-	var baseline: float = result
-	var clean_squared: float = result*result
 	result *= 1.0-dirty_loss*(1.0-lerpf(driver.tow_straight_weights[driver.index],driver.tow_straight_weights[(driver.index+1)%driver.race.size()],fraction))
 	var horizon: float = driver.car.speed_mps*driver.car.speed_mps/(2.0*driver.car.braking_limit)+driver.car.speed_mps*.5+driver.braking_margin_m
 	var distance = -fraction*segment.length()
@@ -48,20 +48,22 @@ static func planned_speed(driver) -> float:
 		distance += driver.tow_segment_lengths[at]
 		if distance > horizon:
 			break
-		var future = driver.reference_speeds[at]*(driver.pace_scale+pace_delta*driver.tow_pace_weights[at])*scale*(1.0+tow*driver.tow_straight_weights[at])
+		var clean_future = driver.reference_speeds[at]*(driver.pace_scale+pace_delta*driver.tow_pace_weights[at])*scale
+		var future = clean_future*(1.0+tow*driver.tow_straight_weights[at])
 		if tactical:
 			future = minf(future,driver.tactical_speeds[at]*lerpf(driver.pace_scale,straight_pace,driver.tactical_pace_weights[at])*fuel_scale)
-		clean_squared = minf(clean_squared,future*future+braking*maxf(0.0,distance-margin))
+			clean_future = minf(clean_future,driver.tactical_speeds[at]*lerpf(driver.pace_scale,straight_pace,driver.tactical_pace_weights[at])*fuel_scale)
+		clean_squared = minf(clean_squared,clean_future*clean_future+braking*maxf(0.0,distance-margin))
 		future *= 1.0-dirty_loss*(1.0-driver.tow_straight_weights[at])
 		result_squared = minf(result_squared,future*future+braking*maxf(0.0,distance-margin))
-	if tow < .00001 and driver.tactical_speeds.is_empty() and clean_squared > 0.0:
+	if driver.tactical_speeds.is_empty() and clean_squared > 0.0:
 		return baseline*sqrt(result_squared/clean_squared)
 	return sqrt(result_squared)
 
 
 static func groove_speed_limit(driver, fraction: float, choice: float) -> float:
 	var groove = driver.groove_speed
-	if not groove.enabled or choice <= 0 or driver.mode != driver.Mode.RACING:
+	if not groove.enabled or is_zero_approx(choice) or driver.mode != driver.Mode.RACING:
 		return INF
 	var margin: float = driver.braking_margin_m+driver.car.speed_mps*.5
 	var horizon: float = driver.car.speed_mps*driver.car.speed_mps/(2*driver.car.braking_limit)+margin
@@ -78,6 +80,8 @@ static func groove_speed_limit(driver, fraction: float, choice: float) -> float:
 				break
 		var excess: float = choice*lerpf(groove.outside_delta_m[at],groove.outside_delta_m[to],blend)
 		var loss: float = groove.maximum_speed_loss*lerpf(groove.weights[at],groove.weights[to],blend)*smoothstep(groove.free_outward_m,groove.full_outward_m,excess)
+		if choice < 0:
+			loss = groove.inside_exit_speed_loss*lerpf(groove.inside_weights[at],groove.inside_weights[to],blend)*smoothstep(0,1,-choice)
 		if loss <= 0:
 			continue
 		var cap: float = driver._scaled_reference_speed(lerpf(driver.reference_speeds[at],driver.reference_speeds[to],blend))*(1-loss)
@@ -120,5 +124,7 @@ static func sample(car, dirty_air: bool, tow) -> float:
 			continue
 		if not tow.eligible(other):
 			continue
-		strongest = maxf(strongest,strength(follower,follower_speed,other.global_transform,other.slipstream_forward_speed(),dirty_air))
+		var pose: Transform3D = other.global_transform
+		if dirty_air: pose = tow.DirtyAirWake.source_pose(other,follower.origin)
+		strongest = maxf(strongest,strength(follower,follower_speed,pose,other.slipstream_forward_speed(),dirty_air))
 	return strongest

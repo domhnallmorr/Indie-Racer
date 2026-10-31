@@ -49,26 +49,31 @@ var tyre_condition: float:
 		tyre_conditions.fill(clampf(value,0.0,1.0))
 var tyre_wear_rate := 1.0
 const TYRE_WARMUP_LAPS := 4
-const COLD_TYRE_GRIP := 0.90
+const COLD_TYRE_GRIP := 0.925
+const TYRE_OUTLAP_HEAT := 0.125 # Half of one full lap's temperature gain.
 const COLD_TYRE_PACE_PENALTY_S := 2.0
 var tyre_warmup_laps := 0
+var tyre_outlap_completed := false
 var tyre_set_id := 0
 
 func tyre_temperature_fraction() -> float:
-	return float(tyre_warmup_laps)/TYRE_WARMUP_LAPS
+	return minf(1.0,float(tyre_warmup_laps)/TYRE_WARMUP_LAPS+(TYRE_OUTLAP_HEAT if tyre_outlap_completed else 0.0))
 
 func tyre_temperature_grip_multiplier() -> float:
 	return lerpf(COLD_TYRE_GRIP,1.0,tyre_temperature_fraction()) if tyre_wear_active() else 1.0
 
-func complete_tyre_lap(starting_set_id: int) -> void:
-	# A set fitted mid-lap must complete a whole lap before earning heat.
+func complete_tyre_lap(starting_set_id: int, outlap := false) -> void:
+	# Partial laps earn only the one-off outlap credit, never a full lap's heat.
 	if not tyre_wear_active() or session.status != session.Status.RUNNING:
 		return
 	if starting_set_id != tyre_set_id or is_in_pit_lane or not engine_running:
 		return
 	if pit_stall_state in [StallState.STOPPED,StallState.SERVICING]:
 		return
-	tyre_warmup_laps = mini(tyre_warmup_laps+1,TYRE_WARMUP_LAPS)
+	if outlap:
+		tyre_outlap_completed = true
+	else:
+		tyre_warmup_laps = mini(tyre_warmup_laps+1,TYRE_WARMUP_LAPS)
 
 const TYRE_WEAR_CONFIG := "res://content/vehicles/open_wheel/physics/tyre_wear.cfg"
 
@@ -125,6 +130,7 @@ func tyre_pace_penalty_s() -> float:
 func replace_tyres() -> void:
 	tyre_condition = 1.0
 	tyre_warmup_laps = 0
+	tyre_outlap_completed = false
 	tyre_set_id += 1
 	punctured = false
 	if not terminal_failure:

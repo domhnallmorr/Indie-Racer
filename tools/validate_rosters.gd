@@ -12,6 +12,13 @@ func check(condition: bool, message: String) -> void:
 
 func validate() -> void:
 	var roster = Roster.new()
+	check(roster.load_roster("res://content/rosters/irl_2001/manifest.json"), "Load capacity-test roster")
+	var original_ids: Array = roster.entries.map(func(item: Dictionary): return item.id)
+	roster.limit_to_capacity(27)
+	check(roster.entries.map(func(item: Dictionary): return item.id) == original_ids.slice(0,27), "Capacity retains manifest order")
+	check(roster.race_entries().size() == 27 and roster.race_entries().all(func(item: Dictionary): return item.id in original_ids.slice(0,27)), "Capacity filters race grid")
+	roster.limit_to_capacity(40)
+	check(roster.entries.size() == 27, "Capacity never creates empty roster slots")
 	check(roster.load_roster("res://content/rosters/club_1996/manifest.json"), "Load season")
 	var first: Dictionary = roster.sample(roster.entries[0],1234)
 	check(first == roster.sample(roster.entries[0],1234), "Same seed reproduces ratings")

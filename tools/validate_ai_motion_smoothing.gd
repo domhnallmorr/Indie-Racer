@@ -1,5 +1,6 @@
 extends SceneTree
 const Smoothing = preload("res://game/render/ai_motion_smoothing.gd")
+const Clock = preload("res://game/ai/update_clock.gd")
 var failures: Array[String] = []
 
 class CarProbe extends Node3D:
@@ -48,11 +49,11 @@ func validate() -> void:
 			var body_before := car.transform
 			smoothing._process(1.0/render_hz)
 			check(car.transform == body_before and visual.transform == original_visual,"Rendering changed physics/grounding pose")
-			if ticks < 2: continue # Need one actual AI movement sample.
+			if ticks < 120/Clock.physics_hz(): continue # Need one actual AI movement sample.
 			var expected := Transform3D(Basis.IDENTITY,Vector3(90.0*ticks/120.0,0,0))*original_visual
 			max_relative_error = maxf(max_relative_error,mesh.global_position.distance_to(expected*mesh.position))
 		check(max_relative_error < .001,"Camera-relative motion at "+str(render_hz)+" FPS: "+str(max_relative_error))
-		check(driver.simulation_tick == 120 and is_equal_approx(driver.simulated_seconds,2.0),"Simulation must remain 60 Hz")
+		check(driver.simulation_tick == Clock.physics_hz()*2 and is_equal_approx(driver.simulated_seconds,2.0),"Simulation retains selected AI rate")
 		check(is_equal_approx(car.position.x,180.0),"Simulation distance changed")
 		# Turning prediction follows the shortest arc, including across +/- PI.
 		smoothing.previous = Transform3D(Basis(Vector3.UP,PI-.01),Vector3.ZERO)
@@ -78,5 +79,5 @@ func validate() -> void:
 		check(smoothing.presented_pose(.01).is_equal_approx(car.global_transform),"Stopped car drifts")
 		car.free()
 	for failure in failures.slice(0,20): push_error(failure)
-	print("AI MOTION SMOOTHING ","PASSED" if failures.is_empty() else "FAILED",": 30-240 FPS, 60 Hz simulation, camera-relative motion, grounding, turns, resets and bounded prediction")
+	print("AI MOTION SMOOTHING ","PASSED" if failures.is_empty() else "FAILED",": 30-240 FPS, ",Clock.physics_hz()," Hz simulation, camera-relative motion, grounding, turns, resets and bounded prediction")
 	quit(0 if failures.is_empty() else 1)

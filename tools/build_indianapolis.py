@@ -151,11 +151,13 @@ def build(source):
     write('ai/racing_corridor.json',corridor)
     write('ai/race.lp.json',{'schema_version':1,'method':'ICR2','reference_points':race,
           'speed_mps':speeds,'imported_speed_mps':speeds,'reference_lap_s':lap_time,
-          'roster_reference_lap_s':21.097133,'driver_pace_spread':1.0,'driver_speed_weighting':'profile_range',
+          'roster_reference_lap_s':21.097133,'driver_pace_spread':2.0,'driver_speed_weighting':'profile_range',
           'baseline_speed_scale':1.03,
           'source':'Indianapolis RACE.LP speeds; lateral groove remapped between MINRACE/MAXRACE to authored widths. Runtime baseline +3% from 2026-10-16 player/AI telemetry.'})
     if not (PACKAGE/'ai/profiles.json').exists():
-        write('ai/profiles.json',json.loads((ROOT/'content/tracks/mile_oval/ai/profiles.json').read_text()))
+        profiles=json.loads((ROOT/'content/tracks/mile_oval/ai/profiles.json').read_text())
+        profiles['classes']['open_wheel'].update(speed_plan_hz=30,steering_plan_hz=30,planning_full_rate_safety=False)
+        write('ai/profiles.json',profiles)
     write('ai/racecraft.json',{'schema_version':1,'overrides':{'passing_speed_factor':1.0,'lane_blend_distance_m':90}})
     write('ai/pit_out.lp.json',{'schema_version':1,'departure_kph':55,'cruise_kph':240,'merge_acceleration_m':600})
 
@@ -172,7 +174,7 @@ def build(source):
     limiter = pose(LAP+210,pit_d(LAP+210))
     write('session.json',{'schema_version':1,'units':'metres','path_based_pits':True,'full_tank_range_laps':35.0,
           'race':{'laps':10,'pace_speed_kph':100,'grid':{'origin':point(2000,INNER-width(2000)/2,.025),
-          'heading_deg':pose(2000,0)['heading_deg'],'row_spacing_m':10.5,'lane_spacing_m':5},
+          'heading_deg':pose(2000,0)['heading_deg'],'row_spacing_m':30.48,'lane_spacing_m':5},
           'green_point':point(LAP-230,INNER-width(LAP-230)/2),'green_normal':tangent(LAP-230,0)},
           'pit_boxes':boxes[:26],'pace_car_box':dict(boxes[26],id='pace_car_pit'),
           'pit_lane':{'path_file':'ai/reference_paths.json','half_width_m':5,'min_height_m':-.5,'max_height_m':10,

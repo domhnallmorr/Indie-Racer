@@ -114,10 +114,11 @@ func validate() -> void:
 	resetter.reset(unser)
 	fixture.place(unser,middle,-1,105)
 	var entry_s: float = driver.race_distances[1145]
-	craft.own.x = entry_s-95
-	check(not craft._lane_change_fits_before_corner(driver,0),"A 90 m blend with just 5 m remaining must be rejected")
-	craft.own.x = entry_s-115
-	check(craft._lane_change_fits_before_corner(driver,0),"A 90 m blend plus settling distance must be allowed")
+	var return_distance: float = craft._blend_distance(0.0)
+	craft.own.x = entry_s-return_distance-5.0
+	check(not craft._lane_change_fits_before_corner(driver,0),"A return blend with just 5 m remaining must be rejected")
+	craft.own.x = entry_s-return_distance-25.0
+	check(craft._lane_change_fits_before_corner(driver,0),"A return blend plus settling distance must be allowed")
 	# The next corner after the finish line must remain visible to the guard.
 	fixture.place(unser,driver.race_distances[2000],-1,105)
 	craft.own = craft.coordinates(driver,unser)

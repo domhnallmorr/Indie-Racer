@@ -28,6 +28,9 @@ var tactical_pace_weights := PackedFloat64Array()
 var tow_segment_lengths := PackedFloat64Array()
 @export_enum("15 Hz:15", "30 Hz:30", "60 Hz:60") var speed_plan_hz := 60
 @export_enum("15 Hz:15", "30 Hz:30", "60 Hz:60") var steering_plan_hz := 60
+var planning_full_rate_safety := true
+var speed_plan_updates := 0
+var steering_plan_updates := 0
 var driving_plan_mode := -1
 var driving_plan_ghost := false
 var cached_profile_speed := 0.0
@@ -35,6 +38,9 @@ var steering_from := 0.0
 var steering_target := 0.0
 var steering_blend_seconds := 0.0
 var driving_curvature := 0.0
+var profile_planner: RefCounted
+var profile_planner_directory := ""
+var profile_planner_error := ""
 var steering_lookahead_base_m := 4.0
 var steering_lookahead_time_s := .22
 var steering_lookahead_max_m := 22.0
@@ -43,8 +49,20 @@ func configure_performance(sampled: Dictionary, profile: Dictionary) -> void:
 	super.configure_performance(sampled,profile)
 	speed_plan_hz = int(profile.get("speed_plan_hz",60))
 	steering_plan_hz = int(profile.get("steering_plan_hz",60))
+	planning_full_rate_safety = bool(profile.get("planning_full_rate_safety",true))
+	# Indianapolis stores its measured hybrid cadence in the track profile.
+	for argument in OS.get_cmdline_user_args():
+		if argument in ["--ai-plan-hz=30","--ai-plan-hz=60"]:
+			speed_plan_hz = int(argument.get_slice("=",1))
+			steering_plan_hz = speed_plan_hz
+	if "--ai-plan-guarded" in OS.get_cmdline_user_args(): planning_full_rate_safety = true
+	if "--ai-plan-strict" in OS.get_cmdline_user_args(): planning_full_rate_safety = false
 
 func configure(vehicle: Node3D, race_data: Dictionary, delay: float, record_telemetry: bool = false) -> void:
+	# Reconfiguration must not retain an observer for previous track data.
+	set_profile_planner_mode("off")
+	profile_planner_directory = ""
+	if is_in_group("indy_profile_drivers"): remove_from_group("indy_profile_drivers")
 	# Parent diagnostic columns describe pedal/tyre controls, so use our own schema.
 	super.configure(vehicle,race_data,delay,false)
 	# race.lp remains the clean-air pace reference.  The aligned PASS1/PASS2
@@ -54,6 +72,19 @@ func configure(vehicle: Node3D, race_data: Dictionary, delay: float, record_tele
 	# the general bicycle driver keeps its more conservative 7 m response.
 	racecraft.road_edge_speed_start_m = 8.0
 	var path: String = race_data.profile_directory
+	# Indianapolis driving trial: 50% more AI drag benefit; player tow and
+	# wake geometry stay shared and unchanged. Ctrl+F9 restores standard tow.
+	car.ai_draft_scale = 1.5 if path == "res://content/tracks/indianapolis/ai/" else 1.0
+	racecraft.draft_line_seeking_enabled = path != "res://content/tracks/indianapolis/ai/"
+	racecraft.reconsider_inside_exit = path == "res://content/tracks/indianapolis/ai/"
+	# Avoid a rapid sweep across Indy's broad short-chute RACE/inside gap.
+	racecraft.inside_return_blend_distance_m = 220.0 if path == "res://content/tracks/indianapolis/ai/" else 0.0
+	racecraft.tow_pull_out_anticipation_m = .5 if path == "res://content/tracks/indianapolis/ai/" else 2.0
+	if path == "res://content/tracks/indianapolis/ai/":
+		for argument in OS.get_cmdline_user_args():
+			if argument == "--ai-draft-line-seeking=on": racecraft.draft_line_seeking_enabled = true
+			if argument == "--ai-draft-scale=1.0": car.ai_draft_scale = 1.0
+			elif argument == "--ai-draft-scale=1.5": car.ai_draft_scale = 1.5
 	var profile = JSON.parse_string(FileAccess.get_file_as_string(path+"race.lp.json"))
 	var pit = JSON.parse_string(FileAccess.get_file_as_string(path+"pit_out.lp.json"))
 	if not profile is Dictionary or not pit is Dictionary:
@@ -120,7 +151,7 @@ func configure(vehicle: Node3D, race_data: Dictionary, delay: float, record_tele
 		base_lap_target_s *= reference_lap_s/float(profile.roster_reference_lap_s)
 	var spread := float(profile.get("driver_pace_spread",1.0))
 	driver_speed_weighting = str(profile.get("driver_speed_weighting","legacy"))
-	if not is_finite(spread) or spread < 0.0 or spread > 1.0 or driver_speed_weighting not in ["legacy","profile_range"]:
+	if not is_finite(spread) or spread < 0.0 or spread > 3.0 or driver_speed_weighting not in ["legacy","profile_range"]:
 		profile_error = "Invalid driver pace calibration"
 		push_error(profile_error)
 		return
@@ -128,12 +159,23 @@ func configure(vehicle: Node3D, race_data: Dictionary, delay: float, record_tele
 	base_lap_target_s = lerpf(reference_lap_s,base_lap_target_s,spread)
 	pace_scale = reference_lap_s/base_lap_target_s
 	var track_id := path.trim_suffix("/").get_base_dir().get_file()
+	var straight_path := path+"straight_speed.json"
+	if FileAccess.file_exists(straight_path):
+		var straight_profile = JSON.parse_string(FileAccess.get_file_as_string(straight_path))
+		if not straight_profile is Dictionary or straight_profile.get("schema_version") != 1 or not car.configure_straight_performance(straight_profile,str(entry.id),float(ratings.throttle)):
+			profile_error = "Invalid straight speed profile: "+straight_path
+			push_error(profile_error)
+			return
 	# Apply the track's roster spread to qualifying and race baselines alike.
 	var qualifying_scale := uncompressed_target*spread/base_lap_target_s
 	performance.configure(int(ratings.variation_seed),str(entry.id),float(ratings.consistency),entry.get("icr2_performance",{}),track_id,qualifying_scale)
 	_cache_tow_profile()
 	groove_speed.configure(self,path,race_data.get("corner_regions",{}))
 	profile_ready = true
+	profile_planner_directory = path
+	if path == "res://content/tracks/indianapolis/ai/":
+		add_to_group("indy_profile_drivers")
+	_configure_profile_planner_option()
 	if record_telemetry:
 		DirAccess.make_dir_recursive_absolute("user://telemetry")
 		diagnostic = FileAccess.open("user://telemetry/icr2_"+str(car.name)+"_"+str(Time.get_ticks_msec())+".csv",FileAccess.WRITE)
@@ -141,6 +183,69 @@ func configure(vehicle: Node3D, race_data: Dictionary, delay: float, record_tele
 			# Spread disk flushes across the second, as in the bicycle driver.
 			log_flush_elapsed = posmod(hash(str(car.name)),1000)/1000.0
 			diagnostic.store_line("time_s,mode,index,x_m,y_m,z_m,speed_kph,profile_kph,target_kph,line_error_m,reason,racecraft,lane,target_lane,opponent,passes,grounded,vertical_mps,collisions,floor_normal_x,floor_normal_y,floor_normal_z,weekend_offset,aptitude_offset,stint_offset,race_form_offset,race_shape,race_distance_fraction,race_trend_offset,performance_offset")
+
+func _configure_profile_planner_option() -> void:
+	var requested := "active" if profile_planner_directory == "res://content/tracks/indianapolis/ai/" else "off"
+	var directory := ""
+	for argument in OS.get_cmdline_user_args():
+		if argument.begins_with("--indy-planner="):
+			requested = argument.trim_prefix("--indy-planner=")
+		elif argument.begins_with("--indy-planner-log-dir="):
+			directory = argument.trim_prefix("--indy-planner-log-dir=")
+	if requested != "off":
+		set_profile_planner_mode(requested,directory)
+
+func set_profile_planner_mode(requested: String, directory: String = "") -> bool:
+	# Off closes the experiment; legacy racecraft resumes from the current
+	# encounter/lane state so rollback never teleports a car to another line.
+	if profile_planner != null:
+		profile_planner.close()
+		profile_planner = null
+	profile_planner_error = ""
+	if requested == "off":
+		return true
+	if requested not in ["shadow","active"]:
+		profile_planner_error = "unsupported_mode"
+		return false
+	if not profile_ready or profile_planner_directory != "res://content/tracks/indianapolis/ai/" or not racecraft.enabled:
+		profile_planner_error = "requires_indianapolis_profile"
+		return false
+	var observer = preload("res://game/ai/profile_planner_shadow.gd").new()
+	observer.mode = requested
+	if requested == "shadow" and directory.is_empty(): directory = "user://telemetry/indy_planner"
+	var configured: bool = observer.configure(self,directory)
+	# Optional diagnostic storage must not prevent an active driving trial.
+	# Invalid profile data still fails closed; shadow mode requires its log.
+	if not configured and not (requested == "active" and observer.adapter.ready):
+		profile_planner_error = observer.error
+		observer.close()
+		return false
+	profile_planner = observer
+	return true
+
+func profile_planner_choice(legacy_choice: float, delta: float) -> float:
+	return legacy_choice if profile_planner == null else profile_planner.active_choice(self,legacy_choice,delta)
+
+func profile_outside_approach_allowed(wait_s: float = 0.0) -> bool:
+	return profile_planner != null and profile_planner.outside_approach_allowed(self,wait_s)
+
+func profile_planner_applied() -> void:
+	if profile_planner != null and profile_planner.mode == "active": profile_planner.applied(self)
+
+func get_profile_planner_status() -> Dictionary:
+	return {"mode":"off","error":profile_planner_error} if profile_planner == null else profile_planner.status()
+
+func _advance_traffic(delta: float, physics_tick: int = -1) -> void:
+	var changed := traffic_last_mode != int(mode) or traffic_last_ghost != car_ghost
+	var observation_delta := delta if changed else traffic_elapsed+delta
+	super._advance_traffic(delta,physics_tick)
+	if profile_planner != null and profile_planner.mode == "shadow" and traffic_refresh:
+		profile_planner.observe(self,observation_delta)
+
+func _exit_tree() -> void:
+	if profile_planner != null:
+		profile_planner.close()
+	super._exit_tree()
 
 func _drive_step(delta: float) -> void:
 	if car == null or not profile_ready:
@@ -202,8 +307,8 @@ func _update_driving_plan(position: Vector3, delta: float, physics_tick: int = -
 	var hz := simulation_hz()
 	var changed := driving_plan_mode != int(mode) or driving_plan_ghost != car_ghost
 	# Keep pit entry/exit geometry and merge decisions responsive at full rate.
-	var full_rate := mode not in [Mode.RACING,Mode.FORMATION]
-	if mode == Mode.RACING and (speed_plan_hz < hz or steering_plan_hz < hz) and racecraft != null:
+	var full_rate := planning_full_rate_safety and mode not in [Mode.RACING,Mode.FORMATION]
+	if planning_full_rate_safety and mode == Mode.RACING and (speed_plan_hz < hz or steering_plan_hz < hz) and racecraft != null:
 		# Reuse the traffic snapshot: no extra projections or physics queries.
 		# Close battles need immediate path corrections and speed planning.
 		for other in racecraft.nearby:
@@ -213,12 +318,14 @@ func _update_driving_plan(position: Vector3, delta: float, physics_tick: int = -
 	var speed_interval := maxi(1,roundi(float(hz)/maxi(1,speed_plan_hz)))
 	var steering_interval := maxi(1,roundi(float(hz)/maxi(1,steering_plan_hz)))
 	if changed or full_rate or posmod(tick,steering_interval) == posmod(traffic_phase,steering_interval):
+		steering_plan_updates += 1
 		steering_from = driving_curvature
 		steering_target = _sample_steering_curvature(position)
 		steering_blend_seconds = 0.0
 		if changed or full_rate or steering_interval == 1:
 			steering_from = steering_target
 	if changed or full_rate or posmod(tick,speed_interval) == posmod(traffic_phase,speed_interval):
+		speed_plan_updates += 1
 		cached_profile_speed = formation_speed_kph/3.6 if mode == Mode.FORMATION else (_pit_entry_speed() if mode == Mode.PIT_ENTRY else (_pit_exit_speed() if mode == Mode.PIT_EXIT else _planned_speed()))
 	steering_blend_seconds += delta
 	driving_curvature = lerpf(steering_from,steering_target,clampf(steering_blend_seconds/(float(steering_interval)/hz),0.0,1.0))
@@ -323,6 +430,11 @@ func _planned_speed() -> float:
 
 func passing_lane_viable(candidate: float, leader: Node3D, gap: float) -> bool:
 	return groove_speed.pass_viable(self,candidate,leader,gap)
+
+func tow_run_viable(candidate: float, leader: Node3D, gap: float, hold_s: float) -> bool:
+	if not groove_speed.enabled or not groove_speed.attack_forecast_enabled or not groove_speed.tow_run_enabled:
+		return false
+	return groove_speed.attack_forecast(self,candidate,leader,gap,hold_s).viable and groove_speed.outside_pass_viable(self,candidate,leader,gap)
 
 func _cache_tow_profile() -> void:
 	tow_straight_weights.resize(race.size())

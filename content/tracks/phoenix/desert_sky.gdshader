@@ -1,4 +1,8 @@
 shader_type sky;
+uniform float mountain_height_scale : hint_range(0.0, 1.0) = 0.3;
+uniform vec3 horizon_colour : source_color = vec3(0.70, 0.83, 0.95);
+uniform vec3 zenith_colour : source_color = vec3(0.20, 0.48, 0.83);
+uniform float cloud_amount : hint_range(0.0, 1.0) = 0.32;
 // Continuous 360-degree authored Sonoran-style mountain backdrop. Circular
 // sampling avoids a panorama seam; no photographs or city texture are used.
 float hash(vec2 p) {
@@ -16,25 +20,36 @@ float ridge(vec2 circle, float seed) {
 	return noise(p) * 0.58 + noise(p * 2.7) * 0.25
 		+ noise(p * 7.3) * 0.12 + noise(p * 19.0) * 0.05;
 }
+float cloud_noise(vec2 p) {
+	return noise(p) * 0.55 + noise(p * 2.03 + vec2(7.1, 13.7)) * 0.27
+		+ noise(p * 4.11 + vec2(19.2, 3.4)) * 0.13 + noise(p * 8.21) * 0.05;
+}
 void sky() {
 	vec3 direction = normalize(EYEDIR);
 	vec2 circle = normalize(direction.xz + vec2(0.000001));
 	float elevation = direction.y;
-	vec3 haze = vec3(0.72, 0.69, 0.65);
-	vec3 colour = mix(haze, vec3(0.29, 0.48, 0.67), smoothstep(0.0, 0.55, elevation));
-	// Sparse high, pale wisps leave the arid horizon unobscured.
-	float cloud = smoothstep(0.68, 0.84, noise(direction.xz * 8.0 / max(0.15, elevation)));
-	colour = mix(colour, vec3(0.80, 0.82, 0.81), cloud * 0.16 * smoothstep(0.18, 0.5, elevation));
+	vec3 haze = horizon_colour;
+	vec3 colour = mix(haze, zenith_colour, pow(max(elevation, 0.0), 0.45));
+	// A stationary horizontal cloud layer gives a few rounded midday clouds.
+	// World-direction projection is continuous around the panorama and zenith.
+	vec2 cloud_position = direction.xz * 1.8 / max(0.08, elevation) + vec2(8.4, 17.2);
+	float density = cloud_noise(cloud_position);
+	float threshold = mix(0.78, 0.40, cloud_amount);
+	float cloud = smoothstep(threshold, threshold + 0.13, density);
+	cloud *= smoothstep(0.08, 0.20, elevation) * step(0.001, cloud_amount);
+	vec3 cloud_colour = mix(vec3(0.83, 0.89, 0.96), vec3(1.0, 0.99, 0.97), smoothstep(threshold, threshold + 0.18, density));
+	colour = mix(colour, cloud_colour, cloud);
 	for (int layer = 0; layer < 3; layer++) {
 		float index = float(layer);
 		float seed = 13.0 + index * 19.7;
 		float profile = ridge(circle, seed);
 		// Broad ranges, broken foothills and intervening low saddles.
-		float height = 0.035 + profile * (0.18 + index * 0.035) - index * 0.024;
+		float height = (0.035 + profile * (0.18 + index * 0.035) - index * 0.024) * mountain_height_scale;
 		float mask = 1.0 - smoothstep(height - 0.0007, height + 0.0007, elevation);
-		float folds = noise(circle * 95.0 + vec2(elevation * 180.0, -elevation * 95.0));
-		float facets = noise(circle * 28.0 + vec2(elevation * 52.0, elevation * 84.0));
-		float scree = noise(circle * 390.0 + elevation * 700.0);
+		float rock_elevation = elevation / max(mountain_height_scale, 0.01);
+		float folds = noise(circle * 95.0 + vec2(rock_elevation * 180.0, -rock_elevation * 95.0));
+		float facets = noise(circle * 28.0 + vec2(rock_elevation * 52.0, rock_elevation * 84.0));
+		float scree = noise(circle * 390.0 + rock_elevation * 700.0);
 		vec3 rock = mix(vec3(0.57, 0.54, 0.55), vec3(0.38, 0.31, 0.26), index * 0.5);
 		rock += (facets - 0.5) * 0.07;
 		rock += (folds - 0.5) * (0.025 + index * 0.027);

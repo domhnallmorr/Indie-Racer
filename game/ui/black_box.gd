@@ -22,6 +22,12 @@ var standing_rows: Array[Array] = []
 var refresh_time := 0.0
 var load_rows: Array[Array] = []
 var roll_balance: Label
+var standings_first := -1
+var displayed_first := 0
+var standings_count := 0
+var scroll_up: Button
+var scroll_down: Button
+var follow_player: Button
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
@@ -64,7 +70,7 @@ func _ready() -> void:
 	standings_grid.add_theme_constant_override("h_separation", 12)
 	standings_grid.add_theme_constant_override("v_separation", 2)
 	pages[1].add_child(standings_grid)
-	for heading in ["POS", "DRIVER", "TOTAL" if practice.session_mode == "qualifying" else "BEST", "LAPS"]:
+	for heading in ["POS", "DRIVER", "GAP", "LAPS"]:
 		_label(standings_grid, heading, 12, AMBER)
 	for unused in range(5):
 		var row: Array = []
@@ -76,6 +82,21 @@ func _ready() -> void:
 				label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 			row.append(label)
 		standing_rows.append(row)
+	var standings_navigation := HBoxContainer.new()
+	pages[1].add_child(standings_navigation)
+	for caption in ["↑ Up","Follow Player","↓ Down"]:
+		var button := Button.new()
+		button.text = caption
+		button.focus_mode = Control.FOCUS_NONE
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.add_theme_font_size_override("font_size",13)
+		standings_navigation.add_child(button)
+	scroll_up = standings_navigation.get_child(0)
+	follow_player = standings_navigation.get_child(1)
+	scroll_down = standings_navigation.get_child(2)
+	scroll_up.pressed.connect(scroll_standings.bind(-1))
+	scroll_down.pressed.connect(scroll_standings.bind(1))
+	follow_player.pressed.connect(_follow_player)
 	var fuel_grid := GridContainer.new()
 	fuel_grid.columns = 2
 	fuel_grid.add_theme_constant_override("v_separation", 6)
@@ -158,12 +179,28 @@ func select_page(index: int) -> void:
 	refresh()
 
 func _unhandled_input(event: InputEvent) -> void:
+	if visible and active_page == 1 and event is InputEventMouseButton and event.pressed and get_global_rect().has_point(event.position):
+		if event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+			scroll_standings(-1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1)
+			get_viewport().set_input_as_handled()
+			return
 	if not visible or not event is InputEventKey or not event.pressed or event.echo:
 		return
 	var key: int = event.keycode if event.keycode != 0 else event.physical_keycode
 	if key in [KEY_F1, KEY_F2, KEY_F3, KEY_F4, KEY_F5]:
 		select_page(key - KEY_F1)
 		get_viewport().set_input_as_handled()
+	elif active_page == 1 and key in [KEY_UP,KEY_DOWN]:
+		scroll_standings(-1 if key == KEY_UP else 1)
+		get_viewport().set_input_as_handled()
+
+func scroll_standings(direction: int) -> void:
+	standings_first = clampi(displayed_first+direction,0,maxi(0,standings_count-standing_rows.size()))
+	refresh()
+
+func _follow_player() -> void:
+	standings_first = -1
+	refresh()
 
 func _process(delta: float) -> void:
 	refresh_time += delta
@@ -227,12 +264,20 @@ func refresh() -> void:
 		lap_values["Best"].text = timing.format_lap(entry.qualifying_total)
 	# Keep the player's row and nearby competitors visible in a full field.
 	var first := clampi(player_index - 2, 0, maxi(0, sorted.size() - standing_rows.size()))
+	standings_count = sorted.size()
+	if standings_first >= 0:
+		standings_first = clampi(standings_first,0,maxi(0,sorted.size()-standing_rows.size()))
+		first = standings_first
+	displayed_first = first
+	scroll_up.disabled = first == 0
+	scroll_down.disabled = first >= maxi(0,sorted.size()-standing_rows.size())
+	follow_player.disabled = standings_first < 0
 	for row_index in range(standing_rows.size()):
 		var index := first + row_index
 		var values := ["", "", "", ""]
 		if index < sorted.size():
 			var driver: Dictionary = sorted[index]
-			values = [str(index + 1), str(driver.name), timing.format_lap(driver.get("qualifying_total", driver.best)), str(driver.qualifying_laps.size() if practice.qualifying_control != null else driver.laps)]
+			values = [str(index + 1), str(driver.name), timing.gap_to_player(driver,entry), str(driver.qualifying_laps.size() if practice.qualifying_control != null else driver.laps)]
 			if driver.get("retired",false):
 				values[2] = "OUT"
 		for cell in range(4):
@@ -250,7 +295,7 @@ func refresh() -> void:
 		tyre_rows[i][1].modulate = Color(.3,.85,.45) if condition > .5 else AMBER if condition > .25 else Color(1,.35,.25)
 	tyre_value.text = "Average %.1f%%" % (state.tyre_condition*100.0) if state.tyre_wear_active() else "Wear off"
 	tyre_bar.value = state.tyre_condition*100.0
-	var heat_status: String = "At temperature" if state.tyre_warmup_laps >= state.TYRE_WARMUP_LAPS else ("Cold tyres" if state.tyre_warmup_laps == 0 else "Warming tyres")
+	var heat_status: String = "At temperature" if state.tyre_warmup_laps >= state.TYRE_WARMUP_LAPS else ("Cold tyres" if state.tyre_temperature_fraction() == 0.0 else "Warming tyres")
 	tyre_temperature.text = "%s · %d/%d laps · %.1f%% temp grip" % [heat_status,state.tyre_warmup_laps,state.TYRE_WARMUP_LAPS,state.tyre_temperature_grip_multiplier()*100.0] if state.tyre_wear_active() else "Temperature off"
 	tyre_temperature.modulate = Color(.3,.85,.45) if state.tyre_warmup_laps >= state.TYRE_WARMUP_LAPS else Color(.45,.75,1.0)
 	tyre_bar.visible = state.tyre_wear_active()
@@ -258,7 +303,7 @@ func refresh() -> void:
 	fuel_values["Pit service"].text = "Fuel + tyres: %.1f s" % state.service_remaining if state.pit_stall_state == state.StallState.SERVICING else ("In pit lane" if state.is_in_pit_lane else "On track")
 	match active_page:
 		0: footer.text = "Player  •  " + ("Timed lap" if entry.armed else "Cross start/finish to begin timing")
-		1: footer.text = "Positions %d–%d of %d  •  %s" % [first + 1, mini(first + 5, sorted.size()), sorted.size(), "Race order" if racing else ("Combined time order" if practice.qualifying_control != null else "Best lap order")]
+		1: footer.text = "P%d–%d / %d • ↑/↓ scroll • Gap seconds (− ahead)" % [first + 1, mini(first + standing_rows.size(), sorted.size()), sorted.size()]
 		2: footer.text = "US gallons  •  Range at green pace"+("  •  Yellow burn: %.0f%%" % (state.fuel_burn_factor*100.0) if state.fuel_burn_factor < 1.0 else "")
 		3: footer.text = "Fresh tyres with pit service" if racing else ("Fresh tyres when parked in your pit box" if state.tyre_wear_active() else "Tyre wear disabled in qualifying")
 		4: footer.text = "Grip used can fall after the peak; watch SLIDING."

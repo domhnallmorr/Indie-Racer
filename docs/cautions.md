@@ -22,8 +22,19 @@ opening waits until the tail has cleared it, with advance notice for the leader.
 Cars already in the pits or committed to entry when yellow appeared may finish
 their stop. A new normal player stop waits for opening before service starts.
 Emergency refuelling is permitted with one nominal green lap of fuel or less.
-Pit returns join the tail. AI holds on the exit apron until the train has
-passed; the player must follow the HUD and yield when rejoining.
+Pit returns receive their place at a shared blend timing plane on the exit
+apron (60 m before the final authored pit-path point). Crossing order relative
+to track traffic determines the insertion point in the existing caution train;
+the entire train no longer has to pass before a car can leave. This is a game
+blend-line implementation, not a claim of an exact historical Indy line location.
+The same rule applies to the player and AI. The HUD names the predecessor and
+requests yielding if the player gets ahead of that slot. Longitudinal assistance
+also applies on the apron after the blend crossing. Physical merge-clearance
+checks remain separate from timing order.
+
+Non-collidable pit cars still follow other pit traffic at a safe distance,
+including the player. Stall release checks also see non-collidable moving cars.
+Collision exceptions prevent physics problems; they do not disable spacing.
 
 When pits open, each AI makes one seeded decision for this caution. It stays
 out if current fuel covers the remaining race distance plus one reserve lap
@@ -79,3 +90,24 @@ same first stop in queue order on both Mile Oval and Texas.
 `--script res://tools/validate_caution_strategy.gd` checks fuel bands, finish
 reserve, seeded choices, persistent decisions, emergency overrides and fresh
 decisions on subsequent cautions.
+
+## Lightweight race events
+
+Race sessions write flushed JSON Lines in `user://race_events/race_*.jsonl`,
+independently of the player/AI telemetry switches. On Windows the default is
+`%APPDATA%/Godot/app_userdata/Oval Racer/race_events/`. Records include the seed,
+track, race distance, caution phases and queue order, pit commitments/entry/exit,
+service transitions, retirements, lap completions, blend crossings and assigned
+blend order. Car events include scored position and laps. There are no continuous
+car-position samples. Files flush per event so completed records survive a crash.
+An unwritable directory disables event logging without stopping the race.
+
+`tools/validate_indy_caution_blend.gd` exercises the 33-car 2001 Indianapolis
+field with telemetry disabled, mixed stay-out/pit strategy, player rejoin rules,
+ghost spacing, pit cycles and restart. Its repeatable player uses an autopilot;
+production driving and race-control routines run with HUD/audio work disabled.
+The field uses reference kinematics in the player slot after checking the real
+player's rejoin contract. The default integration step is 30 Hz; pass
+`-- --no-telemetry --full-rate` for the 120 Hz variant. The focused
+`tools/validate_blend_order.gd` test covers interpolated same-update crossings,
+player/AI parity, duplicate protection and start/finish wrapping.

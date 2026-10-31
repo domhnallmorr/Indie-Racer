@@ -11,6 +11,7 @@ const MAX_REAR_DOWNFORCE_LOSS := 0.10
 # Reference AI: modest corner-speed cost, not a downforce percentage.
 const AI_MAX_DIRTY_AIR_SPEED_LOSS := 0.015
 const NativeAi = preload("res://game/ai/native_ai.gd")
+const DirtyAirWake = preload("res://game/vehicle/dirty_air_wake.gd")
 # Reusable scratch buffers; sampling is synchronous on the main thread.
 static var native_leaders := PackedVector3Array()
 static var native_speeds := PackedFloat64Array()
@@ -48,6 +49,9 @@ static func sample_native(car, dirty_air := false) -> float:
 		if follower.origin.distance_squared_to(other.global_position) > WAKE_LENGTH_M*WAKE_LENGTH_M: continue
 		if not eligible(other): continue
 		var pose: Transform3D = other.global_transform
+		if dirty_air:
+			DirtyAirWake.record(other)
+			pose = DirtyAirWake.source_pose(other,follower.origin)
 		native_leaders[count*4] = pose.origin
 		native_leaders[count*4+1] = pose.basis.x
 		native_leaders[count*4+2] = pose.basis.y

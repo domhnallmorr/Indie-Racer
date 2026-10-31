@@ -10,16 +10,8 @@ import math
 from pathlib import Path
 
 
-def build(path, track='mile_oval'):
-    root = Path(__file__).resolve().parents[1]
-    if track not in {p.name for p in (root / 'content/tracks').iterdir() if p.is_dir()}:
-        raise ValueError('Unknown track')
-    folder = root / 'content/tracks' / track / 'ai'
-    existing = json.loads((folder / 'race.lp.json').read_text())
-    line = json.loads((folder / 'race_line.json').read_text())
-    points = line['points'][:-1]
-    gates = json.loads((folder / 'timing_gates.json').read_text())['gates']
-    rows = list(csv.DictReader(path.open()))
+def clean_laps(rows, gates):
+    """Return (seconds, first row, last row) for clean, ordered flying laps."""
     events = []
     for i in range(1, len(rows)):
         a, b = rows[i-1], rows[i]
@@ -33,7 +25,8 @@ def build(path, track='mile_oval'):
                 f = -before/(after-before)
                 cross = [pa[k]+f*(pb[k]-pa[k]) for k in range(3)]
                 lateral = (cross[0]-c[0])*(-n[2])+(cross[2]-c[2])*n[0]
-                if abs(lateral) <= gate['half_width_m'] and -1 < cross[1] < 6:
+                if (abs(lateral) <= gate['half_width_m']
+                        and gate.get('min_height_m', -1) < cross[1] < gate.get('max_height_m', 6)):
                     time = float(a['time_s'])+f*(float(b['time_s'])-float(a['time_s']))
                     events.append((i, time, g))
     laps = []
@@ -51,6 +44,21 @@ def build(path, track='mile_oval'):
         laps.append((u-t, i, j))
     if not laps:
         raise ValueError('No complete grounded, tarmac-only lap through ordered gates')
+    return laps
+
+
+def build(path, track='mile_oval'):
+    root = Path(__file__).resolve().parents[1]
+    if track not in {p.name for p in (root / 'content/tracks').iterdir() if p.is_dir()}:
+        raise ValueError('Unknown track')
+    folder = root / 'content/tracks' / track / 'ai'
+    existing = json.loads((folder / 'race.lp.json').read_text())
+    line = json.loads((folder / 'race_line.json').read_text())
+    points = line['points'][:-1]
+    gates = json.loads((folder / 'timing_gates.json').read_text())['gates']
+    with path.open() as handle:
+        rows = list(csv.DictReader(handle))
+    laps = clean_laps(rows, gates)
     seconds, start, end = min(laps)
     n = len(points)
     lengths = [math.dist(points[i], points[(i+1)%n]) for i in range(n)]

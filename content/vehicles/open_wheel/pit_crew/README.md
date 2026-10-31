@@ -1,7 +1,9 @@
-# Player pit-box marker
+# Player pit-box crew
 
-`pit_marker.gd` builds one static crew member with human proportions, a shaped continuous torso, tapered suit sleeves/trousers, subtle fabric creases, rounded work boots, articulated gloved fingers, and a curved full-face helmet/visor. A muted red suit, white gloves and helmet, zipper, seams, belt radio and cable replace the original block-shaped design. The raised open hand remains the pit-box cue. All parts are combined into one smooth-shaded, vertex-coloured mesh.
+`pit_marker.gd` creates five realistic photo-cutout Sprite3D figures using the same shaded, fixed-Y billboards as the canopy engineers: one standing guide with a raised hand and four kneeling tyre changers holding pneumatic wheel guns. Each axle has a changer on either side of the stopped car. Their sprites turn with the camera and mirror toward the car so their tools face inward.
 
-`practice.gd` creates the marker after loading the selected track session in both practice and race modes. `configure()` uses the same pit-box transform and assigned ID as the player: 3.7 m ahead of the box centre and 1.7 m toward the infield side, facing arriving traffic. This follows configuration changes instead of hard-coding the current box's world coordinates. The figure sits beside the car's departure path and has no blocking collision or servicing logic.
+`practice.gd` creates this visual crew in the player's assigned box for each loaded track/session. The guide remains 3.7 m ahead of the box centre and 1.7 m toward the infield. Changers sit at +/-1.95 m across the box and +/-1.55 m along it. All five figures are static scenery without collisions or servicing logic.
 
-Run Godot with `--path . --script tools/capture_pit_crew.gd` to check the assignment/offset and capture a close-up and pit-lane approach in `builds/`.
+`crew_sprites.png` is a transparent atlas generated with the built-in image generation tool. Prompt: photorealistic red-overall pit crew with white helmets and gloves, one standing guide signalling with a raised hand and two opposing kneeling tyre changers holding wheel guns, isolated on transparency, no logos or text. The atlas is sampled with separate pixel regions; no image processing is needed.
+
+Run Godot with `--path . --script tools/capture_pit_crew.gd` to verify assignment, placement, sprite count and capture detail, approach and overhead views in `builds/`.

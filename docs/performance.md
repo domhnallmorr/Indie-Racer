@@ -1,5 +1,159 @@
 # Performance investigation
 
+## Current Indianapolis defaults (30 October)
+
+The measured hybrid is now Indianapolis's normal track profile: 60 Hz AI
+movement/contact handling, 30 Hz steering/speed planning, no automatic
+close-traffic/pit promotion of planning to 60 Hz. Mode/ghost transitions still
+refresh immediately. Other tracks keep their existing authored rates/guards.
+The active F9 line planner and +50% AI draft also start enabled. Separate
+run-action control stays off. Normal active play does not create planner trace
+files; provide `--indy-planner-log-dir=...` for diagnostics.
+
+`--ai-plan-hz=60` restores full-rate planning; `--ai-plan-guarded` restores
+the optional close-traffic/pit overrides. `--indy-planner=off` or F9 selects
+existing line logic, and Ctrl+F9 independently restores standard tow. The
+cadence comparisons below preceded this combined-default change and used
+existing line logic; add `--indy-planner=off` to reproduce those measurements.
+The combined default was also checked in the same short 1080p pack fixture:
+52.45 FPS, 30.319 ms p99, all 32 planners active, all draft scales 1.5, movement
+60 Hz and measured planning 30.01 Hz. This remains a short fixture, not a
+stable-60-FPS claim. Evidence: `builds/indy_defaults/performance.json`.
+
+## 60 Hz movement with 30 Hz planning (30 October)
+
+`--ai-plan-hz=30 --ai-plan-strict` evaluates steering and target-speed planning
+at 30 Hz while retaining normal 60 Hz AI movement/contact handling, aero
+smoothing/path recording and supporting state. Traffic remains 15 Hz, wake
+searches 10 Hz and player/world physics 120 Hz. Normal startup still uses
+60 Hz planning. Mode/ghost changes retain immediate planning refreshes.
+
+Without `--ai-plan-strict`, existing close-traffic/pit overrides raise planning
+back to the AI movement rate. Both variants were measured so the reduced-rate
+comparison could not silently spend most of its time planning at 60 Hz.
+Counters record actual steering/speed planning executions.
+
+Matched sequential 1920x1080 dense-pack source-project measurements, 32 AI,
+same seed/graphics and autopilot, 10 simulated seconds warmup plus 30 measured:
+
+| Configuration | FPS | Frame p99 | Actual planning Hz |
+| --- | ---: | ---: | ---: |
+| Normal 60 Hz planning | 46.74 | 33.980 ms | 60.00 |
+| Strict 30 Hz planning, 60 Hz movement | 53.94 | 29.778 ms | 30.01 |
+| 30 Hz with existing close-traffic/pit overrides | 45.47 | 35.026 ms | 58.80 |
+
+The strict hybrid gives a 15.4% FPS increase in this sample, but not stable
+60 FPS. The guarded setting shows no dense-pack FPS improvement; this does
+not rule out a benefit once the field spreads. Actual guarded planning over
+the longer flying-field fixture averages 50.78 Hz rather than the rendered
+pack's 58.80 Hz. Physics updates remain 60 Hz in every hybrid run.
+
+The same seed-42 240-second field fixture records 8 / 12 / 6 contact-flagged
+AI updates for baseline / strict hybrid / guarded hybrid. Completed-pass
+counters are 27 / 30 / 33; aborted attempts 19 / 20 / 24. These small counts
+are not distinct crashes or a statistical safety ranking. Both hybrids avoid
+the earlier full-30-Hz bundle's 976 contact-flagged updates. All three cases
+have zero wall hits and no road-centre offsets beyond 9 m. The strict hybrid's
+isolated mean lap changes by +0.00210 s on average, max absolute 0.00580 s.
+Four complete measured laps per driver are used; the full-60-Hz behaviour
+control is retained from the preceding unchanged-default experiment.
+
+The strict hybrid also passes formation/launch with zero contacts/walls/support
+losses, and quick 100/220/350 km/h normal-groove pit entries with 80 km/h limiter
+arrival/peak and correct stalls. The 48 corner encounters have zero contact
+or wall flags. Pair dirty-air costs at 20/40/60 m are 47.85/24.93/3.83 ms,
+versus baseline 47.89/23.02/3.87 ms. The selected-rate scheduling regression
+checks strict versus normal close-traffic and pit overrides.
+
+Evidence and optional trial/baseline launchers: `builds/ai_planning_30hz_trial/`.
+This is a promising trial configuration, not a default change or full-race
+validation: one behaviour seed, one rendered sample per configuration, no
+subjective driving/video judgement. Render timing ran alone; headless behaviour
+jobs could run concurrently. The earlier renderer/autopilot/cache limitations
+still apply. Use `tools/analyze_ai_planning_trial.py` to reproduce summaries.
+
+## Full 30 Hz AI evaluation (30 October)
+
+`--ai-hz=30` is an explicit experiment; normal play remains 60 Hz. This reduces
+the entire AI update bundle, including movement/contact sweeps, steering and
+speed planning, aero smoothing/history recording, supporting state and capped
+AI render-side work. World/player physics remains 120 Hz, traffic 15 Hz and
+wake searches 10 Hz. Visual presentation prediction still runs each frame.
+
+Matched sequential 1080p dense-pack samples, 32 AI plus the cockpit autopilot,
+same seed/graphics, 10 simulated seconds warmup + 30 measured seconds:
+
+| Measure | 60 Hz AI | 30 Hz AI |
+| --- | ---: | ---: |
+| Mean FPS | 46.51 | 58.54 |
+| Frame p95 | 30.792 ms | 26.199 ms |
+| Frame p99 | 33.177 ms | 27.485 ms |
+| Frames over 33.333 ms | 13 | 2 |
+
+The 240-second, seed-42 32-car flying field shows a significant traffic
+regression: 8 contact-flagged AI updates at 60 Hz versus 976 at 30 Hz, despite
+half as many AI updates. These include repeated/sustained touching, not distinct
+crashes. Recorded completed passes fell 27 to 22, aborted attempts rose 19 to
+34. Neither run had a wall hit or exceeded the 9 m road-centre limit. Per-car
+mean lap times in isolated clean-air controls changed by +0.00418 s on average
+(maximum absolute change 0.00634 s), so raw pace was essentially preserved.
+Each driver supplied four complete measured laps after the initial period.
+Raw support flags match the short startup controls; they do not establish
+in-race road-support losses.
+
+The 48 pair/train corner encounters largely retain dirty-air behaviour: pair
+cost at 20/40/60 m changes from 47.9/23.0/3.9 ms at 60 Hz to 46.8/20.9/2.9 ms
+at 30 Hz. Neither corner suite records contact/wall flags. Clock/cadence,
+30–240 FPS visual-motion smoothing, full-field formation/launch, and quick
+100/220/350 km/h pit-entry checks pass at both rates. The pit fixture now
+refreshes zones immediately after teleporting: without that setup correction,
+30 Hz could observe a stale stall-zone flag before the first scheduled step
+and falsely report limiter failure.
+
+This supports keeping the full 30 Hz mode experimental. It does not identify
+which reduced subsystem causes the contact regression. The next controlled
+comparison should retain movement/contact handling at 60 Hz while reducing
+steering/speed planning to 30 Hz. These short tests, one behaviour seed and one
+rendered sample per rate are not a full-race or subjective visual-quality verdict.
+The autopilot slowed in the rendered pack and a large outlier remains; stable
+60 FPS is not established. Evidence, analysis and optional 30/60 Hz launchers
+are under `builds/ai_30hz_trial/`. The launchers select the rate at startup and
+disable telemetry equally; ordinary menu launches retain the 60 Hz default.
+
+## Dirty-air trajectory lookup (30 October)
+
+The path-following dirty-air wake initially scanned source histories and built
+candidate frames in GDScript. A fixed 32-car corner pack with populated trails
+measured 4.885 ms per dirty-air field-query batch versus 0.609 ms for tow.
+`IndyDirtyAirTrail` now keeps each source's bounded history in a native deque,
+searches segments in Rust and builds only the selected segment's basis. The
+same snapshot measures 1.406 ms for dirty air (71.2% lower); tow remains
+0.600 ms. The original path algorithm is a verification-only GDScript fixture.
+No wake dimensions, strength, cadence, car physics or graphics settings changed.
+The release DLL has been rebuilt with `tools/build_rust_ai.ps1`.
+
+A sequential 1920x1080 rendered source-project pack comparison, 32 AI,
+autopiloted cockpit player, normal mirrors/shadows/audio, seed 1180272082,
+10 simulated seconds warmup and 30 measured seconds, improved from 40.28 to
+48.16 FPS. Frame p95 fell from 34.686 to 30.321 ms; p99 from 45.044 to
+32.292 ms. Frames over 33.333 ms fell from 141 to 10. A second optimized run
+measured 47.65 FPS, 30.388 ms p95 and 13 frames over 33.333 ms. This is a controlled
+dense-pack fixture, not a guarantee of 60 FPS or a replay of human laps. The
+autopilot slowed substantially in traffic. A roughly 0.6-second outlier remains
+in both runs. User-data/shader-cache writes were unavailable in the sandbox;
+both runs used the same conditions. Headless instrumented runs isolate CPU
+cost and must not be interpreted as rendered FPS. Passing/traffic work,
+movement/grounding and rendering remain substantial costs.
+
+All 48 equal-pace corner encounters reproduced the original path-wake traces
+exactly for position, speed, profile speed, tow and dirty-air strength.
+Verification compared 17,830 path frames and 19,980 wake samples, with zero
+error/failures; 317,280 speed checks also matched. No contact/wall flags occurred.
+Path geometry/lifecycle, sampling, player/AI slipstream and dirty-air speed
+validators passed. Evidence and reproduction inputs are under
+`builds/dirty_air_optimisation/`; use `tools/profile_dirty_air_wake.gd` for the
+fixed query benchmark and `tools/profile_indy_practice.tscn` for rendered timing.
+
 ## AI visual motion smoothing (18 October)
 
 AI simulation remains 60 Hz. The visual meshes now predict the short gap between
@@ -835,3 +989,16 @@ them did not materially improve the live median in this test.
 mode and separately measures planning, zone queries and model integration. Its
 extra planning pass warms the cache before driver execution, so the printed
 driver time must not be interpreted as the cost of an untouched live tick.
+
+## Indy attack/tow forecast regression (25 October)
+
+The new passing forecast's integration loop now runs in Rust, with geometry
+configured once and repeated snapshot/clearance work reused within each traffic
+update. A queued 32-car planning pass drops from 419.32 to 27.70 ms. The first
+15 s after green in a natural 33-car rendered 1080p start averages 47.25 FPS,
+with formation at 59.09 FPS. This removes the large planning regression; a
+locked 60 FPS packed start and one long hitch remain unresolved. The original
+three-car replay remains identical, with native/reference verification enabled.
+See [forecast performance](indy_forecast_performance.md) for controls, raw output
+paths, numerical equivalence and limitations. The release AI DLL is rebuilt;
+fully restart Godot to load it.

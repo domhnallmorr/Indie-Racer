@@ -9,6 +9,17 @@ var target_lane := 0.0
 var state := "clear"
 var opponent: Node3D
 var draft_leader: Node3D
+var draft_line_seeking_enabled := true
+var reconsider_inside_exit := false
+var inside_return_blend_distance_m := 0.0
+var tow_pull_out_anticipation_m := 2.0
+var passing_wait_reason := ""
+var planning_cache_active := false
+var lane_clear_cache := {}
+var lateral_cache := {}
+var tow_run_car: Node3D
+var tow_run_lane := NAN
+const TOW_RUN_BUILD_TIMES := [.5,1.0,1.5,2.0,2.5]
 const Slipstream = preload("res://game/vehicle/slipstream.gd")
 var committed_s := 0.0
 var best_opponent_gap := INF
@@ -263,9 +274,10 @@ func _outside_corner_approach(driver) -> bool:
 	var reserve: float = absf(lane)*lane_blend_distance_m+driver.car.speed_mps*(CORNER_LANE_SETTLE_S+1.0)
 	return distance <= maxf(reserve,driver.car.speed_mps*6.0)
 
-func _lane_change_fits_before_corner(driver, candidate: float) -> bool:
+func _lane_change_fits_before_corner(driver, candidate: float, wait_s: float = 0.0) -> bool:
 	if candidate > 0.0 and _outside_corner_approach(driver) and not _alongside_for_corner():
-		return false
+		if not driver.has_method("profile_outside_approach_allowed") or not driver.profile_outside_approach_allowed(wait_s):
+			return false
 	# Once overlap ends, allow a safely checked return from the high groove
 	# even in the corner. Swept-path and rear clearance remain mandatory.
 	if is_zero_approx(candidate) and maxf(lane,target_lane) > 0.0 and not corner_id.is_empty() and not _alongside_for_corner():
@@ -284,9 +296,16 @@ func _lane_change_fits_before_corner(driver, candidate: float) -> bool:
 	var to_entry := fposmod(driver.race_distances[entry]-driver.race_distances[index],length)
 	# own.x is the current projected position, not the coarser path-index hint.
 	var progress := fposmod(own.x-driver.race_distances[index]+length*.5,length)-length*.5
-	var blend_m := absf(candidate-lane)*lane_blend_distance_m
+	var blend_m := absf(candidate-lane)*_blend_distance(candidate)
 	var settle_m := maxf(8.0,driver.car.speed_mps)*CORNER_LANE_SETTLE_S
-	return maxf(0.0,to_entry-progress) >= blend_m+settle_m
+	return maxf(0.0,to_entry-progress) >= blend_m+settle_m+maxf(8.0,driver.car.speed_mps)*wait_s
+
+func _blend_distance(candidate: float) -> float:
+	# Broad inside-to-RACE gaps need a gentler return. Use this distance for
+	# both movement and merge/corner budgets so a short chute cannot rush it.
+	if lane < 0.0 and is_zero_approx(candidate):
+		return maxf(lane_blend_distance_m,inside_return_blend_distance_m)
+	return lane_blend_distance_m
 
 func _reset_corner_commitment() -> void:
 	corner_id = ""
@@ -298,6 +317,18 @@ func _update_corner_commitment(driver) -> void:
 		return
 	var region := corner_regions[posmod(driver.index,corner_regions.size())]
 	if region != corner_id:
+		if reconsider_inside_exit and not corner_id.is_empty() and region.is_empty() and lane < -.5 and is_instance_valid(opponent) and committed_s > 2.0 and not _alongside_for_corner():
+			var separation := gap(driver,coordinates(driver,opponent).x)
+			# Short chutes cannot satisfy the continuously-straight stall timer.
+			# Release a clearly separated, non-gaining attack at corner exit.
+			if separation > 12.0 and driver.car.speed_mps-opponent.speed_mps <= MIN_PROGRESS_MPS and (separation > best_opponent_gap+2.0 or no_progress_s > 2.0):
+				aborted += 1
+				opponent = null
+				best_opponent_gap = INF
+				no_progress_s = 0.0
+				losing_attempt_s = 0.0
+				stalled_attempt_s = 0.0
+				cooldown_s = maxf(cooldown_s,4.0)
 		corner_id = region
 		# Preserve the selected destination so an existing safe blend can finish.
 		corner_lane = target_lane if not region.is_empty() else 0.0
@@ -481,6 +512,9 @@ func gap(driver, s: float) -> float:
 	return fposmod(s-own.x+driver.race_length_m*.5,driver.race_length_m)-driver.race_length_m*.5
 
 func update(driver, delta: float) -> void:
+	passing_wait_reason = ""
+	tow_run_car = null
+	tow_run_lane = NAN
 	var previous_draft_leader := draft_leader
 	draft_leader = null
 	if not enabled or driver.mode != 2:
@@ -523,6 +557,10 @@ func update(driver, delta: float) -> void:
 		# Release the launch constraint on time, not on an empty neighbouring
 		# lane. Normal planning and physical side-room protection take over.
 		launch_weight = move_toward(launch_weight,0.0,maxf(8.0,driver.car.speed_mps)*delta/lane_blend_distance_m)
+	planning_cache_active = true
+	lane_clear_cache.clear()
+	lateral_cache.clear()
+	if driver.has_method("passing_lane_viable"): driver.groove_speed.begin_planning()
 	_update_corner_commitment(driver)
 	if is_instance_valid(opponent):
 		var separation := gap(driver,coordinates(driver,opponent).x)
@@ -643,7 +681,8 @@ func update(driver, delta: float) -> void:
 						state = "passing_inside" if leader.gap < passing_status_gap_m and desired < 0 else ("passing_outside" if leader.gap < passing_status_gap_m and desired > 0 else "closing")
 						break
 	desired = _reconsider_queued_pass(driver,desired,delta)
-	if maxf(lane,maxf(target_lane,desired)) > 0.0 and _outside_corner_approach(driver) and not _alongside_for_corner():
+	var profile_can_finish: bool = driver.has_method("profile_outside_approach_allowed") and driver.profile_outside_approach_allowed()
+	if maxf(lane,maxf(target_lane,desired)) > 0.0 and _outside_corner_approach(driver) and not _alongside_for_corner() and not profile_can_finish:
 		# Buddy/Buhl: a straight-line attempt must not become a solo high-line
 		# corner just because it began outside the original pass preview window.
 		if opponent != null:
@@ -662,6 +701,9 @@ func update(driver, delta: float) -> void:
 		desired = corner_lane
 		if state == "clear":
 			state = "corner_hold"
+	# Experimental selection runs before the existing final clearance and blend.
+	if driver.has_method("profile_planner_choice"):
+		desired = driver.profile_planner_choice(desired,delta)
 	# Never cross through another car to return to the ideal line or change lanes.
 	# Returns to RACE also need room to settle before the next corner.
 	if desired != target_lane and (not _lane_change_fits_before_corner(driver,desired) or not lane_clear(driver,desired,opponent,draft_leader)):
@@ -682,9 +724,14 @@ func update(driver, delta: float) -> void:
 	if lane_change_blocked:
 		state = "holding_lane"
 	else:
-		lane = move_toward(lane,target_lane,maxf(8,driver.car.speed_mps)*delta/lane_blend_distance_m)
+		lane = move_toward(lane,target_lane,maxf(8,driver.car.speed_mps)*delta/_blend_distance(target_lane))
 	if opponent == null and state == "clear" and absf(lane) > .01:
 		state = "returning"
+	if driver.has_method("profile_planner_applied"): driver.profile_planner_applied()
+	if driver.has_method("passing_lane_viable"): driver.groove_speed.end_planning()
+	planning_cache_active = false
+	lane_clear_cache.clear()
+	lateral_cache.clear()
 
 func _draft_follow_lane(driver, previous_leader: Node3D) -> float:
 	if not corner_id.is_empty():
@@ -733,18 +780,48 @@ func _draft_follow_lane(driver, previous_leader: Node3D) -> float:
 		if absf(span) < .01:
 			return NAN
 		follow_lane = side*clampf((leader.lateral-base)/span,0.0,1.0)
+	# Trial switch: retain tow preparation in the current groove, but do not
+	# change grooves just to enter the leader's wake.
+	if not draft_line_seeking_enabled and not is_equal_approx(follow_lane,lane):
+		return NAN
 	var closing := maxf(0.0,driver.car.speed_mps-leader.car.speed_mps)
 	var pull_out_s := lane_blend_distance_m/maxf(driver.car.speed_mps,8.0)+rear_merge_settle_s
-	var pull_out_gap := collision_guard_gap_m+rear_merge_bumper_margin_m+closing*pull_out_s
+	var pull_out_gap := collision_guard_gap_m+tow_pull_out_anticipation_m+closing*pull_out_s
 	# Pull out before the stopping-distance guard consumes the measured
 	# closing speed. Both calculations must use the same braking envelope.
 	var braking_room: float = maxf(0.0,driver.car.speed_mps*driver.car.speed_mps-leader.car.speed_mps*leader.car.speed_mps)/(2.0*_traffic_braking(driver))
-	pull_out_gap = maxf(pull_out_gap,collision_guard_gap_m+braking_room+closing*.25+rear_merge_bumper_margin_m)
+	pull_out_gap = maxf(pull_out_gap,collision_guard_gap_m+braking_room+closing*.25+tow_pull_out_anticipation_m)
 	# Finish a safe tuck-in before reacting to the pace/tow change it creates.
 	# Otherwise a rising requested speed can reverse the move halfway through.
 	var finishing_follow: bool = previous_leader == leader.car and is_equal_approx(target_lane,follow_lane) and not is_equal_approx(lane,follow_lane)
 	if leader.gap <= pull_out_gap and not finishing_follow:
-		return NAN
+		var can_attack := false
+		if driver.has_method("passing_lane_viable"):
+			for candidate in [-1.0,1.0]:
+				if _lane_change_fits_before_corner(driver,candidate) and driver.passing_lane_viable(candidate,leader.car,leader.gap):
+					can_attack = true
+					break
+		else:
+			can_attack = true
+		if can_attack:
+			return NAN
+		passing_wait_reason = "waiting_for_run"
+		# Re-evaluate real tow acceleration before a pull-out. The speed guard
+		# can use this forecast only while its escape lane remains clear.
+		if _tow_run_conditions(driver,leader.car) and driver.has_method("tow_run_viable"):
+			var clear_candidates: Array[float] = []
+			for candidate in [-1.0,1.0]:
+				if lane_clear(driver,candidate,leader.car) and _close_pull_out_clear(driver,candidate,lane_lateral(driver,candidate,0),leader):
+					clear_candidates.append(candidate)
+			for hold_s in TOW_RUN_BUILD_TIMES:
+				for candidate in clear_candidates:
+					if _lane_change_fits_before_corner(driver,candidate,hold_s) and driver.tow_run_viable(candidate,leader.car,leader.gap,hold_s):
+						tow_run_car = leader.car
+						tow_run_lane = candidate
+						passing_wait_reason = "building_run"
+						break
+				if tow_run_car != null:
+					break
 	if not _lane_change_fits_before_corner(driver,follow_lane) or not lane_clear(driver,follow_lane,null,leader.car):
 		return NAN
 	draft_leader = leader.car
@@ -754,10 +831,31 @@ func _traffic_braking(driver) -> float:
 	var reference_braking = driver.car.get("braking_limit")
 	return maxf(.01,float(reference_braking)*.8) if reference_braking != null else 12.0
 
+func _tow_run_conditions(driver, leader: Node3D) -> bool:
+	if not driver.has_method("tow_run_viable") or not driver.groove_speed.enabled or not driver.groove_speed.attack_forecast_enabled or not driver.groove_speed.tow_run_enabled:
+		return false
+	if not corner_id.is_empty() or launch_weight > 0 or driver.car.speed_mps < 75 or leader.speed_mps < 75 or lane_change_blocked:
+		return false
+	if not Slipstream.eligible(driver.car) or not Slipstream.eligible(leader):
+		return false
+	var rival = leader.get_node_or_null("Driver")
+	return rival != null and rival.has_method("tow_run_viable") and rival.racecraft.corner_id.is_empty() and rival.requested_speed >= leader.speed_mps-.25
+
+func _tow_run_guard_allowed(driver, other: Dictionary) -> bool:
+	if not _tow_run_conditions(driver,other.car):
+		return false
+	var candidate := tow_run_lane if tow_run_car == other.car else NAN
+	if opponent == other.car and committed_s < 2.0 and not is_equal_approx(lane,target_lane):
+		# Preserve a fresh pull-out's momentum while separation develops.
+		candidate = target_lane
+	if not is_finite(candidate) or is_equal_approx(candidate,lane):
+		return false
+	return _lane_change_fits_before_corner(driver,candidate) and lane_clear(driver,candidate,other.car) and _close_pull_out_clear(driver,candidate,lane_lateral(driver,candidate,0),other)
+
 func _front_merge_clear(driver, other: Dictionary, candidate: float) -> bool:
 	# Tucking behind a leader is safe only if the whole blend retains the
 	# following reserve. Other cars still undergo the ordinary swept-path check.
-	var blend_s := absf(candidate-lane)*lane_blend_distance_m/maxf(driver.car.speed_mps,8.0)
+	var blend_s := absf(candidate-lane)*_blend_distance(candidate)/maxf(driver.car.speed_mps,8.0)
 	var closing := maxf(0.0,driver.car.speed_mps-other.car.speed_mps)
 	return other.gap-closing*(blend_s+rear_merge_settle_s) > collision_guard_gap_m
 
@@ -850,14 +948,26 @@ func _body_end_extent(car: Node3D, rear: bool) -> float:
 	return 2.25
 
 func _rear_bumper_clearance(driver, other: Node3D, separation: float, candidate: float) -> float:
-	var blend_s := absf(candidate-lane)*lane_blend_distance_m/maxf(driver.car.speed_mps,8.0)
+	var blend_s := absf(candidate-lane)*_blend_distance(candidate)/maxf(driver.car.speed_mps,8.0)
 	var closing_speed: float = maxf(0.0,other.speed_mps-driver.car.speed_mps)
 	return -separation-_body_end_extent(driver.car,true)-_body_end_extent(other,false)-closing_speed*(blend_s+rear_merge_settle_s)
 
 func lane_clear(driver, candidate: float, ignored: Node3D = null, following: Node3D = null) -> bool:
+	if not planning_cache_active:
+		return _lane_clear(driver,candidate,ignored,following)
+	var key := [candidate,ignored.get_instance_id() if is_instance_valid(ignored) else 0,following.get_instance_id() if is_instance_valid(following) else 0]
+	if not lane_clear_cache.has(key):
+		lane_clear_cache[key] = _lane_clear(driver,candidate,ignored,following)
+	return lane_clear_cache[key]
+
+func _lane_clear(driver, candidate: float, ignored: Node3D, following: Node3D) -> bool:
 	var destination := lane_lateral(driver,candidate,0)
 	for other in nearby:
 		if other.car == following and _front_merge_clear(driver,other,candidate):
+			continue
+		# Returning to RACE after releasing an inside attack is a merge behind
+		# traffic. Preserve the full following reserve over the remaining blend.
+		if reconsider_inside_exit and lane < 0.0 and is_zero_approx(candidate) and opponent == null and other.gap > 0.0 and _front_merge_clear(driver,other,candidate):
 			continue
 		# Rear traffic uses bumper clearance over the remaining manoeuvre, not
 		# the broad forward planning window. This applies to ignored targets too.
@@ -894,11 +1004,18 @@ func _close_pull_out_clear(driver, candidate: float, destination: float, other: 
 	var other_driver = other.car.get_node_or_null("Driver")
 	if other_driver != null and absf(other_driver.racecraft.target_lane-candidate) < .25:
 		return false
-	var transition_time := maxf(.25,absf(candidate-lane)*lane_blend_distance_m/maxf(driver.car.speed_mps,8.0))
+	var transition_time := maxf(.25,absf(candidate-lane)*_blend_distance(candidate)/maxf(driver.car.speed_mps,8.0))
 	var closing_speed := maxf(0.0,driver.car.speed_mps-other.car.speed_mps)
 	return other.gap-closing_speed*transition_time > minimum_gap
 
 func lane_lateral(driver, choice: float, distance: float) -> float:
+	if not planning_cache_active:
+		return _lane_lateral(driver,choice,distance)
+	var key := [choice,distance]
+	if not lateral_cache.has(key): lateral_cache[key] = _lane_lateral(driver,choice,distance)
+	return lateral_cache[key]
+
+func _lane_lateral(driver, choice: float, distance: float) -> float:
 	var at: float = fposmod(driver.race_distances[driver.index]+distance,driver.race_length_m)
 	var low: Vector3 = driver._sample_path(inner,driver.race_distances,at)
 	var high: Vector3 = driver._sample_path(outer,driver.race_distances,at)
@@ -1100,6 +1217,11 @@ func traffic_speed(driver, request: float) -> float:
 		var room := maxf(0,other.gap-collision_guard_gap_m-closing*.25)
 		var leader_speed := maxf(0,other.car.speed_mps)
 		var safe_speed := sqrt(leader_speed*leader_speed+2.0*braking*room)
+		if _tow_run_guard_allowed(driver,other):
+			# A checked escape needs room for relative closure during the move.
+			# Include reaction travel and braking of that relative speed.
+			var closure_cap := maxf(0,sqrt(pow(braking*.25,2)+2.0*braking*maxf(0,other.gap-collision_guard_gap_m))-braking*.25)
+			safe_speed = maxf(safe_speed,leader_speed+closure_cap)
 		guarded_speed = minf(guarded_speed,safe_speed)
 		if guarded_speed < request:
 			request = guarded_speed

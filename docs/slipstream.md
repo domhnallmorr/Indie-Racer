@@ -1,5 +1,60 @@
 # Slipstream
 
+Current Indianapolis defaults (30 October): the newer F9 line planner and
+the existing +50% AI draft both start enabled. Ctrl+F9 still changes draft
+strength independently; F9 changes line selection. The separate experimental
+run-action controller remains off. Player tow and dirty-air tuning are unchanged.
+
+Dirty-air path wake (30 October): dirty air now follows each eligible source's
+actual recent trajectory, independently of the existing straight tow plume.
+History recording and segment projection now run in the native
+`IndyDirtyAirTrail` class; `dirty_air_wake.gd` is its lifecycle bridge. The
+original GDScript algorithm runs only for `--verify-ai-kernels` comparisons.
+`game/vehicle/dirty_air_wake.gd` retains a bounded 90 m trail with samples at
+least 1.5 m apart. Dirty-air queries project onto that trail, using travelled
+distance for the existing 75 m longitudinal fade and the local trail direction
+for lateral, vertical and heading checks. The native strength formula, 10 Hz
+search cadence, smoothing, maximum player downforce losses and 1.5% reference
+AI speed-loss cap are unchanged. Sources record their paths even when their
+own dirty-air reception is disabled. Resets, teleports, track changes, low
+speed and exclusions clear history; newly spawned sources initially use the
+original straight plume until a trajectory is available. History belongs to
+the source node and is released with it. This is a gameplay approximation,
+not a simulation of wake advection. Tow geometry, strength and response are
+unchanged; dirty air can indirectly change later tow exposure through movement.
+
+`tools/validate_dirty_air_path.gd` checks curved/straight paths, off-groove,
+ahead/oncoming/separate-level exclusions, bounded history, teleport/reset and
+unchanged tow. `tools/diagnose_indy_corner_dirty_air.gd` repeats equal-pace
+pair/train encounters through all four corners at 20/40/60 m spacing. Before
+and after evidence is under `builds/indy_dirty_corner/`; the original traces
+are retained in `before_path_wake/`.
+
+Indianapolis AI draft trial (29 October): reference AI now starts with a 1.5x
+draft-effect scale, increasing maximum drag saving from 9% to 13.5%. Press
+**Ctrl+F9** to switch the whole Indy AI field between normal and +50% draft;
+the on-screen AI label shows the selection. F9 independently toggles profile
+planning. Restarting returns to the +50% trial; startup argument
+`--ai-draft-scale=1.0` selects normal draft. Other tracks and the player retain
+their normal strength. The scale changes AI tow acceleration and its derived
+speed allowance, while wake length/shape, dirty air and smoothing stay the same.
+It does not increase car speed by 50%.
+
+Follow-up driving trial: Indianapolis AI no longer changes grooves just to
+follow a leader's wake. It can still build/use a tow in its current groove and
+change lanes to pass or return to RACE. The +50% draft remains enabled.
+This is independent of F9 and Ctrl+F9; add `--ai-draft-line-seeking=on` at startup
+to restore the previous tow-seeking lane changes. Other tracks keep their
+previous behaviour. The six-car results below predate this follow-up change.
+
+A seed-42 six-car equal-pace comparison over 180 seconds cleared the first lead
+pass at 51.2 s with the boost versus 91.7 s normally. Lead changes with at least
+7 m clearance rose from three to four. The boosted run recorded no car-contact
+steps or wall events; the baseline recorded two contact-flagged steps and no
+wall events. These are short controlled fixtures, not proof of full-field race
+quality. Evidence: `builds/indy_draft_50/summary.json`. The separate experimental
+run-action controller remains observation-only by default.
+
 Player and bicycle-physics AI use the same tow calculation. The follower's drag
 is reduced by up to 9%; engine power and calculated airspeed are unchanged.
 The human player's downforce also falls in dirty air, as described below.
@@ -42,7 +97,7 @@ and extends braking lookahead with actual speed. Its corner grip, following,
 pit and caution limits remain in force; no tow bonus is added to these limits.
 Clean-air downforce still grows with actual airspeed. There is no leader drag benefit.
 
-The human player also receives a dirty-air penalty using the same wake geometry,
+The human player also receives a dirty-air penalty using the source's path wake,
 speed gates, eligibility and strongest-wake cap. At full strength, front downforce
 falls by 20% and rear downforce by 10%, shifting aero balance rearward to encourage
 understeer. These are initial gameplay values, set independently of drag reduction
@@ -56,13 +111,32 @@ handling is unchanged. Set the player's `dirty_air_enabled` to false to compare 
 handling while retaining tow.
 
 Current ICR2 rosters use reference-speed AI rather than force integration. They
-share the wake geometry, eligibility and drag-reduction smoothing. Their tow
+share the original tow geometry, eligibility and drag-reduction smoothing. Their tow
 speed allowance approximates the power-limited relationship
 `speed multiplier = (1 - drag reduction)^(-1/3)`, with a four-second response
 to build speed and coast after pulling out. The allowance fades with track
 curvature and previews upcoming profile speeds using a braking envelope. It is
 applied before traffic, caution, pit and off-line safety limits. This is an
 approximation for that controller; it does not change its clean-air profiles.
+
+As of 25 October, the reference controller also adds the acceleration from the
+drag force saved in the wake, using its configured drag area, air density and
+current vehicle/fuel mass. Raising a target above an unreachable clean-air
+target therefore still produces a straight-line gain. Restoring drag removes
+that acceleration benefit through the existing release smoothing; speed is not
+reset when pulling out. Player physics and wake strength are unchanged.
+
+For profiles whose clean-air controller skips absolute braking preview, tow
+and dirty air now apply their **relative** preview change to that same baseline.
+Entering a tow cannot switch on additional clean-air braking and make the car
+slower. Profiles with an existing absolute tactical preview retain it. Native
+and independent GDScript calculations cover both paths.
+
+The controlled Indy continuous-maximum-wake diagnostic raised Hornish's actual
+peak from 383.55 to 397.31 km/h, and Witherill's from 378.49 to 392.14 km/h.
+This is an upper-bound diagnostic held throughout the lap, without dirty air or
+traffic, not the expected speed at a normal following gap. The natural two-car
+approach/recovery fixture separately checks real wake building and safe pull-out.
 
 Reference-speed AI now also samples dirty air at the shared 10 Hz cadence and
 smooths it with the same 0.35/0.25 s build/release response. At full wake strength,
@@ -86,6 +160,12 @@ The seeded 32-car pack recorded zero road departures and two contact ticks both
 with the effect enabled and with `--without-dirty-air`. The pack's strict
 zero-contact check therefore fails in both cases; this is not a contact-free
 validation or a long-race overtaking assessment.
+
+The 25 October rerun with the new acceleration and groove balance likewise had
+zero road departures, with one contact tick with tow and four without tow in
+the 32-car fixture. Both still fail its strict zero-contact assertion. The
+two-car natural draft approach and stalled-attack recovery passed without
+contacts; pack contact behaviour remains a separate limitation.
 
 Key 8 shows tow strength and current drag reduction. F11 player telemetry appends
 `slipstream_target`, `slipstream_strength` and `slipstream_drag_reduction` as 0–1
@@ -112,6 +192,18 @@ lane blend plus 0.6 s; and (b) the same reserve and margin plus the stopping-dis
 guard's braking room and 0.25 s closing travel. This allows a safe pull-out before
 the collision guard erases the closing speed. Rapid closure needs more distance;
 modest closure stays in the tow longer.
+
+Indianapolis now uses a 0.5 m pull-out anticipation margin instead of 2 m.
+This margin is separate from the 2 m rear-merge clearance; following/braking,
+corner-budget and occupied-lane checks retain their existing reserves.
+The active profile overlay also respects a settled RACE-lane tow hold instead
+of allowing a static profile preference to start an attack early. Existing
+attacks retain their commitment rules. In the fixed-seed driven comparison,
+pull-out moved from 32.643 to 31.890 m and drafting increased from 480 to 512
+ticks at 120 Hz. Both runs recorded two contact ticks and zero road departures;
+this comparison does not establish contact-free racing.
+`tools/validate_indy_tow_release.gd` checks the reduced anticipation, active tow
+holds at 0.05/0.68/1.0 m/s closure and earlier release under rapid closure.
 
 After two seconds of commitment and a completed lane change, an attack gaining
 more than 0.2 m/s keeps its lane rather than repeatedly tucking in. A non-gaining

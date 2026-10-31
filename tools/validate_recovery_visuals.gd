@@ -41,6 +41,7 @@ func run() -> void:
 	var pickup_local: Vector3 = effect.incident_pose.affine_inverse()*effect.pickup.global_position
 	check(pickup_local.z > 7.5 and pickup_local.x < -1.5,"Pickup parks behind car toward infield")
 	check(effect.crew.get_child_count() == 2,"Two marshals attend the car")
+	check(effect.crew.find_children("WorkingFigure","Sprite3D",true,false).size() == 2,"Both marshals use photographic work poses")
 	if "--capture" in OS.get_cmdline_user_args():
 		await capture(main,effect,"recovery_safety.png")
 	# A second incident/redeployment must not rewind the cosmetic clock.
@@ -52,6 +53,7 @@ func run() -> void:
 	main.pace_car.caution_distance = main.race_control.length*1.02
 	effect._physics_process(.016)
 	check(effect.stage == effect.Stage.LOADING and effect.flatbed != null,"Flatbed arrives on lap three")
+	check(not effect.crew.visible,"Workers clear the car before loading")
 	effect.stage_seconds = effect.LOAD_SECONDS
 	effect._physics_process(.016)
 	check(effect.stage == effect.Stage.TOWING and effect.stranded.get_parent() == effect.flatbed,"Retired car loaded on deck")
@@ -98,8 +100,20 @@ func capture(main: Node, effect: Node3D, filename: String) -> void:
 	camera.global_position = effect.incident_pose*Vector3(-17,10,18)
 	camera.look_at(effect.incident_pose.origin+Vector3(0,1,0))
 	camera.make_current()
+	if effect.crew != null:
+		for person in effect.crew.get_children():
+			person.update_facing()
 	for frame in range(4):
 		await process_frame
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("res://builds/"+filename)
+	if filename == "recovery_safety.png":
+		camera.global_position = effect.stranded.global_transform * Vector3(-6, 3.0, 5)
+		camera.look_at(effect.stranded.global_position + Vector3(0, .65, 0))
+		for person in effect.crew.get_children():
+			person.update_facing()
+		for frame in range(4):
+			await process_frame
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png("res://builds/recovery_workers_detail.png")
 	camera.queue_free()

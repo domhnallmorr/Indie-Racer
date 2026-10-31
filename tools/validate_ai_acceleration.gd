@@ -50,6 +50,29 @@ func validate() -> void:
 			check(absf(after-before) < .15,"Launch expiry causes an acceleration step")
 			print("ACCELERATION handover hz=",hz," initial_kph=",initial_kph," before=",before," after=",after)
 	main.free()
+	# Indy opts into its own high-speed tune. Other tracks retain the shared
+	# clean-air curve tested above; wake acceleration is shared by reference AI.
+	root.set_meta("roster_selection",{"track_id":"indianapolis","file":"res://content/rosters/irl_2001/manifest.json","seed":42,"session_mode":"practice","ai_telemetry":false,"incident_mode":"off"})
+	main = load("res://game/main/main.tscn").instantiate()
+	root.add_child(main)
+	main.process_mode = Node.PROCESS_MODE_DISABLED
+	var lowest := INF
+	var highest := 0.0
+	for opponent in main.ai_cars:
+		lowest = minf(lowest,opponent.high_speed_acceleration_scale)
+		highest = maxf(highest,opponent.high_speed_acceleration_scale)
+		check(absf(opponent.available_acceleration(320.0/3.6)-2.7) < .00001,"Indy must preserve acceleration through 320 km/h")
+		var clean: float = opponent.available_acceleration(380.0/3.6)
+		opponent.slipstream_drag_reduction = .09
+		check(opponent.available_acceleration(380.0/3.6) > clean+.2,"Tow must increase actual acceleration even below an unreachable speed target")
+		opponent.slipstream_drag_reduction = 0
+		opponent.slipstream_speed_fraction = .02
+		var scale_before: float = opponent.high_speed_acceleration_scale
+		opponent.reset_dynamics()
+		check(opponent.slipstream_drag_reduction == 0 and opponent.slipstream_speed_fraction == 0 and is_equal_approx(opponent.high_speed_acceleration_scale,scale_before),"Reset clears tow but retains driver straight-line performance")
+	check(highest < .9 and lowest > .6 and highest-lowest > .05,"Indy must reduce high-speed acceleration and retain a useful driver spread")
+	print("INDY ACCELERATION scale_range=",lowest,"..",highest)
+	main.free()
 	for failure in failures:
 		push_error(failure)
 	print("AI ACCELERATION PASSED" if failures.is_empty() else "AI ACCELERATION FAILED")

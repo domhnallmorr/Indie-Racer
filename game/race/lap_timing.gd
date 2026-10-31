@@ -79,6 +79,12 @@ func sample(entry: Dictionary, position: Vector3, from_time: float, to_time: flo
 			continue
 		var at := lerpf(from_time,to_time,fraction)
 		if i == 0:
+			# The first crossing on a set completes its partial outlap. Repeated
+			# crossings cannot repeat the credit, and pit-lane crossings give none.
+			if entry.car.player_state != null and not in_pit_lane:
+				var state = entry.car.player_state
+				if not entry.armed or entry.get("tyre_set_id",-1) != state.tyre_set_id:
+					state.complete_tyre_lap(state.tyre_set_id,true)
 			if entry.armed and entry.expected != 0:
 				lap_invalidated.emit(entry.car)
 			if entry.armed and entry.expected == 0:
@@ -94,6 +100,10 @@ func sample(entry: Dictionary, position: Vector3, from_time: float, to_time: flo
 			entry.armed = true
 			entry.expected = 1
 			entry.started = at
+			# Keep one timestamp per scored start/finish crossing. Invalid laps
+			# and repeated rearming must not overwrite an existing split.
+			if not entry.has("line_crossings"): entry["line_crossings"] = {}
+			if not entry.line_crossings.has(entry.laps): entry.line_crossings[entry.laps] = at
 			if entry.car.player_state != null:
 				entry["tyre_set_id"] = entry.car.player_state.tyre_set_id
 		elif entry.armed and i == entry.expected:
@@ -128,6 +138,23 @@ func reset_for_race() -> void:
 		entry.laps = 0
 		entry.best = 0.0
 		entry.last = 0.0
+		entry["line_crossings"] = {}
+
+func gap_to_player(entry: Dictionary, player: Dictionary) -> String:
+	if entry.car == player.car: return "PLAYER"
+	if entry.get("retired",false): return "OUT"
+	if session != null and session.session_type == session.SessionType.RACE:
+		var crossings: Dictionary = entry.get("line_crossings",{})
+		var reference: Dictionary = player.get("line_crossings",{})
+		# Compare the latest lap both cars have crossed, including lapped cars.
+		# These measured splits change only at start/finish, never with position.
+		var lap := mini(int(entry.laps),int(player.laps))
+		if not crossings.has(lap) or not reference.has(lap): return "—"
+		return "%+.3f" % (float(crossings[lap])-float(reference[lap]))
+	# Practice compares personal bests; qualifying compares two-lap totals.
+	var key := "qualifying_total" if session != null and session.session_type == session.SessionType.QUALIFYING else "best"
+	if entry.get(key,0.0) <= 0.0 or player.get(key,0.0) <= 0.0: return "—"
+	return "%+.3f" % (float(entry[key])-float(player[key]))
 
 func standings() -> Array[Dictionary]:
 	var sorted := entries.duplicate()

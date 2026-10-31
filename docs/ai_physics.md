@@ -1,5 +1,31 @@
 # AI vehicle physics
 
+## Indy straight-line balance (25 October 2026)
+
+Indianapolis loads `ai/straight_speed.json`. Its high-speed acceleration scale
+blends in from 320 to 360 km/h; the default scale is 0.78. A +/-12% variation
+around that scale combines sampled throttle rating (65%) with a stable identity
+draw (35%). This gives drivers a partly independent straight-line strength
+without changing roster lap baselines or normal-line corner targets.
+Other tracks retain the original clean-air acceleration curve.
+
+`tools/measure_indy_straight_speed.gd` uses real driving and movement at 120 Hz,
+strength 100, fixed 20 gallons and warm fresh tyres. Traffic, tow and performance
+form/affinity are disabled. After 80 seconds settling it samples 140 seconds.
+Peak speeds before/after were Hornish 387.97/383.55, Castroneves 387.79/383.85,
+Boat 386.80/382.16 and Witherill 384.73/378.49 km/h. The eight measured drivers'
+normal-line corner minimums stayed unchanged. The Hornish/Witherill spread grew
+from 3.24 to 5.06 km/h; the fastest sampled car need not be fastest on straights.
+Results: `builds/indy_straight_speed.json`. Use `--baseline` to disable the
+acceleration calibration/variation for comparison, or `--force-tow` for the
+continuous maximum-wake diagnostic. `--output=res://builds/NAME.json` preserves
+each result. This isolates behaviour; it is not a player/setup or full-race test.
+
+Reference AI also receives the actual acceleration represented by its saved
+drag force, `0.5 * density * drag_area * speed^2 * drag_reduction / mass`.
+The existing shared wake smoothing and speed allowance remain active. See
+[slipstream](slipstream.md) for the matching braking-preview correction.
+
 ## Reference AI acceleration (2 October 2026)
 
 ICR2 reference cars now use a continuous, piecewise-linear acceleration envelope

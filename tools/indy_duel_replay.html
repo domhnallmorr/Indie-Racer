@@ -1,0 +1,179 @@
+<div id="indy-duel">
+  <h2 id="duel-title">Indy · race replay</h2>
+  <label class="form-label" id="duel-run-label" hidden>Experiment <select class="form-select" id="duel-run"><option value="after">With passing forecast</option><option value="before">Original behaviour</option></select></label>
+  <div class="viz-controls">
+    <button class="btn btn-primary" id="duel-play">Play</button>
+    <button class="btn" id="duel-prev">Previous decision</button>
+    <button class="btn" id="duel-next">Next decision</button>
+    <label class="form-label">Speed <select class="form-select" id="duel-rate"><option value="0.25">¼×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></label>
+  </div>
+  <label class="form-label" for="duel-time">Replay time · <span id="duel-clock" class="tabular-nums"></span></label>
+  <input class="form-range" id="duel-time" type="range" min="0" step="0.01" value="0">
+  <div class="viz-row text-small" id="duel-position"></div>
+  <svg id="duel-map" role="img" aria-label="Track overview with recorded car positions"></svg>
+  <div class="viz-row"><strong>Track-width view</strong><span class="text-small">Unwrapped track · travel → · lateral scale enlarged</span></div>
+  <svg id="duel-close" role="img" aria-label="Actual lateral positions and target lanes, relative to Daré"></svg>
+  <div class="viz-row text-small"><span>Solid car = actual position</span><span>Hollow mark = chosen lane at this point</span></div>
+  <div class="viz-grid" id="duel-details"></div>
+  <details><summary>Experiment setup and recorded signals</summary><p id="duel-setup"></p><p>Positions sampled at <span id="duel-sample-hz">10</span> Hz; decision changes recorded at 120 Hz. Motion is interpolated between samples. Explanations translate recorded AI states, not a complete log of every rejected option. “RACE” is the normal racing path and moves across the track through a lap. Lap distance starts at the experiment marker. Shading shows the AI driving corridor, not the entire paved surface. Lateral metres use the AI reference: zero is 8 m outward from the inner corridor boundary; this is not necessarily the road centre.</p></details>
+  <span id="duel-announcement" class="sr-only" aria-live="polite"></span>
+</div>
+<style>
+#indy-duel {color:var(--foreground)}
+#indy-duel svg {display:block;width:100%;overflow:hidden}
+#indy-duel svg text {fill:var(--foreground)}
+#indy-duel .duel-detail {min-width:0}
+#indy-duel .duel-detail p {margin:8px 0}
+#indy-duel .duel-name {display:flex;align-items:center;gap:8px}
+#indy-duel .duel-swatch {width:12px;height:12px;display:inline-block}
+#indy-duel .duel-swatch.a {background:var(--viz-series-1)}
+#indy-duel .duel-swatch.b {background:var(--viz-series-2)}
+#indy-duel .duel-swatch.c {background:var(--viz-series-3)}
+</style>
+<script type="application/json" id="duel-data">__DUEL_DATA__</script>
+<script>
+(() => {
+  const root=document.getElementById('indy-duel'), q=id=>root.querySelector('#duel-'+id);
+  const bundle=JSON.parse(document.getElementById('duel-data').textContent);
+  let d=bundle,frames=d.frames,duration=frames.at(-1)[0];
+  const svgNS='http://www.w3.org/2000/svg';
+  let t=0, playing=false, previousStamp=null, rate=1;
+  const colors=d.drivers.map((_,i)=>`var(--viz-series-${i+1})`);
+  const labels=d.drivers.map(driver=>driver.name.split(' ').at(-1));
+  const experiment=`Indy ${d.drivers.length}-car race${bundle.baseline?' '+(bundle.comparison_labels?.after||(bundle.tow_run_enabled?'tow coordination':'passing forecast'))+' comparison':''}`;
+  if(bundle.comparison_labels)for(const option of q('run').options)option.textContent=bundle.comparison_labels[option.value];
+  q('title').textContent=`Indy · ${d.drivers.length}-car replay`;
+  function decisions(){return d.events.filter((e,i,all)=>{
+    const prior=all.slice(0,i).findLast(x=>x.car===e.car);
+    return !prior||e.state!==prior.state||e.lane!==prior.lane||e.blocked!==prior.blocked||e.passes!==prior.passes||e.aborts!==prior.aborts||e.pass_wait!==prior.pass_wait;
+  });}
+  let keyEvents=decisions();
+  q('time').max=duration;
+  q('setup').textContent=d.setup+' '+d.physics_hz+' Hz simulation. Car-contact steps ('+labels.join(' / ')+'): '+d.summary.contact_steps.join(' / ')+'. Wall impacts: '+d.summary.wall_events.join(' / ')+'.';
+  q('run-label').hidden=!bundle.baseline;
+  function chooseRun(value){
+    d=value==='before'&&bundle.baseline?bundle.baseline:bundle;
+    frames=d.frames;duration=frames.at(-1)[0];t=Math.min(t,duration);keyEvents=decisions();q('time').max=duration;
+    q('run').value=d===bundle?'after':'before';
+    q('sample-hz').textContent=d.sample_hz;
+    q('setup').textContent=d.setup+' '+d.physics_hz+' Hz simulation. Car-contact steps ('+labels.join(' / ')+'): '+d.summary.contact_steps.join(' / ')+'. Wall impacts: '+d.summary.wall_events.join(' / ')+'.';
+  }
+  chooseRun('after');
+  const lane=v=>v<-.25?'inside':v>.25?'outside':'RACE';
+  const human=s=>s.replaceAll('_',' ');
+  function elem(parent,tag,attrs={},text='') {
+    const el=document.createElementNS(svgNS,tag);
+    for(const [k,v] of Object.entries(attrs))el.setAttribute(k,v);
+    if(text)el.textContent=text;parent.appendChild(el);return el;
+  }
+  function sample() {
+    let low=0,high=frames.length-1;
+    while(low<high){const mid=Math.ceil((low+high)/2);if(frames[mid][0]<=t)low=mid;else high=mid-1;}
+    const a=frames[low],b=frames[Math.min(low+1,frames.length-1)];
+    const f=b[0]===a[0]?0:(t-a[0])/(b[0]-a[0]);
+    return a[1].map((s,i)=>{
+      const out=s.slice();for(const j of [0,1,2,3,4,5,7,12,13,18,19])if(j<s.length)out[j]=s[j]+(b[1][i][j]-s[j])*f;
+      const event=d.events.findLast(e=>e.car===i&&e.t<=t);
+      if(event){out[6]=event.lane;out[8]=event.state;out[9]=event.reason;out[11]=+event.blocked;out[14]=event.attempts;out[15]=event.passes;out[16]=event.aborts;out[17]=event.target;out.passWait=event.pass_wait;}
+      return out;
+    });
+  }
+  function explain(s) {
+    const explanations={clear:'Following the normal racing path; no active passing target.',drafting:'Following the other car’s lane to stay in its tow.',closing:'Committed to an attempt; closing on the selected opponent.',passing_inside:'Continuing an inside passing attempt.',passing_outside:'Continuing an outside passing attempt.',alongside:'Maintaining side-by-side space.',leaving_room:'Preserving lateral room for nearby traffic.',corner_hold:'Holding the committed lane through the corner.',holding_lane:'Holding this lane while a lane change cannot be completed safely.',returning:'Blending back to the normal racing path.'};
+    let text=explanations[s[8]]||human(s[8]);
+    if(s.passWait==='waiting_for_run')text='Staying in the tow: neither passing lane forecasts a useful overlap yet.';
+    if(s.passWait==='building_run')text='Building a run in the tow; a clear, useful pull-out is forecast.';
+    if(s[17])text+=' Target: '+(labels[d.drivers.findIndex(driver=>driver.id===s[17])]||s[17])+'.';
+    if(s[11])text+=' Lane change is blocked.';
+    if(s[9].startsWith('collision_guard'))text+=' Collision guard is limiting requested speed.';
+    else if(s[9]==='road_edge')text+=' Road-edge protection is limiting speed.';
+    else if(s[9]!=='clear')text+=' Speed constraint: '+human(s[9])+'.';
+    return text;
+  }
+  function map(cars) {
+    const el=q('map'),w=el.clientWidth,h=Math.max(170,w*.43);el.setAttribute('viewBox',`0 0 ${w} ${h}`);el.setAttribute('height',h);el.replaceChildren();
+    const xs=d.track.flatMap(p=>[p[0],p[2]]), zs=d.track.flatMap(p=>[p[1],p[3]]);
+    const xmin=Math.min(...xs),xmax=Math.max(...xs),zmin=Math.min(...zs),zmax=Math.max(...zs);
+    const scale=Math.min((w-44)/(xmax-xmin),(h-44)/(zmax-zmin));
+    const xy=(x,z)=>[w/2+(x-(xmin+xmax)/2)*scale,h/2+(z-(zmin+zmax)/2)*scale];
+    const points=d.track.map(p=>xy(p[0],p[1])).concat(d.track.slice().reverse().map(p=>xy(p[2],p[3])));
+    elem(el,'polygon',{points:points.map(p=>p.join(',')).join(' '),fill:'var(--muted)','fill-rule':'evenodd'});
+    for(const side of [0,2])elem(el,'polyline',{points:d.track.concat([d.track[0]]).map(p=>xy(p[side],p[side+1]).join(',')).join(' '),fill:'none',stroke:'var(--border)','stroke-width':1});
+    // Mark the actual flying-start location, not the circuit scoring line.
+    const start=xy(frames[0][1][0][2],frames[0][1][0][3]);
+    elem(el,'text',{x:start[0],y:start[1]+22,'text-anchor':'middle',class:'text-small'},'Start');
+    elem(el,'text',{x:w/2,y:h/2-9,'text-anchor':'middle'},'Indianapolis');
+    elem(el,'text',{x:w/2,y:h/2+12,'text-anchor':'middle',class:'text-small'},'Recorded positions · car markers enlarged');
+    cars.forEach((s,i)=>{const [x,y]=xy(s[2],s[3]);elem(el,i?'rect':'circle',i?{x:x-4,y:y-4,width:8,height:8,fill:colors[i],transform:i===2?`rotate(45 ${x} ${y})`:''}:{cx:x,cy:y,r:7,fill:colors[i]});elem(el,'text',{x,y:Math.max(14,Math.min(h-5,y+[-14,23,41][i])),'text-anchor':'middle',class:'text-small'},labels[i]);});
+  }
+  function close(cars) {
+    const el=q('close'),w=el.clientWidth,h=215;el.setAttribute('viewBox',`0 0 ${w} ${h}`);el.setAttribute('height',h);el.replaceChildren();
+    const gaps=cars.map(s=>s[0]-cars[0][0]),min=Math.min(-35,...gaps.map(g=>g-22)),max=Math.max(65,...gaps.map(g=>g+22));
+    const x=v=>40+(v-min)/(max-min)*(w-60),y=v=>40+(v+d.half_width_m)/(d.half_width_m*2)*120;
+    function outerAt(progress) {
+      const s=((progress+d.start_distance_m)%d.length_m+d.length_m)%d.length_m;
+      let k=d.track.findLastIndex(p=>p[4]<=s);if(k<0)k=0;
+      const a=d.track[k],b=d.track[(k+1)%d.track.length],end=k+1===d.track.length?d.length_m:b[4];
+      const f=(s-a[4])/(end-a[4]);
+      return Math.hypot(a[2]-a[0],a[3]-a[1])*(1-f)+Math.hypot(b[2]-b[0],b[3]-b[1])*f-8;
+    }
+    const upper=Array.from({length:41},(_,i)=>{const dx=min+(max-min)*i/40;return [x(dx),y(outerAt(cars[0][0]+dx))];});
+    elem(el,'polygon',{points:[[x(min),y(-8)],...upper,[x(max),y(-8)]].map(p=>p.join(',')).join(' '),fill:'var(--muted)'});
+    elem(el,'polyline',{points:upper.map(p=>p.join(',')).join(' '),fill:'none',stroke:'var(--border)','stroke-width':1});
+    for(const v of [-d.half_width_m,0,d.half_width_m]){
+      elem(el,'line',{x1:40,y1:y(v),x2:w-20,y2:y(v),stroke:'var(--border)','stroke-width':1});
+      elem(el,'text',{x:34,y:y(v)+4,'text-anchor':'end',class:'text-small'},v===0?'0':v.toFixed(1));
+    }
+    elem(el,'text',{x:40,y:23,class:'text-small'},'Inward (−m)');
+    elem(el,'text',{x:40,y:182,class:'text-small'},'Outward (+m)');
+    elem(el,'text',{x:w-20,y:182,'text-anchor':'end',class:'text-small'},'AI reference');
+    cars.forEach((s,i)=>{
+      const cx=x(gaps[i]),cy=y(s[1]),target=y(s[7]);
+      const carWidth=Math.max(8,4.8/(max-min)*(w-60)),carHeight=1.9/(d.half_width_m*2)*120;
+      elem(el,'line',{x1:cx,y1:cy,x2:cx,y2:target,stroke:colors[i],'stroke-width':1,'stroke-dasharray':'3 3'});
+      elem(el,'rect',{x:cx-carWidth/2-3,y:target-carHeight/2-3,width:carWidth+6,height:carHeight+6,fill:'none',stroke:colors[i],'stroke-width':1});
+      elem(el,'rect',{'data-car':i,'data-lateral':s[1],x:cx-carWidth/2,y:cy-carHeight/2,width:carWidth,height:carHeight,fill:colors[i]});
+      // Opposite horizontal anchors keep labels apart during side-by-side running.
+      elem(el,'text',{x:i===2?Math.max(58,Math.min(w-38,cx)):i?Math.min(w-55,cx+carWidth/2+7):Math.max(75,cx-carWidth/2-7),y:i===2?Math.max(36,cy-18):cy+4,'text-anchor':i===2?'middle':i?'start':'end',class:'text-small'},labels[i]);
+    });
+    elem(el,'text',{x:w/2,y:207,'text-anchor':'middle',class:'text-small'},`${labels[0]} = 0 m · `+gaps.slice(1).map((gap,i)=>`${labels[i+1]} ${gap>=0?'+':''}${gap.toFixed(1)} m`).join(' · '));
+  }
+  const details=labels.map((name,i)=>{
+    const div=document.createElement('div');div.className='duel-detail';
+    div.innerHTML=`<div class="duel-name"><span class="duel-swatch ${['a','b','c'][i]}"></span><strong></strong></div><p class="duel-metrics tabular-nums"></p><p class="duel-why"></p><p class="duel-raw text-small"></p>`;
+    div.querySelector('strong').textContent=name;
+    q('details').appendChild(div);return div;
+  });
+  function render() {
+    const cars=sample();q('time').value=t;q('clock').textContent=`${t.toFixed(2)} / ${duration.toFixed(2)} s`;
+    const order=cars.map((_,i)=>i).sort((a,b)=>cars[b][0]-cars[a][0]);
+    q('position').textContent=order.map((i,rank)=>`P${rank+1} ${labels[i]}`).join(' · ')+` · distance ${Math.max(0,cars[order[0]][0]/d.length_m).toFixed(2)} / ${d.laps} laps`;
+    map(cars);close(cars);
+    cars.forEach((s,i)=>{
+      details[i].querySelector('.duel-metrics').textContent=`${s[4].toFixed(1)} km/h · lateral ${s[1].toFixed(2)} m · tow ${Math.round(s[12]*100)}%`;
+      details[i].querySelector('.duel-why').textContent=explain(s);
+      details[i].querySelector('.duel-raw').textContent=`${s[8]} · target ${lane(s[6])} · ${s[10]||'straight'} · attempts ${s[14]}, passes ${s[15]}, aborted ${s[16]} · speed constraint: ${s[9]}`+(Number.isFinite(s[19])?` · pace before traffic ${s[19].toFixed(1)} → request ${s[13].toFixed(1)} km/h`:'');
+    });
+    q('play').textContent=playing?'Pause':'Play';
+    q('prev').disabled=!keyEvents.some(e=>e.t<t-.005);
+    q('next').disabled=!keyEvents.some(e=>e.t>t+.005&&e.t<=duration);
+  }
+  function save() {
+    if(window.openai?.setWidgetState)window.openai.setWidgetState({modelContent:{experiment,run:q('run').value,time_s:+t.toFixed(3)},privateContent:{rate}}).catch(()=>{});
+  }
+  function seek(time) {t=Math.max(0,Math.min(duration,time));playing=false;render();save();q('announcement').textContent=`Replay at ${t.toFixed(2)} seconds`;}
+  q('time').addEventListener('input',e=>{t=+e.target.value;playing=false;render();});
+  q('time').addEventListener('change',save);
+  q('play').addEventListener('click',()=>{if(t>=duration)t=0;playing=!playing;previousStamp=null;render();save();});
+  q('rate').addEventListener('change',e=>{rate=+e.target.value;save();});
+  q('run').addEventListener('change',e=>{playing=false;chooseRun(e.target.value);render();save();});
+  q('next').addEventListener('click',()=>seek(keyEvents.find(e=>e.t>t+.005&&e.t<=duration)?.t??duration));
+  q('prev').addEventListener('click',()=>seek(keyEvents.findLast(e=>e.t<t-.005)?.t??0));
+  function restore(state) {if(state?.modelContent?.experiment!==experiment)return;chooseRun(state.modelContent.run);const time=state?.modelContent?.time_s,speed=state?.privateContent?.rate;if(Number.isFinite(time))t=Math.max(0,Math.min(duration,time));if([.25,1,2,4].includes(speed)){rate=speed;q('rate').value=rate;}}
+  restore(window.openai?.widgetState);
+  window.addEventListener('openai:set_globals',event=>{if(!playing){restore(event.detail?.globals?.widgetState);render();}});
+  function animate(stamp) {if(playing&&previousStamp!==null){t=Math.min(duration,t+Math.min(.1,(stamp-previousStamp)/1000)*rate);if(t>=duration){playing=false;save();}render();}previousStamp=stamp;requestAnimationFrame(animate);}
+  new ResizeObserver(render).observe(root);
+  render();requestAnimationFrame(animate);
+})();
+</script>

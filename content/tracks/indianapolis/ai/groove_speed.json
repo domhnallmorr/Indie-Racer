@@ -1,10 +1,13 @@
 {
   "schema_version": 1,
-  "free_outward_m": 1.5,
-  "full_outward_m": 7.0,
-  "maximum_speed_loss": 0.08,
+  "free_outward_m": 1.25,
+  "full_outward_m": 3.75,
+  "maximum_speed_loss": 0.10,
+  "inside_exit_speed_loss": 0.0,
+  "outside_release_start": 0.85,
+  "outside_release_end": 1.0,
   "corner_padding_m": 20.0,
   "corner_fade_m": 100.0,
   "pass_preview_s": 6.0,
-  "notes": "Initial gameplay calibration, not measured tyre grip. Loss is relative to RACE, fades through the turn, and is zero on its normal high entry/exit. Outside passes must clear before entry or overcome the predicted corner time loss."
+  "notes": "Indy single-groove calibration: outward displacement beyond 1.25 m from RACE progressively costs up to 10% corner speed at 3.75 m. Retain that cost through the corner, releasing only over the final 15%. No inside exit-speed penalty. Normal RACE reference pace is unchanged. Gameplay calibration, not measured tyre grip."
 }

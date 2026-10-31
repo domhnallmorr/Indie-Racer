@@ -128,18 +128,59 @@ including across the lap seam; decisions use the car's projected track position.
 When a new return is too late, telemetry reports `holding_lane`.
 
 Indianapolis additionally loads `ai/groove_speed.json`. The optional profile
-measures outward displacement from RACE in physical metres, rather than distance
-from the wall. The first 1.5 m is free; between 1.5 and 7 m the corner-speed loss
-rises smoothly to 8%. This is an initial gameplay calibration, not a measured
-tyre-grip curve. The corner weight fades in over 100 m after the authored region's
-20 m entry padding and fades out before its exit padding. RACE's normal high
-entry and exit remain unrestricted. The envelope includes actual outward track
-position as well as the selected/target groove, so side-room steering cannot
-bypass it by leaving the target at RACE. The native braking preview includes the
-future lower limits and tow cannot exceed them.
+measures outward displacement from RACE in physical metres. The first 1.25 m is
+free; between 1.25 and 3.75 m the corner-speed loss rises smoothly to 10%. The
+weight fades in over 100 m after the authored region's 20 m entry padding, and
+the high-line cost releases only over the final 15% of the region. The previous
+3.5% inside exit-speed cost is now zero, removing the earlier high-line exit
+advantage. This is an Indy single-groove gameplay calibration, not measured tyre
+grip. Other track settings are unaffected.
+
+RACE's normal reference pace remains unrestricted. The envelope includes actual
+outward track position as well as the selected/target groove, so side-room
+steering cannot bypass it by retaining RACE. Native braking preview includes
+future lower limits; tow cannot exceed them. The fixed-groove T3 comparison
+measured high/low entry speeds of 322.59/362.22 km/h and late-corner exit speeds
+of 311.81/339.16 km/h, with no contacts or departures. The normal moving-line
+comparison differed by less than 0.000001 km/h. These are controlled sampled
+points, not general race lap minima.
 
 RACE is the default passing path when the leader is already off it and the
 swept path is clear. Initial attacks consider RACE first in that situation.
+
+Tracks with a groove-speed profile also check launch progress for inside,
+outside and RACE attacks. The forecast advances both cars in 0.25 s steps using
+actual initial speed, clean-air reference pace, the acceleration envelope,
+residual tow release, lane length and groove braking limits. It requires a
+gaining overlap within the six-second straight preview, or by the first 35% of
+the next corner (up to eight seconds total). Entry overlap is sufficient; the
+attacker need not clear the opponent before the turn. The existing outside
+corner-cost veto still applies. This bounded estimate does not model every
+future traffic decision or guarantee the attempt will succeed.
+
+If neither lane forecasts overlap at the normal tow pull-out threshold, the
+car can keep following with `passing_wait_reason=waiting_for_run`. Existing
+lane-clear, front-merge and collision-speed checks still apply. Acceleration
+queries accept an optional wake value for the forecast; normal movement uses
+the actual wake. `tools/validate_indy_attack_forecast.gd` checks the recorded
+Fisher/Boat approach, requested pace without momentum, strong-run acceptance,
+existing overlap, safe following and read-only queries.
+
+Tow preparation now tests holds from 0.5 to 2.5 s, including acceleration
+before and during the actual lane blend. It rejects a hold which consumes the
+following reserve before lateral separation. With a useful forecast and a
+clear escape, `passing_wait_reason=building_run` permits existing tow-assisted
+acceleration. The guard then reserves 9 m plus 0.25 s of relative closing travel
+and braking distance for that relative speed. The short-gap proportional cap
+still applies. This is rechecked against the protected lane on every traffic
+query, including while an accepted pull-out starts to develop separation.
+
+Preparation requires both cars above 75 m/s, eligible for slipstream, no corner
+or launch commitment, a non-braking leader, and an unblocked escape fitting
+before corner entry. The ordinary full-speed stopping guard remains for other
+traffic and when those conditions fail. The forecast does not reserve the lane
+against future decisions by other cars; current swept-path checks may revoke it.
+No engine, wake strength or acceleration calibration is boosted by preparation.
 
 Within six seconds of the next corner, a car without actual lateral overlap
 cannot start or retain an outside commitment. Existing early attacks and high
@@ -163,9 +204,11 @@ checks all four corners, fractional lane displacement, physical high-line
 protection, straight-line speed, early braking and pass selection. Across 1,342
 normal-line/tow samples, target speeds were identical with the feature enabled
 or disabled. The fixed-groove T3 driving comparison preserved normal entry,
-corner and exit speed within 0.000001 km/h. The high line's minimum speed in the
-corner core fell from 339.72 to 314.69 km/h, with early lifting and zero contacts
-or road departures. The test fixes fuel, tyres and road support between runs.
+corner and exit speed within 0.000001 km/h. The earlier pre-single-groove T3 run
+measured high/low entry speeds of 330.51/361.42 km/h and late-corner exit speeds
+of 338.88/330.00 km/h. Both paths exited with zero contacts or road departures.
+These are sampled points in that controlled fixture, not general lap minima.
+The test fixes fuel, tyres and road support between runs.
 Unser's late-move and live drafting regressions pass. The five-track arithmetic
 check covers 8,406 cases with zero speed/path error; native groove calculations
 also match the independent GDScript oracle.

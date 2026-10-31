@@ -17,6 +17,7 @@ func _initialize() -> void:
 	Engine.physics_ticks_per_second = 60
 	for phase in range(4):
 		var driver := Probe.new()
+		driver.planning_full_rate_safety = true # This fixture covers optional guards.
 		driver.speed_plan_hz = 15
 		driver.steering_plan_hz = 30
 		driver.mode = driver.Mode.RACING

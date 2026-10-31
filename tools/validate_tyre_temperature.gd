@@ -30,7 +30,7 @@ func validate() -> void:
 	var timing = main.lap_timing
 	for entry in timing.entries:
 		var state = entry.car.player_state
-		check(state.tyre_warmup_laps == 0 and is_equal_approx(state.tyre_grip_multiplier(),.9),"Every car starts cold")
+		check(state.tyre_warmup_laps == 0 and is_equal_approx(state.tyre_grip_multiplier(),.925),"Every car starts with 92.5 percent cold grip")
 		state.complete_tyre_lap(state.tyre_set_id)
 		check(state.tyre_warmup_laps == 0,"Formation does not heat tyres")
 	main.session.status = main.session.Status.RUNNING
@@ -40,17 +40,20 @@ func validate() -> void:
 		state.is_in_pit_lane = false
 		state.pit_stall_state = state.StallState.NONE
 		cross_gate(timing,entry,0,1)
-		check(state.tyre_warmup_laps == 0,"First crossing gives no free heat")
+		check(state.tyre_warmup_laps == 0 and state.tyre_outlap_completed,"Outlap earns modest heat without claiming a full lap")
+		check(is_equal_approx(state.tyre_grip_multiplier(),.934375),"Outlap raises grip to 93.4375 percent")
+		cross_gate(timing,entry,0,3)
+		check(is_equal_approx(state.tyre_temperature_fraction(),.125),"Repeated finish crossings cannot repeat outlap heat")
 		for count in range(1,6):
 			lap(timing,entry,count*20)
-			var heat: float = float(mini(count,4))/4.0
+			var heat: float = minf(1.0,float(count)/4.0+.125)
 			check(state.tyre_warmup_laps == mini(count,4),"Valid laps heat player and AI, capped at four")
-			check(is_equal_approx(state.tyre_grip_multiplier(),lerpf(.9,1.0,heat)),"Grip recovers in four equal steps")
+			check(is_equal_approx(state.tyre_grip_multiplier(),lerpf(.925,1.0,heat)),"Grip recovers over four laps after modest outlap heat")
 			check(is_equal_approx(state.tyre_pace_penalty_s(),2.0*(1.0-heat)),"AI cold pace penalty recovers with heat")
 		# Replacing a set during a lap must not credit the preceding stint.
 		state.replace_tyres()
 		lap(timing,entry,140)
-		check(state.tyre_warmup_laps == 0,"Replacement mid-lap cannot inherit a warm-up lap")
+		check(state.tyre_warmup_laps == 0 and is_equal_approx(state.tyre_temperature_fraction(),.125),"Replacement mid-lap earns only outlap heat")
 		lap(timing,entry,160)
 		check(state.tyre_warmup_laps == 1,"First full lap on replacement earns heat")
 		cross_gate(timing,entry,0,180,true)
@@ -62,14 +65,26 @@ func validate() -> void:
 		check(state.tyre_warmup_laps == 1,"Pit-lane completion gives no heat")
 		state.is_in_pit_lane = false
 		state.tyre_condition = .5
-		check(is_equal_approx(state.tyre_grip_multiplier(),.925*.925),"Wear and temperature grip penalties combine")
+		check(is_equal_approx(state.tyre_grip_multiplier(),.925*.953125),"Wear and temperature grip penalties combine")
 		state.punctured = true
-		check(is_equal_approx(state.tyre_grip_multiplier(),.925*.925*.65),"Puncture penalty remains independent")
+		check(is_equal_approx(state.tyre_grip_multiplier(),.925*.953125*.65),"Puncture penalty remains independent")
 		state.replace_tyres()
-		check(state.tyre_warmup_laps == 0 and state.tyre_condition == 1.0 and not state.punctured,"Replacement resets wear, heat and puncture")
+		check(state.tyre_warmup_laps == 0 and not state.tyre_outlap_completed and state.tyre_condition == 1.0 and not state.punctured,"Replacement resets wear, outlap heat and puncture")
+		state.is_in_pit_lane = true
+		timing.invalidate(entry.car)
+		cross_gate(timing,entry,0,240)
+		check(not state.tyre_outlap_completed,"Crossing while in pit lane cannot earn outlap heat")
+		state.is_in_pit_lane = false
+		timing.invalidate(entry.car)
+		cross_gate(timing,entry,0,260)
+		check(state.tyre_outlap_completed,"First on-track crossing after departure earns outlap heat")
+		state.replace_tyres()
 	var panel = main.get_node("HUD/BlackBox")
 	panel.refresh()
 	check(panel.tyre_temperature.text.contains("Cold tyres") and panel.tyre_temperature.text.contains("0/4"),"F4 exposes cold tyres")
+	main.player_state.complete_tyre_lap(main.player_state.tyre_set_id,true)
+	panel.refresh()
+	check(panel.tyre_temperature.text.contains("Warming tyres") and panel.tyre_temperature.text.contains("93.4%"),"F4 shows outlap warmth before first full lap")
 	main.player_state.tyre_warmup_laps = 4
 	panel.refresh()
 	check(panel.tyre_temperature.text.contains("At temperature"),"F4 exposes full temperature")

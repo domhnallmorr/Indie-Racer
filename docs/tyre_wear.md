@@ -1,5 +1,9 @@
 # Practice and race tyre wear
 
+At Indianapolis, player tyre wear is reduced by 10% after the shared stint
+calibration. This applies to rolling and scrub wear in every session that
+consumes tyres; AI wear and other tracks keep their existing rates.
+
 Practice, private testing and races track four tyre conditions, ordered FL, FR,
 RL, RR. Formation, pit-lane travel, stationary service and qualifying do not
 consume tyres. Conditions are clamped to 0-100%; service replaces all four.
@@ -72,10 +76,11 @@ Every replacement set is also cold. All four tyres share one warm-up state:
 
 | Full laps on this set | Temperature progress | Temperature grip factor | Profile AI lap penalty |
 | --- | --- | --- | --- |
-| 0 | 0% | 90% | +2.0 s |
-| 1 | 25% | 92.5% | +1.5 s |
-| 2 | 50% | 95% | +1.0 s |
-| 3 | 75% | 97.5% | +0.5 s |
+| Cold / leaving pits | 0% | 92.5% | +2.0 s |
+| Outlap completed | 12.5% | 93.4375% | +1.75 s |
+| 1 after outlap | 37.5% | 95.3125% | +1.25 s |
+| 2 after outlap | 62.5% | 97.1875% | +0.75 s |
+| 3 after outlap | 87.5% | 99.0625% | +0.25 s |
 | 4+ | 100% | 100% | +0.0 s |
 
 These are provisional gameplay settings in `player_state.gd`. Temperature grip
@@ -84,10 +89,13 @@ adds its temperature penalty to its wear and fuel penalties. No grip or pace
 bonus remains once fully warm. The AI time penalty is a tuning approximation,
 not a measured equivalent of the player's physical grip reduction.
 
-Only a valid full lap through the ordered timing gates earns heat. The first
-start/finish crossing arms the timer; it gives no heat. A set changed partway
-through a lap must complete a subsequent full lap. Reverse crossings, skipped
-gates and laps completed in the pit lane earn no heat. Formation does not heat
+The first on-track forward start/finish crossing on a set awards a one-off
+outlap credit worth half a normal lap's temperature gain. This also applies to
+a set fitted partway through a timed lap; it never inherits a full lap from
+the preceding set. Subsequent heating requires valid full laps through the
+ordered timing gates. Reverse crossings and skipped gates cannot add full-lap
+heat, and repeating the finish crossing cannot repeat the outlap credit.
+Pit-lane completions earn no heat. Formation does not heat
 tyres; valid caution laps do. There is no cooling, overheating or speed-dependent
 heating. Qualifying retains its existing fixed grip and disabled tyre wear.
 

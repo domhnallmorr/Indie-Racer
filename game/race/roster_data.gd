@@ -123,6 +123,14 @@ func load_roster(path: String) -> bool:
 				grid_ids[id] = true
 	return errors.is_empty()
 
+func limit_to_capacity(capacity: int) -> void:
+	# Track opt-in: retain manifest order and remove unused grid entries too.
+	if entries.size() <= capacity: return
+	entries.resize(maxi(0,capacity))
+	if data.get("race_grid") is Array:
+		var ids := entries.map(func(entry: Dictionary): return entry.id)
+		data["race_grid"] = data.race_grid.filter(func(id): return id in ids)
+
 func race_entries() -> Array[Dictionary]:
 	if not data.get("race_grid") is Array:
 		return entries

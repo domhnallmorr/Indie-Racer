@@ -25,6 +25,16 @@ var caution_count := 0
 var previous_green_side := false
 var merging: Dictionary = {}
 var caution_pit_decisions: Dictionary = {}
+var blend_point := Vector3.ZERO
+var blend_heading := Vector3.FORWARD
+var blend_at := 0.0
+var blend_previous: Dictionary = {}
+var blend_samples: Dictionary = {}
+var pit_pending: Dictionary = {}
+var event_states: Dictionary = {}
+var event_file: FileAccess
+var event_path := ""
+var logged_phase := -1
 
 func configure(scene: Node) -> void:
 	main = scene
@@ -34,6 +44,18 @@ func configure(scene: Node) -> void:
 		circuit.add_point(Vector3(p[0],p[1],p[2]))
 	length = circuit.get_baked_length()
 	main.session.finished.connect(_finish)
+	# A shared timing plane on the exit apron, upstream of the physical merge.
+	var pit: PackedVector3Array = main.track_data.pit_path
+	blend_heading = (pit[-1]-pit[-2]).normalized()
+	blend_point = pit[-1]-blend_heading*60.0
+	blend_at = circuit.get_closest_offset(blend_point)
+	if main.session.session_type == main.session.SessionType.RACE:
+		var directory: String = get_tree().root.get_meta("race_event_directory","user://race_events")
+		if DirAccess.make_dir_recursive_absolute(directory) == OK:
+			event_path = directory+"/race_"+Time.get_datetime_string_from_system().replace(":","-")+"_"+str(OS.get_process_id())+"_"+str(Time.get_ticks_msec())+".jsonl"
+			event_file = FileAccess.open(event_path,FileAccess.WRITE)
+			log_event("session",null,{"seed":main.active_seed,"track":main.track_session_file,"laps":main.session.race_laps,"blend_point":[blend_point.x,blend_point.y,blend_point.z]})
+		main.lap_timing.lap_completed.connect(func(entry: Dictionary, seconds: float): log_event("lap",entry.car,{"lap":entry.laps,"seconds":seconds}))
 
 func active() -> bool:
 	return phase != Phase.GREEN and main.session.status == main.session.Status.RUNNING
@@ -64,6 +86,7 @@ func call_caution(why: String = "Race control") -> bool:
 		var car: Node3D = entry.car
 		if _in_pits(car):
 			committed[car] = true
+			pit_pending[car] = true
 		else:
 			queue.append(car)
 	var leader: Node3D = queue[0] if not queue.is_empty() else null
@@ -82,12 +105,15 @@ func call_caution(why: String = "Race control") -> bool:
 	caution_count += 1
 	main.pace_car.deploy_caution(leader,circuit)
 	_sync_drivers(0.0)
+	log_event("caution",null,{"reason":reason,"order":_queue_names()})
 	return true
 
 func _in_pits(car: Node3D) -> bool:
 	var driver = car.get_node_or_null("Driver")
-	if merging.has(car) and driver != null and driver.mode == driver.Mode.PIT_EXIT:
+	if merging.has(car):
 		return false
+	if pit_pending.has(car):
+		return true
 	return car.player_state.is_in_pit_lane or (driver != null and driver.mode in [driver.Mode.PIT_ENTRY,driver.Mode.PIT_EXIT,driver.Mode.WAITING])
 
 func pits_open() -> bool:
@@ -100,6 +126,9 @@ func commit_pit(car: Node3D) -> void:
 	committed[car] = true
 	caution_pit_decisions[car] = false
 	queue.erase(car)
+	merging.erase(car)
+	pit_pending[car] = true
+	log_event("pit_commit",car)
 
 func should_pit(driver) -> bool:
 	if not pits_open():
@@ -145,9 +174,14 @@ func _plan_caution_pits() -> void:
 		caution_pit_decisions[car] = chance >= 1.0 or rng.randf() < chance
 
 func _physics_process(delta: float) -> void:
+	if main.session.session_type != main.session.SessionType.RACE: return
 	delta = update_clock.advance(delta)
 	if delta <= 0.0: return
+	_observe_race()
 	_update_caution(delta)
+	if int(phase) != logged_phase:
+		logged_phase = int(phase)
+		log_event("phase",null,{"phase":int(phase),"reason":reason,"order":_queue_names()})
 
 func _update_caution(delta: float) -> void:
 	if not active():
@@ -245,33 +279,115 @@ func _gathered() -> bool:
 				return false
 	return true
 
-func may_merge(driver) -> bool:
-	if not active():
-		return true
-	if queue.is_empty():
-		return true
-	var tail := queue[-1]
-	var join: Vector3 = driver._sample_path(driver.route,driver.route_distances,driver.merge_gate_m)
-	var join_at := circuit.get_closest_offset(join)
-	var passed := wrapf(position_of(tail)-join_at,-length*.5,length*.5)
-	# Hold on the apron until the entire train has passed the merge point.
-	return passed > QUEUE_GAP+10.0
+func _queue_names() -> Array:
+	var names: Array = []
+	for car in queue: names.append(str(car.name))
+	return names
 
-func reserve_merge(car: Node3D) -> void:
-	if active():
-		merging[car] = true
-		if not car in queue:
-			_append_to_queue(car)
+func log_event(kind: String, car: Node3D = null, details: Dictionary = {}) -> void:
+	if event_file == null: return
+	var row := {"event":kind,"race_s":main.lap_timing.clock,"caution":caution_count}
+	if car != null:
+		row["car"] = str(car.name)
+		var standings: Array = main.lap_timing.standings()
+		for i in range(standings.size()):
+			if standings[i].car == car:
+				row["position"] = i+1
+				row["lap"] = standings[i].laps
+				break
+	row.merge(details)
+	event_file.store_line(JSON.stringify(row))
+	event_file.flush()
+
+func _observe_race() -> void:
+	var crossings: Array = []
+	blend_samples.clear()
+	for entry in main.lap_timing.entries:
+		var car: Node3D = entry.car
+		var driver = car.get_node_or_null("Driver")
+		var in_pit: bool = car.player_state.is_in_pit_lane or (driver != null and driver.mode in [driver.Mode.PIT_ENTRY,driver.Mode.WAITING,driver.Mode.PIT_EXIT])
+		var state := [in_pit,int(car.player_state.pit_stall_state),entry.get("retired",false)]
+		var previous: Array = event_states.get(car,[false,0,false])
+		if in_pit and not previous[0]:
+			pit_pending[car] = true
+			merging.erase(car)
+			log_event("pit_entry",car)
+		if state[1] != previous[1]: log_event("service",car,{"state":state[1],"fuel_gal":car.player_state.fuel_gal})
+		if state[2] and not previous[2]: log_event("retired",car,{"reason":entry.get("retirement_reason","")})
+		if not in_pit and previous[0]: log_event("pit_exit",car)
+		event_states[car] = state
+		var point: Vector3 = main.get_node("MileOval").to_local(car.global_position)
+		var old: Vector3 = blend_previous.get(car,point)
+		var before := (old-blend_point).dot(blend_heading)
+		var after := (point-blend_point).dot(blend_heading)
+		if before < 0 and after >= 0 and old.distance_to(point) < 100.0 and not entry.get("retired",false):
+			var fraction := before/(before-after)
+			var crossing := old.lerp(point,fraction)
+			if crossing.distance_to(blend_point) < 80.0:
+				crossings.append({"car":car,"fraction":fraction})
+		blend_samples[car] = [old,point]
+		blend_previous[car] = point
+	crossings.sort_custom(func(a,b): return a.fraction < b.fraction)
+	for crossing in crossings:
+		var car: Node3D = crossing.car
+		log_event("blend_crossing",car,{"pit_return":pit_pending.has(car),"sample_fraction":crossing.fraction})
+		if pit_pending.has(car):
+			pit_pending.erase(car)
+			if active(): _blend_insert(car,float(crossing.fraction))
+
+func _blend_insert(car: Node3D, fraction: float = 1.0) -> void:
+	queue.erase(car)
+	merging[car] = true
+	var at := position_of(car)
+	var anchor: float = progress[queue[0]] if not queue.is_empty() else at
+	var anchor_at: float = last_position[queue[0]] if not queue.is_empty() else at
+	var candidate := anchor+wrapf(at-anchor_at,-length*.5,length*.5)
+	# Compare both streams at the interpolated crossing instant, not driver
+	# update order. Preserve the existing train order; only insert the return.
+	var crossing_at := circuit.get_closest_offset(blend_samples[car][0].lerp(blend_samples[car][1],fraction)) if blend_samples.has(car) else at
+	var slot := 0
+	while slot < queue.size():
+		var other := queue[slot]
+		var other_at := position_of(other)
+		if blend_samples.has(other):
+			other_at = circuit.get_closest_offset(blend_samples[other][0].lerp(blend_samples[other][1],fraction))
+		if wrapf(other_at-crossing_at,-length*.5,length*.5) < 0.0: break
+		slot += 1
+	queue.insert(slot,car)
+	progress[car] = candidate
+	last_position[car] = at
+	log_event("blend_order",car,{"slot":slot,"order":_queue_names()})
+
+func _exit_tree() -> void:
+	if event_file != null:
+		log_event("session_end")
+		event_file.close()
 
 func _append_to_queue(car: Node3D) -> void:
-	# Reserve a slot while still on the exit route, so subsequent pit cars
-	# follow at queue spacing instead of waiting a whole route behind it.
+	# Non-pit arrivals (e.g. recovery) join the tail. Pit returns use the
+	# blend timing plane instead.
 	var at := position_of(car)
 	var anchor: float = progress[queue[-1]] if not queue.is_empty() else at
 	var anchor_at: float = last_position[queue[-1]] if not queue.is_empty() else at
 	progress[car] = anchor+wrapf(at-anchor_at,-length*.5,length*.5)
 	last_position[car] = at
 	queue.append(car)
+
+func pit_follow_speed(car: Node3D, request: float) -> float:
+	for entry in main.lap_timing.entries:
+		var other: Node3D = entry.car
+		if other == car or entry.get("retired",false): continue
+		var driver = other.get_node_or_null("Driver")
+		# Serviced cars remain in their boxes; only lane traffic owns spacing.
+		var moving_in_pits: bool = driver.mode in [driver.Mode.PIT_ENTRY,driver.Mode.PIT_EXIT] if driver != null else (other.player_state.is_in_pit_lane and other.player_state.pit_stall_state in [other.player_state.StallState.NONE,other.player_state.StallState.RELEASING])
+		if not moving_in_pits: continue
+		var relative: Vector3 = car.global_basis.inverse()*(other.global_position-car.global_position)
+		var gap := -relative.z
+		if gap > 0 and gap < maxf(20.0,car.speed_mps*3.0) and absf(relative.x) < 2.8 and car.global_basis.z.dot(other.global_basis.z) > .5:
+			var following := maxf(0.0,other.speed_mps+(gap-8.0-maxf(0.0,car.speed_mps)*.65)*.6)
+			var braking := sqrt(maxf(0.0,other.speed_mps*other.speed_mps+12.0*(gap-8.0)))
+			request = minf(request,minf(following,braking))
+	return request
 
 func target_speed(car: Node3D) -> float:
 	var slot := queue.find(car)
@@ -320,12 +436,12 @@ func player_instruction() -> String:
 		label += "\n"+reason
 	var car: Node3D = main.player
 	if _in_pits(car):
-		return label+("\nWAIT FOR PITS TO OPEN" if not may_service(car) else "\nJOIN THE TAIL ON EXIT")
+		return label+("\nWAIT FOR PITS TO OPEN" if not may_service(car) else "\nREJOIN IN BLEND LINE ORDER")
 	var slot := queue.find(car)
 	if slot > 0:
 		var ahead := queue[slot-1]
 		var gap: float = progress[ahead]-progress[car]
-		label += "\n%s %s  •  %.0f km/h" % ["LET THROUGH:" if gap < 5.0 else "FOLLOW",str(ahead.get_meta("driver_name","Player")),target_speed(car)*3.6]
+		label += "\n%s %s  •  %.0f km/h" % ["LET THROUGH:" if gap < 5.0 else ("REJOIN BEHIND" if merging.has(car) else "FOLLOW"),str(ahead.get_meta("driver_name","Player")),target_speed(car)*3.6]
 	else:
 		label += "\nFOLLOW PACE CAR  •  %.0f km/h" % (target_speed(car)*3.6)
 	return label

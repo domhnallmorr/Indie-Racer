@@ -21,6 +21,7 @@ func run() -> void:
 	pilot.rivals.assign(main.ai_cars)
 	pilot.start_formation(pilot.racecraft.coordinates(pilot,main.player).y,main.track_data.pace_speed_kph,main.player_grid_slot/2)
 	var start = main.indy_start
+	start.formation_alignment_enabled = "--no-formation-alignment" not in OS.get_cmdline_user_args()
 	# Script player-pole position/speed independently of AI driving decisions.
 	# This exercises the human start contract, not a steering autopilot.
 	var human_path: Curve3D = main.race_control.circuit
@@ -37,9 +38,20 @@ func run() -> void:
 	var support_losses := 0
 	var finished_tick := -1
 	var ticks := 0
+	var max_pair_stagger := 0.0
+	var final_pair_stagger := 0.0
 	for tick in range(14400):
 		ticks = tick
 		await physics_frame
+		if not start.launched and tick > 120 and tick%12 == 0:
+			final_pair_stagger = 0.0
+			for slot in range(0,start.cars.size()-1,2):
+				var inside_at: float = start.circuit.get_closest_offset(main.get_node("MileOval").to_local(start.cars[slot].global_position))
+				var outside_at: float = start.circuit.get_closest_offset(main.get_node("MileOval").to_local(start.cars[slot+1].global_position))
+				var length: float = start.circuit.get_baked_length()
+				var stagger := absf(fposmod(inside_at-outside_at+length*.5,length)-length*.5)
+				final_pair_stagger = maxf(final_pair_stagger,stagger)
+			max_pair_stagger = maxf(max_pair_stagger,final_pair_stagger)
 		if tick%2400 == 0: print("INDY PROGRESS tick=",tick," leader=",main.formation_leader.position," speed=",main.formation_leader.speed_mps," pace_clear=",main.pace_car.clear_of_track)
 		if human_pole:
 			var at: float = start.circuit.get_closest_offset(main.player.position)
@@ -62,7 +74,9 @@ func run() -> void:
 			if start.released[i] and first_release[i] < 0: first_release[i] = tick
 		for car in main.ai_cars:
 			if tick > 120 and not car.has_road_support(): support_losses += 1
-			if car.car_contact_this_step: contacts += 1
+			if car.car_contact_this_step:
+				contacts += 1
+				if contacts <= 8: print("INDY START CONTACT tick=",tick," car=",car.name," launched=",start.launched," state=",car.get_node("Driver").racecraft.state)
 			if not car.wall_impact_this_step.is_empty(): walls += 1
 		if start.complete and finished_tick < 0: finished_tick = tick
 		if finished_tick >= 0 and tick-finished_tick >= 600: break
@@ -72,6 +86,9 @@ func run() -> void:
 	for i in range(1,first_release.size()):
 		check(first_release[i] > first_release[0 if i == 1 else i-2],"Reaction follows car ahead: %d" % i)
 	check(contacts == 0 and walls == 0 and support_losses == 0,"No AI contacts, wall hits or road support losses")
+	if start.formation_alignment_enabled:
+		check(max_pair_stagger < 5.0 and final_pair_stagger < 3.0,"Formation partners must stay reasonably aligned throughout the approach")
+	print("INDY FORMATION max_pair_stagger_m=",max_pair_stagger," final_pair_stagger_m=",final_pair_stagger," alignment=",start.formation_alignment_enabled)
 	print("INDY FIELD pole=", "player" if human_pole else "AI", " ticks=",ticks," release_ticks=",first_release," contacts=",contacts," walls=",walls," support_losses=",support_losses)
 	for failure in failures: push_error(failure)
 	if failures.is_empty(): print("INDY FIELD PASSED")

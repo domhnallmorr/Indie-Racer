@@ -424,7 +424,12 @@ func drive_step(delta: float, throttle_input: float, brake_input: float, steerin
 		throttle_input = 0.0
 	if human_controlled and player_state.session != null and player_state.session.race_control != null:
 		var control = player_state.session.race_control
-		if control.active() and not player_state.is_in_pit_lane:
+		if player_state.is_in_pit_lane:
+			var pit_target: float = control.pit_follow_speed(self,INF)
+			if speed_mps > pit_target:
+				throttle_input = 0.0
+				brake_input = maxf(brake_input,clampf((speed_mps-pit_target)*.15,0,1))
+		if control.active() and (not player_state.is_in_pit_lane or control.merging.has(self)):
 			# Gentle longitudinal assistance enforces the yellow target while the
 			# player retains steering and may brake harder at any time.
 			var target: float = control.target_speed(self)
@@ -526,6 +531,7 @@ func _contact_mass_kg() -> float:
 	return sim.vehicle_mass_kg
 
 func reset_dynamics() -> void:
+	preload("res://game/vehicle/dirty_air_wake.gd").reset(self)
 	if is_instance_valid(wheel_input):
 		wheel_input.stop_force_feedback()
 	slipstream_sampler.reset()

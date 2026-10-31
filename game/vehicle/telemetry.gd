@@ -61,6 +61,7 @@ func start(player: Node, directory: String = "user://telemetry") -> Error:
 	metadata.set_value("run", "integration", {"scheme":player.sim.INTEGRATION_SCHEME,
 		"max_step_s":player.sim.MAX_INTEGRATION_STEP_S})
 	metadata.set_value("run", "tyre_temperature", {"warmup_laps":player.player_state.TYRE_WARMUP_LAPS,
+		"outlap_heat":player.player_state.TYRE_OUTLAP_HEAT,
 		"cold_grip":player.player_state.COLD_TYRE_GRIP,"cold_ai_penalty_s":player.player_state.COLD_TYRE_PACE_PENALTY_S})
 	metadata.set_value("run", "rear_differential", {"model":"bounded_clutch_hypothesis_v1","icr2_verified":false,
 		"active":player.sim.rear_differential_active(),"drive_lock":player.sim.rear_diff_drive_lock,
