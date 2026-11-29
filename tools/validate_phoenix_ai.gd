@@ -15,6 +15,7 @@ func validate() -> void:
 	var field := "--field" in args
 	var clean := "--clean" in args
 	var start_only := "--start-only" in args
+	var pit_check := "--pit-check" in args
 	var mode := "race" if "--race" in args else ("qualifying" if "--qualifying" in args else "practice")
 	root.set_meta("roster_selection",{"track_id":"phoenix","file":"res://content/rosters/irl_2001/manifest.json" if field else "res://content/rosters/icr2_test/manifest.json","seed":42,"session_mode":mode,"race_laps":30,"incident_mode":"off","player_telemetry":false,"ai_telemetry":false})
 	var main = load("res://game/main/main.tscn").instantiate()
@@ -24,6 +25,10 @@ func validate() -> void:
 	if mode == "race":
 		main.player.global_transform = main.player.track.global_transform*main.track_data.pit_box_transform(0)
 		main.player.reset_dynamics()
+		main.player.player_state.pit_stall_state = main.player.player_state.StallState.STOPPED
+		# Match parked AI stalls: exclude this static fixture car from the
+		# generic rival-following guard as well as pit-lane spacing.
+		main.player.set_meta("pit_ghost",true)
 	check(main.session_mode == mode,"Selected session starts")
 	check(main.ai_cars.size() == (27 if field else 2),"Expected AI field size")
 	if main.ai_cars.is_empty():
@@ -66,7 +71,8 @@ func validate() -> void:
 			car.speed_mps = 65
 			car.update_zone_state()
 	var total_ticks := 18000 if field or mode == "qualifying" else 10800
-	if start_only: total_ticks = 7200
+	if start_only or pit_check: total_ticks = 7200
+	if pit_check: total_ticks = 4200
 	for tick in range(total_ticks):
 		await physics_frame
 		if mode == "qualifying":
@@ -78,6 +84,9 @@ func validate() -> void:
 		if mode == "race" and main.session.status == main.session.Status.RUNNING:
 			main.player.global_transform = main.player.track.global_transform*main.track_data.pit_box_transform(0)
 			main.player.reset_dynamics()
+			# The unattended car occupies a stall, not the moving pit lane.
+			# NONE makes pit_follow_speed stop the adjacent AI eight metres back.
+			main.player.player_state.pit_stall_state = main.player.player_state.StallState.STOPPED
 		for car in main.ai_cars:
 			if car.process_mode == Node.PROCESS_MODE_DISABLED: continue
 			var driver = car.get_node("Driver")
@@ -88,7 +97,7 @@ func validate() -> void:
 				if tick%6 == 0: trace.store_csv_line([tick,car.name,driver.index,car.speed_mps*3.6,driver.profile_speed*3.6,driver.requested_speed*3.6,driver.target_lap_s(),driver.current_line_error,driver.traffic_reason])
 			if car.player_state.is_in_pit_speed_zone and not clean:
 				limiter_ticks += 1
-				check(car.speed_mps*3.6 <= 80.1,"Pit limiter compliance")
+				check(car.speed_mps*3.6 <= car.track_data.speed_limit_kph+.1,"Pit limiter compliance")
 			if driver.mode == driver.Mode.PIT_EXIT:
 				max_pit_error = maxf(max_pit_error,driver.current_line_error)
 			if driver.mode == driver.Mode.RACING:
@@ -116,7 +125,7 @@ func validate() -> void:
 	var results := []
 	for i in range(main.ai_cars.size()):
 		var entry: Dictionary = main.lap_timing.entries[i+1]
-		if not start_only:
+		if not start_only and not pit_check:
 			check(entry.laps >= 3,"Repeated timed laps: "+entry.name)
 			check(entry.best > 21.0 and entry.best < 28.0,"Reference pace: "+entry.name)
 		var driver = main.ai_cars[i].get_node("Driver")
@@ -135,7 +144,16 @@ func validate() -> void:
 		check(main.session.status == main.session.Status.RUNNING,"Formation reaches green")
 	if mode == "race" and not start_only:
 		var driver = main.ai_cars[0].get_node("Driver")
-		driver._begin_pit_entry()
+		# Commit at the real entry trigger. An arbitrary race position can
+		# create a connector almost a full lap long as the pace profile changes.
+		var reached_entry := false
+		for tick in range(1800):
+			await physics_frame
+			if driver.mode == driver.Mode.RACING and posmod(driver.index-driver.pit_entry_index,driver.race.size()) < 8:
+				reached_entry = true
+				driver._begin_pit_entry()
+				break
+		check(reached_entry,"Forced stop reaches normal pit entry")
 		var served := false
 		var rejoined := false
 		for tick in range(10800):
@@ -145,9 +163,11 @@ func validate() -> void:
 				rejoined = true
 				break
 		check(rejoined,"Pit entry, service and rejoin")
+		if not rejoined:
+			print("PHOENIX PIT TIMEOUT mode=",driver.mode," index=",driver.index," served=",served," position=",main.ai_cars[0].global_position," speed=",main.ai_cars[0].speed_mps)
 		pit_rejoined = rejoined
 	var report := {"mode":mode,"field":field,"results":results,"joined":joined,"contacts":contacts,"contact_events":contact_events,"unsupported_samples":unsupported,"max_pit_error_m":max_pit_error,"max_race_error_m":max_race_error,"min_road_clearance_m":min_road_clearance if not clean else null,"min_join_kph":min_join_kph,"pit_rejoined":pit_rejoined,"errors":failures}
-	var file := FileAccess.open("res://builds/phoenix_ai_"+mode+("_field" if field else "")+("_clean" if clean else "")+".json",FileAccess.WRITE)
+	var file := FileAccess.open("res://builds/phoenix_ai_"+mode+("_field" if field else "")+("_clean" if clean else "")+("_pit_check" if pit_check else "")+".json",FileAccess.WRITE)
 	file.store_string(JSON.stringify(report,"  "))
 	file.close()
 	print(JSON.stringify(report))

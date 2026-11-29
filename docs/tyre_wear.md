@@ -74,7 +74,7 @@ extensions. Telemetry appends `fl_condition`, `fr_condition`, `rl_condition`, an
 Practice, private testing and races start with cold tyres, with no warmers.
 Every replacement set is also cold. All four tyres share one warm-up state:
 
-| Full laps on this set | Temperature progress | Temperature grip factor | Profile AI lap penalty |
+| Full laps on this set | Temperature progress | Temperature grip factor | Default profile AI lap penalty |
 | --- | --- | --- | --- |
 | Cold / leaving pits | 0% | 92.5% | +2.0 s |
 | Outlap completed | 12.5% | 93.4375% | +1.75 s |
@@ -88,6 +88,8 @@ multiplies each physical tyre's existing wear and puncture factors; profile AI
 adds its temperature penalty to its wear and fuel penalties. No grip or pace
 bonus remains once fully warm. The AI time penalty is a tuning approximation,
 not a measured equivalent of the player's physical grip reduction.
+Phoenix's AI profile sets `cold_tyre_penalty_scale` to 0.625, for a fully
+cold lap-target penalty of 1.25 s that tapers to zero with the same warm-up.
 
 The first on-track forward start/finish crossing on a set awards a one-off
 outlap credit worth half a normal lap's temperature gain. This also applies to

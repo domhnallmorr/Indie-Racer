@@ -57,12 +57,6 @@ func _seating_bay(bay: int) -> void:
 			_box("deck",Vector3(0,.5+step*.2,-9.6+step*.43),Vector3(2.6,.14,.45))
 		for side in [-1.0,1.0]:
 			_rail(Vector3(side*1.22,.5,-9.6),Vector3(side*1.22,4.7,-.57))
-	if bay in [1,6,11,22,27,32]:
-		_beam("steel",Vector3(0,17.4,40),Vector3(0,28,40),.15)
-		_beam("supports",Vector3(-2,28,40),Vector3(2,28,40),.13)
-		for lamp in range(5):
-			_box("supports",Vector3(-1.8+lamp*.9,28,40),Vector3(.65,.42,.5))
-			_box("lamps",Vector3(-1.8+lamp*.9,28,39.72),Vector3(.52,.30,.06))
 
 func _central_skybox() -> void:
 	# A compact central building, with four horizontal window bands and pale

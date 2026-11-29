@@ -34,6 +34,20 @@ func _ready() -> void:
 	backstretch.name = "BackstretchGrandstand"
 	add_child(backstretch)
 	backstretch.build()
+	var floodlights = preload("res://content/tracks/atlanta/floodlights.gd").new()
+	floodlights.name = "Floodlights"
+	add_child(floodlights)
+	floodlights.build(data,self)
+	var infield = preload("res://content/tracks/atlanta/infield.gd").new()
+	infield.name = "InfieldSurfaces"
+	add_child(infield)
+	var buildings = preload("res://content/tracks/atlanta/infield_buildings.gd").new()
+	buildings.name = "InfieldBuildings"
+	add_child(buildings)
+	var towers = preload("res://content/tracks/atlanta/timing_towers.gd").new()
+	towers.name = "TimingTowers"
+	add_child(towers)
+	towers.build(data)
 	var fence = preload("res://content/tracks/homestead/catchfence.gd").new()
 	fence.name = "OuterCatchFence"
 	add_child(fence)
@@ -53,6 +67,9 @@ func _ready() -> void:
 	if not Engine.is_editor_hint():
 		ground.create_trimesh_collision()
 	var session: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/tracks/atlanta/session.json"))
+	var pit_stations = preload("res://content/tracks/atlanta/pit_stations.gd").new()
+	pit_stations.name = "PitStations"
+	add_child(pit_stations)
 	for box in session.pit_boxes:
 		var label := Label3D.new()
 		label.text = str(session.pit_boxes.find(box)+1)
@@ -117,7 +134,17 @@ func _build_strip(data: Dictionary) -> void:
 	builder.set_material(mat)
 	if data.name == "RacingSurface": builder.set_material(_road_material)
 	if data.name in ["Apron","PitRoad"]: builder.set_material(_paved_material)
-	if data.name == "OuterWall": builder.set_material(_wall_material)
+	if data.name in ["OuterWall","InnerWall","InnerPitWall"]: builder.set_material(_wall_material)
+	var wall_distances := PackedFloat32Array([0.0])
+	if data.name in ["InnerWall","InnerPitWall"]:
+		for i in range(1,rows.size()):
+			wall_distances.append(wall_distances[-1]+_v(rows[i][0]).distance_to(_v(rows[i-1][0])))
+	if data.name in ["PitGrassVerge","Turns12GrassVerge","Turns34GrassVerge"]:
+		var grass := ShaderMaterial.new()
+		grass.shader = preload("res://content/tracks/homestead/ground_surface.gdshader")
+		grass.set_shader_parameter("base_color",Color("697648"))
+		grass.set_shader_parameter("secondary_color",Color("85835b"))
+		builder.set_material(grass)
 	for i in range(rows.size()-1):
 		for j in range(rows[i].size()-1):
 			var a := _v(rows[i][j])
@@ -136,8 +163,9 @@ func _build_strip(data: Dictionary) -> void:
 					var width := across.length()
 					builder.set_uv(Vector2(_road_distances[row_index],(p-inner).dot(across/width)))
 					builder.set_uv2(Vector2(_corner_weights[row_index],width))
-				elif data.name == "OuterWall":
-					builder.set_uv(Vector2(_road_distances[row_index],p.y-float(rows[row_index][1][1])))
+				elif data.name in ["OuterWall","InnerWall","InnerPitWall"]:
+					var distance: float = wall_distances[row_index] if data.name in ["InnerWall","InnerPitWall"] else _road_distances[row_index]
+					builder.set_uv(Vector2(distance,p.y-float(rows[row_index][1][1])))
 				else:
 					builder.set_uv(Vector2(p.x,p.z))
 				builder.add_vertex(p)

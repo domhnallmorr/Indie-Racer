@@ -10,9 +10,17 @@ var _grass_material: ShaderMaterial
 var _road_material: ShaderMaterial
 var _paving_materials: Dictionary = {}
 var _racing_line: Array = []
+var _sun: DirectionalLight3D
+var _original_sun_rotation: Vector3
+var _original_sun_color: Color
+var _original_shadow_distance: float
+var _world: WorldEnvironment
+var _original_environment: Environment
 const ASPHALT = preload("res://content/tracks/indianapolis/asphalt.gdshader")
 
 func _ready() -> void:
+	if not Engine.is_editor_hint():
+		_apply_afternoon_light()
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/tracks/indianapolis/geometry.json"))
 	camera_positions = data.cameras
 	bank_focus = _v(data.bank_focus)
@@ -43,6 +51,30 @@ func _ready() -> void:
 		label.rotation_degrees = Vector3(-90,float(box.heading_deg),0)
 		label.pixel_size = .045
 		add_child(label)
+
+func _apply_afternoon_light() -> void:
+	_sun = get_parent().get_node_or_null("Sun") as DirectionalLight3D
+	if _sun != null:
+		_original_sun_rotation = _sun.rotation
+		_original_sun_color = _sun.light_color
+		_original_shadow_distance = _sun.directional_shadow_max_distance
+		_sun.rotation_degrees = Vector3(-32, -154, 0)
+		_sun.light_color = Color("#fff0db")
+		_sun.directional_shadow_max_distance = 450.0
+	_world = get_parent().get_node_or_null("WorldEnvironment") as WorldEnvironment
+	if _world != null and _world.environment != null:
+		_original_environment = _world.environment
+		var afternoon := _original_environment.duplicate() as Environment
+		afternoon.ambient_light_energy = 0.57
+		_world.environment = afternoon
+
+func _exit_tree() -> void:
+	if is_instance_valid(_sun):
+		_sun.rotation = _original_sun_rotation
+		_sun.light_color = _original_sun_color
+		_sun.directional_shadow_max_distance = _original_shadow_distance
+	if is_instance_valid(_world) and _original_environment != null:
+		_world.environment = _original_environment
 
 func _material(colour: String) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()

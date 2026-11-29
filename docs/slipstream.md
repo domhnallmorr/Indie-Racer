@@ -1,9 +1,12 @@
 # Slipstream
 
+Current configuration: active profile selection and 1.5x AI draft are permanent.
+F9/Ctrl+F9 and the old planner-mode/draft-scale startup overrides have been retired.
+Any comparison instructions and results below are historical; see `docs/shared_ai.md`.
+
 Current Indianapolis defaults (30 October): the newer F9 line planner and
 the existing +50% AI draft both start enabled. Ctrl+F9 still changes draft
-strength independently; F9 changes line selection. The separate experimental
-run-action controller remains off. Player tow and dirty-air tuning are unchanged.
+strength independently; F9 changes line selection. Player tow and dirty-air tuning are unchanged.
 
 Dirty-air path wake (30 October): dirty air now follows each eligible source's
 actual recent trajectory, independently of the existing straight tow plume.
@@ -14,7 +17,7 @@ original GDScript algorithm runs only for `--verify-ai-kernels` comparisons.
 least 1.5 m apart. Dirty-air queries project onto that trail, using travelled
 distance for the existing 75 m longitudinal fade and the local trail direction
 for lateral, vertical and heading checks. The native strength formula, 10 Hz
-search cadence, smoothing, maximum player downforce losses and 1.5% reference
+search cadence, smoothing, maximum player downforce losses and the then-1.5% reference
 AI speed-loss cap are unchanged. Sources record their paths even when their
 own dirty-air reception is disabled. Resets, teleports, track changes, low
 speed and exclusions clear history; newly spawned sources initially use the
@@ -52,8 +55,7 @@ pass at 51.2 s with the boost versus 91.7 s normally. Lead changes with at least
 7 m clearance rose from three to four. The boosted run recorded no car-contact
 steps or wall events; the baseline recorded two contact-flagged steps and no
 wall events. These are short controlled fixtures, not proof of full-field race
-quality. Evidence: `builds/indy_draft_50/summary.json`. The separate experimental
-run-action controller remains observation-only by default.
+quality. Evidence: `builds/indy_draft_50/summary.json`.
 
 Player and bicycle-physics AI use the same tow calculation. The follower's drag
 is reduced by up to 9%; engine power and calculated airspeed are unchanged.
@@ -140,8 +142,14 @@ approach/recovery fixture separately checks real wake building and safe pull-out
 
 Reference-speed AI now also samples dirty air at the shared 10 Hz cadence and
 smooths it with the same 0.35/0.25 s build/release response. At full wake strength,
-`AI_MAX_DIRTY_AIR_SPEED_LOSS = 0.015` caps its corner-speed loss at 1.5%
-(about 5 km/h at 330 km/h). This is a modest gameplay speed penalty, not a
+`classes.open_wheel.ai_max_dirty_air_speed_loss` in each track's
+`content/tracks/<track_id>/ai/profiles.json` caps its corner-speed loss. All
+current profiles use `0.03` (3%); `0.015` gives 1.5%, and `0.0` disables the
+penalty. The supported range is 0–0.1 (0–10%). Missing or invalid values use
+`DEFAULT_AI_MAX_DIRTY_AIR_SPEED_LOSS = 0.03` from `game/vehicle/slipstream.gd`.
+Restart the session after editing. The default 3% (about 10 km/h at 330 km/h)
+was increased from 1.5% on 31 October for an in-game
+racing dynamics trial. This is a gameplay speed penalty, not a
 downforce percentage or a calibrated equivalence to player handling. The cost
 uses the complement of the existing curvature-based tow mask and previews
 upcoming corners through the braking envelope. Where the legacy clean-air
@@ -154,7 +162,7 @@ independent A/B comparison, and reset clears both dirty-air target and strength.
 `tools/validate_ai_dirty_air.gd -- --verify-ai-kernels --no-telemetry` checks
 Indy corner loss, straight preservation, approach braking, monotonic response,
 release, reset and native/reference agreement.
-The initial Indy sweep passed 6,448 native/reference speed checks with zero
+The initial Indy sweep at the original 1.5% setting passed 6,448 native/reference speed checks with zero
 numerical difference; maximum observed target-speed loss was 5.78 km/h.
 The seeded 32-car pack recorded zero road departures and two contact ticks both
 with the effect enabled and with `--without-dirty-air`. The pack's strict

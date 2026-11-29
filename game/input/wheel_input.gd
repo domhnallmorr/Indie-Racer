@@ -1,6 +1,13 @@
 extends CanvasLayer
 ## Per-control device bindings allow separate USB pedals. Calibration also handles inverted axes.
 const SAVE_PATH := "user://wheel_controls.cfg"
+const BUTTON_CONTROLS := ["shift_up", "shift_down", "screen_next", "screen_previous", "screen_up", "screen_down"]
+const SCREEN_CONTROLS := {
+	"screen_next": "Next screen (F1–F5)",
+	"screen_previous": "Previous screen (F1–F5)",
+	"screen_up": "Screen up (standings)",
+	"screen_down": "Screen down (standings)",
+}
 var bindings: Dictionary = {}
 var panel: PanelContainer
 var status: Label
@@ -50,6 +57,15 @@ func _ready() -> void:
 		button.text = "Calibrate " + control.replace("_", " ")
 		button.pressed.connect(_begin.bind(control))
 		box.add_child(button)
+	var screen_buttons := GridContainer.new()
+	screen_buttons.columns = 2
+	box.add_child(screen_buttons)
+	for control in SCREEN_CONTROLS:
+		var button := Button.new()
+		button.text = "Assign " + SCREEN_CONTROLS[control]
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.pressed.connect(_begin.bind(control))
+		screen_buttons.add_child(button)
 	var next := Button.new()
 	next.text = "Capture position / finish calibration"
 	next.pressed.connect(_confirm)
@@ -124,25 +140,42 @@ func _input(event: InputEvent) -> void:
 			panel.visible = not panel.visible
 		get_viewport().set_input_as_handled()
 	if panel.is_visible_in_tree():
-		if not capture.is_empty() and event is InputEventJoypadMotion and samples.is_empty():
+		if not capture.is_empty() and capture not in BUTTON_CONTROLS and event is InputEventJoypadMotion and samples.is_empty():
 			var key := Vector2i(event.device, event.axis)
 			if absf(event.axis_value - float(origins.get(key, 0))) > 0.25:
 				candidate = {"guid": Input.get_joy_guid(event.device), "name": Input.get_joy_name(event.device), "axis": event.axis}
-		if capture.begins_with("shift") and event is InputEventJoypadButton and event.pressed:
+		if capture in BUTTON_CONTROLS and event is InputEventJoypadButton and event.pressed:
+			# One physical button performs one action, including when reassigned.
+			for control in BUTTON_CONTROLS:
+				var old: Dictionary = bindings.get(control, {})
+				if _device(old) == event.device and old.get("button", -1) == event.button_index:
+					bindings.erase(control)
 			bindings[capture] = {"guid": Input.get_joy_guid(event.device), "name": Input.get_joy_name(event.device), "button": event.button_index}
 			capture = ""
 			_save()
+			get_viewport().set_input_as_handled()
+			return
 		if (not menu_mode or not capture.is_empty()) and (event is InputEventJoypadButton or event is InputEventJoypadMotion) or (not menu_mode and event is InputEventKey):
 			get_viewport().set_input_as_handled()
 	elif enabled.button_pressed and event is InputEventJoypadButton and event.pressed and is_instance_valid(player):
-		if not player.driving_enabled or player.player_state.pit_stall_state == player.player_state.StallState.STOPPED:
-			return
-		for control in ["shift_up", "shift_down"]:
+		for control in BUTTON_CONTROLS:
 			var binding: Dictionary = bindings.get(control, {})
 			if is_instance_valid(force_feedback) and force_feedback.uses_native_input(binding):
 				continue
 			if event.device == _device(binding) and event.button_index == binding.get("button", -1):
-				apply_shift(control)
+				apply_button(control)
+				get_viewport().set_input_as_handled()
+				break
+
+func apply_button(control: String) -> void:
+	if not enabled.button_pressed or panel.is_visible_in_tree() or not is_instance_valid(player):
+		return
+	if control in SCREEN_CONTROLS:
+		var black_box = player.get_parent().get_node_or_null("HUD/BlackBox")
+		if black_box != null and black_box.is_visible_in_tree():
+			black_box.navigate(control)
+	elif control in ["shift_up", "shift_down"]:
+		apply_shift(control)
 
 func apply_shift(control: String) -> void:
 	if not is_instance_valid(player) or not player.driving_enabled or player.player_state.pit_stall_state in [player.player_state.StallState.STOPPED,player.player_state.StallState.SERVICING]:
@@ -151,7 +184,7 @@ func apply_shift(control: String) -> void:
 	player.sim.select_gear(clampi(player.sim.gear+(1 if control == "shift_up" else -1),-1,6))
 
 func _confirm() -> void:
-	if capture.is_empty() or capture.begins_with("shift") or candidate.is_empty():
+	if capture.is_empty() or capture in BUTTON_CONTROLS or candidate.is_empty():
 		return
 	var device := _device(candidate)
 	if device < 0:
@@ -216,7 +249,7 @@ func _process(_delta: float) -> void:
 	status.text += "\nSteer %+.2f    Throttle %.2f    Brake %.2f" % [axis_value("steer"), axis_value("throttle"), axis_value("brake")]
 	status.text += "\nBound: " + ", ".join(bindings.keys())
 	if not capture.is_empty():
-		if capture.begins_with("shift"):
+		if capture in BUTTON_CONTROLS:
 			status.text += "\nPress the desired paddle/button."
 		else:
 			var steps := ["Turn fully LEFT", "Return to CENTRE", "Turn fully RIGHT"] if capture == "steer" else ["Move pedal to identify it, then RELEASE fully", "PRESS pedal fully"]

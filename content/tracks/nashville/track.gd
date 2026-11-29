@@ -112,11 +112,13 @@ func _build_strip(data: Dictionary) -> void:
 	add_child(instance)
 	if data.collision and not Engine.is_editor_hint():
 		instance.create_trimesh_collision()
-		if data.name == "RacingSurface":
+		if data.name in ["RacingSurface","Apron"] or data.get("drivable",false):
 			# This mesh contains only the road skin; barriers are separate bodies.
 			# Vehicle contact handling can verify spurious lateral triangle-edge
 			# normals against the walkable face before applying a wall impulse.
 			instance.get_child(0).set_meta("drivable_surface",true)
+		if str(data.name).begins_with("PitWall"):
+			instance.get_child(0).set_meta("pit_wall",true)
 		if data.get("double_sided",false):
 			var shape: ConcavePolygonShape3D = instance.get_child(0).get_child(0).shape
 			shape.backface_collision = true

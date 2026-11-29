@@ -39,7 +39,7 @@ func _ready() -> void:
 	add_child(line)
 	var number := Label3D.new()
 	number.name = "RoadSpeedMarking"
-	number.text = str(int(data.speed_limit_kph))
+	number.text = str(int(round(data.speed_limit_kph/1.609344)))
 	number.font_size = 128
 	number.pixel_size = .022
 	number.modulate = paint.albedo_color
@@ -49,7 +49,7 @@ func _ready() -> void:
 	add_child(number)
 	var sign := Label3D.new()
 	sign.name = "LimiterEntrySign"
-	sign.text = "PIT LIMIT\n%d km/h" % int(data.speed_limit_kph)
+	sign.text = "PIT LIMIT\n%d MPH" % int(round(data.speed_limit_kph/1.609344))
 	sign.font_size = 64
 	sign.pixel_size = .012
 	sign.modulate = paint.albedo_color

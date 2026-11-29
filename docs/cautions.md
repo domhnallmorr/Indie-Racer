@@ -21,6 +21,10 @@ If the train straddles an AI pit-decision window or the physical pit entrance,
 opening waits until the tail has cleared it, with advance notice for the leader.
 Cars already in the pits or committed to entry when yellow appeared may finish
 their stop. A new normal player stop waits for opening before service starts.
+AI pit membership follows the driver's pit-cycle state. At Phoenix the pit-lane
+boundary excludes the racing surface where the exit rejoins the track. A player
+already circulating ahead of the deploying pace car keeps their place in the
+physical queue and can catch the car ahead at up to 130 km/h (81 mph).
 Emergency refuelling is permitted with one nominal green lap of fuel or less.
 Pit returns receive their place at a shared blend timing plane on the exit
 apron (60 m before the final authored pit-path point). Crossing order relative
@@ -41,28 +45,65 @@ out if current fuel covers the remaining race distance plus one reserve lap
 at green consumption, or pits if a full tank would cover that distance.
 Otherwise, pit chances by remaining tank fraction are: 70% or more: 0%;
 60–70%: 15%; 40–60%: 30%; 30–40%: 50%; below 30%: 100%.
+If the scored leader at pit opening stays out and the active field has at least
+18 cars, the 70%-or-more band instead gives
+the last five cars a 66% chance and the five immediately ahead a 40% chance;
+all higher positions remain at 0%. Positions and field size are taken from
+the scored running order when pits open, including the player and excluding
+retired or withdrawing cars. Ordinary AI pit choices are resolved before these
+top-up choices. A leader already pitting or choosing a stop disables the extra
+chances; a subsequent leader pit commitment also suppresses uncommitted top-up
+stops. For a player leader, actual pit entry determines this condition.
+The fuel-to-finish rules above still take priority.
 Each lower boundary belongs to its band (exactly 60% gives a 15% chance).
 Remaining distance uses the race leader's progress at opening, including laps
 completed under yellow. Decisions persist without rerolling; committing to a
 stop consumes the decision. Cars already committed do not receive another
 strategic stop. Low-fuel stops still override a stay-out decision, using the
 usual pit threshold when open and one green lap of fuel when closed.
-After at least one
-pace-car lap with pits open, completed AI pit cycles and a gathered field,
+Lapped AI may delay a non-emergency stop or attempt a fuel-only short-fill
+when an AI leader plans to pit. Short-fill estimates include travel to pit entry,
+pit-lane transit, stall connectors and fuel delivery; a seeded choice adds driver
+variation. At least three green laps of fuel are required to delay service.
+Punctures and tyres below 45% condition rule out this gamble. A short-fill aims
+for roughly eight green laps plus reserve; actual blend-line order, not the
+prediction, determines wave-around eligibility. Human future stop duration is
+not predicted.
+
+After at least one pace-car lap with pits open, completed pit cycles and a
+gathered field, cars between the pace car and the scored race leader receive
+a wave-around. This includes cars that made a stop and beat the leader to the
+blend line. The scored leader must have rejoined before eligibility is checked.
+Eligible cars move to the tail of the assigned queue, pass the pace car on an
+offset lane, and catch the rear at up to 180 km/h. Normal ordered timing gates
+score the distance; granting a wave never changes scored lap totals. The player
+receives the same permission and retains manual steering.
+
+Normal pit entry/service closes during this phase; emergency fuel and puncture
+service remain available. Race Control holds the restart until the wave cars
+have gathered, then reopens pits for at least one full pace-car lap. Strategy
+choices do not reroll on reopening; normal low-fuel overrides remain available.
+Only one wave-around round is allowed per caution, so subsequent pit stops cannot
+produce another lap recovery in that same caution. Retiring or pitting during
+a wave removes that car from the pending group without awarding any lap.
+
+With completed pit cycles and a gathered field,
 Race Control announces one to green and switches off the amber lights. A further full pace-car lap precedes the
-return to the pits. The leader crossing the existing Turn 4 green point with
-the pace car clear and the queue formed releases everyone to racing. Another
+return to the pits. With the pace car clear and the queue formed, the leader
+launches within the track-authored final-corner zone. Green follows acceleration
+(or the zone end for a hesitant player), and followers react to the car immediately
+ahead after 0.15-0.30 seconds. See [starts and restarts](pace_car.md). Another
 incident cancels an announced restart. The same pace car supports repeated
 cautions.
 
 Each restart defers scripted spins and debris for ten laps of the leader's
-progress from the green point. Pending incidents remain scheduled; they are not
+progress from the return to green. Pending incidents remain scheduled; they are not
 cancelled. Mechanical failures and manual cautions remain possible during this
 window. Punctures permit emergency service even while pits are closed.
 
 These are deliberately simplified game rules, not a particular season's
-rulebook. Lapped cars retain their physical place in the train. There are no
-wave-arounds, free laps, double-file restarts or closed-pit time penalties.
+rulebook. Lapped cars retain their physical place in the train unless granted a wave-around. There are no
+automatic free-lap awards, double-file restarts or closed-pit time penalties.
 Timing continues under yellow, pit-lane laps still count, and restarts never
 reset the clock or lap counts. A race can finish under yellow at its configured
 lap distance. A player who stops on the circuit or ignores the assigned order
@@ -90,6 +131,17 @@ same first stop in queue order on both Mile Oval and Texas.
 `--script res://tools/validate_caution_strategy.gd` checks fuel bands, finish
 reserve, seeded choices, persistent decisions, emergency overrides and fresh
 decisions on subsequent cautions.
+`--script res://tools/validate_phoenix_caution.gd` checks Phoenix's overlapping
+exit zone and a full 27-car caution through restart. Add `-- --rules-only` for
+the focused exit-zone tests, including a lap-down player catching the tail.
+`--script res://tools/validate_track_cautions.gd` discovers every race-enabled
+track. It checks a player under yellow on the racing line, reference line,
+inside and outside grooves, and both corridor edges. It also samples across
+the racing pavement and follows a real pit departure through the blend line.
+Use `-- --rules-only` for this sweep and the AI pit-membership checks. The
+report is saved in `user://track_cautions/report.json`. The default run also
+drives two AI cars through a caution to green at 30 Hz and saves its report
+in `tmp/track_cautions/report.json`.
 
 ## Lightweight race events
 
@@ -111,3 +163,9 @@ player's rejoin contract. The default integration step is 30 Hz; pass
 `-- --no-telemetry --full-rate` for the 120 Hz variant. The focused
 `tools/validate_blend_order.gd` test covers interpolated same-update crossings,
 player/AI parity, duplicate protection and start/finish wrapping.
+
+`tools/validate_wave_around.gd` checks blend-line eligibility, player/AI parity,
+multi-car grants, no direct lap credits, seeded short-fill planning, physical
+AI catch-up, gate-scored lap recovery and a real restart. Use `-- --pit-cycle`
+to run both cars through pit service before the wave, or `-- --track=indianapolis`
+for the longer-circuit test.

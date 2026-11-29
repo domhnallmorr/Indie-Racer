@@ -10,6 +10,7 @@ var _builders: Dictionary = {}
 var _group: Node3D
 var _stand_offset := 12.0
 var _stand_lift := 0.0
+const SurfaceMaterials = preload("res://content/tracks/kansas/surface_materials.gd")
 
 func build(data: Dictionary) -> void:
 	var apron: Array = []
@@ -39,14 +40,12 @@ func build(data: Dictionary) -> void:
 	bleachers.shader = preload("res://content/tracks/kansas/bleachers.gdshader")
 	bleachers.set_shader_parameter("lettering",preload("res://content/tracks/kansas/seat_lettering.svg"))
 	_materials["Seats"] = bleachers
-	var grass := ShaderMaterial.new()
-	grass.shader = preload("res://content/tracks/kansas/grounds.gdshader")
-	grass.set_shader_parameter("infield_layout",preload("res://content/tracks/kansas/infield_layout.svg"))
-	_materials["Grass"] = grass
+	_materials["Grass"] = SurfaceMaterials.grounds()
+	_materials["Asphalt"] = SurfaceMaterials.paving()
 	var wire := ShaderMaterial.new()
 	wire.shader = preload("res://content/tracks/kansas/catch_fence.gdshader")
 	_materials["Wire"] = wire
-	_build_infield(apron,pits)
+	_build_infield(apron,pits,data.get("infield_boundary",[]))
 	_build_earth_banks()
 	_build_paddock()
 	# Signed distances along the outside wall, centred on start/finish.
@@ -259,18 +258,21 @@ func _nearest_row(rows: Array, point: Vector3) -> int:
 			best = i
 	return best
 
-func _build_infield(apron: Array, pits: Array) -> void:
+func _build_infield(apron: Array, pits: Array, imported_boundary: Array = []) -> void:
 	_begin_group("Infield")
 	var boundary: Array[Vector3] = []
 	# Use the back of pit road, then the apron around the rest of the oval.
 	# This preserves both merge lanes and the full pit stall footprint.
-	for row in pits: boundary.append(_v(row[-1]))
-	var first := _nearest_row(apron,_v(pits[0][0]))
-	var last := _nearest_row(apron,_v(pits[-1][0]))
-	var cursor := (last+1) % (apron.size()-1)
-	while cursor != first:
-		boundary.append(_v(apron[cursor][-1]))
-		cursor = (cursor+1) % (apron.size()-1)
+	if not imported_boundary.is_empty():
+		for p in imported_boundary: boundary.append(_v(p))
+	else:
+		for row in pits: boundary.append(_v(row[-1]))
+		var first := _nearest_row(apron,_v(pits[0][0]))
+		var last := _nearest_row(apron,_v(pits[-1][0]))
+		var cursor := (last+1) % (apron.size()-1)
+		while cursor != first:
+			boundary.append(_v(apron[cursor][-1]))
+			cursor = (cursor+1) % (apron.size()-1)
 	var plateau: Array[Vector3] = []
 	var polygon := PackedVector2Array()
 	for p in boundary:
@@ -432,12 +434,13 @@ func _build_paddock() -> void:
 	_box("Blue",Vector3(0,5.1,119),Vector3(18,0.65,10))
 	for x in [-7.0,7.0]:
 		_beam("Gold",Vector3(x,0.12,119),Vector3(x,5,119),0.15)
-	_box("Gold",Vector3(-50,4.9,165),Vector3(23,0.6,11))
+	# Keep the fuel island behind the imported straight pit service lane.
+	_box("Gold",Vector3(-50,4.9,112),Vector3(23,0.6,11))
 	for x in [-59.0,-41.0]:
-		for z in [161.0,169.0]:
+		for z in [108.0,116.0]:
 			_beam("Blue",Vector3(x,0.12,z),Vector3(x,4.7,z),0.11)
 	for x in [-55.0,-50.0,-45.0]:
-		_box("White",Vector3(x,1.25,165),Vector3(1.2,2.2,0.8))
+		_box("White",Vector3(x,1.25,112),Vector3(1.2,2.2,0.8))
 	_commit()
 
 func _camper(center: Vector3, basis: Basis, index: int) -> void:

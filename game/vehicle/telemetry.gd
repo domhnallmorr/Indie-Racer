@@ -130,10 +130,7 @@ func record(player: Node, delta: float, inputs: Vector3, normal: Vector3, gravit
 	values.append_array(player.wheel_input.force_feedback.telemetry_values())
 	values.append_array(Array(player.player_state.tyre_conditions))
 	values.append_array([player.player_state.tyre_warmup_laps,player.player_state.tyre_temperature_fraction(),player.player_state.tyre_temperature_grip_multiplier()])
-	var row := PackedStringArray()
-	for value in values:
-		row.append(str(value))
-	file.store_csv_line(row)
+	file.store_csv_line(PackedStringArray(values))
 	if flush_elapsed >= 1:
 		file.flush()
 		flush_elapsed = 0

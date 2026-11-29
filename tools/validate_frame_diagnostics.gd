@@ -47,5 +47,8 @@ func validate() -> void:
 	assert(is_equal_approx(report.recent_hitches[-1].elapsed_s,5.68))
 	assert("DriverEye" in report.recent_hitches[-1].camera)
 	assert(report.has("window_size") and report.has("seed"))
+	assert(report.pid == OS.get_process_id())
+	assert(report.renderer == RenderingServer.get_current_rendering_method())
+	assert(report.rendering_driver == RenderingServer.get_current_rendering_driver_name())
 	print("FRAME DIAGNOSTICS PASSED: bounded hitch history, exact totals, inactive-time exclusion, cockpit context and shutdown-only writes.")
 	quit()

@@ -35,8 +35,9 @@ func _ready() -> void:
 	if is_instance_valid(practice) and practice.player.physics_ready:
 		_add_driving_assists(help)
 	var guide := Label.new()
-	guide.text = "W / S\nThrottle / brake\n\nA / D\nSteer\n\nQ / E\nShift down / up\n\nM\nAutomatic / manual\n\nV / N\nReverse / neutral\n\nR\nReset to pit box or grid\n\n1–4\nExterior cameras\n\n5\nCockpit camera\n\n6 / 7\nPrevious / next opponent\n\nT\nTV trackside camera\n\nNumpad + / -\nNext / previous car in track order\n\nCockpit: [ / ] FOV\nPgUp / PgDn seat height\nHome resets cockpit view"
+	guide.text = "W / S\nThrottle / brake\n\nA / D\nSteer\n\nQ / E\nShift down / up\n\nM\nAutomatic / manual\n\nV / N\nReverse / neutral\n\nR\nReset to pit box or grid\n\n1–4\nExterior cameras\n\nRight arrow / 5\nCockpit camera\n\n6 / 7 (outside cockpit)\nPrevious / next opponent\n\nLeft arrow\nTV trackside camera\n\nPage Up\nCycle T-cam / nose / rear camera\n\nPage Down\nChase selected car (player or AI)\n\nNumpad + / -\nNext car ahead / behind (includes pits)\n\nCockpit: 2 / 4 / 6 / 8\nSeat down / left / right / up (hold to repeat)\n\nCockpit: [ / ] FOV\nHome resets cockpit position and FOV"
 	guide.text += "\n\nF1 / F2 / F3 / F4 / F5\nLap Timing / Standings / Fuel / Tyres / Loads"
+	guide.text += "\n\nWheel screen controls\nAssign Next / Previous screen and Screen up / down\nin wheel setup. Screens wrap through F1–F5.\nUp / down scroll the Standings screen."
 	guide.text += "\n\nF8\nCall a test caution during a race"
 	guide.text += "\n\nF6 (qualifying)\nToggle 8× fast forward during AI runs.\nNormal speed resumes for your turn."
 	guide.text += "\n\nIndy anti-roll bars (while driving)\nJ / K: front softer / stiffer\nU / I: rear softer / stiffer\n5% per press (50–150%); live settings on cockpit LCD.\nPit setup Apply saves the current settings."

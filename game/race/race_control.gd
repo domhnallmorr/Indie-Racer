@@ -1,11 +1,19 @@
 extends Node
+signal green_flag
+signal yellow_out
+signal yellow_out_debris
+signal pits_opened
+signal one_to_green
+signal restart_cancelled
 var update_clock = preload("res://game/ai/update_clock.gd").new()
 ## Full-course yellow rules. Timing continues throughout; queue order is physical,
-## independent of scored laps. No lap credits or wave-arounds are awarded.
-enum Phase { GREEN, CLOSED, OPEN, ONE_TO_GREEN, RESTART }
+## independent of scored laps. Wave-around laps are earned through normal timing.
+enum Phase { GREEN, CLOSED, OPEN, ONE_TO_GREEN, RESTART, WAVE_AROUND }
+enum CautionCause { OTHER, DEBRIS }
 const FUEL_FACTOR := 0.45
 const QUEUE_GAP := 25.0
 const CATCHUP_KPH := 130.0
+const WAVE_CATCHUP_KPH := 180.0
 const SCRIPTED_INCIDENT_GAP_LAPS := 10.0
 var scripted_incident_until := -INF
 var phase := Phase.GREEN
@@ -23,8 +31,14 @@ var phase_distance := 0.0
 var reason := ""
 var caution_count := 0
 var previous_green_side := false
+var restart_launch
 var merging: Dictionary = {}
 var caution_pit_decisions: Dictionary = {}
+var caution_topup_decisions: Dictionary = {}
+var caution_strategy_leader: Node3D
+var wave_pending: Dictionary = {}
+var wave_processed := false
+var caution_service_targets: Dictionary = {}
 var blend_point := Vector3.ZERO
 var blend_heading := Vector3.FORWARD
 var blend_at := 0.0
@@ -63,23 +77,31 @@ func active() -> bool:
 func position_of(car: Node3D) -> float:
 	return circuit.get_closest_offset(main.get_node("MileOval").to_local(car.global_position))
 
-func call_caution(why: String = "Race control") -> bool:
+func call_caution(why: String = "Race control", cause: CautionCause = CautionCause.OTHER) -> bool:
 	if main.session.session_type != main.session.SessionType.RACE or main.session.status != main.session.Status.RUNNING:
 		return false
 	if active():
 		# An additional incident cancels an announced restart.
 		if phase in [Phase.ONE_TO_GREEN,Phase.RESTART]:
+			restart_launch = null
 			phase = Phase.OPEN
 			elapsed = 0.0
 			main.pace_car.deploy_caution(queue[0] if not queue.is_empty() else null,circuit)
 			phase_distance = main.pace_car.caution_distance
+			restart_cancelled.emit()
 		return false
+	restart_launch = null
 	queue.clear()
 	progress.clear()
 	last_position.clear()
 	committed.clear()
 	merging.clear()
 	caution_pit_decisions.clear()
+	caution_topup_decisions.clear()
+	caution_strategy_leader = null
+	wave_pending.clear()
+	wave_processed = false
+	caution_service_targets.clear()
 	for entry in main.lap_timing.track_order():
 		if entry.get("retired",false) or entry.car.get_meta("withdrawing",false):
 			continue
@@ -106,25 +128,40 @@ func call_caution(why: String = "Race control") -> bool:
 	main.pace_car.deploy_caution(leader,circuit)
 	_sync_drivers(0.0)
 	log_event("caution",null,{"reason":reason,"order":_queue_names()})
+	if cause == CautionCause.DEBRIS:
+		yellow_out_debris.emit()
+	else:
+		yellow_out.emit()
 	return true
 
 func _in_pits(car: Node3D) -> bool:
-	var driver = car.get_node_or_null("Driver")
 	if merging.has(car):
 		return false
 	if pit_pending.has(car):
 		return true
-	return car.player_state.is_in_pit_lane or (driver != null and driver.mode in [driver.Mode.PIT_ENTRY,driver.Mode.PIT_EXIT,driver.Mode.WAITING])
+	return _pit_lane_traffic(car)
+
+func _pit_lane_traffic(car: Node3D) -> bool:
+	var driver = car.get_node_or_null("Driver")
+	if driver != null:
+		# The authored exit apron overlaps the racing surface at Phoenix.
+		# A racing AI crossing that zone has not committed to a pit cycle.
+		return driver.mode in [driver.Mode.PIT_ENTRY,driver.Mode.PIT_EXIT,driver.Mode.WAITING]
+	return car.player_state.is_in_pit_lane
 
 func pits_open() -> bool:
-	return not active() or phase != Phase.CLOSED
+	return not active() or phase not in [Phase.CLOSED,Phase.WAVE_AROUND]
 
 func may_service(car: Node3D) -> bool:
+	if active() and phase == Phase.WAVE_AROUND:
+		return car.player_state.punctured or car.player_state.fuel_gal <= car.player_state.fuel_per_lap_gal
 	return pits_open() or committed.has(car) or car.player_state.punctured or car.player_state.fuel_gal <= car.player_state.fuel_per_lap_gal
 
 func commit_pit(car: Node3D) -> void:
+	if restart_launch != null: restart_launch.remove_car(car)
 	committed[car] = true
 	caution_pit_decisions[car] = false
+	caution_topup_decisions.erase(car)
 	queue.erase(car)
 	merging.erase(car)
 	pit_pending[car] = true
@@ -139,9 +176,22 @@ func should_pit(driver) -> bool:
 		return true
 	if not active():
 		return false
+	if caution_topup_decisions.get(driver.car,false) and _caution_leader_pitting():
+		return false
 	return caution_pit_decisions.get(driver.car,false)
 
-static func caution_pit_chance(fuel: float, capacity: float, burn_per_lap: float, remaining: float) -> float:
+func _caution_leader_pitting() -> bool:
+	if not is_instance_valid(caution_strategy_leader):
+		return true
+	var leader := caution_strategy_leader
+	if committed.has(leader) or _in_pits(leader):
+		return true
+	var driver = leader.get_node_or_null("Driver")
+	if driver == null:
+		return false # Player pit entry is observed before following cars decide.
+	return leader.player_state.fuel_gal <= driver.pit_fuel_trigger_gal or caution_pit_decisions.get(leader,false)
+
+static func caution_pit_chance(fuel: float, capacity: float, burn_per_lap: float, remaining: float, position: int = 0, field_size: int = 0, leader_stays_out: bool = true) -> float:
 	var needed := (maxf(0.0,remaining)+1.0)*burn_per_lap
 	if fuel >= needed:
 		return 0.0
@@ -149,6 +199,11 @@ static func caution_pit_chance(fuel: float, capacity: float, burn_per_lap: float
 		return 1.0
 	var fraction := fuel/capacity
 	if fraction >= .7:
+		if leader_stays_out and field_size >= 18 and position > 0 and position <= field_size:
+			if position > field_size-5:
+				return .66
+			if position > field_size-10:
+				return .40
 		return 0.0
 	if fraction >= .6:
 		return .15
@@ -162,21 +217,98 @@ func _plan_caution_pits() -> void:
 	# Snapshot at opening, not at each car's arrival at pit entry. Use the
 	# leader's race distance so lapped cars do not budget extra racing laps.
 	var remaining := maxf(0.0,main.session.race_laps-_race_progress())
+	# Rank the active field once at pit opening, including the player.
+	var positions: Dictionary = {}
+	caution_topup_decisions.clear()
+	caution_strategy_leader = null
+	for entry in main.lap_timing.standings():
+		if entry.get("retired",false) or entry.car.get_meta("retired",false) or entry.car.get_meta("withdrawing",false):
+			continue
+		if positions.is_empty():
+			caution_strategy_leader = entry.car
+		positions[entry.car] = positions.size()+1
 	for car in main.ai_cars:
 		var driver = car.get_node("Driver")
 		if committed.has(car) or driver.race_plan.retired or driver.race_plan.returning:
 			caution_pit_decisions[car] = false
 			continue
 		var state = car.player_state
-		var chance := caution_pit_chance(state.fuel_gal,state.fuel_capacity_gal,state.fuel_per_lap_gal,remaining)
+		var chance := caution_pit_chance(state.fuel_gal,state.fuel_capacity_gal,state.fuel_per_lap_gal,remaining,int(positions.get(car,0)),positions.size(),false)
 		var rng := RandomNumberGenerator.new()
 		rng.seed = int(driver.ratings.get("variation_seed",0)) ^ (caution_count*104729) ^ 0xCA0710
 		caution_pit_decisions[car] = chance >= 1.0 or rng.randf() < chance
+	# Resolve ordinary stops first so the leader's choice never depends on AI order.
+	if _caution_leader_pitting():
+		_plan_wave_strategy(remaining)
+		return
+	for car in main.ai_cars:
+		var driver = car.get_node("Driver")
+		if committed.has(car) or driver.race_plan.retired or driver.race_plan.returning:
+			continue
+		var state = car.player_state
+		var base_chance := caution_pit_chance(state.fuel_gal,state.fuel_capacity_gal,state.fuel_per_lap_gal,remaining,int(positions.get(car,0)),positions.size(),false)
+		var topup_chance := caution_pit_chance(state.fuel_gal,state.fuel_capacity_gal,state.fuel_per_lap_gal,remaining,int(positions.get(car,0)),positions.size(),true)
+		if topup_chance <= base_chance:
+			continue
+		var rng := RandomNumberGenerator.new()
+		rng.seed = int(driver.ratings.get("variation_seed",0)) ^ (caution_count*104729) ^ 0xCA0710
+		var topup := rng.randf() < topup_chance
+		caution_pit_decisions[car] = topup
+		caution_topup_decisions[car] = topup
+	_plan_wave_strategy(remaining)
+
+func _estimated_pit_exit(driver, target: float, tyres: bool) -> float:
+	var entry_at := circuit.get_closest_offset(driver.race[driver.pit_entry_index])
+	var approach: float = fposmod(entry_at-position_of(driver.car),length)/(main.track_data.pace_speed_kph/3.6)
+	var path := Curve3D.new()
+	for point in main.track_data.pit_path:
+		path.add_point(point)
+	var stall: Vector3 = driver.car.track.to_local(driver.pit_box_pose.origin)
+	var connector := stall.distance_to(path.get_closest_point(stall))
+	var lane_seconds: float = path.get_baked_length()/(main.track_data.speed_limit_kph/3.6)+connector*2.0/5.0+4.0
+	return approach+lane_seconds+driver.car.player_state.service_seconds(target,11.5,tyres)
+
+func _plan_wave_strategy(remaining: float) -> void:
+	caution_service_targets.clear()
+	if not _caution_leader_pitting() or not is_instance_valid(caution_strategy_leader):
+		return
+	var leader_driver = caution_strategy_leader.get_node_or_null("Driver")
+	# A human's future stop duration is unknown. Do not grant AI foresight.
+	if leader_driver == null:
+		return
+	var leader_exit := _estimated_pit_exit(leader_driver,caution_strategy_leader.player_state.fuel_capacity_gal,true)
+	var leader_laps := 0
+	for entry in main.lap_timing.entries:
+		if entry.car == caution_strategy_leader:
+			leader_laps = entry.laps
+	for entry in main.lap_timing.entries:
+		var car: Node3D = entry.car
+		if car == main.player or entry.laps >= leader_laps or entry.get("retired",false) or car.get_meta("withdrawing",false) or committed.has(car):
+			continue
+		var driver = car.get_node("Driver")
+		var state = car.player_state
+		if driver.race_plan.returning or not caution_pit_decisions.get(car,false) or state.punctured or state.tyre_condition < .45:
+			continue
+		var rng := RandomNumberGenerator.new()
+		rng.seed = int(driver.ratings.get("variation_seed",0)) ^ (caution_count*104729) ^ 0x5F111
+		var target := minf(state.fuel_capacity_gal,maxf(state.fuel_gal+state.fuel_per_lap_gal,(minf(remaining,8.0)+2.0)*state.fuel_per_lap_gal))
+		var short_exit := _estimated_pit_exit(driver,target,false)
+		var full_exit := _estimated_pit_exit(driver,state.fuel_capacity_gal,true)
+		if short_exit+1.0 < leader_exit and full_exit-short_exit > 1.5 and rng.randf() < .5:
+			caution_service_targets[car] = {"fuel":target,"tyres":false}
+			log_event("short_fill_plan",car,{"target_gal":target,"estimated_margin_s":leader_exit-short_exit})
+		elif state.fuel_gal >= maxf(3.0*state.fuel_per_lap_gal,driver.pit_fuel_trigger_gal+state.fuel_per_lap_gal) and rng.randf() < .35:
+			# Delay a non-emergency stop to try for the same physical wave-by.
+			caution_pit_decisions[car] = false
+			log_event("wave_stay_out_plan",car)
 
 func _physics_process(delta: float) -> void:
 	if main.session.session_type != main.session.SessionType.RACE: return
 	delta = update_clock.advance(delta)
 	if delta <= 0.0: return
+	if phase == Phase.GREEN and restart_launch != null:
+		restart_launch.step(delta)
+		if restart_launch.complete: restart_launch = null
 	_observe_race()
 	_update_caution(delta)
 	if int(phase) != logged_phase:
@@ -191,7 +323,9 @@ func _update_caution(delta: float) -> void:
 		var car: Node3D = entry.car
 		car.player_state.fuel_burn_factor = FUEL_FACTOR
 		if entry.get("retired",false) or car.get_meta("withdrawing",false) or _in_pits(car):
+			if restart_launch != null: restart_launch.remove_car(car)
 			queue.erase(car)
+			wave_pending.erase(car)
 			merging.erase(car)
 			continue
 		var at := position_of(car)
@@ -202,6 +336,7 @@ func _update_caution(delta: float) -> void:
 			last_position[car] = at
 	if queue.is_empty():
 		return
+	_update_wave_arrivals()
 	main.pace_car.leader = queue[0]
 	_sync_drivers(delta)
 	var gathered := _gathered()
@@ -212,21 +347,94 @@ func _update_caution(delta: float) -> void:
 				elapsed = 0.0
 				phase_distance = main.pace_car.caution_distance
 				_plan_caution_pits()
+				pits_opened.emit()
 		Phase.OPEN:
-			if main.pace_car.caution_distance-phase_distance >= length and gathered and not _ai_pitting():
+			if main.pace_car.caution_distance-phase_distance >= length and gathered and not _pit_cycles_active():
+				if not wave_processed and _begin_wave_around():
+					return
 				phase = Phase.ONE_TO_GREEN
 				phase_distance = main.pace_car.caution_distance
 				main.pace_car.model.flashing = false
+				one_to_green.emit()
+		Phase.WAVE_AROUND:
+			if wave_pending.is_empty() and gathered and not _pit_cycles_active():
+				phase = Phase.OPEN
+				phase_distance = main.pace_car.caution_distance
+				log_event("wave_complete")
+				pits_opened.emit()
 		Phase.ONE_TO_GREEN:
-			if main.pace_car.caution_distance-phase_distance >= length and gathered and not _ai_pitting():
+			if main.pace_car.caution_distance-phase_distance >= length and gathered and not _pit_cycles_active():
 				phase = Phase.RESTART
 				main.pace_car.return_from_caution()
 				previous_green_side = _in_green_zone()
+				if not main.track_data.launch_zone.is_empty():
+					restart_launch = preload("res://game/race/rolling_start.gd").new()
+					restart_launch.configure(main,queue,true,caution_count*104729)
+					restart_launch.green_requested.connect(func(): _restart(false))
 		Phase.RESTART:
+			if restart_launch != null:
+				restart_launch.step(delta,gathered)
+				return
 			var green_side := _in_green_zone()
 			if green_side and not previous_green_side and main.pace_car.clear_of_track and gathered:
 				_restart()
 			previous_green_side = green_side
+
+func _scored_leader() -> Node3D:
+	for entry in main.lap_timing.standings():
+		if not entry.get("retired",false) and not entry.car.get_meta("withdrawing",false):
+			return entry.car
+	return null
+
+func _pit_cycles_active() -> bool:
+	if _ai_pitting():
+		return true
+	var player: Node3D = main.player
+	if player.get_meta("retired",false) or player.get_meta("withdrawing",false):
+		return false
+	return player.player_state.pit_stall_state == player.player_state.StallState.SERVICING or (_scored_leader() == player and _in_pits(player))
+
+func _begin_wave_around() -> bool:
+	if wave_processed:
+		return false
+	var leader := _scored_leader()
+	# Wait for the scored leader to rejoin at the blend line, including a player.
+	if leader == null or _in_pits(leader) or _pit_cycles_active():
+		return false
+	var slot := queue.find(leader)
+	if slot < 0:
+		return false
+	wave_processed = true
+	if slot == 0:
+		return false
+	var eligible := queue.slice(0,slot)
+	for car in eligible:
+		queue.erase(car)
+		queue.append(car)
+		# Only the queue coordinate moves back a lap. Scored laps are untouched:
+		# cars must physically drive past the pace car to their new tail slot.
+		progress[car] -= length
+		wave_pending[car] = true
+		merging.erase(car)
+		log_event("wave_granted",car)
+	phase = Phase.WAVE_AROUND
+	main.pace_car.leader = leader
+	log_event("wave_start",null,{"order":_queue_names()})
+	return true
+
+func _update_wave_arrivals() -> void:
+	for car in wave_pending.keys():
+		var slot := queue.find(car)
+		if slot < 1:
+			wave_pending.erase(car)
+			continue
+		# Following another wave car is not yet rejoining the original train.
+		if wave_pending.has(queue[slot-1]):
+			continue
+		var gap: float = progress[queue[slot-1]]-progress[car]
+		if gap >= 5.0 and gap <= QUEUE_GAP+20.0:
+			wave_pending.erase(car)
+			log_event("wave_rejoined",car)
 
 func _pit_opening_safe() -> bool:
 	# Opening while the train straddles a decision window gives the rear cars
@@ -264,7 +472,7 @@ func _ai_pitting() -> bool:
 	return false
 
 func _gathered() -> bool:
-	if queue.is_empty():
+	if queue.is_empty() or not wave_pending.is_empty():
 		return false
 	if phase != Phase.RESTART:
 		var lead_gap := wrapf(position_of(main.pace_car)-position_of(queue[0]),-length*.5,length*.5)
@@ -304,8 +512,7 @@ func _observe_race() -> void:
 	blend_samples.clear()
 	for entry in main.lap_timing.entries:
 		var car: Node3D = entry.car
-		var driver = car.get_node_or_null("Driver")
-		var in_pit: bool = car.player_state.is_in_pit_lane or (driver != null and driver.mode in [driver.Mode.PIT_ENTRY,driver.Mode.WAITING,driver.Mode.PIT_EXIT])
+		var in_pit := _pit_lane_traffic(car)
 		var state := [in_pit,int(car.player_state.pit_stall_state),entry.get("retired",false)]
 		var previous: Array = event_states.get(car,[false,0,false])
 		if in_pit and not previous[0]:
@@ -390,6 +597,11 @@ func pit_follow_speed(car: Node3D, request: float) -> float:
 	return request
 
 func target_speed(car: Node3D) -> float:
+	if restart_launch != null:
+		if restart_launch.has_released(car): return INF
+		# Give a human leader throttle authority inside the zone, before their
+		# acceleration has triggered green. Followers retain their queue limits.
+		if restart_launch.leader_has_control and not restart_launch.cars.is_empty() and restart_launch.cars[0] == car and car == main.player: return INF
 	var slot := queue.find(car)
 	var pace: float = main.track_data.pace_speed_kph/3.6
 	if slot < 0:
@@ -407,7 +619,7 @@ func target_speed(car: Node3D) -> float:
 		ahead_speed = main.pace_car.speed_mps
 	# An illegally passed car must yield. Never wrap a negative queue gap into
 	# a whole lap of catch-up, and never change scored laps to repair the queue.
-	return clampf(ahead_speed+(gap-QUEUE_GAP)*.5,0.0,CATCHUP_KPH/3.6)
+	return clampf(ahead_speed+(gap-QUEUE_GAP)*.5,0.0,(WAVE_CATCHUP_KPH if wave_pending.has(car) else CATCHUP_KPH)/3.6)
 
 func _sync_drivers(delta: float) -> void:
 	for car in queue:
@@ -415,6 +627,9 @@ func _sync_drivers(delta: float) -> void:
 		var driver = car.get_node_or_null("Driver")
 		if driver == null:
 			continue
+		# Once the leader goes, preserve each follower's formation command until
+		# its local reaction has elapsed; never put a released car back in formation.
+		if restart_launch != null and restart_launch.launched: continue
 		if driver.mode == driver.Mode.RACING:
 			var lateral: float = driver.racecraft.coordinates(driver,car).y if driver.racecraft.enabled else 0.0
 			driver.start_formation(lateral,main.track_data.pace_speed_kph)
@@ -422,22 +637,28 @@ func _sync_drivers(delta: float) -> void:
 			var slot := queue.find(car)
 			var yield_lane := 0.0
 			if slot > 0 and progress[queue[slot-1]]-progress[car] < 8.0:
-				# If a car overshoots during deceleration or arrives ahead of its
-				# slot, leave a clear inside lane for its assigned predecessor.
-				yield_lane = 5.0
+				# A wave car can also overshoot its predecessor. Leave a separate
+				# lane while yielding rather than blocking the passing group.
+				yield_lane = -1.0 if wave_pending.has(car) else 5.0
+			elif wave_pending.has(car) and slot > 0 and (wave_pending.has(queue[slot-1]) or progress[queue[slot-1]]-progress[car] > 80.0):
+				yield_lane = 3.5
 			driver.formation_lane_m = move_toward(driver.formation_lane_m,yield_lane,delta*.7)
 			driver.formation_speed_kph = target_speed(car)*3.6
 
 func player_instruction() -> String:
 	if not active():
 		return ""
-	var label: String = ["","YELLOW — PITS CLOSED","YELLOW — PITS OPEN","ONE TO GREEN — PITS OPEN","PACE CAR IN — HOLD UNTIL GREEN"][phase]
+	var label: String = ["","YELLOW — PITS CLOSED","YELLOW — PITS OPEN","ONE TO GREEN — PITS OPEN","PACE CAR IN — HOLD UNTIL GREEN","WAVE-AROUND — PITS CLOSED"][phase]
 	if phase == Phase.CLOSED and elapsed < 10.0:
 		label += "\n"+reason
 	var car: Node3D = main.player
 	if _in_pits(car):
 		return label+("\nWAIT FOR PITS TO OPEN" if not may_service(car) else "\nREJOIN IN BLEND LINE ORDER")
+	if phase == Phase.RESTART and restart_launch != null and main.pace_car.clear_of_track:
+		return restart_launch.instruction()
 	var slot := queue.find(car)
+	if wave_pending.has(car):
+		return label+"\nPASS PACE CAR SAFELY — CATCH REAR OF FIELD  •  %.0f km/h" % (target_speed(car)*3.6)
 	if slot > 0:
 		var ahead := queue[slot-1]
 		var gap: float = progress[ahead]-progress[car]
@@ -503,20 +724,30 @@ func incident_edge(at: float, outside: bool) -> Vector3:
 	var ahead := circuit.sample_baked(fposmod(at+2.0,length))
 	return point+(ahead-point).normalized().cross(Vector3.UP)*(10.0 if outside else -13.0)
 
-func _restart() -> void:
-	if phase != Phase.GREEN and main.session.status == main.session.Status.RUNNING:
+func _restart(release_field: bool = true) -> void:
+	if release_field: restart_launch = null
+	var returning_to_green: bool = phase != Phase.GREEN and main.session.status == main.session.Status.RUNNING
+	if returning_to_green:
 		scripted_incident_until = _race_progress()+SCRIPTED_INCIDENT_GAP_LAPS
 	phase = Phase.GREEN
 	main.green_banner_seconds = 4.0
-	for car in main.ai_cars:
-		if not car.get_meta("retired",false):
-			car.get_node("Driver").release_to_race()
+	if release_field:
+		for car in main.ai_cars:
+			if not car.get_meta("retired",false):
+				car.get_node("Driver").release_to_race()
 	for entry in main.lap_timing.entries:
 		entry.car.player_state.fuel_burn_factor = 1.0
 	queue.clear()
 	committed.clear()
 	merging.clear()
 	caution_pit_decisions.clear()
+	caution_topup_decisions.clear()
+	caution_strategy_leader = null
+	wave_pending.clear()
+	wave_processed = false
+	caution_service_targets.clear()
+	if returning_to_green:
+		green_flag.emit()
 
 func _finish() -> void:
 	# A lap-limited race may finish under yellow; no extra green lap is added.

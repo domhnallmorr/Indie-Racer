@@ -1,7 +1,7 @@
 # Engine audio
 
 Every open-wheel car inherits an EngineAudio Node3D controller from the shared
-vehicle scene. It uses the user-supplied IndycarV8 recordings and the RPM/natural
+vehicle scene. It uses the user-supplied recordings in `audio/engine` and the RPM/natural
 pitch mappings from IndyV8.sfx, replacing the procedural exhaust/intake/turbo.
 
 ## Banks and preparation
@@ -74,6 +74,12 @@ lift/shift, 10–20s exterior repeat, 20–24s drive-by, 24–27s close full fie
 shutdown. Audio-driver scheduling can slightly shorten the recording. The tool
 reports duration, peak and RMS and rejects silent or clipped output.
 
-In game: 5 selects cockpit, 4 player chase, 6/7 AI follow and T trackside TV.
+In game: right arrow selects cockpit, Page Down player chase, 6/7 AI follow and left arrow trackside TV.
 Compare full throttle with lift-off near redline; adjacent RPM layers should
 transition smoothly, and only the viewed car should change to its interior bank.
+
+## Spotter radio
+
+Race event calls use a separate radio player and `Spotter` bus. Put advance
+green-flag calls in `audio/spotter/coming_to_green/`; see
+[spotter audio](spotter_audio.md) for clip formats, timing and additional events.

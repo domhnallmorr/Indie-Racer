@@ -21,7 +21,7 @@ func run() -> void:
 	monitor._open_roll()
 	var ui = monitor.roll
 	var rates = car.sim.suspension.rate_model
-	check(ui.mechanical_controls.visible and not ui.legacy_row.visible,"Independent setup replaces balance-only slider in Indy travel mode")
+	check(ui.mechanical_controls.visible and car._suspension_owns_support(),"Independent setup replaces balance-only slider in Indy travel mode")
 	check(ui.front_bar.value == 100 and ui.rear_bar.value == 100 and rates.independent_bars,"Existing tune defaults to 100% reference bars")
 	var original_shocks: Array = Array(rates.reference_shocks)
 	for i in range(4): check(ui.shocks[i].value == original_shocks[i] and ui.cambers[i].value == 0,"Neutral defaults retain accepted shocks and tyre grip")
@@ -42,7 +42,11 @@ func run() -> void:
 	car.save_suspension_enabled(false,false)
 	car._update_visual_grounding(1.0/120)
 	for i in range(4): check(car.suspension_wheels[i].basis.is_equal_approx(car.suspension_wheel_bases[i]),"Comparison restores reference wheel orientation")
-	car.save_suspension_enabled(true,true)
+	car.load_suspension_setup(main.track_session_file)
+	check(car._suspension_owns_support(),"Legacy saved comparison flags cannot disable current player suspension")
+	ui.refresh()
+	for child in ui.get_children():
+		check(not child is CheckBox,"Retired model switches are absent")
 	check(Array(rates.camber_deg) == settings.cambers,"Comparison preserves camber tune")
 	var bars_before: Vector2 = rates.effective(car.sim.p,car.sim.vehicle_mass_kg).bars
 	car.save_roll_setup(.6)
@@ -84,7 +88,7 @@ func run() -> void:
 	check(ui.get_parent().get_v_scroll_bar().max_value > ui.get_parent().size.y,"All setup rows are reachable through scrolling")
 	car.load_suspension_setup("res://content/tracks/michigan/session.json")
 	ui.refresh()
-	check(ui.mechanical_controls.visible and not ui.legacy_row.visible,"Michigan exposes the current suspension controls")
+	check(ui.mechanical_controls.visible and car._suspension_owns_support(),"Michigan exposes the current suspension controls")
 	for failure in failures: push_error(failure)
 	if failures.is_empty(): print("ICR2 SETUP UI PASSED: editing, persistence, visual camber, comparison, validation, telemetry and layout.")
 	quit(0 if failures.is_empty() else 1)

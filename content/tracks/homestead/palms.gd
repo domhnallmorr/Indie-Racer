@@ -11,19 +11,38 @@ func build(data: Dictionary) -> void:
 		if strip.name == "OuterWall": wall = strip.rows
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 31895
-	var last := Vector3(10000,0,10000)
+	var samples: Array = JSON.parse_string(FileAccess.get_file_as_string("res://content/tracks/homestead/banking.json")).samples
+	var start := float(data.pit_exit.turn_end_m)+30.0
+	var end := float(data.pit_entry.start_m)-30.0
+	var tree_positions: Array[Vector3] = []
+	var tree_distances: Array[float] = []
 	var count := 0
-	for row in wall:
-		var p := Vector3(row[0][0],0,row[0][2])
-		if p.z > -170 or absf(p.x) > 380: continue
-		if p.distance_to(last) < 12.5: continue
-		var outer := (Vector3(row[0][0],0,row[0][2])-Vector3(row[1][0],0,row[1][2])).normalized()
-		_tree(p+outer*rng.randf_range(15,20),rng)
-		if count % 3 == 0: _tree(p+outer*34+Vector3(5,0,0),rng)
-		last = p
+	var distance := start
+	while distance <= end:
+		var pose := wall_pose(wall,samples,distance)
+		var p: Vector3 = pose.position+pose.outward*17.5
+		p.y = -.2
+		_tree(p,rng)
+		tree_positions.append(p)
+		tree_distances.append(distance)
 		count += 1
-	set_meta("tree_count",count+ceili(count/3.0))
+		distance += 12.5
+	set_meta("tree_count",count)
+	set_meta("tree_positions",tree_positions)
+	set_meta("tree_distances",tree_distances)
+	set_meta("row_count",1)
 	_finish()
+
+static func wall_pose(wall: Array, samples: Array, distance: float) -> Dictionary:
+	for i in range(1,samples.size()):
+		if float(samples[i].distance_m) < distance: continue
+		var t := (distance-float(samples[i-1].distance_m))/(float(samples[i].distance_m)-float(samples[i-1].distance_m))
+		var a := Vector3(wall[i-1][1][0],0,wall[i-1][1][2])
+		var b := Vector3(wall[i][1][0],0,wall[i][1][2])
+		var outer_a := Vector3(wall[i-1][0][0],0,wall[i-1][0][2])
+		var outer_b := Vector3(wall[i][0][0],0,wall[i][0][2])
+		return {"position":a.lerp(b,t),"outward":(outer_a.lerp(outer_b,t)-a.lerp(b,t)).normalized()}
+	return {}
 
 func _tree(origin: Vector3, rng: RandomNumberGenerator) -> void:
 	var height := rng.randf_range(10.5,16.0)

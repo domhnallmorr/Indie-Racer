@@ -2,6 +2,9 @@
 extends "res://content/tracks/homestead/mesh_builder.gd"
 ## April 2013 Street View-inspired silver bleachers and elevated glass suites.
 ## Bays follow the imported frontstretch bends; dimensions are approximate.
+const MAIN_BAY_COUNT := 43
+var floodlight_mounts: Array[Transform3D] = []
+
 func build(data: Dictionary) -> void:
 	for entry in [["deck","999e9c"],["seats","c5c9c6"],["steel","a8adab"],
 		["supports","626b69"],["red","a23836"],["cream","cbbc9c"],
@@ -14,7 +17,9 @@ func build(data: Dictionary) -> void:
 			for row in strip.rows:
 				if float(row[1][2]) > 50: wall.append(row)
 	wall.sort_custom(func(a: Array,b: Array) -> bool: return float(a[1][0]) < float(b[1][0]))
-	for bay in range(50):
+	# Finish is at x ~= 0, with racing direction toward positive x. Ending
+	# at x ~= 252 on the outer wall puts the last bay about 250 m past it.
+	for bay in range(MAIN_BAY_COUNT):
 		var x := -343.0+bay*14.0
 		_placement = _wall_frame(wall,x)
 		_placement.basis.x *= 1.0/maxf(_placement.basis.z.z,.6)
@@ -28,6 +33,10 @@ func build(data: Dictionary) -> void:
 	for bay in range(-8,0):
 		frames.append(_wall_frame(wall,-343.0+bay*14.0))
 	suites.build(frames,_wall_frame(wall,-414.0))
+	var grass_bank = preload("res://content/tracks/atlanta/frontstretch_grass_bank.gd").new()
+	grass_bank.name = "FrontstretchGrassBank"
+	add_child(grass_bank)
+	grass_bank.build(data,-343.0+(MAIN_BAY_COUNT-1)*14.0+7.0)
 	_finish()
 
 func _wall_frame(wall: Array,x: float) -> Transform3D:
@@ -68,7 +77,7 @@ func _bay(number: int) -> void:
 			_box("deck",Vector3(-2+step*.33,.2+step*.19,-2.0),Vector3(.34,.12,2.4))
 		_rail(Vector3(-2,.2,-3.1),Vector3(1.65,2.3,-3.1))
 	# The suite building projects over the rear seating on visible slender columns.
-	if number >= 4 and number < 47:
+	if number >= 4 and number < MAIN_BAY_COUNT-3:
 		for x in [-6.8,6.8]:
 			_beam("steel",Vector3(x,20,32),Vector3(x,30,32),.30)
 			_beam("supports",Vector3(x,0,46),Vector3(x,31,46),.36)
@@ -84,11 +93,11 @@ func _bay(number: int) -> void:
 		_box("cream",Vector3(0,38.9,32.8),Vector3(15.6,1.5,.5))
 		_box("roof",Vector3(0,39.8,40),Vector3(15.7,.25,15.5))
 		if number % 2 == 0:
-			_beam("steel",Vector3(0,39.8,38),Vector3(0,42.8,38),.12)
-			for lamp in range(5):
-				_box("supports",Vector3(-1.9+lamp*.95,42.8,38),Vector3(.8,.48,.45))
-				_box("lamps",Vector3(-1.9+lamp*.95,42.8,37.74),Vector3(.65,.32,.05))
-	if number == 25:
+			var mount := _placement
+			mount.origin = _placement*Vector3(0,39.925,38)
+			mount.basis = mount.basis.orthonormalized()
+			floodlight_mounts.append(mount)
+	if number == MAIN_BAY_COUNT/2:
 		var sign := Label3D.new()
 		sign.name = "AtlantaRoofLettering"
 		sign.text = "A T L A N T A   M O T O R   S P E E D W A Y"

@@ -8,6 +8,7 @@
 [ext_resource type="Script" uid="uid://bs7yoipt76xsc" path="res://game/race/session.gd" id="6"]
 [ext_resource type="Script" uid="uid://lwoa7eqptu6b" path="res://game/vehicle/player_state.gd" id="7"]
 [ext_resource type="Sky" uid="uid://dsx66hg5a2bx0" path="res://content/environments/retro_city/sky.tres" id="8_sky"]
+[ext_resource type="Script" path="res://game/race/spotter_audio.gd" id="9_spotter"]
 
 [sub_resource type="Environment" id="Environment"]
 background_mode = 2
@@ -29,6 +30,9 @@ script = ExtResource("5")
 
 [node name="Session" type="Node" parent="." unique_id=52789617]
 script = ExtResource("6")
+
+[node name="SpotterAudio" type="Node" parent="."]
+script = ExtResource("9_spotter")
 
 [node name="MileOval" parent="." unique_id=1081321786 instance=ExtResource("1")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 32.243866, 22.33728, 24.802063)

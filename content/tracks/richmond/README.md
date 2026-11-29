@@ -1,8 +1,10 @@
 # Richmond: early-2000s scenery first pass
 
 Choose **Richmond International Raceway (Placeholder)** in Race Weekend setup,
-then **Private Testing**. Opponent practice, qualifying and races remain disabled
-until AI driving data and race behaviour are developed.
+then **Private Testing**, **Practice**, **Qualifying** or **Race**. Opponents use
+the shared controller and active lane planner used at Pikes Peak and Homestead.
+The 40 stalls allow up to 39 AI plus the player; the current 2001 IRL roster
+supplies 32 AI. Richmond pace uses the clean player recording from 6 November 2026.
 
 The supplied `nrichmon.dat` contains `nrichmon.trk`: a 1,207.546 m circuit with
 18 source sections. Its plan, cubic elevation profiles, banking transitions and
@@ -15,15 +17,158 @@ Rendering and collision use identical source heights, sampled approximately
 every two metres plus all source section boundaries. A uniform vertical offset
 keeps the lowest paving above the placeholder ground without altering slopes.
 The 6.5 m apron explicitly includes the source cross-slope break at lateral
-15.24 m. Pit extensions beyond the source coverage hold that innermost height.
+15.24 m. The oval and apron retain those imported heights. New pit surfaces
+blend from the apron into the separate NR2003 pit elevation data.
 
 Includes road, apron, outer collision wall, finish markings, ordered lap timing,
-inspection cameras and a simple frontstretch pit lane with one player stall.
-Constant 24.2824 m road width, pit layout and scenery dimensions are provisional.
+inspection cameras and a pit lane with 40 stall anchors and full entry/exit.
+Constant 24.2824 m racing-road width and scenery dimensions remain provisional.
 `source.json` records the source hash and import assumptions; `banking.json`
 records sampled edge heights and banking. The original archive stays outside
-the project. No original textures, scenery or LP opponent profiles are imported.
-The `ai/` directory holds shared session reference paths and timing gates only.
+the project. No original textures, scenery or LP opponent speed profiles are imported.
+The `ai/` directory holds racing/passing lines, pace profiles, pit reference
+paths and timing gates.
+
+## NR2003 pit lane and access
+
+`pit_source.json` stores numeric geometry recovered from the user-supplied
+`richmond_night.dat` / `richmond_night.ptf`, PIT0/MINPIT0/MAXPIT0/RACE lateral
+samples, and 40 stall poses plus pit/merge markers from the adjacent `track.ini`.
+Source hashes identify the supplied files; the original archive and art remain
+outside the project. `tools/nr2003_track.py` reads the DAT and typed PTF graph
+without external unpackers. Its restricted DCL decoder is an altered Python
+adaptation of Mark Adler's blast algorithm; its notice is in that source file.
+PTF descriptor layouts follow the [OpenNR format reference](https://github.com/619motorsports/OpenNR-Tools/blob/main/docs/formats/3do-ptf-descriptors.md).
+
+The NR reference loop is 1,207.793 m versus 1,207.546 m in ICR2. A rigid fit
+without scaling has 1.175 m RMS residual. Local corrections at corresponding
+normalized source stations join the two plans while retaining NR lateral
+dimensions. Existing racing-road, apron, outer-wall and banking data stay intact.
+NR surface/material boundaries determine the new paving and grass islands;
+positive-lateral ground-wall descriptors determine divider and infield barriers,
+including their entry/exit openings. Newly authored colours and bay outlines
+replace the original textures and artwork.
+
+The frontstretch service lane runs roughly 31 m farther inward than the old
+placeholder near start/finish. PIT0 supplies the driving reference; the LP
+lattice assumes 3 m spacing, consistent with 403 records and the decoded lap
+length. MIN/MAXPIT are vehicle-path bounds, **not** road edges. Smooth hand-offs
+join the pit route to the ICR2 reference on the backstretch. The approximately
+953 m route starts at NR station 700 m, passes the pit-lane start at 1,000 m,
+wraps start/finish, leaves the speed zone at 300 m, and rejoins the reference
+at 580 m after turns 1–2. The source apron-merge marker is 521 m.
+
+NR pit heights use a +0.25 m datum to suit the existing infield. A 28 m lateral
+blend joins them to the ICR2 apron; this is an authored transition between the
+two simulations, not an independently surveyed elevation reconstruction.
+Collision and render vertices share the same resulting surface. The infield
+terrain boundary follows the new paving, keeping terrain out of the pit route.
+All 40 source stall anchors are available, with the existing solo player assigned
+the first bay. Their source heading offsets are retained. Pit and speed-zone
+polygons include the complete stall footprint; the existing 60 mph limit remains.
+Opponent sessions use the shared open-wheel controller; NASCAR speeds are excluded.
+
+The pit-entry limiter begins at source station 1,000 m, before the first
+encountered stall at 1,040 m (bay 40, not the player's bay 1 near pit exit).
+The painted entry/exit lines and speed-zone polygon span the full paved road,
+bounded by the apron edge and decoded pit walls, including the service bays.
+This fixes the former narrow PIT0-centred trigger: an inside approach at source
+lateral 30 m could remain unlimited until about station 1,044 m, past that first
+stall. The shared car limiter continues to use its normal centre-position query;
+no global physics or speed-limit rule was changed.
+
+## AI setup (4 November 2026)
+
+`tools/build_richmond_ai.py` reads the supplied NR2003 `race.lp`, `minrace.lp`
+and `maxrace.lp` (version 0x10003, 403 samples each). Numeric lateral samples and
+hashes are retained in `ai/nr2003_lines.json`. The NR racing-road edge fractions
+are mapped onto the existing wider ICR2 pavement, with source stations aligned
+by normalized lap distance. RACE receives a cosine smoothing pass and remains
+within the adapted MIN/MAX paths. Physical corridor bounds use the actual ICR2
+road with 1.7 m of edge clearance. MIN/MAX supply preferred passing paths; they
+are not physical pavement edges. A 3.4 m passing-separation requirement prevents
+new attacks where a preferred alternative converges onto the racing groove.
+All generated paths use the existing source banking and road elevations.
+
+Richmond uses the Pikes Peak/Homestead profile settings: 15 Hz speed planning,
+30 Hz steering planning, the shared 1.5 draft multiplier, 3% maximum dirty-air
+speed loss, 20 m collision guard and the updated gradual
+returns through corners. Qualifying follows a single groove. F9 and Ctrl+F9
+retain their shared comparison controls.
+Each corner complex has an authored commitment region. Alternate-lane speed
+caps account for their different radii, with braking/acceleration envelopes.
+Richmond uses 180 m lane blends to handle the wider move from a two-wide
+starting formation onto its NR2003-derived groove; the controller is shared.
+
+The 6 November 2026 recording `practice_2026-11-06T18-27-09_14720.csv`
+contains 21 complete clean laps through the ordered timing gates. The fastest
+is 17.078352 s, with warm tyres, no tow or dirty air, no wall strike and
+31.061–30.618 gallons of fuel. Its measured speed trace replaces the initial
+Pikes Peak geometry-based estimate: approximately 231.1–292.1 km/h rather than
+220.8–319.1 km/h. This reduces straight-line speed while retaining the faster
+measured corner speeds; it is not a uniform percentage reduction.
+
+`ai/pace_source.json` caches the spatially mapped samples, all clean lap times,
+source row range and file/metadata hashes. Measured speeds are mapped by road
+station onto the existing NR2003-derived groove without lap-time normalization.
+The shorter AI path integrates to 16.737108 s before runtime effects; this is
+not the recorded player lap time. The shared 0.0218 s/gallon fuel model is
+compensated once through `baseline_speed_scale` (1.040169), then normal roster,
+fuel, tyre and traffic effects apply. Racing/passing geometry, the shared
+controller and roster spread are unchanged.
+
+The matched clean-air check (warm tyres, fresh rubber, 31 gallons, no tow)
+changed the two calibration drivers from 17.217/17.730 s to 16.942/17.462 s.
+Despite the lower peak speed, their laps improve because the measured corner
+speeds are higher. Both completed repeated laps with no vehicle contacts or
+loss of road support; maximum groove error was 1.07 m. These are the test-roster
+extremes at default strength, not a prediction for every driver or session.
+Normal practice departures and eight timed laps per car also passed, with
+best laps of 17.101/17.596 s, no contacts, continuous road support and valid
+pit-limiter behaviour.
+The updated profile also passed a 180-second rolling-start/circulation check
+with all 32 IRL opponents completing five or six timed laps, no vehicle contacts
+and continuous road support. The fastest lap in that traffic run was 17.169 s.
+
+The grid follows the curved reference loop rather than a straight tangent.
+The short 8 m stall pull-out/turn-in avoids sweeping through adjacent bays;
+the exit joins the inside groove and holds its traffic yield gate 160 m before
+the authored route ends, while still on the apron. These are track-data settings,
+not a different racing policy. The original ICR2 racing skin and the NR2003 pit
+pavement remain the geometry sources.
+
+```powershell
+python tools/build_richmond_ai.py --lp-dir 'C:\path\to\richmond_night'
+python tools/build_richmond_ai.py --telemetry 'C:\path\to\Richmond_practice.csv'
+```
+
+Subsequent `python tools/build_richmond_ai.py` calls use cached numeric sources.
+The main Richmond builder reapplies the AI after regenerating the oval/pits.
+
+## Surface textures and lane markings
+
+Richmond's road, apron, NR2003-derived pit paving, infield service roads and
+grass now use tileable albedo textures. `surface_materials.gd` reuses the
+project's original asphalt, grass and concrete images in
+`content/tracks/kansas/textures/`; their original generation prompts and
+provenance remain in that directory's `generation.json`. No original game art
+is imported. Asphalt repeats every three metres and grass every two metres,
+with mipmaps, anisotropic filtering and texture-derived bump lighting.
+Richmond's own shaders add restrained weathering, tar repairs, a rubbered
+corner groove and mown lawn bands. The apron is lighter than the racing road.
+
+Three dashed off-white dividers mark four lanes through turns 1–2 and 3–4.
+They sit at 25%, 50% and 75% of the racing-road width and follow the imported
+cross-slope and elevations. Their authored dimensions are 0.15 m wide, with
+3 m dashes in a 9 m repeat; exact period paint measurements have not been
+surveyed. Paint is part of the racing material, avoiding floating overlays or
+z-fighting. Source-station UVs keep the dashes aligned around the turns.
+These are visual changes; road collision, grip, pit routing and AI pace retain
+their existing data.
+
+The real-scene capture tool includes `richmond_turns12.png`,
+`richmond_turns34.png`, `richmond_surface_detail.png` and
+`richmond_grass_detail.png` alongside its overview and cockpit captures.
 
 ## Scenery and period choices
 
@@ -82,16 +227,44 @@ Rebuild and validate with Python's standard library:
 ```powershell
 python tools/build_richmond.py 'C:\path\to\nrichmon.dat'
 python tools/validate_richmond_elevation.py 'C:\path\to\nrichmon.dat'
+python tools/build_richmond_pits.py
 ```
 
+The main builder automatically reapplies `pit_source.json`. To refresh that
+numeric source from the original NR2003 folder, run
+`python tools/build_richmond_pits.py --source 'C:\path\to\richmond_night'`.
+
 Godot runtime validation: `--headless --path . --script tools/validate_richmond.gd`.
-Checks cover menu restrictions, solo spawning, road/pit collision heights,
+Checks cover session availability, solo spawning, all 40 grid footprints, road/pit collision heights,
 collision banking, ordered lap timing, pit departure, reset, period scenery
 construction and environment restoration. `tools/capture_richmond.gd` captures
 overview, frontstretch, backstretch, Dogwood, infield, pit and real cockpit/mirror
 views into `tmp/richmond_*.png` using the normal game scene and static batching.
+Additional pit validation: `--headless --path . --script tools/validate_richmond_pits.gd`.
+It checks every route centre and tyre-width footprint against real paved
+collision, vehicle-size barrier clearance, all 40 stall footprints, pit/speed-zone
+coverage and exclusion of the racing reference from pit classification.
+`--headless --fixed-fps 120 --path . --script tools/validate_richmond_pit_drive.gd`
+drives the real player physics over the complete route with a modest-speed test
+controller, checking completion, barrier contacts and suspension support.
+
+`tools/validate_richmond_ai.gd` exercises live pit departures, traffic, limiter
+compliance, ordered laps and reference tracking. Add `-- --qualifying`,
+`-- --race --pit-cycle`, or `-- --field --race --start-only` for qualifying,
+a complete race pit stop, or the full 32-AI rolling start and circulation.
+`-- --field --default-departures` tests the full practice roster using the
+normal game release schedule. `-- --encounter` exercises a two-lane encounter.
+
+Initial checks passed for two-car practice, both timed qualifying runs, the
+32-AI rolling start and circulation, two-lane encounters, a complete pit cycle,
+all 40 grid footprints and blocked/released merges. The 500-second full-roster
+practice check also passed: all 32 AI joined and completed at least three laps,
+with no contacts or loss of road support. The pit-cycle fixture parks
+its unattended human as a stopped car, so it does not falsely count as moving
+pit-lane traffic. The shared qualifying-route correction also passes the
+Homestead qualifying regression. These are short deterministic checks; longer
+race review remains useful after pace or physics changes.
 
 Rebuilding geometry does not regenerate the separate scenery scripts or mask.
-Future work: refine period measurements and textures, road and pit boundaries,
-opponent paths and pacing, then race validation before enabling additional
-`supported_session_modes`.
+Future work: longer race testing and refined period measurements, textures
+and road boundaries.

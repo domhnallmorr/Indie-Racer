@@ -1,8 +1,9 @@
-# Atlanta scenery and solo testing
+# Atlanta scenery and telemetry-reference AI
 
 Choose **Atlanta Motor Speedway (Placeholder)** in Race Weekend setup, then
-**Private Testing**. Opponents, qualifying and racing remain disabled until
-their AI data and race behaviour are developed.
+**Private Testing**, **Practice**, **Qualifying**, or **Race**. AI sessions use
+the shared ICR2 reference-trajectory controller and support up to 27 opponents
+plus the player, limited by the 28 pit stalls.
 
 The supplied `atlan99.dat` contains `atlan99.trk`: a 2,452.141 m circuit with
 17 source sections. The native plan, frontstretch bends, cubic elevation
@@ -19,11 +20,22 @@ records sampled edge heights and banking. The original DAT stays outside the
 project, and no original textures, scenery or opponent profiles are imported.
 
 Includes a 15.24 m road, apron, outer collision wall, start/finish markings,
-ordered lap timing, inspection cameras and a simple pit lane with one player
-stall. Road boundaries, pit layout and scenery remain provisional. The two
+ordered lap timing, inspection cameras and a pit lane with 28 numbered
+stalls. Road boundaries, pit layout and scenery remain provisional. The two
 inner source elevation lines have identical profiles; pit extensions beyond
 their coverage hold the innermost source height. The `ai/` directory contains
-shared reference paths and timing gates only, not opponent driving data.
+shared reference paths, timing gates, player-derived speed data and authored
+racing/passing corridors.
+
+The pit road now has a straight central service section parallel to the central
+frontstretch, with smooth connections to the apron after Turn 4 and before
+Turn 1. A textured, collidable grass verge fills the gap to the bowed racing
+surface. Pit pavement is 14 m wide; its nearest edge is 35 m from the
+racing surface at start/finish (30 m of grass plus the 5 m apron). Stall positions, pit heading, route and speed-zone boundaries share
+the same geometry. The arrangement was visually checked against
+[Google Maps satellite imagery](https://www.google.com/maps/@33.383,-84.317,1700m/data=!3m1!1e3)
+on 31 October 2026; placement and dimensions are authored approximations for
+the existing ICR2 layout, not surveyed measurements or a modern-track rebuild.
 
 Rebuild and validate with Python's standard library:
 
@@ -42,8 +54,8 @@ The main grandstand follows the April 2013 Google Street View panorama at the
 start/finish line: [trackside reference](https://www.google.com/maps/@?api=1&map_action=pano&pano=DVMvU5qM8YDaEpSbNbPIjQ&heading=333&pitch=0).
 It has silver bleachers, stair aisles, a red lower fascia, exposed supporting
 columns, two levels of dark suite glazing, cream roof fascia, red venue lettering
-and repeated rooftop floodlights. Fifty bays follow the imported frontstretch
-bends. Dimensions and details are approximations adapted to the existing oval.
+and repeated rooftop floodlights. Forty-three bays follow the imported frontstretch
+bends, ending approximately 250 m beyond start/finish in the racing direction. Dimensions and details are approximations adapted to the existing oval.
 
 The Turn 4 end continues through eight additional lower bleacher bays. A separate
 level, 126 m wide glass-fronted block recreates the distinctive building in the
@@ -92,3 +104,134 @@ that scenery builds and road wear distinguishes straight and corner sections.
 
 Future work: detailed pit/road boundaries, opponent paths and pacing,
 then race validation before enabling additional `supported_session_modes`.
+
+A grass bank starts directly after the final main-grandstand bay and follows
+the outer wall for 180 m toward Turn 1. Its crest starts at half the upper
+seating-deck height (11.65 m above the starting wall base) and descends linearly
+to the surrounding ground. Its footprint narrows toward the track as it falls:
+the track-facing crest moves from 35 m to 8.6 m outside the wall, while the
+floodlight line follows the middle of the crest from 42 m to 10 m outside it.
+Sloped front and rear faces use the existing grass
+shader; the bank has matching collision geometry.
+
+Circuit floodlights use the Texas six-round-lamp fixture design, aimed inward
+and downward. Open sections and the backstraight stand frontage have poles
+at approximately 30 m intervals. The main stand, Turn 4 suites and Elliott
+stand use roof brackets instead; six poles sit on the new frontstretch bank
+crest and follow its taper. These replace the previous small authored lights.
+As at Texas, fixtures are unlit daytime scenery, not a night-lighting system.
+
+The backstraight has an 18 m asphalt apron from the racing edge to a separate
+inner concrete wall, spanning the source straight between Turns 2 and 3.
+The apron blends back to the 5 m corner width over 40 m at each end. The
+inner wall is 1.2 m high and 0.5 m thick with collision; its run currently
+ends at the straight boundaries. Both inner and outer walls share a white
+painted concrete shader with subtle pores, panel joints, grime and scuffs.
+
+White transverse lines mark the exact entry and exit boundaries of the pit
+speed-limit polygon. Each spans the 14 m pit road with a 0.4 m painted band.
+
+The pit-speed exit line is at the end of the straight service lane, before
+the exit merge curve. The speed-zone polygon and exit pose use this same
+location. A tangent-matched exit curve removes the previous reverse kink.
+
+Turns 1–2 have a 10 m apron. The collidable grass verge starts at pit-out,
+widens smoothly to 20 m halfway through the turn complex, then narrows to
+zero 130 m before Turn 2 ends. Over those final 130 m the apron widens
+smoothly to the backstraight’s 18 m. A continuous white concrete inner wall
+follows the infield edge of the grass and then the widened apron.
+
+Turns 3–4 repeat the 10 m apron and 20 m maximum grass verge, with the
+verge peaking halfway through the complex and tapering to zero 130 m
+before Turn 4 ends. The apron narrows smoothly from 18 m at the backstraight
+to 10 m over the first 60 m, then returns to the frontstretch width beyond
+Turn 4. The inner wall continues from the backstraight around the verge
+and along the apron toward pit entry.
+
+At the Turn 3 approach, grass replaces the narrowing backstraight apron
+so the inner wall follows one smooth inward sweep, avoiding an outward
+dogleg. The combined apron/verge offset grows from 18 m to 30 m at mid-turn.
+
+A 1.2 m high, 0.5 m thick white concrete pit wall runs along the infield
+edge of pit road. It remains straight beside the service lane and blends
+into matching cross-sections of the circuit inner wall at pit entry/exit.
+Rendering and collision use the same geometry.
+
+The straight service lane has 28 evenly spaced 10 m long painted stalls,
+with shared team canopies, desks, tools and crew behind the inner pit wall.
+Stall 1 is assigned to the solo player; each station carries its stall ID
+and supports shared team-colour matching.
+
+## Representative infield
+
+The infield is visually guided by Google Maps satellite imagery inspected on
+1 November 2026 and the official facility/concessions maps:
+- https://www.google.com/maps/@33.383,-84.317,700m/data=!3m1!1e3
+- https://www.echoparkspeedway.com/documents/concessionsmap_10x6.pdf
+
+The authored layout includes three garage blocks, a media building, a Victory
+Lane courtyard, concrete working aprons, marked parking lots, looping service
+roads, team transporters, turn-end motorhomes and small support buildings.
+Positions and dimensions are representative and fitted to our existing oval;
+this is not a surveyed reconstruction. Existing pit and racing geometry stays
+the source for vehicle collision; infield dressing is visual scenery.
+
+Two 30 m scoring/timing pylons sit behind the pit wall beside the pit-speed
+entry and exit lines. Their double-sided faces identify PIT IN / PIT OUT with
+static lap/position placeholders; they are scenery rather than live timing UI.
+
+Atlanta sets `grip_multiplier` to `0.95` in its session data: 5% less
+available player tarmac grip than the default. The track builder preserves it.
+
+## AI speed reference
+
+`tools/build_atlanta_ai.py --telemetry PATH_TO_CSV` builds the AI package from
+an Atlanta recording and its matching CFG. The current reference is
+`practice_2026-11-01T13-33-44_10067.csv`: 22 clean ordered flying laps, fastest
+24.188719 s (CSV rows 118232–121134). It excludes pit-limited, off-tarmac,
+airborne and wall-contact laps. The selected lap's measured speeds are spatially
+mapped and lightly smoothed; no lap-time normalization is applied. The resulting
+1227-point profile integrates to 24.176800 s, spanning 347.1–376.7 km/h.
+
+The lateral trace is smoothed and centered to leave room for both passing lines
+on the 15.24 m road. All paths use current banking heights. Tactical speeds are
+bounded by the shared controller limits; driver ratings, fuel, tyre state and AI
+strength still change the actual lap pace. The source lap contains about 29 gal
+of fuel, so its baseline compensates the shared fuel penalty once. Source CSV,
+metadata and geometry hashes are recorded in `ai/race.lp.json`.
+
+Validation: `tools/validate_atlanta.gd` checks menu/private testing/scenery;
+`tools/validate_atlanta_ai.gd` exercises departure, merging and timed laps. Options
+include `--clean`, `--qualifying`, and `--race --field` (27 opponents plus player).
+The race check also requests a fuel stop and checks service and rejoin.
+Geometry rebuilds retain AI session availability and the current track grip;
+rebuild the AI profile after modifying racing geometry.
+
+Atlanta's AI holds its chosen lane through the banked complexes and adjoining
+frontstretch bends. Pit merges use an early hold point, full-corridor traffic
+checks and acceleration-aware gap prediction. Merging cars join and hold the inside groove through Turn 1 while
+accelerating, leaving the centre groove clear. Stall centres sit 4.8 m infield of
+the pit guide; compact 8 m entry/departure connectors avoid sweeping through neighbouring
+parked cars. Departures use 30 km/h through the short connector, then accelerate
+along pit road. These Atlanta-specific route rules leave other tracks unchanged.
+
+Validated on 1 November 2026: private testing/menu checks; two-car clean-air
+pace, practice and qualifying; 27-opponent practice release (all joined without
+contacts or unsupported road samples); full-field formation/racing over 300 s;
+and a complete entry/refuel/departure/rejoin cycle. The full-field race run
+recorded no vehicle contacts and retained at least 1.7 m centre-to-road-edge
+clearance. These are deterministic headless checks at seed 42, not a guarantee
+for every traffic situation or player interaction.
+
+### Low-line pit detection
+
+`pit_lane.exclude_racing_surface` is enabled for Atlanta. Pit-road proximity
+and its speed-zone polygon can overlap the low racing groove near Turn 4;
+points on the sampled RacingSurface are therefore excluded from pit membership
+and pit-speed enforcement. The shared loader caches small road polygons for
+these tests. Omission defaults to false for other tracks. Physical pit-road
+and racing meshes, the pit-speed lines and the 60 mph pit limit are unchanged.
+
+`tools/validate_atlanta_low_line.gd` checks all racing/passing profile points,
+the original false-trigger location, real pit-limiter operation, and drives
+an isolated AI on the low groove through Turn 4 without artificial braking.

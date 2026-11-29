@@ -1,7 +1,7 @@
 @tool
 extends Node3D
 ## Early-2000s Gateway: silver stands, original roval, drag strip and flat industrial setting.
-## Seating dimensions are authored; native road and pit data remain untouched.
+## Seating dimensions are authored; infield grading follows the pit perimeter.
 var _wall: Array = []
 var _distances := PackedFloat32Array()
 var _length := 0.0
@@ -45,7 +45,7 @@ func build(data: Dictionary) -> void:
 	var wire := ShaderMaterial.new()
 	wire.shader = preload("res://content/tracks/gateway/catch_fence.gdshader")
 	_materials["Wire"] = wire
-	_build_infield(apron,pits)
+	_build_infield(apron,pits,data.get("infield_boundary",[]))
 	_build_perimeter()
 	_build_paddock()
 	# Signed distances follow the imported wall; T1/T2 is the negative-X end.
@@ -258,18 +258,21 @@ func _nearest_row(rows: Array, point: Vector3) -> int:
 			best = i
 	return best
 
-func _build_infield(apron: Array, pits: Array) -> void:
+func _build_infield(apron: Array, pits: Array, imported_boundary: Array = []) -> void:
 	_begin_group("Infield")
 	var boundary: Array[Vector3] = []
-	# Use the back of pit road, then the apron around the rest of the oval.
-	# This preserves both merge lanes and the full pit stall footprint.
-	for row in pits: boundary.append(_v(row[-1]))
-	var first := _nearest_row(apron,_v(pits[0][0]))
-	var last := _nearest_row(apron,_v(pits[-1][0]))
-	var cursor := (last+1) % (apron.size()-1)
-	while cursor != first:
-		boundary.append(_v(apron[cursor][-1]))
-		cursor = (cursor+1) % (apron.size()-1)
+	# Follow the decoded pit perimeter, including both separate access lanes.
+	# Keep the original placeholder fallback for builds without NR2003 data.
+	if not imported_boundary.is_empty():
+		for p in imported_boundary: boundary.append(_v(p))
+	else:
+		for row in pits: boundary.append(_v(row[-1]))
+		var first := _nearest_row(apron,_v(pits[0][0]))
+		var last := _nearest_row(apron,_v(pits[-1][0]))
+		var cursor := (last+1) % (apron.size()-1)
+		while cursor != first:
+			boundary.append(_v(apron[cursor][-1]))
+			cursor = (cursor+1) % (apron.size()-1)
 	var plateau: Array[Vector3] = []
 	var polygon := PackedVector2Array()
 	for p in boundary:

@@ -39,19 +39,33 @@ def image(name, rgb, data=False):
 
 
 carbon = material('CockpitCarbon', (.06, .065, .07), .6)
-# Seamless 2/2 twill. UVs use metres / .064: each tow is 2 mm wide.
-yy, xx = np.mgrid[0:512, 0:512]
-x, y = xx / 16, yy / 16
-horizontal = ((np.floor(x) + np.floor(y)) % 4) < 2
+# 32 two-millimetre tows per tile. Periodic wander breaks up the grid
+# while keeping colour, relief and gloss registered across the tile edges.
+yy, xx = np.mgrid[0:1024, 0:1024] / 1024
+tau = math.tau
+x = 32 * xx + .055 * np.sin(tau * (2*xx + 3*yy))
+y = 32 * yy + .045 * np.sin(tau * (3*xx - yy))
+row, column = np.floor(y), np.floor(x)
+horizontal = (column + row) % 4 < 2
 cross = np.where(horizontal, y % 1, x % 1)
-roundness = np.sin(np.pi * cross) ** .6
-fibres = .5 + .5 * np.cos(cross * math.tau * 6)
-value = .065 + .030 * roundness + .006 * fibres + .008 * horizontal
+# Follow each bundle across its two exposed crossings before it dives under.
+span = np.where(horizontal, (x + row) % 4, (y + column - 2) % 4)
+crown = np.sin(np.pi * cross) ** .55
+exposed = np.maximum(0, np.sin(np.pi * span / 2)) ** .65
+relief = crown * exposed
+strand = np.where(horizontal, row, column)
+along = np.where(horizontal, xx, yy)
+phase = tau * (8 * cross + .13 * np.sin(tau * (3*along + strand/32)))
+filaments = .65 * np.cos(phase) + .35 * np.cos(1.5 * phase + strand * tau / 4)
+tow_tone = .5 + .5 * np.sin(tau * (strand*11/32 + along))
+value = .070 + relief * (.060 + .027*horizontal + .024*tow_tone + .017*filaments)
 shader = carbon.node_tree.nodes.get('Principled BSDF')
 tex = carbon.node_tree.nodes.new('ShaderNodeTexImage')
 tex.image = image('CarbonTwill_Albedo', np.stack((value*.94,value*.98,value),axis=-1))
 carbon.node_tree.links.new(tex.outputs['Color'], shader.inputs['Base Color'])
-height = .22 * roundness + .02 * fibres
+# Resin fills the gaps, leaving shallow relief and a smoother crown.
+height = 1.45 * relief + .055 * relief * filaments
+roughness = .41 - .105 * relief + .018 * tow_tone + .012 * filaments * relief
 dx = (np.roll(height,-1,axis=1)-np.roll(height,1,axis=1))*.6
 dy = (np.roll(height,-1,axis=0)-np.roll(height,1,axis=0))*.6
 normals = np.stack((-dx,-dy,np.ones_like(dx)),axis=-1)
@@ -62,7 +76,7 @@ normal = carbon.node_tree.nodes.new('ShaderNodeNormalMap')
 carbon.node_tree.links.new(tex.outputs['Color'],normal.inputs['Color'])
 carbon.node_tree.links.new(normal.outputs['Normal'],shader.inputs['Normal'])
 tex = carbon.node_tree.nodes.new('ShaderNodeTexImage')
-tex.image = image('CarbonTwill_Roughness',np.repeat((.59+.10*(1-roundness))[:,:,None],3,axis=2),True)
+tex.image = image('CarbonTwill_Roughness',np.repeat(roughness[:,:,None],3,axis=2),True)
 carbon.node_tree.links.new(tex.outputs['Color'],shader.inputs['Roughness'])
 paint = material('CockpitRed',(.52,.018,.022),.34)
 rubber = material('CockpitRubber',(.011,.014,.016),.88)
@@ -210,27 +224,27 @@ for x,z in [(-.211,.49),(.211,.49),(-.170,.690),(.170,.690)]:
 label('OVAL  /  COMPETITION',(0,.177,.477),.007)
 # Discreet auxiliary controls.
 before_switches = set(bpy.context.scene.objects)
-box('SwitchPanel',(.253,.060,.557),(.057,.026,.128),dark_metal,.004)
+box('SwitchPanel',(-.183,.060,.557),(.057,.026,.128),dark_metal,.004)
 for z,caption in [(.59,'IGN')]:
-    rod('SwitchWasher',(.253,.043,z),(.253,.040,z),.008,metal)
-    rod('ToggleSwitch',(.253,.039,z),(.253,.024,z+.012),.0025,metal)
-    label(caption,(.253,.043,z-.016),.006)
-rod('RotaryBezel',(.253,.044,.545),(.253,.039,.545),.012,metal,24)
-rod('RotaryGrip',(.253,.038,.545),(.253,.025,.545),.0095,rubber,16)
-box('RotaryIndex',(.253,.024,.550),(.0015,.001,.006),ink,.0003)
-label('BIAS',(.253,.043,.527),.006)
-rod('KillSwitch',(.253,.041,.515),(.253,.032,.515),.008,red)
-for x in (.232,.274):
+    rod('SwitchWasher',(-.183,.043,z),(-.183,.040,z),.008,metal)
+    rod('ToggleSwitch',(-.183,.039,z),(-.183,.024,z+.012),.0025,metal)
+    label(caption,(-.183,.043,z-.016),.006)
+rod('RotaryBezel',(-.183,.044,.545),(-.183,.039,.545),.012,metal,24)
+rod('RotaryGrip',(-.183,.038,.545),(-.183,.025,.545),.0095,rubber,16)
+box('RotaryIndex',(-.183,.024,.550),(.0015,.001,.006),ink,.0003)
+label('BIAS',(-.183,.043,.527),.006)
+rod('KillSwitch',(-.183,.041,.515),(-.183,.032,.515),.008,red)
+for x in (-.204,-.162):
     for z in (.505,.611): screw(x,.044,z)
 for obj in set(bpy.context.scene.objects)-before_switches:
-    obj.location += Vector((-.070,-.025,.063))
-# Lever on the left. Shaft/knob share a pivot; gaiter and mount stay fixed.
-box('ShiftConsole',(-.248,-.040,.486),(.078,.143,.075),carbon,.006)
-box('ShiftMount',(-.248,-.040,.527),(.068,.099,.009),dark_metal,.004)
-for x in (-.274,-.222):
+    obj.location += Vector((.032,-.025,.063))
+# Lever on the right. Shaft/knob share a pivot; gaiter and mount stay fixed.
+box('ShiftConsole',(.195,-.040,.486),(.078,.143,.075),carbon,.006)
+box('ShiftMount',(.195,-.040,.527),(.068,.099,.009),dark_metal,.004)
+for x in (.169,.221):
     for y in (-.076,-.004): rod('ShiftMountBolt',(x,y,.531),(x,y,.534),.003,metal,12)
 for i in range(5):
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=20,ring_count=8,radius=1,location=(-.248,-.04,.536+i*.007))
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=20,ring_count=8,radius=1,location=(.195,-.04,.536+i*.007))
     boot = bpy.context.object
     boot.name,boot.scale = 'ShiftBoot',(.026-i*.003,.035-i*.004,.008)
     bpy.ops.object.transform_apply(location=False,rotation=False,scale=True)
@@ -238,9 +252,9 @@ for i in range(5):
     for poly in boot.data.polygons: poly.use_smooth = True
 pivot = bpy.data.objects.new('GearLeverPivot',None)
 bpy.context.collection.objects.link(pivot)
-pivot.location = (-.248,-.04,.554)
-shaft = rod('GearLeverShaft',(-.248,-.04,.554),(-.236,-.055,.608),.004,metal,20)
-bpy.ops.mesh.primitive_uv_sphere_add(segments=24,ring_count=12,radius=1,location=(-.236,-.055,.617))
+pivot.location = (.195,-.04,.554)
+shaft = rod('GearLeverShaft',(.195,-.04,.554),(.183,-.055,.608),.004,metal,20)
+bpy.ops.mesh.primitive_uv_sphere_add(segments=24,ring_count=12,radius=1,location=(.183,-.055,.617))
 knob = bpy.context.object
 knob.name,knob.scale = 'GearLeverKnob',(.014,.015,.016)
 bpy.ops.object.transform_apply(location=False,rotation=False,scale=True)
@@ -254,7 +268,7 @@ for obj in (shaft,knob):
 # The lever sits inside the exterior body's opening, clear of the coaming.
 for obj in list(bpy.context.scene.objects):
     if obj.name.startswith(('Shift','GearLeverPivot')):
-        obj.location += Vector((.053,.070,.044))
+        obj.location += Vector((-.043,.070,.044))
 # Batch static meshes by material, keeping the lever animated and livery paint isolated.
 for mat in (carbon,paint,rubber,metal,dark_metal,ink,red):
     group = [o for o in bpy.context.scene.objects if o.type == 'MESH' and o.parent != pivot and o.data.materials[0] == mat]

@@ -8,6 +8,16 @@ The player uses the current dynamic suspension profile shared with Indianapolis
 and Texas, including wheel travel, live anti-roll bars and pit suspension setup.
 Mechanical settings are saved separately for Phoenix.
 
+The three open main-straight grandstands have a seated 2D sprite crowd in race
+sessions only; private testing, practice and qualifying leave these stands empty.
+Each stand fills 66% of its available bench positions with deterministic random
+gaps, keeping the stair aisles clear. Three MultiMeshes batch the transparent
+silhouette cards, with shirt, skin, cap and size variation supplied per spectator.
+`crowd_sprite.gdshader` draws the retro sprites directly on the quads; there is
+no crowd collision. Check session gating and occupancy with
+`tools/validate_phoenix_crowd.gd`; add `-- --capture` in a rendered run to save
+overview and close-up images under `tmp/`.
+
 The supplied PHOENIX.DAT's PHOENIX.TRK provides the historical plan, including
 the dogleg, at native scale (1,609.802 m). The source archive stays outside the
 project. `source.json` records its hash and the import assumptions.
@@ -21,11 +31,26 @@ three lateral control lines. The sampled racing-surface bank ranges from about
 410 m after start/finish: a quintic road-midpoint profile replaces the source
 dip and rebound with a gradual descent, matching source height, grade and
 curvature at both ends. Every cross-section moves vertically as a whole,
-preserving the original banking angles. Road, walls, apron, pit exit, reference
+preserving the original banking angles outside the authored dogleg correction. Road, walls, apron, pit exit, reference
 paths and timing gates follow the adjusted heights. `source.json` records the
 profile and coefficients. A global vertical offset keeps the pavement above the
 placeholder ground. Width, pit layout and surroundings are placeholders;
 this is not a complete recreation of the 2001 venue.
+
+The backstraight has a user-authored 2-degree bank from station 610 to 985 m,
+including both dogleg arcs. Quintic blends from 450 to 610 m and 985 to
+1120 m match the surrounding source crossfall with zero first and second
+derivatives of the blend weights at the joins. The inner road edge stays at
+its original height; the outer pavement, markings and collision wall rise to
+match. The apron matches the revised road tangent and flattens at its far edge.
+Existing AI paths follow the revised pavement heights with their XZ lines and
+speed targets retained. This is a chosen driving profile: the ICR2 DAT
+had a nearly flat, slightly reverse-banked dogleg, and inspection of NR2003's
+PTF found a flat dogleg. `source.json` records the
+profile and `banking.json` retains each native angle as `source_banking_deg`.
+Run `python tools/phoenix_banking.py` after standalone pit/apron regeneration;
+the main builder applies it automatically. Validate without the source archive
+with `python tools/validate_phoenix_banking.py`.
 
 The main-straight outer-edge rise/dip is replaced by a gradual climb from
 station 1380 m (late Turn 4) through start/finish to station 142 m. A quintic
@@ -121,7 +146,9 @@ RV, advertising and driver-view screenshots under `tmp/`.
 
 The interior wall now carries a 2.7 m catch fence above its 1.05 m concrete base,
 with posts every 4 m, horizontal rails and a short trackward-leaning top. It
-follows the existing interior wall, including behind the pit workstations;
+follows the existing interior wall except behind the frontstretch pit
+workstations, where the mesh, rails and posts have been removed. The concrete
+wall remains. The fence resumes beyond the pit-lane section around Turns 1–2;
 the main-straight pit separator remains an unobstructed concrete advertising face.
 The additional fence is visual only, like the outer fence.
 
@@ -256,25 +283,83 @@ Format interpretation follows the cubic altitude calculation in
 [ICR2Tools](https://github.com/skchow03/icr2tools/blob/main/icr2_core/trk/trk_utils.py).
 
 The `ai/` folder contains the racing line, aligned passing corridor, measured
-speed profile, pit-out settings and shared timing/reference paths. The October 24
-13:07 F11 recording supplied 19 complete clean laps; the fastest was 22.597931 s
-at 199.8–291.3 km/h, carrying 31.56–30.98 gallons. The racing line uses that
-lap's lateral position with +/-20 m cosine smoothing, compressed to the central
-quarter of the road to leave at least 3.4 m to each passing path. Through the
-dogleg, an authored quintic bias blends in from station 610 m, reaches the
-inner apex at 765 m and blends out by 920 m. At the apex the racing car centre
-is 5.3 m from the inner edge; the inside passing centre moves from its usual
-3.5 m inset to 1.7 m, retaining 3.6 m separation. Turns 1–2 and 3–4 retain
-their recorded line. The outside passing path retains its existing inset.
-The corridor
-has a 1.7 m car-centre edge reserve. Heights and passing lanes follow the current
-banking samples, including the widened dogleg. Alternate-lane speeds have a curvature and
-acceleration/braking envelope. Authored corner regions protect lane choice
-through Turns 1–2, the dogleg and Turns 3–4. Row releases are staggered by 0.3 s
-at green, with an 8 s initial lane hold and a 12 m collision-guard gap. The raw
+speed profile, pit-out settings and shared timing/reference paths. The November 7
+14:48 F11 recording supplied 18 complete clean laps; the fastest was 22.427212 s
+at 195.4–296.6 km/h, carrying 27.49–26.91 gallons, with no recorded slipstream
+or dirty-air influence. The racing line uses that lap's lateral position with
++/-20 m cosine smoothing, retaining 75% of the recorded lateral movement rather
+than the previous 25%. Outside the authored sections a 5.3 m racing-centre
+edge reserve with eased clipping joins preserves passing room. Through the
+frontstretch, the inside passing centre is 3.5 m outside the inner paint
+(previously 1.7 m); RACE moves outward enough to keep a full passing lane.
+Smooth transitions cover stations 1380 m through the lap seam to 260 m.
+
+The inside passing groove no longer drops to the 1.7 m physical boundary in
+Turns 1–2. Entry and the Turn 1 apex use a 4.2 m inner-edge reserve. A C2
+plan-view sweep from stations 350 to 610 m opens the Turn 2 exit, with about
+3.3–8.9 m inner-edge clearance along that sweep. RACE is eased outward where
+needed, retaining at least 3.4 m separation for a viable inside pass. The
+physical corridor still allows side-room adjustments independently of the
+preferred passing line. The unchanged curvature budget now permits about
+243.6 km/h at station 450 m, versus 210.6 km/h on the former edge-following
+passing line. The prescribed two-car overlap fixture
+`tools/validate_phoenix_turn12.gd` completed Turns 1–2 with zero contacts or
+support losses and 1.661 m maximum tracking error; the inside car retained
+its lane and continued accelerating on exit.
+The revised 27-car five-minute race and forced pit cycle also passed with zero
+contacts, no unsupported samples, 1.400 m minimum permitted-surface clearance
+and 4.335 m maximum path error. Warm equal-fuel clean laps were 23.457 and
+22.833 s. The exported Turns 1–2 review build passed loaded-content verification.
+
+The dogleg uses a C2-continuous plan-view quintic sweep from station 580 to
+1040 m. It crosses the inside white line onto the paved apron by about 0.35 m
+at station 765 m, then unwinds to 3.2 m from the outside wall at station 940 m
+before joining the recorded Turn 3 line. Heights follow the actual road/apron
+cross-sections, including the apron crossfall. The physical inner corridor
+extends locally onto the 5 m paved apron, retaining 1.7 m to its grass edge.
+Passing requires 3.4 m separation over the manoeuvre horizon: an inside pass is
+vetoed where it would converge on the apex, and existing overlaps retain side
+room. This avoids flattening the ideal line to reserve two passing lanes at
+every point. The outer passing centre retains its 1.7 m wall reserve.
+
+Each occupied alternate lane has its own curvature and acceleration/braking
+speed envelope. Previously, any passing-lane choice or alongside room activated
+the slowest cap across all lanes, dropping the Turn 2 exit target by up to
+30.23 km/h in the planner regression. A car alongside alone now preserves the
+RACE target; actual passing-lane displacement blends in that lane's own cap.
+Following gaps, dirty air and collision guards still apply. Run
+`tools/validate_phoenix_exit_profiles.gd` for the loaded-corridor, alongside-speed
+and rear-pit-fence regression checks. Authored corner regions protect lane choice
+through Turns 1–2, the dogleg and Turns 3–4. The rolling-start controller releases
+each lane in response to acceleration ahead with a 0.15–0.30 s reaction;
+it clears the legacy 0.3 s-per-row delay to avoid applying both delays.
+There is an 8 s initial lane hold and a 12 m collision-guard gap. The raw
 measured speed samples are retained.
 
-The spatially integrated reference is 22.711218 s. A profile baseline compensates
+November 7 line/traffic revision validation, seed 42: the full 27-car race
+completed five simulated minutes with zero vehicle contacts, zero unsupported
+samples, at least 1.402 m clearance to the permitted surface edge and 5.044 m
+maximum path error during launch/traffic. Best laps ranged from 22.946 to
+23.388 s. The forced pit cycle completed service and rejoined. The warm
+equal-31-gallon clean-air pair measured 23.425 and 22.801 s with 1.037 m maximum
+path error. The alongside-speed/fence regression and the shared Indianapolis
+active-planner checks passed. Exported-pack verification loaded the revised
+Phoenix corridor, lane speed profiles and fence mesh successfully.
+
+Phoenix sets `green_launch_acceleration_mps2` to 8.0 rather than the shared
+5.0 default. Its five-second launch/restart cap can then follow the car's normal
+speed-dependent acceleration envelope immediately after release; the envelope
+still tapers with speed. Reaction timing, lane hold and traffic guards are
+unchanged. November 7 full-field comparison, seed 1180272082: the AI leader's
+80–160 km/h time improved from 3.825 to 2.975 s, and 80–200 from 5.558 to
+4.675 s. Both trials recorded zero AI contacts, wall hits and support losses.
+`tools/validate_rolling_start_field.gd -- --report=res://builds/phoenix_launch_updated.json`
+records per-car release-relative acceleration metrics alongside start checks;
+`--launch-accel=5` provides a baseline without editing the saved track tuning.
+
+The spatially integrated reference is 22.454727 s (before the Turns 1–2 pass
+revision, 22.423987 s; original October profile, 22.711391 s).
+A profile baseline compensates
 the shared AI fuel penalty at the recorded fuel load, avoiding a second fuel
 penalty for the reference lap. Runtime fuel differences, cold/worn tyres,
 driver performance, strength and traffic still change actual lap times.
@@ -286,6 +371,27 @@ from the current geometry and recording (keep the matching CFG). It records
 source and banking SHA-256 hashes. After rebuilding the road with the DAT
 builder below, rerun this AI builder before using opponents: the road builder
 returns the manifest to solo mode until AI is regenerated.
+Existing profile tuning, racecraft settings and pit-out settings are preserved
+by telemetry rebuilds; defaults are created only when those files are missing.
+
+`python tools/analyze_phoenix_runs.py --date 2026-11-07 --profile PATH_TO_OLD_RACE_LP`
+compares clean player laps with an earlier profile at matched spatial samples.
+It writes `builds/phoenix_run_analysis.json` and a comparison plot. The two recent
+driving sessions had fastest clean laps of 22.492574 and 22.427212 s. The previous
+profile's average Turn 2 exit speed (stations 450–610 m) was within 0.4 km/h of
+both; the larger deficits were the dogleg (1.7–3.1 km/h) and Turns 3–4
+(5.3–5.6 km/h). This update follows the measured speed shape, including the brief
+lift near station 500 m, rather than adding a uniform Turn 2 speed boost.
+
+November 7 equal-31-gallon warm clean-air validation: best laps improved from
+23.624776/22.982055 s to 23.444275/22.818062 s for the same two drivers.
+Maximum path error was 1.058 m, with no vehicle contacts or missing road support.
+Regenerated corner regions also eliminate the stale-region fallback in the
+previous working profile. The banking/mesh check passes with 0.01012 m maximum
+AI height error against the road mesh.
+The five-minute 27-car race circulation check recorded zero vehicle contacts,
+zero unsupported samples, 1.401 m minimum car-centre road clearance and 4.997 m
+maximum path error during launch/traffic. Best laps ranged from 22.957 to 23.524 s.
 
 `python tools/plot_phoenix_ai_line.py` plots the base racing line, both passing
 paths and the physical road edges, with a separate dogleg close-up. PNG and SVG
@@ -296,6 +402,15 @@ Run `tools/validate_phoenix_ai.gd` headlessly with `--fixed-fps 60` for two-car
 pit departures and circulation. User arguments `--field`, `--clean`, `--race`
 and `--qualifying` exercise the 27-car field, equal-fuel warm clean-air pace,
 formation plus a pit-service cycle, and two timed laps per qualifying car.
+`--race --field --pit-check` isolates the field pit-cycle check after formation.
+The fixture marks the unattended player as stopped and ghosted in its stall,
+matching parked AI cars, so followers do not treat it as lane traffic or a
+generic moving rival. It forces entry at the normal pit
+trigger rather than at an arbitrary point on the lap. The former setup could
+complete service but leave the adjacent AI queueing indefinitely behind the
+unattended player; that fixture failure was independent of the speed profile.
+The corrected November 7 field pit check passed entry, service and rejoin with
+an empty error list (`builds/phoenix_ai_race_field_pit_check.json`).
 The unattended player is skipped in the qualifying fixture. Reports are in
 `builds/phoenix_ai_*.json`; `tools/validate_phoenix.gd` also checks the menu,
 private testing, all stalls, source banking and collision surfaces.

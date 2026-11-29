@@ -62,7 +62,7 @@ func _ready() -> void:
 	seed_input.value = practice.roster_seed
 	column.add_child(seed_input)
 	var current := Label.new()
-	current.text = "Current session seed: "+str(practice.active_seed)
+	current.text = "Current seed: %d  •  Wind: %s" % [practice.active_seed,practice.wind.description()]
 	column.add_child(current)
 	record_player.text = "Record player telemetry"
 	record_player.button_pressed = practice.player_telemetry_enabled

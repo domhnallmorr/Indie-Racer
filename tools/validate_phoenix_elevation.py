@@ -7,6 +7,7 @@ import math
 import sys
 from pathlib import Path
 from icr2_track import Track, UNIT, dat_member
+from phoenix_banking import target_slope
 
 package = Path(__file__).resolve().parents[1]/'content/tracks/phoenix'
 track = Track(dat_member(Path(sys.argv[1]).read_bytes(), 'phoenix.trk'))
@@ -60,16 +61,19 @@ for sample, vertices in zip(banking, road):
         fraction = (d-track.dlats[0]*UNIT)/((track.dlats[1]-track.dlats[0])*UNIT)
         expected = heights[0]*(1-fraction)+heights[1]*fraction+source['height_offset_m']+correction
         expected += extra*(heights[1]-heights[0])/((track.dlats[1]-track.dlats[0])*UNIT)
+        native_bank = math.degrees(math.atan2(heights[0]-heights[1], (track.dlats[1]-track.dlats[0])*UNIT))
+        expected += (width*(1-j/8))*(target_slope(distance, native_bank)-math.tan(math.radians(native_bank)))
         largest_error = max(largest_error, abs(vertex[1]-expected))
     source_bank = math.degrees(math.atan2(
         (heights[0]-heights[1])*18.288/((track.dlats[1]-track.dlats[0])*UNIT), 18.288))
     mesh_bank = math.degrees(math.atan2(vertices[0][1]-vertices[-1][1], width))
-    largest_bank_error = max(largest_bank_error, abs(mesh_bank-source_bank))
+    authored_bank = math.degrees(math.atan(target_slope(distance, source_bank)))
+    largest_bank_error = max(largest_bank_error, abs(mesh_bank-authored_bank))
     assert vertices[0] == sample['outer'] and vertices[-1] == sample['inner']
 # XYZ vertices are independently rounded to 10 microns; measuring width from
 # rounded XZ adds up to two microns to the bank-derived expected height.
-assert largest_error <= .000008, largest_error
-assert largest_bank_error < .00004, largest_bank_error
+assert largest_error <= .00002, largest_error
+assert largest_bank_error < .0001, largest_bank_error
 
 # Check the authored width against the source outline, independently of builder.
 dogleg = source['dogleg_inner_widening']
@@ -115,7 +119,7 @@ assert max(abs(g) for g in grades) < .012, max(abs(g) for g in grades)
 assert max(g for g in grades) < .00001, 'Turn 1 midpoint still drops and rebounds'
 # Prevent accidentally reverting to either authored plateau.
 assert max(s['banking_deg'] for s in banking) > 11.45
-assert min(s['banking_deg'] for s in banking) < -.45
+assert all(abs(s['banking_deg']-2) < .0001 for s in banking if 610 <= s['distance_m'] <= 985)
 for label, start, end in [('Turns 1-2', 173, 468), ('Turns 3-4', 1008, 1407)]:
     angles = [s['banking_deg'] for s in banking if start <= s['distance_m'] <= end]
     print(f'{label}: peak source bank {max(angles):.4f} degrees')

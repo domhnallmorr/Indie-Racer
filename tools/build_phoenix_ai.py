@@ -17,13 +17,44 @@ ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = ROOT / 'content/tracks/phoenix'
 
 
-def dogleg_apex_weight(s):
-    """Smooth local apex bias, with zero slope/curvature at each join."""
-    entry, apex, exit = 610.0, 765.0, 920.0
-    if not entry < s < exit:
-        return 0.0
-    t = (s-entry)/(apex-entry) if s <= apex else (exit-s)/(exit-apex)
+def ease(t):
+    t = max(0, min(1, t))
     return t*t*t*(10+t*(-15+6*t))
+
+
+def frontstretch_weight(s, lap):
+    s = s if s >= 1300 else s+lap
+    return ease((s-1380)/70)*(1-ease((s-(lap+190))/70))
+
+
+def dogleg_weight(s):
+    return ease((s-640)/75)*(1-ease((s-810)/80))
+
+
+def turn12_weight(s):
+    return ease((s-120)/60)*(1-ease((s-560)/120))
+
+
+def inside_reserve(s, lap):
+    baseline = 1.7+1.8*frontstretch_weight(s,lap)-5*dogleg_weight(s)
+    # Hold a usable corner radius instead of diving from the frontstretch
+    # reserve to the inner paint. Unwind outward as Turn 2 opens.
+    target = 4.2+2.3*ease((s-380)/120)
+    return baseline+(target-baseline)*turn12_weight(s)
+
+
+def quintic(a, b, t):
+    """Position, tangent and curvature continuous Hermite segment (XZ)."""
+    span = b[0]-a[0]
+    result = []
+    for k in range(2):
+        p, v, acc = a[1][k], a[2][k]*span, a[3][k]*span*span/2
+        q = b[1][k]-p-v-acc
+        r = b[2][k]*span-v-2*acc
+        u = b[3][k]*span*span-2*acc
+        coefficients = [p,v,acc,10*q-4*r+u/2,-15*q+7*r-u,6*q-3*r+u/2]
+        result.append(sum(c*t**j for j,c in enumerate(coefficients)))
+    return result
 
 
 def build(telemetry):
@@ -86,39 +117,138 @@ def build(telemetry):
     # Smooth measured lateral movement over +/-20 m, retaining the dogleg line.
     weights = [(d, 1+math.cos(math.pi*d/20)) for d in range(-20,21,2)]
     fractions = [sum(interpolate(s+d,1)*w for d,w in weights)/sum(w for _,w in weights) for s in ss]
-    # A human can use both road edges in clean air. Keep RACE between PASS1
-    # and PASS2 with at least a car's passing clearance on either side.
-    fractions = [.5+.25*(f-.5) for f in fractions]
+    # Retain the recorded corner entry/apex/exit movement. Reserve 5.3 m
+    # from each edge for RACE and use the physical 1.7 m edge reserve for
+    # passing centres: at least 3.6 m separation without flattening the line
+    # into the central quarter of the road.
+    fractions = [.5+.75*(f-.5) for f in fractions]
+    widths = []
+    for s in ss:
+        i = min(bisect.bisect_right(stations,s)-1,len(samples)-2)
+        t = (s-stations[i])/(stations[i+1]-stations[i])
+        edges = [[a+(b-a)*t for a,b in zip(samples[i][edge],samples[i+1][edge])]
+                 for edge in ('outer','inner')]
+        widths.append(math.hypot(edges[1][0]-edges[0][0],edges[1][2]-edges[0][2]))
+    fractions = [max(5.3/w,min(1-5.3/w,f)) for f,w in zip(fractions,widths)]
+    # Ease the clipping joins as well as the recorded steering trace.
+    clip_weights = [(j,1+math.cos(math.pi*j/6)) for j in range(-5,6)]
+    fractions = [sum(fractions[(i+d)%count]*w for d,w in clip_weights)/sum(w for _,w in clip_weights)
+                 for i in range(count)]
     speeds = [sum(interpolate(s+d,2) for d in (-2,0,2))/3 for s in ss]
 
-    def point(s, fraction=None, inset=None):
+    apron = next(strip['rows'] for strip in read('geometry.json')['strips'] if strip['name'] == 'Apron')
+
+    def frame(s):
+        s %= lap
         i = min(bisect.bisect_right(stations,s)-1,len(samples)-2)
-        f = (s-stations[i])/(stations[i+1]-stations[i])
-        outer,inner = [[a+(b-a)*f for a,b in zip(samples[i][edge],samples[i+1][edge])]
-                       for edge in ('outer','inner')]
+        t = (s-stations[i])/(stations[i+1]-stations[i])
+        edges = [[a+(b-a)*t for a,b in zip(samples[i][edge],samples[i+1][edge])]
+                 for edge in ('outer','inner')]
+        return i,t,*edges
+
+    def point(s, fraction=None, inset=None):
+        i,t,outer,inner = frame(s)
         width = math.hypot(inner[0]-outer[0],inner[2]-outer[2])
         if inset is not None:
             fraction = inset/width if inset > 0 else 1+inset/width
-        else:
-            # Cut the dogleg apex while leaving 3.6 m to the inside passing
-            # centre (1.7 m from the road edge at the apex). Interpolate in
-            # road cross-sections so height follows the banking as well.
-            weight = dogleg_apex_weight(s)
-            fraction += weight*((1-5.3/width)-fraction)
-        fraction = max(1.7/width,min(1-1.7/width,fraction))
-        return [round(a+(b-a)*fraction,5) for a,b in zip(outer,inner)]
+        p = [a+(b-a)*fraction for a,b in zip(outer,inner)]
+        if fraction > 1:
+            # Follow the real apron crossfall rather than extrapolating bank.
+            row = [[a+(b-a)*t for a,b in zip(x,y)] for x,y in zip(apron[i],apron[i+1])]
+            inward = (fraction-1)*width
+            distances = [math.hypot(q[0]-inner[0],q[2]-inner[2]) for q in row]
+            j = max(0,min(bisect.bisect_right(distances,inward)-1,len(row)-2))
+            f = (inward-distances[j])/max(1e-9,distances[j+1]-distances[j])
+            if f > 1.0001: raise ValueError('AI line extends beyond paved apron')
+            p[1] = row[j][1]+f*(row[j+1][1]-row[j][1])
+        return [round(v,5) for v in p]
+
+    # Give the inside passing car 3.5 m from the pit wall, while moving RACE
+    # out enough to retain a full passing lane on the frontstretch.
+    fractions = [min(f,1-(5.3+1.8*frontstretch_weight(s,lap))/w)
+                 for s,f,w in zip(ss,fractions,widths)]
+    def passing_point(s):
+        _,_,outer,inner = frame(s)
+        w = math.hypot(inner[0]-outer[0],inner[2]-outer[2])
+        return point(s,fraction=1-inside_reserve(s,lap)/w)[::2]
+
+    def passing_node(s):
+        p,before,after = passing_point(s),passing_point(s-2),passing_point(s+2)
+        return s,p,[(b-a)/4 for a,b in zip(before,after)],[(a-2*c+b)/4 for a,c,b in zip(before,p,after)]
+
+    exit_sweep = [passing_node(350),passing_node(610)]
+
+    def base(s):
+        at = (s%lap)/lap*count
+        i = int(at)
+        f = fractions[i]+(fractions[(i+1)%count]-fractions[i])*(at-i)
+        return point(s,f)[::2]
+
+    def node(s, inset=None, velocity=None, acceleration=None):
+        p = base(s) if inset is None else point(s,inset=inset)[::2]
+        before, after = base(s-2), base(s+2)
+        v = velocity if velocity is not None else [(b-a)/4 for a,b in zip(before,after)]
+        acc = acceleration if acceleration is not None else [(a-2*c+b)/4 for a,c,b in zip(before,p,after)]
+        return s,p,v,acc
+
+    def sweep_fraction(nodes, s):
+        def sweep(at):
+            j = min(bisect.bisect_right([p[0] for p in nodes],at)-1,len(nodes)-2)
+            a,b = nodes[j],nodes[j+1]
+            return quintic(a,b,(at-a[0])/(b[0]-a[0]))
+        _,_,outer,inner = frame(s)
+        dx,dz = inner[0]-outer[0],inner[2]-outer[2]
+        normal = [-dz,dx]
+        lo,hi = nodes[0][0],nodes[-1][0]
+        def side(t):
+            p = sweep(t)
+            return (p[0]-outer[0])*normal[0]+(p[1]-outer[2])*normal[1]
+        sign = side(lo)
+        for _ in range(40):
+            mid = (lo+hi)/2
+            if side(mid)*sign > 0: lo = mid
+            else: hi = mid
+        p = sweep((lo+hi)/2)
+        return ((p[0]-outer[0])*dx+(p[1]-outer[2])*dz)/(dx*dx+dz*dz)
+
+    inside_fractions = [sweep_fraction(exit_sweep,s) if 350 < s < 610 else 1-inside_reserve(s,lap)/w
+                        for s,w in zip(ss,widths)]
+    fractions = [min(f,inside_fractions[i]-3.9/w) if 120 < s < 580 else f
+                 for i,(s,f,w) in enumerate(zip(ss,fractions,widths))]
+    fractions = [sum(fractions[(i+d)%count]*w for d,w in clip_weights)/sum(w for _,w in clip_weights)
+                 if 120 < ss[i] < 580 else fractions[i] for i in range(count)]
+
+    # A single C2 sweep in plan view, cutting the paint by 0.35 m at the
+    # apex, then unwinding to 3.2 m from the outer wall before Turn 3.
+    _,_,oa,ia = frame(940)
+    _,_,ob,ib = frame(942)
+    exit_tangent = [(b-a)/2 for a,b in zip(oa[::2],ob[::2])]
+    _,_,apex_outer,apex_inner = frame(765)
+    apex_width = math.hypot(apex_inner[0]-apex_outer[0],apex_inner[2]-apex_outer[2])
+    nodes = [node(580),(765,point(765,fraction=1+.35/apex_width)[::2],[-1,0],[0,.0032]),
+             node(940,inset=3.2,velocity=exit_tangent,acceleration=[0,0]),node(1040)]
+
+    for i,s in enumerate(ss):
+        if nodes[0][0] < s < nodes[-1][0]: fractions[i] = sweep_fraction(nodes,s)
+
 
     def closed(points):
         return points+[points[0]]
 
     race = closed([point(s,f) for s,f in zip(ss,fractions)])
-    corridor = dict(schema_version=1,units='metres',physical_corridor_width=True,reference_points=race)
-    for name,inset in [('outer',1.7),('inner',-1.7),('outside',3.5),('inside',-3.5)]:
-        corridor[name] = closed([point(s,inset=inset+1.8*dogleg_apex_weight(s)
-                                      if name == 'inside' else inset) for s in ss])
+    corridor = dict(schema_version=1,units='metres',physical_corridor_width=True,
+                    minimum_passing_separation_m=3.4,reference_points=race)
+    for name,inset in [('outer',1.7),('inner',-1.7),('outside',1.7),('inside',-1.7)]:
+        corridor[name] = closed([point(s,fraction=f) if name == 'inside'
+                                else point(s,fraction=1-(1.7+1.8*frontstretch_weight(s,lap)-5*dogleg_weight(s))/w)
+                                if name == 'inner' else point(s,inset=inset) for s,w,f in zip(ss,widths,inside_fractions)])
     for i in range(count):
-        if min(math.dist(race[i],corridor[key][i]) for key in ('inside','outside')) < 3.4:
-            raise ValueError('Racing groove must leave 3.4 m clearance to each passing path')
+        a,b = corridor['outer'][i],corridor['inner'][i]
+        f = sum((race[i][k]-a[k])*(b[k]-a[k]) for k in [0,2])/sum((b[k]-a[k])**2 for k in [0,2])
+        if not 0 <= f <= 1: raise ValueError(f'Racing groove outside physical corridor at {ss[i]:.1f} m')
+        if 180 <= ss[i] <= 560:
+            if (1-inside_fractions[i])*widths[i] < 3.3 or math.dist(race[i],corridor['inside'][i]) < 3.4:
+                raise ValueError(f'Turns 1-2 inside passing path lacks clearance at {ss[i]:.1f} m')
     # Bound alternate grooves by the existing kinematic controller's turn limits.
     tactical = speeds.copy()
     for path in [race,corridor['inside'],corridor['outside']]:
@@ -129,6 +259,25 @@ def build(telemetry):
             bend = math.dist(u,v)/((ab+bc)*.5)
             tactical[i] = min(tactical[i],math.sqrt(45/max(1e-5,bend)),1.2/max(1e-5,bend))
     distances = [math.dist(race[i],race[i+1]) for i in range(count)]
+    # Each occupied passing groove gets its own cap. A neighbour alone must
+    # not activate the tightest curvature/braking restriction of every lane.
+    lane_speeds = {}
+    for side in ['inside','outside']:
+        path = corridor[side]
+        caps = speeds.copy()
+        for i in range(count):
+            a,b,c = path[(i-3)%count],path[i],path[(i+3)%count]
+            ab,bc = math.dist(a,b),math.dist(b,c)
+            u,v = [[(q[k]-p[k])/length for k in range(3)] for p,q,length in [(a,b,ab),(b,c,bc)]]
+            bend = math.dist(u,v)/((ab+bc)*.5)
+            caps[i] = min(caps[i],math.sqrt(45/max(1e-5,bend)),1.2/max(1e-5,bend))
+        for _ in range(3):
+            for i in reversed(range(count)):
+                caps[i] = min(caps[i],math.sqrt(caps[(i+1)%count]**2+24*distances[i]))
+            for i in range(count):
+                j=(i+1)%count
+                caps[j] = min(caps[j],math.sqrt(caps[i]**2+10*distances[i]))
+        lane_speeds[side] = caps
     for _ in range(3):
         for i in reversed(range(count)):
             tactical[i] = min(tactical[i],math.sqrt(tactical[(i+1)%count]**2+24*distances[i]))
@@ -136,10 +285,10 @@ def build(telemetry):
             j=(i+1)%count
             tactical[j] = min(tactical[j],math.sqrt(tactical[i]**2+10*distances[i]))
     profile = dict(schema_version=1,method='ICR2',units='metres, seconds',reference_points=race,
-        speed_mps=speeds,tactical_speed_mps=tactical,
+        speed_mps=speeds,tactical_speed_mps=tactical,lane_speed_mps=lane_speeds,
         reference_lap_s=sum(2*d/(speeds[i]+speeds[(i+1)%count]) for i,d in enumerate(distances)),
         roster_reference_lap_s=21.097133,driver_pace_spread=.45,driver_speed_weighting='profile_range',
-        source=f'Player telemetry {telemetry.name}; fastest clean ordered lap; measured speeds without lap-time normalization. Lateral trace smoothed over +/-20 m, compressed to the central quarter for passing clearance, and projected onto current road. Authored dogleg apex bias over stations 610-920 m; racing centre 5.3 m and inside passing centre 1.7 m from inner edge at station 765 m.',
+        source=f'Player telemetry {telemetry.name}; fastest clean ordered lap; measured speeds without lap-time normalization. Smoothed lateral trace retaining 75% movement. Frontstretch inside reserve 3.5 m; Turns 1-2 passing groove 4.2 m from inner edge at entry/apex, with C2 exit sweep over 350-610 m. RACE leaves at least 3.4 m passing separation. Authored C2 plan-view dogleg sweep from 580-1040 m, apex 0.35 m inside paint at 765 m, exit 3.2 m from outer wall at 940 m. Local paved-apron corridor; passing requires 3.4 m separation. Separate occupied-lane speed envelopes.',
         source_sha256=hashlib.sha256(telemetry.read_bytes()).hexdigest(),
         geometry_sha256=hashlib.sha256((PACKAGE/'banking.json').read_bytes()).hexdigest(),
         source_rows=[start+2,end+2],source_lap_s=seconds,clean_laps_s=[s for s,_,_ in laps],
@@ -160,10 +309,16 @@ def build(telemetry):
     write('ai/corner_regions.json',dict(schema_version=1,units='metres',reference_point_count=count,
         notes='Hold the chosen lane through each turn complex and the revised backstretch dogleg.',regions=regions))
     write('ai/race.lp.json',profile)
-    write('ai/profiles.json',json.loads((ROOT/'content/tracks/mile_oval/ai/profiles.json').read_text()))
-    write('ai/pit_out.lp.json',dict(schema_version=1,departure_kph=55,cruise_kph=150,merge_acceleration_m=240))
-    write('ai/racecraft.json',dict(schema_version=1,overrides=dict(passing_speed_factor=1.0,
-        lane_blend_distance_m=110,collision_guard_gap_m=12,green_launch_row_delay_s=.3,green_launch_lane_hold_s=8.0)))
+    # Geometry/telemetry rebuilds must preserve separately tuned behaviour.
+    defaults = {
+        'profiles.json': json.loads((ROOT/'content/tracks/mile_oval/ai/profiles.json').read_text()),
+        'pit_out.lp.json': dict(schema_version=1,departure_kph=55,cruise_kph=150,merge_acceleration_m=240),
+        'racecraft.json': dict(schema_version=1,overrides=dict(passing_speed_factor=1.0,
+            lane_blend_distance_m=110,collision_guard_gap_m=12,green_launch_row_delay_s=.3,
+            green_launch_lane_hold_s=8.0,green_launch_acceleration_mps2=8.0))}
+    for name,data in defaults.items():
+        if not (PACKAGE/'ai'/name).exists():
+            write('ai/'+name,data)
     manifest=read('manifest.json')
     manifest['supported_session_modes']=['private_testing','practice','qualifying','race']
     manifest['limit_roster_to_pit_boxes']=True

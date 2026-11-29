@@ -4,6 +4,7 @@ extends "res://content/tracks/homestead/mesh_builder.gd"
 ## Sample the actual outer wall so the seating and suite band wrap Turn 3.
 const BAY_WIDTH := 14.0
 const BASE_HEIGHT := 8.8
+var floodlight_mounts: Array[Transform3D] = []
 var _frames: Array[Transform3D] = []
 
 func build(data: Dictionary) -> void:
@@ -100,9 +101,10 @@ func _bay(bay: int) -> void:
 		for step in range(48):
 			_box("deck",Vector3(-5.5+step*.23,step*.48,48),Vector3(.25,.13,2.5))
 		_rail(Vector3(-5.5,0,46.85),Vector3(5.3,22.56,46.85))
-		_box("supports",Vector3(0,35.85,39),Vector3(2.8,.45,.7))
-		for lamp in range(3):
-			_box("lamps",Vector3(-.9+lamp*.9,35.85,38.60),Vector3(.55,.26,.08))
+	if bay % 2 == 0:
+		var mount := _placement
+		mount.origin = _placement*Vector3(0,35.625,39)
+		floodlight_mounts.append(mount)
 	var center := (_frames.size()-1)/2
 	var words := ["SPEEDWAY","MOTOR","ATLANTA"]
 	if bay >= center-1 and bay <= center+1:

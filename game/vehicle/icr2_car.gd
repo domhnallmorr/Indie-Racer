@@ -5,6 +5,7 @@ var physics_components: Dictionary = {}
 var parameters = preload("res://game/vehicle/physics_config.gd").new()
 var physics_ready := false
 var acceleration_limit := 8.0
+var wind_world_mps := Vector3.ZERO
 # Smoothed full-throttle envelope (km/h, m/s²), rather than a gearbox model.
 # Texas player telemetry anchors the midrange; allow for shifts and traffic
 # braking rather than copying individual pedal-limited samples. The positive
@@ -23,8 +24,9 @@ var slipstream_target := 0.0
 var slipstream_strength := 0.0
 var slipstream_drag_reduction := 0.0
 var slipstream_speed_fraction := 0.0
-var ai_draft_scale := 1.0
+const ai_draft_scale := 1.5
 @export var dirty_air_enabled := true
+var ai_max_dirty_air_speed_loss := Slipstream.DEFAULT_AI_MAX_DIRTY_AIR_SPEED_LOSS
 var dirty_air_target := 0.0
 var dirty_air_strength := 0.0
 
@@ -56,8 +58,15 @@ func _ready() -> void:
 func slipstream_forward_speed() -> float:
 	return speed_mps
 
+func tailwind_mps() -> float:
+	if wind_world_mps.is_zero_approx():
+		return 0.0
+	var forward := -global_basis.z
+	forward.y = 0.0
+	return wind_world_mps.dot(forward.normalized())
+
 func dirty_air_speed_loss() -> float:
-	return dirty_air_strength*Slipstream.AI_MAX_DIRTY_AIR_SPEED_LOSS if dirty_air_enabled else 0.0
+	return dirty_air_strength*ai_max_dirty_air_speed_loss if dirty_air_enabled else 0.0
 
 func update_slipstream(delta: float) -> void:
 	update_zone_state()
@@ -103,22 +112,31 @@ func available_acceleration(at_speed_mps: float, wake_drag_reduction: float = -1
 			acceleration = lerpf(lower.y,upper.y,clampf((kph-lower.x)/(upper.x-lower.x),0,1))
 			break
 	acceleration *= lerpf(1.0,high_speed_acceleration_scale,smoothstep(320.0,360.0,kph))
-	# The reference controller has no force integration. Return the drag force
-	# saved by the shared wake as acceleration, rather than only lifting a cap
-	# which may already be unreachable on a finite straight.
+	# The calibrated acceleration curve includes still-air drag. Apply only
+	# the change in drag from atmospheric wind and the shared wake.
 	var values: Dictionary = parameters.values
 	var drag_area := float(values.get("drag_area_m2",.8))
 	var density := float(values.get("air_density_kg_m3",1.225))
 	var mass := maxf(1,float(values.get("mass_kg",700.0))+player_state.fuel_mass_kg())
 	var wake := slipstream_drag_reduction if wake_drag_reduction < 0.0 else wake_drag_reduction
-	acceleration += .5*density*drag_area*at_speed_mps*at_speed_mps*wake/mass
+	var still_air_drag := at_speed_mps*at_speed_mps
+	var drag_saved := still_air_drag*wake
+	var tailwind := tailwind_mps()
+	if not is_zero_approx(tailwind):
+		var air_speed := at_speed_mps-tailwind
+		drag_saved += (still_air_drag-air_speed*absf(air_speed))*(1.0-wake)
+	acceleration += .5*density*drag_area*drag_saved/mass
 	return minf(acceleration_limit,acceleration)
 
 func reference_step(delta: float, target_speed: float, curvature: float) -> void:
 	update_zone_state()
 	if player_state.is_in_pit_speed_zone:
 		target_speed = minf(target_speed, track_data.speed_limit_kph/3.6)
-	speed_mps = move_toward(speed_mps, maxf(0,target_speed), (available_acceleration(speed_mps) if target_speed > speed_mps else braking_limit)*delta)
+	target_speed = maxf(0.0,target_speed)
+	if target_speed > 0.0 and target_speed >= speed_mps:
+		speed_mps = clampf(speed_mps+available_acceleration(speed_mps)*delta,0.0,target_speed)
+	else:
+		speed_mps = move_toward(speed_mps,target_speed,braking_limit*delta)
 	# A simple kinematic envelope, including the banked oval's high-speed demand.
 	var yaw_limit := minf(1.6,65.0/maxf(speed_mps,1.0))
 	rotate_y(clampf(curvature*speed_mps,-yaw_limit,yaw_limit)*delta)

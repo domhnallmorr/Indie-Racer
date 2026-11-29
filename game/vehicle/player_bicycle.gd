@@ -3,6 +3,14 @@ const Config = preload("res://game/vehicle/physics_config.gd")
 const Model = preload("res://game/vehicle/bicycle_model.gd")
 const Gearing = preload("res://game/vehicle/gearing_setup.gd")
 const Slipstream = preload("res://game/vehicle/slipstream.gd")
+enum FrontWingDamage { INTACT, LIGHT, SEVERE, LOST }
+# Normal closing speeds for the open-wheel collision box, in m/s.
+const FRONT_WING_LIGHT_IMPACT := 4.0
+const FRONT_WING_SEVERE_IMPACT := 9.0
+const FRONT_WING_LOSS_IMPACT := 16.0
+const FRONT_WING_ZONE_REAR_Z := -1.75
+const FRONT_WING_INTEGRITY := [1.0, 0.75, 0.35, 0.0]
+const FRONT_WING_MESHES := [&"FrontWing", &"FrontEndplateLeft", &"FrontEndplateRight"]
 var slipstream_sampler = preload("res://game/vehicle/slipstream_sampler.gd").new()
 @export var slipstream_enabled := true
 @export var dirty_air_enabled := true
@@ -12,6 +20,8 @@ var physics_components: Dictionary = {}
 var sim = Model.new()
 var parameters = Config.new()
 var physics_ready := false
+var front_wing_damage := FrontWingDamage.INTACT
+var front_wing_meshes: Array[Node3D] = []
 var surface_name := "tarmac"
 var wheel_input: Node
 var telemetry = preload("res://game/vehicle/telemetry.gd").new()
@@ -30,6 +40,21 @@ var suspension_wheels: Array[Node3D] = []
 var suspension_wheel_origins := PackedVector3Array()
 var suspension_wheel_bases: Array[Basis] = []
 @export var wind_world_mps := Vector3.ZERO
+
+func update_zone_state() -> void:
+	super.update_zone_state()
+	if not human_controlled or roll_setup_key.get_base_dir().get_file() != "homestead":
+		return
+	# The painted Homestead line spans the entire speed-zone polygon, wider
+	# than the pit-path corridor. Test the front tyre centres against that
+	# polygon so the line activates the limiter across its full width.
+	var contacts: PackedVector3Array = $Visual.get_meta("tyre_contacts")
+	player_state.is_in_pit_speed_zone = false
+	for index in [0,2]:
+		var local := track.to_local(global_transform*contacts[index])
+		if local.y >= track_data.min_height and local.y <= track_data.max_height and Geometry2D.is_point_in_polygon(Vector2(local.x,local.z),track_data.speed_zone):
+			player_state.is_in_pit_speed_zone = true
+			break
 
 static func valid_roll_balance(value: Variant) -> bool:
 	return (value is float or value is int) and is_finite(float(value)) and value >= .35 and value <= .65
@@ -55,12 +80,7 @@ func load_suspension_setup(track_key: String) -> void:
 		var rates = sim.suspension.rate_model
 		var saved := ConfigFile.new()
 		if saved.load("user://mechanical_setups.cfg") == OK:
-			var active = saved.get_value(track_key,"dynamic_roll_pitch",true)
-			if active is bool:
-				sim.suspension.enabled = active
-			var travel = saved.get_value(track_key,"wheel_travel",true)
-			if travel is bool:
-				sim.suspension.wheel_travel_enabled = travel
+			# Retired comparison flags must not disable the current player model.
 			var bump = saved.get_value(track_key,"bump_damping_scale",rates.bump_damping_scale)
 			var rebound = saved.get_value(track_key,"rebound_damping_scale",rates.rebound_damping_scale)
 			if not rates.valid_damping_scale(bump): bump = rates.bump_damping_scale
@@ -162,6 +182,13 @@ func _sample_suspension_road(delta: float) -> void:
 		var across := (points[1]+points[3]-points[0]-points[2])*.5
 		var rearward := (points[2]+points[3]-points[0]-points[1])*.5
 		var fitted := rearward.cross(across).normalized()
+		# A wheel dropping off a raised road edge does not tilt the road under
+		# the other three wheels. Fitting that nonplanar patch rotates their gaps
+		# and damper velocities, injecting a false launch impulse. Use the actual
+		# face normals until the four heights describe one road plane again.
+		var twist := absf((points[0]+points[3]-points[1]-points[2]).dot(fitted))
+		if twist > sim.suspension.bump_travel_m+sim.suspension.rebound_travel_m:
+			fitted = normals.normalized()
 		if fitted.dot(Vector3.UP) >= cos(floor_max_angle):
 			suspension_normal = fitted
 	elif not sim.suspension.initialized and normals.length_squared() > .01:
@@ -183,8 +210,14 @@ func _sample_suspension_road(delta: float) -> void:
 	for i in range(4):
 		var gap := (global_position-points[i]).dot(suspension_normal)
 		gaps.append(gap)
-		# A newly acquired surface has no valid velocity history.
-		speeds.append((points[i]-previous_suspension_points[i]).dot(suspension_normal)/delta if previous_suspension_points.size() == 4 and previous_suspension_present[i] and present[i] else 0.0)
+		# A new surface, or a ledge beyond full suspension travel, has no
+		# continuous road velocity to extrapolate through the internal substeps.
+		var road_delta := 0.0
+		if previous_suspension_points.size() == 4 and previous_suspension_present[i] and present[i]:
+			road_delta = (points[i]-previous_suspension_points[i]).dot(suspension_normal)
+			if absf(road_delta) > sim.suspension.bump_travel_m+sim.suspension.rebound_travel_m:
+				road_delta = 0.0
+		speeds.append(road_delta/delta)
 		if present[i]:
 			mean_gap += gap
 			count += 1
@@ -395,9 +428,43 @@ func _ready() -> void:
 	max_surface_step_m = parameters.values.surface_step_m
 	floor_constant_speed = false
 	if human_controlled:
+		for mesh_name in FRONT_WING_MESHES:
+			var mesh := $Visual.find_child(mesh_name,true,false) as Node3D
+			if mesh != null:
+				front_wing_meshes.append(mesh)
+		wall_impact.connect(_on_wall_impact)
+		car_impact.connect(_assess_front_wing_impact)
 		wheel_input = preload("res://game/input/wheel_input.gd").new()
 		wheel_input.player = self
 		add_child(wheel_input)
+
+func _on_wall_impact(impact: Dictionary) -> void:
+	_assess_front_wing_impact(impact.position,impact.closing_speed_mps)
+
+func _assess_front_wing_impact(hit_position: Vector3, closing_speed_mps: float) -> void:
+	# The shared collision box reaches the nose ahead of the front axle.
+	# Include the endplate region and a small margin for the coarse box.
+	if front_wing_damage == FrontWingDamage.LOST or closing_speed_mps < FRONT_WING_LIGHT_IMPACT:
+		return
+	if to_local(hit_position).z > FRONT_WING_ZONE_REAR_Z:
+		return
+	var damage := FrontWingDamage.LIGHT
+	if closing_speed_mps >= FRONT_WING_LOSS_IMPACT:
+		damage = FrontWingDamage.LOST
+	elif closing_speed_mps >= FRONT_WING_SEVERE_IMPACT:
+		damage = FrontWingDamage.SEVERE
+	if damage > front_wing_damage:
+		_set_front_wing_damage(damage)
+
+func repair_front_wing() -> void:
+	if front_wing_damage != FrontWingDamage.INTACT:
+		_set_front_wing_damage(FrontWingDamage.INTACT)
+
+func _set_front_wing_damage(damage: FrontWingDamage) -> void:
+	front_wing_damage = damage
+	sim.front_wing_integrity = FRONT_WING_INTEGRITY[damage]
+	for mesh in front_wing_meshes:
+		mesh.visible = damage != FrontWingDamage.LOST
 
 func _physics_process(delta: float) -> void:
 	if human_controlled and driving_enabled and physics_ready:
@@ -452,6 +519,7 @@ func drive_step(delta: float, throttle_input: float, brake_input: float, steerin
 	var forward := (-global_basis.z).slide(normal).normalized()
 	var left := normal.cross(forward).normalized()
 	sim.wind_body_mps = Vector2(wind_world_mps.dot(forward),wind_world_mps.dot(left))
+	sim.wind_drag_only = not human_controlled
 	# The model's heading change is a rotation about world up. Its normal
 	# acceleration supplies the extra tyre load when turning into banking.
 	sim.turn_normal_factors = Vector2(Vector3.UP.cross(forward).dot(normal),Vector3.UP.cross(left).dot(normal))
@@ -525,7 +593,7 @@ func _surface_grip() -> float:
 		surface_name = "grass"
 		return parameters.values.grass_grip_multiplier
 	surface_name = "tarmac"
-	return 1.0
+	return track_data.grip_multiplier if track_data != null else 1.0
 
 func _contact_mass_kg() -> float:
 	return sim.vehicle_mass_kg

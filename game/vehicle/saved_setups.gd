@@ -71,8 +71,8 @@ static func apply(car: Node, data: Dictionary) -> Error:
 	p.forward_ratios = data.forward_ratios.duplicate()
 	p.front_roll_stiffness_fraction = float(data.front_roll_stiffness_fraction)
 	var suspension = car.sim.suspension
-	suspension.enabled = data.dynamic_roll_pitch
-	suspension.wheel_travel_enabled = data.wheel_travel
+	suspension.enabled = true if car.human_controlled else data.dynamic_roll_pitch
+	suspension.wheel_travel_enabled = true if car.human_controlled else data.wheel_travel
 	suspension.rate_model.set_damping_scales(data.bump_damping_scale,data.rebound_damping_scale)
 	suspension.rate_model.set_icr2_setup(data.bar_scales_front_rear,data.shock_settings_fl_fr_rl_rr,data.camber_deg_fl_fr_rl_rr,data.bar_reference_front_fraction)
 	suspension.rate_model.effective(p,car.sim.vehicle_mass_kg)

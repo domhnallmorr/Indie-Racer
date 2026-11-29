@@ -199,13 +199,13 @@ func poll_inputs() -> bool:
 		_driver_failure()
 		return false
 	var buttons: PackedByteArray = native_input.buttons
-	if not previous_buttons.is_empty() and is_instance_valid(wheel.player) and wheel.player.driving_enabled:
-		for control in ["shift_up","shift_down"]:
+	if not previous_buttons.is_empty() and is_instance_valid(wheel.player):
+		for control in wheel.BUTTON_CONTROLS:
 			var binding: Dictionary = wheel.bindings.get(control,{})
 			var button: int = binding.get("button",-1)
 			if uses_native_input(binding) and button >= 0 and button < buttons.size() and button < previous_buttons.size():
 				if buttons[button] and not previous_buttons[button]:
-					wheel.apply_shift(control)
+					wheel.apply_button(control)
 	previous_buttons = buttons
 	return true
 

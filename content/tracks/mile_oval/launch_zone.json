@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "units": "metres",
+  "start_point": [
+    -281.53437,
+    0.69342,
+    92.57285
+  ],
+  "end_point": [
+    -184.01919,
+    0.0,
+    128.34024
+  ],
+  "end_offset_m": 30.0,
+  "pace_pull_away_point": [
+    -184.87384,
+    0.0,
+    -128.26053
+  ],
+  "instruction": "FINAL CORNER TO EXIT"
+}

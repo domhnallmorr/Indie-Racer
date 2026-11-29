@@ -151,11 +151,10 @@ func validate() -> void:
 	# Unsupported control modes must never switch the car away from legacy AI.
 	check(not driver.set_profile_planner_mode("unknown"),"Unknown modes must be rejected")
 	check(driver.profile_planner == null,"Invalid mode must fail closed to existing AI")
-	var original_directory: String = driver.profile_planner_directory
-	driver.profile_planner_directory = "res://content/tracks/phoenix/ai/"
-	check(not driver.set_profile_planner_mode("shadow"),"Other tracks must reject the Indianapolis-only prototype")
-	check(driver.profile_planner == null,"Other-track request must retain the existing planner")
-	driver.profile_planner_directory = original_directory
+	driver.profile_ready = false
+	check(not driver.set_profile_planner_mode("shadow"),"Missing speed profile must reject planner activation")
+	check(driver.profile_planner == null,"Invalid-profile request must fail closed")
+	driver.profile_ready = true
 	var before_rollback := live_state(driver)
 	check(driver.set_profile_planner_mode("off"),"Repeated rollback must be idempotent")
 	check(before_rollback == live_state(driver),"Repeated off must not touch the legacy controller")

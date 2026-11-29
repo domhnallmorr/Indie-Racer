@@ -1,17 +1,21 @@
 @tool
 extends Node3D
-## Three open bleacher stands and the finish-line press booth, based on the
+## Three open bleacher stands and the finish-line structures, based on the
 ## supplied photographs. Dimensions and construction details are approximate.
 var _groups: Dictionary = {}
 var _materials: Dictionary = {}
 var _placement := Transform3D.IDENTITY
+const CROWD_FILL := 0.66
+const CROWD_SEAT_SPACING := 0.62
+const CROWD_SHIRTS := ["b63e36", "355e91", "e0d9c5", "c5a344", "3d735b", "484451", "b2b5aa", "cf7a37"]
 
 func build(data: Dictionary) -> void:
 	var rows: Array = []
 	for strip in data.strips:
 		if strip.name == "OuterWall": rows = strip.rows
 	for entry in [["deck", "a9aaa5"], ["bench", "c5c7c2"], ["yellow", "b7a04d"],
-		["steel", "515958"], ["cladding", "d2cdb8"], ["glass", "233541"], ["trim", "747c7c"]]:
+		["steel", "515958"], ["cladding", "d2cdb8"], ["glass", "233541"], ["trim", "747c7c"],
+		["flag_stand_blue", "315d85"]]:
 		var mat := StandardMaterial3D.new()
 		mat.albedo_color = Color(entry[1])
 		mat.roughness = 0.85
@@ -25,7 +29,12 @@ func build(data: Dictionary) -> void:
 	for i in range(specs.size()):
 		_placement = _wall_pose(rows, specs[i].x)
 		_stand(specs[i].y, i)
+		if not Engine.is_editor_hint() and str(get_tree().root.get_meta("roster_selection", {}).get("session_mode", "practice")) == "race":
+			_crowd(specs[i].y, i)
 		if i == 1: _booth()
+	# The painted start/finish stripe spans stations -0.8 to 0.0.
+	_placement = _wall_pose(rows, -0.4, 1.5)
+	_flag_stand()
 	for key in _groups:
 		var instance := MeshInstance3D.new()
 		instance.name = "Grandstands_" + str(key)
@@ -35,7 +44,54 @@ func build(data: Dictionary) -> void:
 		add_child(instance)
 	_groups.clear()
 
-func _wall_pose(rows: Array, station: float) -> Transform3D:
+func _crowd(length: float, number: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 200103 + number * 719
+	var bays := maxi(4, roundi(length / 12.0))
+	var bay_width := length / bays
+	var seats_per_bay := floori((bay_width - 1.4) / CROWD_SEAT_SPACING)
+	var seats: Array[Vector3] = []
+	for row in range(24):
+		for bay in range(bays):
+			var center := -length / 2 + (bay + 0.5) * bay_width
+			for seat in range(seats_per_bay):
+				# Sit over each bench, leaving the 1.4 m stair aisles open.
+				var x := center + (seat - (seats_per_bay - 1) / 2.0) * CROWD_SEAT_SPACING
+				seats.append(Vector3(x, 0.9 + row * 0.54, row * 1.15 + 0.15))
+	# Exact fill per stand with repeatable random empty seats, independent of AI RNG.
+	for i in range(seats.size() - 1, 0, -1):
+		var other := rng.randi_range(0, i)
+		var swap := seats[i]
+		seats[i] = seats[other]
+		seats[other] = swap
+	var sprites := MultiMesh.new()
+	sprites.transform_format = MultiMesh.TRANSFORM_3D
+	sprites.use_colors = true
+	sprites.use_custom_data = true
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.66, 1.5)
+	var material := ShaderMaterial.new()
+	material.shader = preload("res://content/tracks/phoenix/crowd_sprite.gdshader")
+	quad.material = material
+	sprites.mesh = quad
+	sprites.instance_count = roundi(seats.size() * CROWD_FILL)
+	for i in range(sprites.instance_count):
+		var seat := seats[i]
+		seat += Vector3(rng.randf_range(-0.035, 0.035), 0.80, -0.08)
+		var scale_y := rng.randf_range(0.93, 1.06)
+		var basis := Basis.IDENTITY.scaled(Vector3(rng.randf_range(0.92, 1.06), scale_y, 1.0))
+		sprites.set_instance_transform(i, _placement * Transform3D(basis, seat))
+		sprites.set_instance_color(i, Color(CROWD_SHIRTS[rng.randi_range(0, CROWD_SHIRTS.size() - 1)]))
+		sprites.set_instance_custom_data(i, Color(rng.randf(), rng.randf(), rng.randf(), rng.randf()))
+	var crowd := MultiMeshInstance3D.new()
+	crowd.name = "RaceCrowd%d" % (number + 1)
+	crowd.multimesh = sprites
+	crowd.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	crowd.set_meta("seat_capacity", seats.size())
+	crowd.set_meta("occupancy", float(sprites.instance_count) / seats.size())
+	add_child(crowd)
+
+func _wall_pose(rows: Array, station: float, setback := 7.0) -> Transform3D:
 	var total := 0.0
 	for i in range(rows.size() - 1): total += _v(rows[i][0]).distance_to(_v(rows[i + 1][0]))
 	var target := fposmod(station, total)
@@ -48,7 +104,7 @@ func _wall_pose(rows: Array, station: float) -> Transform3D:
 			var outward := a - _v(rows[i][1])
 			outward.y = 0.0
 			outward = outward.normalized()
-			var origin := a.lerp(b, (target - walked) / length) + outward * 7.0
+			var origin := a.lerp(b, (target - walked) / length) + outward * setback
 			return Transform3D(Basis(Vector3.UP.cross(outward), Vector3.UP, outward), origin)
 		walked += length
 	return Transform3D.IDENTITY
@@ -91,6 +147,52 @@ func _stand(length: float, number: int) -> void:
 		var x := -length / 2 + 5.0 + i * (length - 10.0) / 6.0
 		_bar(Vector3(x, 13.4, 29), Vector3(x, 17.5, 29), 0.07)
 		_flag(Vector3(x, 17.2, 29), Color.from_hsv(float(number * 7 + i) / 21.0, 0.8, 0.95))
+
+func _flag_stand() -> void:
+	const DECK_HEIGHT := 3.65
+	const ROOF_HEIGHT := 5.95
+	# The ground plane sits below the banked straight. Carry the legs down to it.
+	var footing := -0.2 - _placement.origin.y
+	for x in [-1.13, 1.13]:
+		for z in [-0.74, 0.74]:
+			_box("deck", Vector3(x, footing + 0.10, z), Vector3(0.48, 0.20, 0.48))
+			_bar(Vector3(x, footing + 0.20, z), Vector3(x, ROOF_HEIGHT, z), 0.14)
+		_bar(Vector3(x, footing + 1.0, -0.74), Vector3(x, DECK_HEIGHT, 0.74), 0.075)
+		_bar(Vector3(x, footing + 1.0, 0.74), Vector3(x, DECK_HEIGHT, -0.74), 0.075)
+	_bar(Vector3(-1.13, footing + 1.0, -0.74), Vector3(1.13, DECK_HEIGHT, -0.74), 0.075)
+	_bar(Vector3(1.13, footing + 1.0, -0.74), Vector3(-1.13, DECK_HEIGHT, -0.74), 0.075)
+
+	_box("deck", Vector3(0, DECK_HEIGHT - 0.09, 0), Vector3(2.70, 0.18, 1.86))
+	_box("flag_stand_blue", Vector3(0, DECK_HEIGHT + 0.31, -0.91), Vector3(2.70, 0.62, 0.10))
+	_box("cladding", Vector3(0, ROOF_HEIGHT, 0), Vector3(3.04, 0.12, 2.18))
+	_box("flag_stand_blue", Vector3(0, ROOF_HEIGHT - 0.10, -1.06), Vector3(3.04, 0.16, 0.11))
+	_rail(Vector3(-1.29, DECK_HEIGHT, -0.88), Vector3(1.29, DECK_HEIGHT, -0.88))
+	for x in [-1.29, 1.29]:
+		_rail(Vector3(x, DECK_HEIGHT, -0.88), Vector3(x, DECK_HEIGHT, 0.88))
+	# Leave an opening in the rear railing where the ladder meets the deck.
+	for side in [-1.0, 1.0]:
+		_rail(Vector3(side * 0.32, DECK_HEIGHT, 0.88), Vector3(side * 1.29, DECK_HEIGHT, 0.88))
+		_bar(Vector3(side * 0.28, footing + 0.12, 0.98), Vector3(side * 0.28, DECK_HEIGHT + 1.05, 0.98), 0.055)
+	for step_y in range(1, ceili((DECK_HEIGHT - footing) / 0.30)):
+		var y := footing + step_y * 0.30
+		_bar(Vector3(-0.28, y, 0.98), Vector3(0.28, y, 0.98), 0.038)
+
+	# A small checkered panel distinguishes the starter's stand from the press box.
+	for column in range(8):
+		for row in range(2):
+			var key := "cladding" if (column + row) % 2 == 0 else "glass"
+			_box(key, Vector3((column - 3.5) * 0.17, DECK_HEIGHT + 0.22 + row * 0.17, -0.966), Vector3(0.17, 0.17, 0.012))
+
+	var starter := Sprite3D.new()
+	starter.name = "Starter"
+	starter.texture = preload("res://content/tracks/phoenix/textures/track_marshal.png")
+	starter.pixel_size = 1.80 / starter.texture.get_height()
+	starter.position = _placement * Vector3(0.19, DECK_HEIGHT + 0.9, -0.32)
+	starter.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	starter.shaded = true
+	starter.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	starter.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	add_child(starter)
 
 func _booth() -> void:
 	# Elevated two-storey cream press box, projecting central bay and small

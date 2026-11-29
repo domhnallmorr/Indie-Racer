@@ -2,6 +2,7 @@ extends RefCounted
 ## Dynamic single-track model. Body axes: u forward, v left, yaw positive left.
 ## Forces are integrated on the road plane. Collision/vertical support is external.
 var p: Dictionary
+var front_wing_integrity := 1.0
 var suspension = preload("res://game/vehicle/travel_suspension.gd").new()
 var vehicle_mass_kg := 0.0
 var vehicle_yaw_inertia_kgm2 := 0.0
@@ -94,6 +95,7 @@ var rear_downforce_n := 0.0
 var airspeed_mps := 0.0
 # Road-plane wind components, forward/left. Zero means still air.
 var wind_body_mps := Vector2.ZERO
+var wind_drag_only := false
 # Normal components of world-up rotation of each road-plane basis vector.
 # Set by the player from the contact normal; zero on a flat road.
 var turn_normal_factors := Vector2.ZERO
@@ -346,7 +348,7 @@ func _integrate(dt: float, gas: float, brake: float, steering_input: float, gx: 
 	var wake_time := Slipstream.BUILD_TIME_S if wake_target > dirty_air_strength else Slipstream.RELEASE_TIME_S
 	dirty_air_strength = lerpf(dirty_air_strength,wake_target,1.0-exp(-dt/wake_time))
 	var speed := Vector2(u,v).length()
-	var air_velocity := Vector2(u,v)-wind_body_mps
+	var air_velocity := Vector2(u,v) if wind_drag_only else Vector2(u,v)-wind_body_mps
 	airspeed_mps = air_velocity.length()
 	var lock := steering_lock_at_speed(speed)
 	var assist: float = p.assistance_strength if grounded else 0.0
@@ -356,10 +358,32 @@ func _integrate(dt: float, gas: float, brake: float, steering_input: float, gx: 
 	# Steering input scaling must not jump when road contact briefly drops out.
 	# Airborne cars still have no tyre forces or yaw/sideslip stability intervention.
 	var steering_assist: float = p.assistance_strength*p.steering_assistance
-	var aero_load: float = .5*p.air_density_kg_m3*p.downforce_area_m2*airspeed_mps*airspeed_mps
-	var front_aero_load: float = aero_load*p.front_downforce_fraction*(1.0-dirty_air_strength*Slipstream.MAX_FRONT_DOWNFORCE_LOSS)
-	var rear_aero_load: float = aero_load*(1.0-p.front_downforce_fraction)*(1.0-dirty_air_strength*Slipstream.MAX_REAR_DOWNFORCE_LOSS)
-	aero_load = front_aero_load+rear_aero_load
+	var air_pressure: float = .5*p.air_density_kg_m3*airspeed_mps*airspeed_mps
+	var front_area: float = p.downforce_area_m2*p.front_downforce_fraction
+	var rear_area: float = p.downforce_area_m2*(1.0-p.front_downforce_fraction)
+	var front_wing_area := minf(front_area,p.front_wing_downforce_area_m2)
+	if not wind_drag_only and airspeed_mps > 0.0:
+		# ICR2 uses the forward cosine of apparent airflow, clipped at 90°.
+		var forward_cosine := clampf(air_velocity.x/airspeed_mps,0.0,1.0)
+		if forward_cosine < 1.0:
+			var front_factor := pow(forward_cosine,3.0)
+			var rear_factor := pow(forward_cosine,8.0)
+			var underfloor_factor := pow(forward_cosine,32.0)
+			# For older parameter dictionaries, recover the rear wing area
+			# from the underfloor's two-thirds rear distribution.
+			var rear_wing_area := clampf(float(p.get("rear_wing_downforce_area_m2",
+				rear_area-2.0*(front_area-front_wing_area))),0.0,rear_area)
+			front_area = (front_area-front_wing_area)*underfloor_factor+front_wing_area*front_factor
+			rear_area = (rear_area-rear_wing_area)*underfloor_factor+rear_wing_area*rear_factor
+			front_wing_area *= front_factor
+	var drag_area: float = p.drag_area_m2
+	if front_wing_integrity < 1.0:
+		var loss := 1.0-front_wing_integrity
+		front_area -= front_wing_area*loss
+		drag_area -= p.front_wing_drag_area_m2*loss
+	var front_aero_load: float = air_pressure*front_area*(1.0-dirty_air_strength*Slipstream.MAX_FRONT_DOWNFORCE_LOSS)
+	var rear_aero_load: float = air_pressure*rear_area*(1.0-dirty_air_strength*Slipstream.MAX_REAR_DOWNFORCE_LOSS)
+	var aero_load: float = front_aero_load+rear_aero_load
 	# Turning the velocity around world up requires normal acceleration on a
 	# banked road. For a level, constant-bank turn this is v²/R * sin(bank).
 	# Use actual yaw, not requested steering, so steering alone cannot add load.
@@ -426,7 +450,7 @@ func _integrate(dt: float, gas: float, brake: float, steering_input: float, gx: 
 	downforce_n = aero_load if grounded else 0.0
 	front_downforce_n = front_aero_load if grounded else 0.0
 	rear_downforce_n = rear_aero_load if grounded else 0.0
-	drag_n = .5*p.air_density_kg_m3*p.drag_area_m2*airspeed_mps*airspeed_mps*(1.0-slipstream_drag_reduction)
+	drag_n = air_pressure*drag_area*(1.0-slipstream_drag_reduction)
 	var weight: float = vehicle_mass_kg*support_accel if grounded else 0.0
 	var pitch_moment: float = suspension.pitch_reaction_nm if suspension.enabled else vehicle_mass_kg*load_transfer_acceleration*p.cg_height_m
 	load_transfer_n = clampf(pitch_moment/p.wheelbase_m,-weight*.35,weight*.35) if grounded else 0.0
@@ -541,6 +565,10 @@ func _integrate(dt: float, gas: float, brake: float, steering_input: float, gx: 
 	var rolling: float = p.rolling_resistance*(front_load+rear_load)
 	var rolling_force := Vector2(u,v)/maxf(speed,.5)*rolling
 	var resistance := air_velocity/maxf(airspeed_mps,.001)*drag_n+rolling_force
+	if wind_drag_only and wind_body_mps.x != 0.0:
+		var forward_air_speed := u-wind_body_mps.x
+		var drag_factor: float = .5*p.air_density_kg_m3*drag_area*(1.0-slipstream_drag_reduction)
+		resistance.x += drag_factor*(forward_air_speed*absf(forward_air_speed)-u*absf(u))
 	var force_x := front_x+rear.x-resistance.x
 	var force_y := front_y+rear.y-resistance.y
 	var ax: float = force_x/vehicle_mass_kg+gx

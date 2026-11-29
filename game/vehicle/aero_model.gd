@@ -11,6 +11,9 @@ static func areas(package: String, front_deg: float, rear_deg: float, scale: flo
 		"drag_area_m2": (body_drag+front.x+rear.x)*scale,
 		"downforce_area_m2": total_df*scale,
 		"front_downforce_fraction": (body_df/3.0+front.y)/total_df,
+		"front_wing_drag_area_m2": front.x*scale,
+		"front_wing_downforce_area_m2": front.y*scale,
+		"rear_wing_downforce_area_m2": rear.y*scale,
 	}
 
 static func _wing(degrees: float, multiplier: float) -> Vector2:

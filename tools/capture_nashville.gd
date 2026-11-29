@@ -24,7 +24,11 @@ func capture() -> void:
 		["backstretch",Vector3(-210,7,140),Vector3(-275,10,-230)],
 		["water_tower",Vector3(-290,15,-435),Vector3(-405,35,-555)],
 		["infield",Vector3(-400,470,330),Vector3(30,3,0)],
-		["pits",Vector3(182,4,68),Vector3(150,5,-175)]]
+		["pits",Vector3(123,3.5,210),Vector3(119,1,-120)],
+		["pit_stall",Vector3(124,5,-211),Vector3(107,1,-232)],
+		["pit_overview",Vector3(360,250,330),Vector3(137,1,0)],
+		["pit_entry",Vector3(145,12,310),Vector3(136,1,215)],
+		["pit_exit",Vector3(145,12,-310),Vector3(124,1,-225)]]
 	for view in views:
 		camera.near = 1.0 if view[1].y > 100.0 else 0.1
 		camera.position = view[1]

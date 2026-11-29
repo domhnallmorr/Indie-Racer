@@ -1,0 +1,19 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://content/tracks/phoenix/earth_bank.gdshader" id="1"]
+[ext_resource type="Texture2D" path="res://content/tracks/phoenix/textures/sandy_gravel_diffuse.jpg" id="2"]
+[ext_resource type="Texture2D" path="res://content/tracks/phoenix/textures/gravel_floor_diffuse.jpg" id="3"]
+[ext_resource type="Texture2D" path="res://content/tracks/phoenix/textures/sandy_gravel_nor_gl.jpg" id="4"]
+[ext_resource type="Texture2D" path="res://content/tracks/phoenix/textures/gravel_floor_nor_gl.jpg" id="5"]
+
+[ext_resource type="Texture2D" path="res://content/tracks/phoenix/textures/rock_face_03_diffuse.jpg" id="6"]
+[ext_resource type="Texture2D" path="res://content/tracks/phoenix/textures/rock_face_03_nor_gl.jpg" id="7"]
+
+[resource]
+shader = ExtResource("1")
+shader_parameter/sand_color = ExtResource("2")
+shader_parameter/gravel_color = ExtResource("3")
+shader_parameter/sand_normal = ExtResource("4")
+shader_parameter/gravel_normal = ExtResource("5")
+shader_parameter/rock_color = ExtResource("6")
+shader_parameter/rock_normal = ExtResource("7")

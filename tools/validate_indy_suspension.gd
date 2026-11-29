@@ -20,15 +20,12 @@ func run() -> void:
 	var monitor = main.get_node("PitMonitor")
 	monitor.open()
 	monitor._open_roll()
-	check(monitor.roll.dynamic_body.visible and monitor.roll.dynamic_body.button_pressed,"Indy comparison checkbox available")
-	monitor.roll.dynamic_body.button_pressed = false
-	monitor.roll._apply()
-	check(not car.sim.suspension.enabled,"UI disables prototype")
+	check(monitor.roll.mechanical_controls.visible,"Current suspension controls available")
+	car.save_suspension_enabled(false,false)
 	car.load_suspension_setup(main.track_session_file)
-	check(not car.sim.suspension.enabled,"Disabled choice persists")
-	monitor.roll.dynamic_body.button_pressed = true
+	check(car._suspension_owns_support(),"Retired saved flags cannot disable current suspension")
 	monitor.roll._apply()
-	check(car.sim.suspension.enabled,"UI re-enables prototype")
+	check(car._suspension_owns_support(),"UI keeps current suspension active")
 	check(monitor.roll.bump.value == 100 and monitor.roll.rebound.value == 100,"Damping defaults retain v7")
 	monitor.roll.bump.get_line_edit().text = "75"
 	monitor.roll.rebound.get_line_edit().text = "125"

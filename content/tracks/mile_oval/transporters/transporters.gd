@@ -12,25 +12,23 @@ const TYRE := Color("202124")
 const METAL := Color("9ba6aa")
 const WHITE := Color("e5e5df")
 const GLASS := Color("233d4d")
+# Tracks can supply their own parking transforms and paint schemes before adding this node.
 var placements: Array[Transform3D] = []
+var parking_liveries: Array = []
 
 func _ready() -> void:
+	if placements.is_empty():
+		_default_placements()
 	var mesh := _make_truck()
 	var multi := MultiMesh.new()
 	multi.transform_format = MultiMesh.TRANSFORM_3D
 	multi.use_colors = true
 	multi.use_custom_data = true
 	multi.mesh = mesh
-	for row in range(2):
-		for slot in range(10):
-			placements.append(Transform3D(Basis(Vector3.UP,PI if row == 0 else 0.0),Vector3(-180+slot*11, .06, 32+row*32)))
-	for row in range(2):
-		for slot in range(3):
-			placements.append(Transform3D(Basis(Vector3.UP,PI if row == 0 else 0.0),Vector3(86+slot*13, .06, 32+row*32)))
 	multi.instance_count = placements.size()
 	for i in range(placements.size()):
 		var pose := placements[i]
-		var sponsor: Array = LIVERIES[(i*5+i/13) % LIVERIES.size()]
+		var sponsor: Array = LIVERIES[(i*5+i/13) % LIVERIES.size()] if parking_liveries.is_empty() else parking_liveries[i % parking_liveries.size()]
 		multi.set_instance_transform(i,pose)
 		multi.set_instance_color(i,Color.WHITE)
 		multi.set_instance_custom_data(i,Color(sponsor[1]).srgb_to_linear())
@@ -50,6 +48,14 @@ func _ready() -> void:
 	batch.name = "TeamTransporters"
 	batch.multimesh = multi
 	add_child(batch)
+
+func _default_placements() -> void:
+	for row in range(2):
+		for slot in range(10):
+			placements.append(Transform3D(Basis(Vector3.UP,PI if row == 0 else 0.0),Vector3(-180+slot*11, .06, 32+row*32)))
+	for row in range(2):
+		for slot in range(3):
+			placements.append(Transform3D(Basis(Vector3.UP,PI if row == 0 else 0.0),Vector3(86+slot*13, .06, 32+row*32)))
 
 func _make_truck() -> ArrayMesh:
 	var s := SurfaceTool.new()

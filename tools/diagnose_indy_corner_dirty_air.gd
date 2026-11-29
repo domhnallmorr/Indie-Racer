@@ -63,7 +63,6 @@ func run() -> void:
 						driver.racecraft.closing_speed_mps = INF
 						driver.racecraft.cooldown_s = INF
 						car.high_speed_acceleration_scale = acceleration
-						car.ai_draft_scale = 1.5
 						car.dirty_air_enabled = dirty
 						car.player_state.request_departure()
 						fixture.place(car,fposmod(start-gap*i,length),0,100)

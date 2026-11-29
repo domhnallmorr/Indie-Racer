@@ -2,27 +2,31 @@ shader_type spatial;
 render_mode cull_disabled;
 
 uniform sampler2D infield_layout : filter_linear_mipmap_anisotropic, repeat_disable;
-varying vec3 local_position;
+uniform sampler2D grass_texture : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D asphalt_texture : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D concrete_texture : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform bool use_infield_layout = true;
+varying vec2 surface_position;
+#include "res://content/tracks/kansas/surface_detail.gdshaderinc"
 
-float hash(vec2 p) { return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
-float noise(vec2 p) {
-	vec2 i=floor(p), f=fract(p);
-	f=f*f*(3.0-2.0*f);
-	return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);
-}
-void vertex() { local_position=VERTEX; }
+void vertex() { surface_position=(MODEL_MATRIX*vec4(VERTEX,1.0)).xz; }
 void fragment() {
-	vec2 p=local_position.xz;
-	float patch=noise(p*0.04)*0.7+noise(p*0.15)*0.3;
-	float grain=noise(p*3.0)-0.5;
-	vec3 grass=mix(vec3(0.105,0.16,0.060),vec3(0.16,0.205,0.085),patch)+grain*0.010;
+	vec2 p=surface_position;
+	float patch=surface_noise(p*0.04)*0.7+surface_noise(p*0.15)*0.3;
+	vec3 grass=texture(grass_texture,p/2.0).rgb;
+	float luminance=dot(grass,vec3(0.2126,0.7152,0.0722));
+	grass=mix(vec3(luminance),grass,0.82)*vec3(0.64,0.78,0.65);
+	grass*=0.88+0.24*patch;
 	// Subtle mown bands distinguish Richmond's maintained infield grass.
-	grass*=0.96+0.04*smoothstep(0.45,0.55,fract((p.x+p.y*0.13)/13.0));
+	float lawn=(1.0-smoothstep(200.0,245.0,abs(p.x)))*(1.0-smoothstep(112.0,140.0,abs(p.y)));
+	float mowing=0.96+0.04*smoothstep(0.45,0.55,fract((p.x+p.y*0.13)/13.0));
+	grass*=mix(1.0,mowing,lawn);
 	vec2 uv=(p+vec2(270.0,160.0))/vec2(540.0,320.0);
-	vec3 layout=texture(infield_layout,uv).rgb;
+	vec3 layout=vec3(0.0);
+	if (use_infield_layout) { layout=texture(infield_layout,uv).rgb; }
 	layout*=step(0.0,uv.x)*step(uv.x,1.0)*step(0.0,uv.y)*step(uv.y,1.0);
 	float paved=clamp(layout.r+layout.g+layout.b,0.0,1.0);
-	vec3 asphalt=vec3(0.115,0.12,0.115)+grain*0.008;
+	vec3 asphalt=texture(asphalt_texture,p/3.0).rgb*(0.92+0.16*patch);
 	vec2 grid=p/17.0;
 	vec2 edge=abs(fract(grid+0.5)-0.5);
 	vec2 width=max(fwidth(grid),vec2(0.0001));
@@ -32,7 +36,12 @@ void fragment() {
 	float stripe=1.0-smoothstep(0.008,0.008+fwidth(stripe_grid),abs(fract(stripe_grid+0.5)-0.5));
 	stripe*=min(1.0,0.016/max(fwidth(stripe_grid),0.016));
 	asphalt=mix(asphalt,vec3(0.48,0.44,0.24),stripe*layout.g);
-	asphalt=mix(asphalt,vec3(0.44,0.45,0.42),layout.b);
-	ALBEDO=mix(grass,asphalt,paved);
+	vec3 concrete=texture(concrete_texture,p/3.0).rgb;
+	concrete*=1.0-0.35*concrete_joints(p);
+	asphalt=mix(asphalt,concrete,layout.b);
+	vec3 base=mix(grass,asphalt,paved);
+	ALBEDO=base;
+	NORMAL=surface_bump(VERTEX,NORMAL,dot(base,vec3(0.333333)),mix(0.025,0.012,paved));
 	ROUGHNESS=1.0;
+	SPECULAR=0.08;
 }

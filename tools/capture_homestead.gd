@@ -12,6 +12,8 @@ func capture() -> void:
 	main.get_node("HUD").hide()
 	for canvas in main.player.find_children("*","CanvasLayer",true,false): canvas.hide()
 	var camera: Camera3D = main.get_node("InspectionCamera")
+	camera.set_process(false)
+	camera.set_physics_process(false)
 	camera.follow_player = false
 	camera.fov = 48
 	camera.position = Vector3(650,660,-670)
@@ -37,6 +39,20 @@ func capture() -> void:
 	await shot(camera,Vector3(275,55,-145),Vector3(0,9,-237),"palms")
 	await shot(camera,Vector3(430,35,165),Vector3(466,1,-24),"rubber")
 	await shot(camera,Vector3(0,760,-15),Vector3(0,0,0),"infield")
+	await shot(camera,Vector3(720,550,70),Vector3(350,0,0),"pit_exit")
+	await shot(camera,Vector3(440,190,-270),Vector3(330,0,-160),"pit_exit_merge")
+	await shot(camera,Vector3(-650,340,-200),Vector3(-350,0,0),"pit_entry")
+	await shot(camera,Vector3(-400,130,260),Vector3(-290,0,175),"pit_entry_join")
+	await shot(camera,Vector3(-300,50,220),Vector3(-20,0,175),"pit_lane_inner_wall")
+	await shot(camera,Vector3(15,28,-175),Vector3(5,20,-244),"flags")
+	await shot(camera,Vector3(480,160,-310),Vector3(0,0,-222),"palm_row")
+	await shot(camera,Vector3(-120,65,235),Vector3(0,0,176),"pit_stalls")
+	await shot(camera,Vector3(-130,7,195),Vector3(-118,4.4,153),"pit_garage_terraces")
+	await shot(camera,Vector3(-225,18,218),Vector3(-180,0,188),"pit_speed_start")
+	await shot(camera,Vector3(215,18,220),Vector3(170,0,185),"pit_speed_end")
+	camera.fov = 55
+	await shot(camera,Vector3(-17,8,224),Vector3(-17,6,150),"victory_lane_front")
+	await shot(camera,Vector3(-88,47,206),Vector3(-20,5,146),"victory_lane_overview")
 	main.free()
 	for frame in range(3): await process_frame
 	quit()

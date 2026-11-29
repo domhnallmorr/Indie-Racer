@@ -99,13 +99,13 @@ func _build_earth(samples: Array) -> void:
 					surface.set_uv(Vector2(p.x,p.z))
 					surface.add_vertex(p)
 	surface.generate_normals()
+	surface.generate_tangents()
 	var earth := MeshInstance3D.new()
 	earth.name = "TaperedEarthBank"
 	earth.mesh = surface.commit()
-	var material := ShaderMaterial.new()
-	material.shader = preload("res://content/tracks/phoenix/hill_ground.gdshader")
-	earth.material_override = material
+	earth.material_override = preload("res://content/tracks/phoenix/earth_bank.tres")
 	add_child(earth)
+	preload("res://content/tracks/phoenix/bank_scenery.gd").populate(earth, rows, rows.size() - 9, 1.0, 1030)
 
 func _cross_section(samples: Array, station: float) -> Dictionary:
 	for i in range(samples.size()-1):

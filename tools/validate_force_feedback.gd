@@ -127,6 +127,22 @@ func check_lifecycle() -> void:
 	event.pressed = true
 	fake._input(event)
 	assert(car.sim.gear == 2,"SDL paddle event cannot duplicate native shift")
+	var black_box = scene.get_node("HUD/BlackBox")
+	black_box.select_page(0)
+	fake.bindings.screen_next = {"name":"mock wheel","button":1}
+	feedback.backend.buttons[1] = 1
+	feedback.poll_inputs()
+	assert(black_box.active_page == 1,"Native wheel button selects next screen")
+	feedback.poll_inputs()
+	assert(black_box.active_page == 1,"Held native screen button cannot cycle repeatedly")
+	event.button_index = 1
+	fake._input(event)
+	assert(black_box.active_page == 1,"SDL cannot duplicate native screen navigation")
+	feedback.backend.buttons[1] = 0
+	feedback.poll_inputs()
+	feedback.backend.buttons[1] = 1
+	feedback.poll_inputs()
+	assert(black_box.active_page == 2,"Repressing native screen button advances again")
 	feedback.device_list[0] = {"guid":"mock-guid","name":"Logitech G HUB alias","vendor_id":1133,"product_id":49743}
 	assert(feedback.uses_native_input(fake.bindings.steer),"USB IDs match despite SDL/DirectInput name differences")
 	assert(not feedback.uses_native_input({"name":"separate USB pedals"}),"USB IDs do not capture separate pedals")

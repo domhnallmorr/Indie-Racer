@@ -19,16 +19,21 @@ laps per tank and produces repeated stops in the race.
 
 AI checks fuel at the pit approach. With roughly one lap remaining (including a
 safety allowance to reach its assigned stall rather than starting another lap), it
-follows the pit entry route to its assigned stall, stops for a randomly sampled
-10-13 seconds, refills
-to the selected capacity, then rejoins using the existing pit exit/merge logic.
-Pit-lane speed limiting and race lap counting remain active. Service time is fixed
-when the stop begins, regardless of fuel added, then counts down on the LCD. No tyres, repairs or pit crew animation
-are included in this first version; existing pit collision ghosting is retained.
+follows the pit entry route to its assigned stall, takes service, then rejoins
+using the existing pit exit/merge logic. Pit-lane speed limiting and race lap
+counting remain active. Service includes a two-second setup plus fuel delivery;
+an empty 35-gallon tank takes a seeded 10-13 seconds total. Smaller refills take
+less time. Tyres run concurrently with a six-second minimum when selected.
+These are gameplay timings rather than measured historical crew performance.
+Punctures force tyre replacement. Existing pit collision ghosting is retained.
+
+The default AI stop refills to capacity and replaces tyres. Under caution,
+lapped AI may select a fuel-only short-fill or stay out to try to earn a
+wave-around; see [cautions](cautions.md). Actual pit-exit order determines success.
 
 At Indianapolis, normal practice and race stops peel off through Turn 4 at
 entry speed, using a long curved connector onto the paved approach. Braking is
-planned to the painted 80 km/h limiter line, about 190 m beyond the pit-path
+planned to the painted 60 mph limiter line, about 190 m beyond the pit-path
 origin, rather than slowing on the racing line for that origin. The limiter
 boundary is refined between route samples, with a 2 m braking margin. The assigned
 stall has its own braking envelope: hold lane speed until braking at 7 m/s² for
@@ -41,13 +46,16 @@ The October 24 Indy entry check reduced the final 100 m from about 10.0 to
 19.7 to 14.4 seconds; limiter arrival rose from 66.2 to 80 km/h. These are
 isolated AI measurements, rather than a calibration against a recorded player stop.
 
-The player also receives a randomly sampled 10-13 second refill when stopped and aligned in their
-assigned race stall. The LCD shows the refill countdown; control is released
-automatically when service finishes. A finished session does not release cars
-from service.
+The player uses the same fuel delivery and tyre-service model. On the **F3 Fuel**
+panel, use **- 1 GAL / + 1 GAL** to select the next stop's target fuel quantity,
+and **Tyres: YES / NO** to select tyre service. These choices do not alter fuel
+already in the car and cannot be changed during service. A target below the
+current load never removes fuel. The default is a full tank and fresh tyres.
+The LCD shows the service countdown; control is released automatically when
+service finishes. A finished session does not release cars from service.
 
 [Cautions](cautions.md) add pit closure/opening, emergency fuel permission,
-strategic early AI stops and controlled returns to the tail of the pace-car train.
+strategic AI stops, blend-line returns and wave-around lap recovery.
 
 Regression checks:
 

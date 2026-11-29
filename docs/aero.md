@@ -13,9 +13,9 @@ capture the active setup and forces every tick, including setup changes mid-run.
 
 ## Reconstruction and calibration
 
-Source: `ICR2_Player_Car_Aerodynamic_Model_Summary.pdf` supplied by the user.
-This implementation uses its reconstructed relationships, not independently
-verified executable results or a validated physical reproduction of ICR2.
+The body and wing setup coefficients follow the supplied
+`ICR2_Player_Car_Aerodynamic_Model_Summary.pdf`. The airflow-angle factors
+come from the DOS executable's player aero calculation.
 
 Internal body drag is 28,000 (speedway) or 33,000 (road). Body downforce is
 2.60 or 2.55 times body drag, respectively, with one-third at the front axle.
@@ -34,6 +34,13 @@ multiplied by `coefficient_area_scale` to produce effective areas in m².
 Physics applies `0.5 * air_density * relative_airspeed²` once to these areas.
 The resulting downforce feeds tyre loads and steering assistance; drag opposes
 relative air velocity. Rolling resistance still opposes ground velocity.
+
+The player car also scales each downforce component by the cosine of the
+apparent airflow angle to its forward axis. The front wing uses cosine cubed,
+the rear wing uses cosine to the eighth power, and the underfloor uses cosine
+to the 32nd power. The cosine is clamped to 0–1. The underfloor retains its
+one-third front and two-thirds rear split. Crosswind and vehicle sideslip can
+therefore change live aero balance. Opponent wind continues to affect drag.
 
 The default scale, 0.8 / 46489, matches the previous 0.8 m² drag area at
 speedway 10°/10°. It is a provisional calibration, not an ICR2 unit conversion.
@@ -71,9 +78,7 @@ full suspension dynamics are not represented by this correction.
   coast-down, corner speed and handling balance alongside lap times. A 26.8-second
   Texas lap alone cannot separate gearing, tyre grip and aero effects.
 - Player `wind_world_mps` is world-space air velocity, zero by default. It is
-  projected onto the road plane. This does not model wing yaw sensitivity,
-  aerodynamic side force/moments, ride height, stall or drafting.
+  projected onto the road plane for the apparent airflow calculation.
 - The existing road-plane model applies downforce to tyre loads only while
   grounded. Airborne vertical aerodynamic forces are not simulated.
 - AI trajectory speed profiles and gearing have not been retuned here.
-- Runtime testing and driving calibration have not been performed for this change.

@@ -11,7 +11,7 @@ import sys
 import wave
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / "IndycarV8"
+SOURCE = ROOT / "audio/engine"
 DEST = ROOT / "content/vehicles/open_wheel/audio"
 
 

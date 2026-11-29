@@ -48,6 +48,39 @@ func check_scene() -> void:
 	root.add_child(scene)
 	await process_frame
 	var original_wheel = scene.player.wheel_input
+	fake.player = scene.player
+	fake.bindings.screen_next = {"connected":true,"button":5}
+	var black_box = scene.get_node("HUD/BlackBox")
+	var screen_event := InputEventJoypadButton.new()
+	screen_event.device = 0
+	screen_event.button_index = 5
+	screen_event.pressed = true
+	fake._input(screen_event)
+	assert(black_box.active_page == 1,"Assigned wheel button selects next screen even in the pit stall")
+	screen_event.pressed = false
+	fake._input(screen_event)
+	assert(black_box.active_page == 1,"Button release does not cycle screens")
+	black_box.select_page(4)
+	screen_event.pressed = true
+	fake._input(screen_event)
+	assert(black_box.active_page == 0,"Next screen wraps to Lap Timing")
+	fake.apply_button("screen_previous")
+	assert(black_box.active_page == 4,"Previous screen wraps to Tyre Loads")
+	fake.apply_button("screen_up")
+	assert(black_box.active_page == 4 and black_box.standings_first == -1,"Scroll does nothing on a non-scrollable page")
+	fake.enabled.button_pressed = false
+	fake._input(screen_event)
+	assert(black_box.active_page == 4,"Disabled wheel cannot navigate screens")
+	fake.enabled.button_pressed = true
+	fake.bindings.screen_next.connected = false
+	fake._input(screen_event)
+	assert(black_box.active_page == 4,"Disconnected binding cannot navigate screens")
+	fake.bindings.screen_next.connected = true
+	var navigation_ui = scene.get_node("HUD/RaceUI")
+	navigation_ui.open_page("controls")
+	fake.apply_button("screen_next")
+	assert(black_box.active_page == 4,"Menu blocks hidden black box navigation")
+	navigation_ui.close_shell()
 	var was_driving: bool = scene.player.driving_enabled
 	scene.player.wheel_input = fake
 	scene.player.driving_enabled = true

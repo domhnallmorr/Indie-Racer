@@ -108,7 +108,7 @@ func validate() -> void:
 			if driver.mode == 1 and driver.merge_committed and car.track.to_local(car.global_position).z < -120 and driver.traffic_reason == "clear" and car.speed_mps < 5:
 				clear_merge_stops += 1
 			collision_guarded = collision_guarded or driver.traffic_reason.begins_with("collision_guard_")
-			if car.player_state.is_in_pit_speed_zone and car.speed_mps > 80.0/3.6+.01:
+			if car.player_state.is_in_pit_speed_zone and car.speed_mps > car.track_data.speed_limit_kph/3.6+.01:
 				if not "Pit limiter exceeded" in failures:
 					failures.append("Pit limiter exceeded")
 		if tick % 3600 == 3599:

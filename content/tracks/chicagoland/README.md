@@ -14,15 +14,15 @@ These figures describe the supplied ICR2 geometry, not independently verified
 Rendering and collision use identical source heights sampled approximately
 every two metres, including source section boundaries. A uniform vertical shift
 keeps paving above the placeholder ground without changing slopes. The apron
-includes the last source control line at lateral 15.24 m; pit extensions beyond
-source coverage hold that line's height.
+includes the last source control line at lateral 15.24 m. The racing surface
+and apron retain their ICR2 geometry; separate pit surfaces blend into them.
 
 Includes basic paving, apron, outer collision wall, finish markings, ordered lap
-timing, inspection cameras and a simple pit lane with one player stall. Constant
-16.4592 m road width, pit footprint and scenery remain provisional. `source.json`
+timing, inspection cameras and an NR2003-adapted pit lane with 43 stalls. The
+constant 16.4592 m racing width and scenery remain provisional. `source.json`
 records source provenance and assumptions; `banking.json` records sampled heights
 and slopes. The original DAT stays outside the project. No original textures,
-scenery or LP opponent profiles are imported. The `ai/` directory holds shared
+scenery or LP opponent speed profiles are imported. The `ai/` directory holds shared
 session paths and timing gates only.
 
 ## Period scenery
@@ -69,9 +69,8 @@ All meshes, shaders and SVG material masks are authored locally; reference
 photographs are not bundled or used as textures. Stand dimensions, building
 positions, seating graphics, terrain profiles and outer grounds are approximate.
 This is a recognisable first pass, not a surveyed reconstruction of a specific
-race weekend. Existing oval geometry, lateral banking, pit footprint, session
-paths and timing data are unchanged. The provisional pit dimensions still need
-their own accuracy pass, and pylon numbers are decorative.
+race weekend. Pylon numbers are decorative. The pit lane now uses the separate
+NR2003 data described below; the original oval and its banking are retained.
 
 `scenery.gd` groups meshes by material and uses MultiMesh for distant trees.
 Seat and fence shaders filter fine patterns at distance. Infield ground and
@@ -79,11 +78,45 @@ near grass banks have collision; buildings, ponds and distant props are visual
 only. Chicagoland uses its own sky/environment and restores the shared
 environment and sunlight when unloaded.
 
+## NR2003 pit geometry
+
+`pit_source.json` caches numeric data from the user-supplied NR2003
+`chicagoland.dat` / `chicagoland.ptf`, `pit0.lp`, and adjacent `track.ini`.
+The PTF supplies pavement, concrete, paint and grass boundaries, cross-section
+heights and ground barriers. PIT0 supplies lateral route samples on its 3 m
+lattice; `track.ini` supplies all 43 stall poses, the pace stall, entry/exit
+markers and the **45 mph (72.42048 km/h)** limit. Source files are read only;
+no original artwork, scenery meshes or opponent speeds are copied.
+
+The NR2003 reference lap is 2,414.661 m versus the retained ICR2 lap's
+2,407.070 m. A rigid registration has 4.717 m RMS error, so local reference
+corrections align pits to the existing oval. The approximately 5.1844 m datum
+difference aligns the inner road edges. Within the road/apron, route heights
+and positions interpolate the retained mesh; farther inward, heights blend over
+28 m to the PTF surface at a +0.25 m datum. This is an adapted layout, not an
+exact surveyed reconstruction. The straight pit boundaries retain their PTF
+boundary modes, rather than bending with the frontstretch.
+
+The 2,034-point route is approximately 1,915 m long, including approach and exit.
+It stays on the apron through the 1,025 m source merge marker, then joins the
+racing reference over 60 m. Speed enforcement ends at the source pit-lane end,
+with transverse markings at both limiter boundaries. All 43 stalls have locally
+authored bay markings and are covered by the pit and speed zones. The infield
+mesh stops behind the imported service fringe so grass cannot cover the lane.
+
 Rebuild and validate with Python's standard library:
 
 ```powershell
 python tools/build_chicagoland.py 'C:\path\to\Chicagln.dat'
 python tools/validate_chicagoland_elevation.py 'C:\path\to\Chicagln.dat'
+python tools/build_chicagoland_pits.py
+```
+
+The first two commands require the original **ICR2** archive. The main builder
+automatically reapplies the cached pits. Refresh the numeric cache from NR2003:
+
+```powershell
+python tools/build_chicagoland_pits.py --source 'C:\Papyrus\NASCAR Racing 2003 Season\tracks\chicagoland'
 ```
 
 Godot runtime validation: `--headless --path . --script tools/validate_chicagoland.gd`.
@@ -91,9 +124,19 @@ Checks cover menu restrictions, solo spawning, collision banking for each latera
 road band, road/pit heights, ordered lap timing, pit departure, reset, scenery
 assembly, grass-bank collision and environment restoration.
 
-`tools/capture_chicagoland.gd` captures overview, grandstands, turn one,
-backstretch, camping, infield, pits and real cockpit/mirror views into
-`tmp/chicagoland_*.png`.
+`--headless --path . --script tools/validate_chicagoland_pits.gd` checks every
+route sample and both tyre tracks, all 43 stall footprints, barrier clearance,
+limiter coverage and racing-surface exclusion. Maximum measured route/floor
+height error is approximately 0.002 m.
 
-Future work: refined scenery detail and road/pit boundaries, opponent paths and pacing,
-then race validation before enabling additional `supported_session_modes`.
+`--headless --fixed-fps 120 --path . --script tools/validate_chicagoland_pit_drive.gd`
+drives the real player physics through the full route at low speed. This checks
+physical driveability. The validated traversal completed with zero wall impacts
+and zero unsupported suspension ticks; opponent AI remains future work.
+
+`tools/capture_chicagoland.gd` captures overview, grandstands, turn one,
+backstretch, camping, infield, pit lane, pit overview, entry, exit and real
+cockpit/mirror views into `tmp/chicagoland_*.png`.
+
+Future work: refined scenery detail and road boundaries, opponent paths and
+pacing, then race validation before enabling additional `supported_session_modes`.

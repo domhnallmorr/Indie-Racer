@@ -9,7 +9,7 @@ const RELEASE_TIME_S := 0.25
 const MAX_FRONT_DOWNFORCE_LOSS := 0.20
 const MAX_REAR_DOWNFORCE_LOSS := 0.10
 # Reference AI: modest corner-speed cost, not a downforce percentage.
-const AI_MAX_DIRTY_AIR_SPEED_LOSS := 0.015
+const DEFAULT_AI_MAX_DIRTY_AIR_SPEED_LOSS := 0.03
 const NativeAi = preload("res://game/ai/native_ai.gd")
 const DirtyAirWake = preload("res://game/vehicle/dirty_air_wake.gd")
 # Reusable scratch buffers; sampling is synchronous on the main thread.

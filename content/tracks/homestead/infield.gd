@@ -3,6 +3,8 @@ extends "res://content/tracks/texas/infield.gd"
 ## Authored ground surfaces adapted from the supplied Google Maps aerial.
 ## +Z is the frontstretch; the two ponds lie in the backstretch half.
 ## Reuse the ground ribbon/triangulation helpers, but no Texas layout.
+const PADDOCK_ELEVATION := -.13
+
 func _ready() -> void:
 	pass
 
@@ -24,7 +26,7 @@ func build() -> void:
 	# Surface heights are separated enough to avoid flicker in overhead views.
 	_polygon("PaddockConcrete",PackedVector2Array([Vector2(-310,58),Vector2(-315,115),
 		Vector2(-274,162),Vector2(-195,174),Vector2(252,169),Vector2(294,128),
-		Vector2(285,60),Vector2(200,43),Vector2(-225,42)]),-.13)
+		Vector2(285,60),Vector2(200,43),Vector2(-225,42)]),PADDOCK_ELEVATION)
 	# Two long garage strips and the cross aisle visible behind pit lane.
 	for z in [91.0,137.0]:
 		_rect("GaragePads",Vector2(-240,z-10),Vector2(245,z+10),-.10)
@@ -73,6 +75,11 @@ func build() -> void:
 		add_child(mesh)
 	_builders.clear()
 	_garages()
+	var vehicles = preload("res://content/tracks/homestead/paddock_vehicles.gd").new()
+	vehicles.name = "PaddockVehicles"
+	vehicles.position.y = PADDOCK_ELEVATION
+	add_child(vehicles)
+	vehicles.build()
 
 func _add_surface(key: String, base: String, secondary: String, kind: int) -> void:
 	var material := ShaderMaterial.new()
@@ -141,6 +148,5 @@ func _garages() -> void:
 			batches._box("trim",Vector3(x,4.5,z-6.1),Vector3(133,.55,.2))
 			for door in range(18):
 				batches._box("doors",Vector3(x-62+door*7.3,1.8,z-6.12),Vector3(5.5,3.4,.12))
-	batches._box("walls",Vector3(0,4.2,122),Vector3(36,8.4,23))
-	batches._box("roof",Vector3(0,8.6,122),Vector3(39,.4,26))
+	# Central landmark is authored separately as Victory Lane and the glass building.
 	batches._finish()

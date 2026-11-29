@@ -108,8 +108,22 @@ func _material(colour: String) -> StandardMaterial3D:
 	mat.roughness = .95
 	return mat
 
+func _groove_centres(rows: Array) -> PackedFloat32Array:
+	# The closed reference line is sampled uniformly in lap station.
+	var line: Array = JSON.parse_string(FileAccess.get_file_as_string("res://content/tracks/phoenix/ai/race_line.json")).points
+	var centres := PackedFloat32Array()
+	for i in range(rows.size()):
+		var sample := float(_stations[i]) / float(_stations.back()) * (line.size() - 1)
+		var index := mini(floori(sample), line.size() - 2)
+		var point := _v(line[index]).lerp(_v(line[index + 1]), sample - index)
+		var outer := _v(rows[i][0])
+		var across := _v(rows[i].back()) - outer
+		centres.append((point - outer).dot(across) / across.length_squared())
+	return centres
+
 func _build_strip(data: Dictionary) -> void:
 	var rows: Array = data.rows
+	var centres := _groove_centres(rows) if data.name == "RacingSurface" else PackedFloat32Array()
 	var builder := SurfaceTool.new()
 	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var mat: Material = _material(data.colour)
@@ -117,23 +131,33 @@ func _build_strip(data: Dictionary) -> void:
 		mat = ShaderMaterial.new()
 		mat.shader = preload("res://content/tracks/phoenix/road_asphalt.gdshader")
 		mat.set_shader_parameter("racing_surface", data.name == "RacingSurface")
+		if data.name == "RacingSurface":
+			mat.set_shader_parameter("lap_length", float(_stations.back()))
+			mat.set_shader_parameter("aggregate_scan", preload("res://content/tracks/phoenix/textures/asphalt_track_diffuse.jpg"))
+			mat.set_shader_parameter("aggregate_normal", preload("res://content/tracks/phoenix/textures/asphalt_track_nor_gl.jpg"))
+			mat.set_shader_parameter("aggregate_roughness", preload("res://content/tracks/phoenix/textures/asphalt_track_rough.jpg"))
 	elif data.name in ["PitOutGrass", "PitOutInfieldGrass"]:
 		mat = ShaderMaterial.new()
 		mat.shader = preload("res://content/tracks/phoenix/grass.gdshader")
 	elif data.name == "OuterWall":
 		mat = ShaderMaterial.new()
 		mat.shader = preload("res://content/tracks/phoenix/blue_wall.gdshader")
+		mat.set_shader_parameter("concrete_color", preload("res://content/tracks/phoenix/textures/concrete_wall_006_diffuse.jpg"))
+		mat.set_shader_parameter("concrete_normal", preload("res://content/tracks/phoenix/textures/concrete_wall_006_nor_gl.jpg"))
+		mat.set_shader_parameter("concrete_roughness", preload("res://content/tracks/phoenix/textures/concrete_wall_006_rough.jpg"))
 	if data.get("double_sided",false) and mat is StandardMaterial3D:
 		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	builder.set_material(mat)
 	var wall_distance := 0.0
 	for i in range(rows.size()-1):
 		var segment := _v(rows[i][0]).distance_to(_v(rows[i+1][0]))
+		var cross_distance := 0.0
 		for j in range(rows[i].size()-1):
 			var a := _v(rows[i][j])
 			var b := _v(rows[i+1][j])
 			var c := _v(rows[i+1][j+1])
 			var d := _v(rows[i][j+1])
+			var face_width := a.distance_to(d)
 			var points := [a, b, c, d]
 			for corner in [0,2,1,0,3,2]:
 				var p: Vector3 = points[corner]
@@ -141,14 +165,20 @@ func _build_strip(data: Dictionary) -> void:
 				var row_index: int = i + (1 if next_row else 0)
 				var column: int = j + (1 if corner >= 2 else 0)
 				if data.name == "OuterWall":
-					builder.set_uv(Vector2(wall_distance + (segment if next_row else 0.0), p.y - float(rows[row_index][1][1])))
+					builder.set_smooth_group(j)
+					builder.set_uv(Vector2(wall_distance + (segment if next_row else 0.0), cross_distance + (face_width if column > j else 0.0)))
+					builder.set_uv2(Vector2(0.0, p.y - float(rows[row_index][1][1])))
 				else:
 					builder.set_uv(Vector2(p.x,p.z))
 				if data.name == "RacingSurface":
 					builder.set_uv2(Vector2(_stations[row_index], float(column) / (rows[row_index].size()-1)))
+					builder.set_color(Color(centres[row_index], 1, 1))
 				builder.add_vertex(p)
+			cross_distance += face_width
 		wall_distance += segment
 	builder.generate_normals()
+	if data.name in ["RacingSurface", "OuterWall"]:
+		builder.generate_tangents()
 	var instance := MeshInstance3D.new()
 	instance.name = data.name
 	instance.mesh = builder.commit()

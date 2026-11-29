@@ -49,11 +49,11 @@ func validate() -> void:
 				print("%s mode=%s t=%.1f position=%s" % [car.name,driver.mode,driver.elapsed,car.position])
 				last_modes[i] = driver.mode
 			if car.player_state.is_in_pit_speed_zone:
-				if car.speed_mps > 80.0/3.6+.01:
+				if car.speed_mps > car.track_data.speed_limit_kph/3.6+.01:
 					failures.append("Limiter exceeded")
 				if car.speed_mps > 15:
 					seen_limiter[i] = true
-			elif driver.mode == driver.Mode.PIT_EXIT and car.speed_mps > 80.0/3.6+1:
+			elif driver.mode == driver.Mode.PIT_EXIT and car.speed_mps > car.track_data.speed_limit_kph/3.6+1:
 				seen_unlimited[i] = true
 		if step % 1800 == 1799:
 			for car in main.ai_cars:

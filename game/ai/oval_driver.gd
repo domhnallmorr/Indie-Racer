@@ -25,11 +25,15 @@ var stint_laps := 6
 var stint_start_laps := 0
 var pit_entry_index := 0
 var pit_entry_lane_distance := 0.0
-var pit_entry_start_speed := 0.0
+var pit_entry_approach_speed := 0.0
 var pit_entry_fast_apron := false
+var pit_entry_low_line := false
 var pit_entry_stall_turn_distance := 0.0
-const INDY_PIT_STALL_DECEL_MPS2 := 7.0
-const INDY_PIT_STALL_TURN_MPS := 14.0
+var pit_entry_corner_speeds := PackedFloat64Array()
+const PIT_STALL_DECEL_MPS2 := 7.0
+const PIT_STALL_TURN_MPS := 14.0
+const PIT_ENTRY_BRAKING_MPS2 := 16.0
+const HOMESTEAD_PIT_CORNER_ACCEL_MPS2 := 22.5
 
 func _texas_pits() -> bool:
 	return car.track_data.reference_paths_file == "res://content/tracks/texas/ai/reference_paths.json"
@@ -39,6 +43,18 @@ func _indy_pits() -> bool:
 
 func _phoenix_pits() -> bool:
 	return car.track_data.reference_paths_file == "res://content/tracks/phoenix/ai/reference_paths.json"
+
+func _homestead_pits() -> bool:
+	return car.track_data.reference_paths_file == "res://content/tracks/homestead/ai/reference_paths.json"
+
+func _inside_groove_merge() -> bool:
+	# Qualifying disables alternate grooves after initial driver configuration.
+	# Build its departure against RACE from the outset for a continuous handoff.
+	if car.get_parent().get("session_mode") == "qualifying": return false
+	return car.track_data.pit_merge_inside_groove or _atlanta_pits() or _homestead_pits()
+
+func _atlanta_pits() -> bool:
+	return car.track_data.reference_paths_file == "res://content/tracks/atlanta/ai/reference_paths.json"
 var pit_approach_join_index := 0
 var completed_stints := 0
 var car_ghost := false
@@ -168,12 +184,15 @@ func _build_departure() -> void:
 	merge_committed = false
 	merge_blocker = ""
 	var start: Vector3 = car.track.to_local(car.global_position)
-	var pit: PackedVector3Array = car.track_data.pit_path
+	var pit: PackedVector3Array = car.track_data.ai_pit_path
 	# Leave the stall gradually towards the travel lane, clear of parked boxes.
 	if car.track_data.path_based_pits:
-		var join_index: int = mini(car.track_data.nearest_pit_index(start),pit.size()-2)
+		var join_index: int = mini(car.track_data.nearest_pit_index(start,true),pit.size()-2)
 		var travelled := 0.0
-		while join_index < pit.size()-2 and travelled < 36:
+		# Closely spaced Homestead stalls need the same short pull-out as Atlanta
+		# to reach the travel lane before passing the next parked car.
+		var short_pullout := _atlanta_pits() or _homestead_pits()
+		while join_index < pit.size()-2 and travelled < (8.0 if short_pullout else car.track_data.pit_departure_distance_m):
 			travelled += pit[join_index].distance_to(pit[join_index+1])
 			join_index += 1
 		var finish := pit[join_index]
@@ -210,6 +229,11 @@ func _build_departure() -> void:
 			route_join_index = i
 	var join := race[route_join_index]
 	var exit_tangent := (race[(route_join_index+1)%race.size()]-race[(route_join_index-1+race.size())%race.size()]).normalized()
+	if _inside_groove_merge() and racecraft.enabled:
+		# Join the inside groove while accelerating, leaving the faster centre
+		# groove clear rather than crossing directly into it at low speed.
+		join = racecraft.inside[route_join_index]
+		exit_tangent = (racecraft.inside[(route_join_index+1)%race.size()]-racecraft.inside[posmod(route_join_index-1,race.size())]).normalized()
 	var span := end.distance_to(join)
 	var gate_index := route.size()-1
 	for i in range(1,41):
@@ -220,10 +244,9 @@ func _build_departure() -> void:
 	for i in range(route.size()-1):
 		route_distances.append(route_distances[-1]+route[i].distance_to(route[i+1]))
 	# Hold on the apron, before steering/lookahead starts crossing onto the road.
-	# Phoenix's authored pit path already crosses the inner white line before
-	# its final dogleg connection. Yield before that first overlap, not at the
-	# end of the shared pit path when the car is already on the racing surface.
-	merge_gate_m = route_distances[gate_index]-(140.0 if _phoenix_pits() else 30.0)
+	# Phoenix and Atlanta need to yield early, before the authored connection
+	# starts overlapping the racing corridor.
+	merge_gate_m = route_distances[gate_index]-maxf(car.track_data.pit_merge_gate_before_path_end_m,140.0 if _phoenix_pits() or _atlanta_pits() else 30.0)
 
 func _physics_process(delta: float) -> void:
 	if car == null: return
@@ -450,6 +473,10 @@ func _update_index(position: Vector3) -> void:
 		for i in range(race.size()):
 			if position.distance_squared_to(race[i]) < position.distance_squared_to(race[index]):
 				index = i
+		if _inside_groove_merge() and racecraft.enabled:
+			racecraft.lane = -1.0
+			racecraft.target_lane = -1.0
+			racecraft.cooldown_s = 3.0
 
 func _ahead(distance: float) -> Vector3:
 	if mode != Mode.RACING and mode != Mode.FORMATION and not route_distances.is_empty():
@@ -458,7 +485,8 @@ func _ahead(distance: float) -> Vector3:
 			return _sample_path(route,route_distances,minf(at,route_distances[-1]))
 		if at <= route_distances[-1]:
 			return _sample_path(route,route_distances,at)
-		return _sample_path(race,race_distances,fposmod(race_distances[route_join_index]+at-route_distances[-1],race_length_m))
+		var continuation: PackedVector3Array = racecraft.inside if _inside_groove_merge() and racecraft.enabled else race
+		return _sample_path(continuation,race_distances,fposmod(race_distances[route_join_index]+at-route_distances[-1],race_length_m))
 	if mode == Mode.RACING or mode == Mode.FORMATION:
 		if race_distances.size() != race.size()+1:
 			_cache_race_distances()
@@ -488,14 +516,7 @@ func _formation_ahead(distance: float) -> Vector3:
 	return center+tangent.cross(Vector3.UP)*formation_lane_m
 
 func _sample_path(points: PackedVector3Array, distances: PackedFloat64Array, at: float) -> Vector3:
-	var low := 0
-	var high := distances.size()-1
-	while low+1 < high:
-		var middle := (low+high)/2
-		if distances[middle] <= at:
-			low = middle
-		else:
-			high = middle
+	var low := clampi(distances.bsearch(at,false)-1,0,distances.size()-2)
 	var length := distances[low+1]-distances[low]
 	return points[low].lerp(points[(low+1)%points.size()],clampf((at-distances[low])/maxf(length,.001),0,1))
 
@@ -593,44 +614,7 @@ func _departure_clear() -> bool:
 
 func _merge_clear() -> bool:
 	merge_blocker = ""
-	var position: Vector3 = car.track.to_local(car.global_position)
-	if car.track_data.path_based_pits:
-		return _path_merge_clear(position)
-	for other in rivals:
-		if other == car or other.get_meta("retired",false):
-			continue
-		# Cars queued on this same pit-exit route are handled by following.
-		# Counting them as approaching race traffic can make neighbours wait
-		# for each other indefinitely when a larger field bunches at the merge.
-		var other_driver = other.get_node_or_null("Driver")
-		if other_driver != null and other_driver.mode not in [Mode.RACING,Mode.FORMATION]:
-			continue
-		var p: Vector3 = car.track.to_local(other.global_position)
-		if absf(p.z+125) >= 9:
-			continue
-		# Check separation when our paths overlap, not mere proximity now.
-		# A same-speed car 50 m behind does not require a stop on the apron.
-		var first_overlap := -1.0
-		var start_distance := route_distances[index]
-		for i in range(index,route.size()):
-			if absf(route[i].z-p.z) < 3.5:
-				first_overlap = maxf(0.0,route_distances[i]-start_distance)
-				break
-		if first_overlap < 0:
-			continue
-		var travel_speed := maxf(20.0,car.speed_mps)
-		var enter_time := first_overlap/travel_speed
-		var end_time := maxf(enter_time,(route_distances[-1]-start_distance)/travel_speed)
-		# On this backstraight forward is -X. Positive gap means a car ahead.
-		var gap := position.x-p.x
-		var relative_speed: float = other.speed_mps-travel_speed
-		var enter_gap := gap+relative_speed*enter_time
-		var end_gap := gap+relative_speed*end_time
-		var rear_space: float = 8.0+maxf(0,other.speed_mps-car.speed_mps)*.5
-		if minf(enter_gap,end_gap) <= 8.0 and maxf(enter_gap,end_gap) >= -rear_space:
-			merge_blocker = str(other.name)
-			return false
-	return true
+	return _path_merge_clear(car.track.to_local(car.global_position))
 
 func _path_merge_clear(position: Vector3) -> bool:
 	var end := route[-1]
@@ -641,13 +625,21 @@ func _path_merge_clear(position: Vector3) -> bool:
 	var right := heading.cross(Vector3.UP)
 	var direction := (route[mini(index+1,route.size()-1)]-route[index]).normalized()
 	var start_distance := route_distances[index]+(position-route[index]).dot(direction)
+	var arrival_times := _merge_arrival_times(start_distance)
 	for other in rivals:
-		if other == car or other.get_meta("retired",false) or other.get_meta("pit_ghost",false):
+		if other == car or other.get_meta("retired",false):
 			continue
 		var driver = other.get_node_or_null("Driver")
-		if driver != null and driver.mode not in [Mode.RACING,Mode.FORMATION]:
+		var merging: bool = driver != null and driver.mode == Mode.PIT_EXIT and driver.merge_committed
+		if other.get_meta("pit_ghost",false) and not merging:
+			continue
+		if driver != null and driver.mode not in [Mode.RACING,Mode.FORMATION] and not merging:
 			continue
 		var local: Vector3 = car.track.to_local(other.global_position)
+		if merging and (local-position).dot(direction) < 0.0:
+			# A committed pit car behind us must follow our queue position;
+			# yielding to it here creates a circular wait at the merge gate.
+			continue
 		var offset := local-end
 		var longitudinal := offset.dot(heading)
 		var lateral := offset.dot(right)
@@ -663,7 +655,7 @@ func _path_merge_clear(position: Vector3) -> bool:
 		# A faster car can catch us at first overlap and be clear by the end.
 		for i in range(index,route.size()):
 			var route_lateral := (route[i]-end).dot(right)
-			if racecraft.enabled and (_texas_pits() or _phoenix_pits()):
+			if racecraft.enabled and (_texas_pits() or _phoenix_pits() or _atlanta_pits()):
 				# A rival rounding turn two can move across the racing corridor
 				# before arrival. Protect that corridor throughout the longer merge,
 				# rather than extrapolating its current lateral offset indefinitely.
@@ -673,12 +665,16 @@ func _path_merge_clear(position: Vector3) -> bool:
 					continue
 			elif absf(route_lateral-lateral) > 3.5:
 				continue
-			var time := maxf(0.0,route_distances[i]-start_distance)/speed
+			var time: float = arrival_times[i-index]
 			var predicted: float = longitudinal+other.speed_mps*time-(route[i]-end).dot(heading)
-			minimum_gap = minf(minimum_gap,predicted)
-			maximum_gap = maxf(maximum_gap,predicted)
-		var margin := 12.0+maxf(0.0,other.speed_mps-speed)*.5
-		if (minimum_gap < 12.0 and maximum_gap > -margin) or position.distance_to(local) < 12:
+			# A packed Atlanta inside lane can brake behind another car while
+			# the pit car is committed. Reserve room for that change of speed.
+			var uncertainty := minf(30.0,4.0*time*time) if _atlanta_pits() else 0.0
+			minimum_gap = minf(minimum_gap,predicted-uncertainty)
+			maximum_gap = maxf(maximum_gap,predicted+uncertainty)
+		var front_margin := 30.0 if _atlanta_pits() else 12.0
+		var margin := (45.0 if _atlanta_pits() else 12.0)+maxf(0.0,other.speed_mps-speed)*(.9 if _atlanta_pits() else .5)
+		if (minimum_gap < front_margin and maximum_gap > -margin) or position.distance_to(local) < front_margin:
 			merge_blocker = str(other.name)
 			return false
 	return true
@@ -703,11 +699,11 @@ func configure_race_pits(session_node: Node, box_pose: Transform3D) -> void:
 	_configure_pit_approach()
 	# Do not begin another lap if it would leave too little to reach this box.
 	# Include the approach and pit transit, especially with tiny test tanks.
-	var pit: PackedVector3Array = car.track_data.pit_path
+	var pit: PackedVector3Array = car.track_data.ai_pit_path
 	var box: Vector3 = car.track.to_local(box_pose.origin)
 	var transit_m := 300.0
 	var last := pit[0]
-	var stall_index: int = car.track_data.nearest_pit_index(box) if car.track_data.path_based_pits else -1
+	var stall_index: int = car.track_data.nearest_pit_index(box,true) if car.track_data.path_based_pits else -1
 	for pit_index in range(pit.size()):
 		var point := pit[pit_index]
 		if (car.track_data.path_based_pits and pit_index >= stall_index) or (not car.track_data.path_based_pits and point.x >= box.x):
@@ -719,7 +715,7 @@ func configure_race_pits(session_node: Node, box_pose: Transform3D) -> void:
 	pit_fuel_trigger_gal = maxf(state.fuel_per_lap_gal,(race_length_m+transit_m)*state.fuel_per_lap_gal/state.fuel_reference_lap_m)
 
 func _configure_pit_approach() -> void:
-	var entry: Vector3 = car.track_data.pit_path[0]
+	var entry: Vector3 = car.track_data.ai_pit_path[0]
 	var nearest := 0
 	for i in range(race.size()):
 		if race[i].distance_squared_to(entry) < race[nearest].distance_squared_to(entry):
@@ -821,12 +817,13 @@ func _update_race_service() -> bool:
 	var state = car.player_state
 	var progress := clampf((elapsed-service_started)/service_duration_seconds,0.0,1.0)
 	state.service_remaining = maxf(0.0,service_duration_seconds-(elapsed-service_started))
-	state.fuel_gal = lerpf(service_start_fuel,state.fuel_capacity_gal,progress)
+	state.fuel_gal = lerpf(service_start_fuel,state.service_target_fuel,progress)
 	state.fuel_changed.emit()
 	if progress < 1.0 or practice_session.status != practice_session.Status.RUNNING:
 		return true
-	state.selected_fuel_gal = state.fuel_capacity_gal
-	state.replace_tyres()
+	state.selected_fuel_gal = state.service_target_fuel
+	if state.service_change_tyres:
+		state.replace_tyres()
 	state.service_remaining = 0.0
 	state.pit_stall_state = state.StallState.STOPPED
 	completed_fuel_stops += 1
@@ -850,7 +847,8 @@ func _update_race_pits() -> bool:
 			car.global_transform = pit_box_pose
 			car.reset_dynamics()
 			car.player_state.set_engine_running(false)
-			car.player_state.start_refuelling(cycle_rng.randf_range(REFUEL_MIN_SECONDS,REFUEL_MAX_SECONDS))
+			var plan: Dictionary = control.caution_service_targets.get(car,{}) if under_yellow else {}
+			car.player_state.start_refuelling(cycle_rng.randf_range(REFUEL_MIN_SECONDS,REFUEL_MAX_SECONDS),float(plan.get("fuel",-1.0)),bool(plan.get("tyres",true)))
 			service_duration_seconds = car.player_state.service_duration_seconds
 			service_start_fuel = car.player_state.service_initial_fuel
 			service_started = elapsed
@@ -863,7 +861,13 @@ func _begin_pit_entry(inside_return: bool = false, minimum_approach_m: float = 0
 	# through turns 3/4 before the second braking phase into pit road.
 	inside_return = inside_return or _texas_pits()
 	pit_entry_fast_apron = _indy_pits() and not inside_return and posmod(index-pit_entry_index,race.size()) < 8
-	pit_entry_start_speed = maxf(0.0,car.speed_mps)
+	pit_entry_low_line = _phoenix_pits() and not inside_return and racecraft.enabled
+	var homestead_entry := _homestead_pits()
+	pit_entry_corner_speeds.clear()
+	pit_entry_approach_speed = maxf(0.0,car.speed_mps)
+	if pit_entry_low_line or (homestead_entry and mode == Mode.RACING):
+		var line_speed: float = formation_speed_kph/3.6 if mode == Mode.FORMATION else _planned_speed()
+		pit_entry_approach_speed = maxf(pit_entry_approach_speed,line_speed)
 	if race_pit_cycle and practice_session.race_control != null and practice_session.race_control.active():
 		practice_session.race_control.commit_pit(car)
 	mode = Mode.PIT_ENTRY
@@ -873,16 +877,17 @@ func _begin_pit_entry(inside_return: bool = false, minimum_approach_m: float = 0
 		timing.invalidate(car)
 	route.clear()
 	var start: Vector3 = car.track.to_local(car.global_position)
-	var pit: PackedVector3Array = car.track_data.pit_path
+	var pit: PackedVector3Array = car.track_data.ai_pit_path
 	# Follow Turn 3/4 before peeling off; a direct chord would cross the infield.
 	route.append(start)
 	var cursor := (index+1)%race.size()
 	var lateral_offset := start-(_inside_return_point(index) if inside_return else race[index])
 	if pit_entry_fast_apron:
 		lateral_offset = start-_indy_entry_apron_point(index)
+	elif pit_entry_low_line:
+		lateral_offset = start-racecraft.inner[index]
 	var travelled := 0.0
-	# Indy peels off through the remainder of Turn 4. The short generic
-	# connector keeps the car on RACE until just before the pit-path origin.
+	# Phoenix settles into the lower groove before the Turn 4 connector.
 	while cursor != (pit_approach_join_index+1)%race.size() or travelled < minimum_approach_m:
 		travelled += race[cursor].distance_to(race[posmod(cursor-1,race.size())])
 		var point := _inside_return_point(cursor) if inside_return else race[cursor]
@@ -892,13 +897,18 @@ func _begin_pit_entry(inside_return: bool = false, minimum_approach_m: float = 0
 			point = _indy_entry_apron_point(cursor)
 			var t := clampf(travelled/280.0,0.0,1.0)
 			blend = 1.0-t*t*(3.0-2.0*t)
+		elif pit_entry_low_line:
+			point = racecraft.inner[cursor]
+			blend = 1.0-smoothstep(0.0,120.0,travelled)
 		route.append(point+lateral_offset*blend)
 		cursor = (cursor+1)%race.size()
 	start = route[-1]
 	var tangent := (race[(pit_approach_join_index+1)%race.size()]-race[pit_approach_join_index]).normalized()
 	if pit_entry_fast_apron:
 		tangent = (_indy_entry_apron_point((pit_approach_join_index+1)%race.size())-_indy_entry_apron_point(pit_approach_join_index)).normalized()
-	if inside_return:
+	elif pit_entry_low_line:
+		tangent = (racecraft.inner[(pit_approach_join_index+1)%race.size()]-racecraft.inner[pit_approach_join_index]).normalized()
+	elif inside_return:
 		tangent = (_inside_return_point((pit_approach_join_index+1)%race.size())-_inside_return_point(pit_approach_join_index)).normalized()
 	var end_tangent := (pit[1]-pit[0]).normalized()
 	var span := start.distance_to(pit[0])
@@ -909,7 +919,9 @@ func _begin_pit_entry(inside_return: bool = false, minimum_approach_m: float = 0
 	for i in range(route.size()-1):
 		pit_entry_lane_distance += route[i].distance_to(route[i+1])
 	var box: Vector3 = car.track.to_local(pit_box_pose.origin)
-	var stall_index: int = car.track_data.pit_approach_index(box) if car.track_data.path_based_pits else -1
+	# Atlanta's 13.5 m stall spacing needs the turn-in to start after the
+	# preceding box; a 35 m connector sweeps through parked neighbours.
+	var stall_index: int = car.track_data.pit_approach_index(box,8.0 if _atlanta_pits() else car.track_data.pit_stall_turn_in_m,true) if car.track_data.path_based_pits else -1
 	for pit_index in range(pit.size()):
 		var point := pit[pit_index]
 		if (car.track_data.path_based_pits and pit_index >= stall_index) or (not car.track_data.path_based_pits and point.x >= box.x-35.0):
@@ -932,12 +944,13 @@ func _begin_pit_entry(inside_return: bool = false, minimum_approach_m: float = 0
 		route_distances.append(route_distances[-1]+route[i].distance_to(route[i+1]))
 	pit_entry_stall_turn_distance = route_distances[-1]-route_distances[turn_index]
 	index = 0
-	if _texas_pits() or pit_entry_fast_apron:
+	var precise_limiter := pit_entry_fast_apron or pit_entry_low_line or homestead_entry
+	if _texas_pits() or precise_limiter:
 		# The pit-path origin is the apron approach, not the limiter line.
 		for i in range(route.size()):
 			if car.track_data.contains_speed_limit_zone(route[i]):
 				pit_entry_lane_distance = route_distances[i]
-				if pit_entry_fast_apron and i > 0:
+				if precise_limiter and i > 0:
 					# Locate the painted boundary between samples; a whole route
 					# segment can otherwise move the braking point past the line.
 					var before := 0.0
@@ -949,7 +962,26 @@ func _begin_pit_entry(inside_return: bool = false, minimum_approach_m: float = 0
 						else:
 							before = middle
 					pit_entry_lane_distance = lerpf(route_distances[i-1],route_distances[i],after)
+				if homestead_entry:
+					_cache_homestead_pit_corner_speeds(i)
 				break
+
+func _cache_homestead_pit_corner_speeds(limiter_index: int) -> void:
+	# The flat approach bends more tightly than the banked racing line. Preview
+	# those bends as well as the limiter, using the same braking rate for both.
+	pit_entry_corner_speeds.resize(limiter_index+1)
+	pit_entry_corner_speeds[limiter_index] = car.track_data.speed_limit_kph/3.6
+	for i in range(limiter_index-1,-1,-1):
+		var at := route_distances[i]
+		var a := _sample_path(route,route_distances,at-15.0)
+		var c := _sample_path(route,route_distances,at+15.0)
+		var incoming := Vector2(route[i].x-a.x,route[i].z-a.z)
+		var outgoing := Vector2(c.x-route[i].x,c.z-route[i].z)
+		var curvature := absf(incoming.angle_to(outgoing))/maxf(.001,(incoming.length()+outgoing.length())*.5)
+		var corner_speed := sqrt(HOMESTEAD_PIT_CORNER_ACCEL_MPS2/maxf(curvature,.00001))
+		var next_speed := pit_entry_corner_speeds[i+1]
+		var braking_speed := sqrt(next_speed*next_speed+2.0*PIT_ENTRY_BRAKING_MPS2*(route_distances[i+1]-at))
+		pit_entry_corner_speeds[i] = minf(corner_speed,braking_speed)
 
 func _indy_entry_apron_point(at_index: int) -> Vector3:
 	# The corridor's inner bound is 1.7 m outside the inside paint. Another 3.5 m
@@ -979,30 +1011,31 @@ func _pit_entry_speed() -> float:
 	var progress := route_distances[index]+offset
 	var remaining := maxf(0.0,route_distances[-1]-progress)
 	var lane_speed: float = car.track_data.speed_limit_kph/3.6
-	if pit_entry_fast_apron:
-		# The path starts on the unrestricted entry apron, 190 m before the
-		# painted limiter line. Keep entry speed while peeling off, then brake
-		# on that apron, with separate planning for the assigned stall.
-		var lane_envelope := sqrt(lane_speed*lane_speed+2.0*16.0*maxf(0.0,pit_entry_lane_distance-progress-2.0))
-		# Hold lane speed until braking for the actual stall connector. The old
-		# 3 m/s² / 8 m/s plan slowed over 100 m out and crawled the final 40 m.
-		var twice_decel := 2.0*INDY_PIT_STALL_DECEL_MPS2
-		var turn_speed_squared := INDY_PIT_STALL_TURN_MPS*INDY_PIT_STALL_TURN_MPS
+	if pit_entry_fast_apron or pit_entry_low_line or not pit_entry_corner_speeds.is_empty():
+		# Carry approach speed until braking is needed for the limiter or stall.
+		var lane_envelope := sqrt(lane_speed*lane_speed+2.0*PIT_ENTRY_BRAKING_MPS2*maxf(0.0,pit_entry_lane_distance-progress-2.0))
+		# Hold lane speed until braking for the assigned stall connector.
+		var twice_decel := 2.0*PIT_STALL_DECEL_MPS2
+		var turn_speed_squared := PIT_STALL_TURN_MPS*PIT_STALL_TURN_MPS
 		var stall_envelope := sqrt(twice_decel*remaining)
 		var stall_turn := sqrt(turn_speed_squared+twice_decel*maxf(0.0,remaining-pit_entry_stall_turn_distance))
-		# Before pit road, preserve the fast apron braking phase. Join the
-		# stall plan continuously rather than at a fixed 150 m threshold.
+		# Join the approach and stall braking envelopes at lane speed.
 		var stop_braking_distance := lane_speed*lane_speed/twice_decel
 		var turn_braking_distance := maxf(0.0,lane_speed*lane_speed-turn_speed_squared)/twice_decel
 		var stall_approach := maxf(stop_braking_distance,pit_entry_stall_turn_distance+turn_braking_distance)
 		if remaining > stall_approach:
-			stall_envelope = sqrt(lane_speed*lane_speed+2.0*16.0*(remaining-stall_approach))
+			stall_envelope = sqrt(lane_speed*lane_speed+2.0*PIT_ENTRY_BRAKING_MPS2*(remaining-stall_approach))
 			stall_turn = stall_envelope
-		return minf(minf(pit_entry_start_speed,lane_envelope),minf(stall_envelope,stall_turn))
+		var speed := minf(minf(pit_entry_approach_speed,lane_envelope),minf(stall_envelope,stall_turn))
+		if next < pit_entry_corner_speeds.size():
+			var segment := maxf(.001,route_distances[next]-route_distances[index])
+			var corner_speed := lerpf(pit_entry_corner_speeds[index],pit_entry_corner_speeds[next],clampf(offset/segment,0.0,1.0))
+			speed = minf(speed,corner_speed)
+		return speed
 	if _texas_pits():
 		var apron_speed := 235.0/3.6
 		# Distance-based braking preserves a continuous request at commitment.
-		var approach_speed := sqrt(maxf(apron_speed*apron_speed,pit_entry_start_speed*pit_entry_start_speed-2.0*14.0*progress))
+		var approach_speed := sqrt(maxf(apron_speed*apron_speed,pit_entry_approach_speed*pit_entry_approach_speed-2.0*14.0*progress))
 		var lane_envelope := sqrt(lane_speed*lane_speed+2.0*10.0*maxf(0.0,pit_entry_lane_distance-progress-10.0))
 		var stall_envelope := sqrt(2.0*3.0*remaining)
 		# Preview the 8 m/s stall turn instead of stepping down at 40 metres.
@@ -1015,3 +1048,35 @@ func _pit_entry_speed() -> float:
 	var speed := sqrt(lane_speed*lane_speed+2.0*8.0*maxf(0.0,pit_entry_lane_distance-progress-10.0))
 	speed = minf(speed,sqrt(2.0*3.0*remaining))
 	return minf(speed,8.0) if remaining < 40.0 else speed
+
+func _merge_route_speed(_at_index: int, _remaining: float) -> float:
+	return _planned_speed()
+
+func _merge_arrival_times(start_distance: float) -> PackedFloat64Array:
+	# Integrate once along the remaining route, sharing the driver's spatial
+	# speed targets and the car's acceleration. Restart predictions begin at
+	# the actual stopped speed, without imposing a fictitious 72 km/h cruise.
+	var times := PackedFloat64Array()
+	var speed := maxf(0,car.speed_mps)
+	var elapsed := 0.0
+	var distance := start_distance
+	for i in range(index,route.size()):
+		var destination: float = maxf(distance,route_distances[i])
+		while distance < destination-.0001:
+			var step := minf(2.0,destination-distance)
+			var target := _merge_route_speed(i,route_distances[-1]-distance)
+			if car.track_data.contains_speed_limit_zone(route[i]):
+				target = minf(target,car.track_data.speed_limit_kph/3.6)
+			var acceleration := 8.0
+			if car.has_method("available_acceleration"):
+				acceleration = maxf(.1,car.available_acceleration(speed))
+			var next_speed := minf(maxf(.1,target),sqrt(speed*speed+2*acceleration*step))
+			if speed > target:
+				var configured_braking: Variant = car.get("braking_limit")
+				var braking: float = maxf(.1,float(configured_braking)) if configured_braking is float or configured_braking is int else 8.0
+				next_speed = maxf(maxf(.1,target),sqrt(maxf(0,speed*speed-2*braking*step)))
+			elapsed += 2*step/maxf(.1,speed+next_speed)
+			speed = next_speed
+			distance += step
+		times.append(elapsed)
+	return times

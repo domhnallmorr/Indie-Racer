@@ -51,7 +51,7 @@ func validate() -> void:
 					backstraight_ticks[i] += 1
 			if car.player_state.is_in_pit_speed_zone:
 				limiter_ticks[i] += 1
-				if car.speed_mps*3.6 > 80.1:
+				if car.speed_mps*3.6 > car.track_data.speed_limit_kph+.1:
 					errors.append("Pit limiter exceeded")
 			if driver.mode == driver.Mode.RACING:
 				if join_times[i] == 0:

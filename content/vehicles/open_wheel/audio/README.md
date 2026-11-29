@@ -1,6 +1,6 @@
 # Sampled V8 engine loops
 
-Derived from the user-supplied `IndycarV8` folder and its `IndyV8.sfx` mappings.
+Derived from the user-supplied `audio/engine` source folder and its `IndyV8.sfx` mappings.
 Original recordings remain in that folder; these are prepared runtime copies.
 
 Rebuild with `python tools/prepare_engine_audio.py`, then let Godot reimport them.

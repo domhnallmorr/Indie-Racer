@@ -40,7 +40,7 @@ func _physics_process(delta: float) -> void:
 	var control = main.race_control
 	if is_finite(debris_progress) and control._race_progress() >= debris_progress and control.scripted_incident_allowed():
 		debris_progress = INF
-		control.call_caution("Debris on track")
+		control.call_caution("Debris on track", control.CautionCause.DEBRIS)
 	var car = main.player
 	if main.session.incident_mode != "everyone" or car.get_meta("retired",false) or control.active():
 		return

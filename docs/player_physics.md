@@ -15,8 +15,9 @@ The car is not driven by Godot's built-in `VehicleBody3D` wheel simulation.
 Every playable track enables the current dynamic suspension and wheel-travel
 model for the player, using the shared `indy_suspension.cfg` profile. Independent
 anti-roll bars, corner shocks, camber and live bar adjustments are available on
-all tracks. Saved mechanical setups remain specific to each track, including
-explicit choices to disable dynamic suspension or wheel travel for comparison.
+all tracks. Saved mechanical setups remain specific to each track. The retired
+model comparison switches are no longer shown; old saved flags to disable dynamic
+suspension or wheel travel are ignored when loading player setups.
 
 Read this overview first, then use:
 
@@ -150,17 +151,15 @@ than treating an old test's top speed as a permanent specification.
 
 ## Current limitations
 
-The Indianapolis human player has a sprung-body heave/roll/pitch prototype
+The human player at every track has a sprung-body heave/roll/pitch model
 with four road contacts, spring/damper support, bump stops and droop limits.
 It is enabled initially and switchable while parked through **Edit Car Setup →
 Suspension / Roll Balance**. Independent front/rear bars, per-corner shock
 stiffness and static camber are available in this travel model; camber uses a
-provisional grip adjustment without suspension geometry. Uncheck **Heave and wheel travel** to compare with the accepted
-roll/pitch-only model. See [the travel notes](indy_suspension_travel.txt) and
+provisional grip adjustment without suspension geometry. See [the travel notes](indy_suspension_travel.txt) and
 [earlier Indy testing](indy_suspension_test.txt).
 
-Outside that Indy prototype, there is no heave or road-bump excitation. There is no
-unsprung-mass or articulated suspension-geometry model,
+There is no unsprung-mass or articulated suspension-geometry model,
 detailed differential, tyre temperature or compound model. Four tyre loads
 include filtered lateral transfer; the default model resolves all four contact
 velocities and wheel speeds. The [rear differential](rear_differential.md) uses
@@ -180,3 +179,17 @@ damage. Wall severity events provide inputs for future damage work.
 Update the relevant chapter when changing a model equation, parameter meaning,
 setup override or assistance rule. Keep subsystem detail in its linked document.
 Record evidence separately from intended behaviour and provisional tuning.
+
+### Track-specific tarmac grip
+
+Track `session.json` files may set a top-level `grip_multiplier` (a finite,
+positive number). Omission defaults to `1.0`, including after switching tracks.
+Atlanta uses `0.95`. The multiplier scales the tarmac grip input to the player's
+combined tyre-force model, affecting available cornering, braking and traction.
+It multiplies existing tyre/load/condition effects; grass retains its separate
+configured grip. Reference-trajectory AI does not use this tyre model, so this
+setting does not automatically adjust AI reference speeds.
+
+Keep authored Atlanta defaults in `tools/build_atlanta.py` in sync with its
+session file. Validate with `tools/validate_track_grip.gd` and the Atlanta runtime
+validator, which checks the actual player's surface-grip input.

@@ -5,7 +5,7 @@
   <path fill="#ff0000" d="M-300-173V-220H300V-173H289V-207H-289V-173Z"/>
   <path fill="#ff0000" d="M-38-210H38V-140H-38ZM-25 130H25V250H-25Z"/>
   <path fill="#0000ff" d="M-46-150H46V138H-46Z"/>
-  <path fill="#0000ff" d="M-65 154H-35V176H-65Z"/>
+  <path fill="#0000ff" d="M-65 101H-35V123H-65Z"/>
   <g fill="#00ff00">
     <path d="M-310 35H-65V65H-310ZM65 35H310V65H65Z"/>
     <path d="M-310-55H-65V-25H-310ZM65-55H310V-25H65Z"/>

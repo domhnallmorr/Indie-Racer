@@ -19,9 +19,8 @@ func run() -> void:
 	car.get_node("Cockpit").activate()
 	monitor.open()
 	monitor._open_roll()
-	monitor.roll.front.get_line_edit().text = "60"
-	monitor.roll._apply()
-	check(is_equal_approx(car.sim.p.front_roll_stiffness_fraction,.6),"Roll UI applies front balance")
+	car.save_roll_setup(.6)
+	check(is_equal_approx(car.sim.p.front_roll_stiffness_fraction,.6),"Legacy balance API applies front balance")
 	check(is_equal_approx(car.sim.steering_lock_at_speed(100),initial_lock),"Roll setup leaves steering mapping alone")
 	car.sim.p.front_roll_stiffness_fraction = .5
 	car.load_roll_setup(main.track_session_file)

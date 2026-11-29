@@ -17,7 +17,7 @@ func reset() -> void:
 	left_clear_time = 0.0
 	right_clear_time = 0.0
 
-func update(player: Node3D, cars: Array, delta: float) -> void:
+func update(player: Node3D, cars: Array, delta: float) -> int:
 	var detected := 0
 	var basis := player.global_basis.orthonormalized()
 	for car in cars:
@@ -41,7 +41,7 @@ func update(player: Node3D, cars: Array, delta: float) -> void:
 	if (occupied_sides & RIGHT) != 0 and right_clear_time < CLEAR_DELAY:
 		next |= RIGHT
 	if next == occupied_sides:
-		return
+		return detected
 	var previous := occupied_sides
 	occupied_sides = next
 	var message := ""
@@ -52,3 +52,4 @@ func update(player: Node3D, cars: Array, delta: float) -> void:
 		0:
 			message = "ALL CLEAR" if previous == 3 else ("CLEAR LEFT" if previous == LEFT else "CLEAR RIGHT")
 	callout.emit(message, occupied_sides)
+	return detected

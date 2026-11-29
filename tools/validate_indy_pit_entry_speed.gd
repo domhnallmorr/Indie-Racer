@@ -130,7 +130,7 @@ func validate() -> void:
 			if driver.race_pit_cycle:
 				check(driver.service_started >= 0.0 and car.player_state.service_remaining > 0.0,"Race arrival failed to start service")
 			if not baseline:
-				check(limiter_arrival >= 79.0,"Arrives below pit limit without needing to brake for stall")
+				check(limiter_arrival >= car.track_data.speed_limit_kph-1.0,"Arrives below pit limit without needing to brake for stall")
 				check(limiter_before_step <= car.track_data.speed_limit_kph+1.5,"Relies on speed-zone clamp to meet limiter")
 				check(final_100_start >= 0.0 and stop_time-final_100_start < 8.5,"Final 100 m stall approach too slow")
 				check(final_40_start >= 0.0 and stop_time-final_40_start < 4.5,"Final 40 m stall approach too slow")

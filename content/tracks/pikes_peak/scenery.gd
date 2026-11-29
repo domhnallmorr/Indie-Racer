@@ -47,7 +47,8 @@ func build(data: Dictionary) -> void:
 	_build_stand("SouthGrandstand", 80.0, 246.0, 26)
 	_build_fence()
 	_build_outer_verge()
-	_build_lights()
+	_build_speakers()
+	_build_wall_lettering()
 	# Release CPU-side build buffers after committing the meshes.
 	_builders.clear()
 	_wall.clear()
@@ -332,19 +333,58 @@ func _build_outer_verge() -> void:
 		_triangle("Prairie",a,c,d)
 	_commit()
 
-func _build_lights() -> void:
-	_begin_group("TrackLighting")
-	for i in range(18):
-		var frame := _frame(float(i)/18.0*_length)
-		var base: Vector3 = frame.base+frame.out*8.0
-		base.y = -0.15
-		var top := base+Vector3.UP*23
-		_beam("Steel",base,top,0.16)
-		_box("Concrete",base+Vector3.UP*0.6,Vector3(1.2,1.2,1.2))
-		var out: Vector3 = frame.out
-		var across := Vector3(out.z,0,-out.x)
-		_beam("Steel",top-across*1.7,top+across*1.7,0.09)
-		for lamp in [-1.2,0.0,1.2]:
-			_box("DarkSteel",top+across*lamp,Vector3(0.8,0.7,0.65))
-			_box("White",top+across*lamp-out*0.35,Vector3(0.65,0.5,0.08),Basis(across,Vector3.UP,out))
+func _build_speakers() -> void:
+	_begin_group("FrontstretchSpeakers")
+	var horn_material: StandardMaterial3D = _materials["Cream"].duplicate()
+	horn_material.albedo_color = Color("aab0ad")
+	horn_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_materials["Horn"] = horn_material
+	for s in [-180.0,-120.0,-60.0,-10.0,10.0,60.0,120.0,180.0]:
+		var frame := _frame(s)
+		var base: Vector3 = frame.base+frame.out*.9
+		_beam("DarkSteel",base,base+Vector3.UP*8.1,.055)
+		var inward: Vector3 = -frame.out
+		var right := Vector3(inward.z,0,-inward.x)
+		var axis := (inward-Vector3.UP*.18).normalized()
+		var up := axis.cross(right).normalized()
+		for height in [6.9,7.7]:
+			var rear: Vector3 = base+Vector3.UP*height+inward*.13
+			var mouth: Vector3 = rear+axis*.6
+			_box("DarkSteel",rear,Vector3(.18,.18,.18))
+			var small: Array[Vector3] = []
+			var large: Array[Vector3] = []
+			for corner in [Vector2(-1,-1),Vector2(1,-1),Vector2(1,1),Vector2(-1,1)]:
+				small.append(rear+right*corner.x*.075+up*corner.y*.065)
+				large.append(mouth+right*corner.x*.34+up*corner.y*.23)
+			for j in range(4):
+				var k := (j+1)%4
+				_quad("Horn",small[j],small[k],large[k],large[j])
+				_beam("Cream",large[j],large[k],.014)
 	_commit()
+
+func _build_wall_lettering() -> void:
+	_begin_group("FinishWallLettering")
+	var font := FontVariation.new()
+	font.base_font = ThemeDB.fallback_font
+	font.variation_embolden = 1.0
+	font.variation_transform = Transform2D(Vector2(1,0),Vector2(-.22,1),Vector2.ZERO)
+	var text := "PIKES PEAK INTERNATIONAL RACEWAY"
+	var pixels := .015
+	var width := font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,64).x*pixels
+	var cursor := 0.0
+	for character in text:
+		var advance := font.get_string_size(character,HORIZONTAL_ALIGNMENT_LEFT,-1,64).x*pixels
+		var frame := _frame(width*.5-cursor-advance*.5)
+		if character != " ":
+			var label := Label3D.new()
+			label.text = character
+			label.font = font
+			label.font_size = 64
+			label.pixel_size = pixels
+			label.outline_size = 0
+			label.modulate = Color("182027")
+			label.shaded = true
+			label.position = frame.base-frame.out*.515+Vector3.UP*.64
+			label.rotation.y = atan2(-frame.out.x,-frame.out.z)
+			_group.add_child(label)
+		cursor += advance

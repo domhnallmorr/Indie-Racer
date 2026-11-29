@@ -11,9 +11,15 @@ var _previous_environment: Environment
 var _track_environment: Environment
 var _sun: DirectionalLight3D
 var _previous_sun_energy := 1.2
+var _road_material: ShaderMaterial
+var _paved_material: ShaderMaterial
+var _wall_material: ShaderMaterial
+var _grass_material: ShaderMaterial
+var _corner_weights := PackedFloat32Array()
 
 func _ready() -> void:
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/tracks/pikes_peak/geometry.json"))
+	_prepare_materials(data)
 	camera_positions = data.cameras
 	bank_focus = _v(data.bank_focus)
 	pit_focus = _v(data.pit_focus)
@@ -38,6 +44,9 @@ func _ready() -> void:
 	scenery.build(data)
 	_apply_environment()
 	var session: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/tracks/pikes_peak/session.json"))
+	var stations := preload("res://content/tracks/pikes_peak/pit_stations.gd").new()
+	stations.name = "PitStations"
+	add_child(stations)
 	for box in session.pit_boxes:
 		var label := Label3D.new()
 		label.text = str(session.pit_boxes.find(box)+1)
@@ -88,6 +97,27 @@ func _material(colour: String) -> StandardMaterial3D:
 	mat.roughness = .95
 	return mat
 
+func _prepare_materials(data: Dictionary) -> void:
+	_road_material = ShaderMaterial.new()
+	_road_material.shader = preload("res://content/tracks/pikes_peak/asphalt.gdshader")
+	_paved_material = _road_material.duplicate()
+	_paved_material.set_shader_parameter("racing_surface", false)
+	_wall_material = ShaderMaterial.new()
+	_wall_material.shader = preload("res://content/tracks/pikes_peak/wall.gdshader")
+	_grass_material = ShaderMaterial.new()
+	_grass_material.shader = preload("res://content/tracks/pikes_peak/prairie.gdshader")
+	_grass_material.set_shader_parameter("use_layout", false)
+	var centers: Array[Vector3] = []
+	for strip in data.strips:
+		if strip.name == "RacingSurface":
+			for row in strip.rows: centers.append((_v(row[0])+_v(row[-1]))*.5)
+	var count := centers.size()-1
+	for i in range(centers.size()):
+		var a := centers[i]-centers[posmod(i-8,count)]
+		var b := centers[(i+8)%count]-centers[i]
+		var curvature := absf(Vector2(a.x,a.z).angle_to(Vector2(b.x,b.z)))/maxf((a.length()+b.length())*.5,.01)
+		_corner_weights.append(clampf(curvature*170,0,1))
+
 func _build_strip(data: Dictionary) -> void:
 	var rows: Array = data.rows
 	var builder := SurfaceTool.new()
@@ -96,14 +126,35 @@ func _build_strip(data: Dictionary) -> void:
 	if data.get("double_sided",false):
 		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	builder.set_material(mat)
+	var is_wall: bool = data.name in ["OuterWall", "InnerWall"]
+	if data.name == "RacingSurface": builder.set_material(_road_material)
+	if data.name in ["Apron", "PitRoad", "PitEntryCrossing"]: builder.set_material(_paved_material)
+	if is_wall: builder.set_material(_wall_material)
+	if str(data.name).begins_with("PitVerge"): builder.set_material(_grass_material)
+	var distances := PackedFloat32Array([0.0])
+	for i in range(1,rows.size()):
+		distances.append(distances[-1]+_v(rows[i][0]).distance_to(_v(rows[i-1][0])))
 	for i in range(rows.size()-1):
 		for j in range(rows[i].size()-1):
 			var a := _v(rows[i][j])
 			var b := _v(rows[i+1][j])
 			var c := _v(rows[i+1][j+1])
 			var d := _v(rows[i][j+1])
-			for p in [a,c,b,a,d,c]:
-				builder.set_uv(Vector2(p.x,p.z))
+			var vertices := [a,c,b,a,d,c]
+			var row_indices := [i,i+1,i+1,i,i,i+1]
+			for k in range(6):
+				var p: Vector3 = vertices[k]
+				var row_index: int = row_indices[k]
+				if data.name == "RacingSurface":
+					var inner := _v(rows[row_index][-1])
+					var across := _v(rows[row_index][0])-inner
+					across.y = 0
+					builder.set_uv(Vector2(distances[row_index],(p-inner).dot(across.normalized())))
+					builder.set_uv2(Vector2(_corner_weights[row_index],across.length()))
+				elif is_wall:
+					builder.set_uv(Vector2(distances[row_index],p.y-float(rows[row_index][0][1])))
+				else:
+					builder.set_uv(Vector2(p.x,p.z))
 				builder.add_vertex(p)
 	builder.generate_normals()
 	var instance := MeshInstance3D.new()

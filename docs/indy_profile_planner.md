@@ -1,12 +1,20 @@
 # Indianapolis profile planner prototype
 
+Current configuration: active profile selection and 1.5x AI draft are permanent.
+F9/Ctrl+F9 and the old planner-mode/draft-scale startup overrides have been retired.
+Any comparison instructions and results below are historical; see `docs/shared_ai.md`.
+
+As of 31 October, this planner is the shared default for all ICR2 tracks with
+a valid speed profile and racing corridor, including Phoenix. The notes below
+record its development at Indianapolis. See `docs/shared_ai.md` for current
+configuration and comparison controls.
+
 Current startup defaults (30 October): Indianapolis uses the active F9 profile
 planner, +50% AI draft, 60 Hz AI movement/contact handling and 30 Hz steering/
 speed planning, including close traffic and pits. Other tracks retain their
 authored cadence/guards. These settings load during ordinary menu play; no
 trial launcher or startup flags are required. F9 switches to existing AI and
-back; Ctrl+F9 switches draft strength independently. The separate run-action
-controller remains opt-in. Active planner traces are off unless a log directory
+back; Ctrl+F9 switches draft strength independently. Active planner traces are off unless a log directory
 is explicitly requested, so default driving does not add trace-file writes.
 The earlier trial reports below describe their then-current settings.
 
@@ -53,13 +61,14 @@ to tow, so field spread needs the next driving test.
 
 The prototype supports `off`, `shadow`, and experimental `active` selection.
 Normal play now defaults to `active`. In Indianapolis, press **F9** to toggle the whole
-field between existing AI and active profile lane selection. An on-screen label
-shows the current mode; press F9 again to return to the existing AI.
+field between existing AI and active profile lane selection. The comparison
+shortcuts have no on-screen badge; press F9 again to switch back.
 
 The subsequent **+50% AI draft trial** is enabled at Indianapolis independently
 of profile selection. **Ctrl+F9** toggles normal/stronger draft; F9 toggles the
-profile planner. The badge shows both selections. The drag saving rises from
-9% to 13.5%; player draft and other tracks retain normal strength. To compare
+profile planner. Both active profile selection and 1.5x AI draft are now shared
+defaults across AI-enabled tracks. The drag saving rises from
+9% to 13.5%; player draft retains normal strength. To compare
 the complete original configuration, select both existing AI with F9 and normal
 draft with Ctrl+F9. See `docs/slipstream.md` for results and startup overrides.
 The retained-behaviour comparisons below predate this separate draft trial and
@@ -112,7 +121,7 @@ optional log if the profile is valid but storage is unavailable. Reconfiguration
 closes any prior observer before accepting new track data.
 
 Source edits include new modules/tools, driver and racecraft hooks, and an
-autoload for the F9 switch/badge. Existing uncommitted project work was preserved. A local
+autoload for the F9 comparison switches. Existing uncommitted project work was preserved. A local
 copy of that file before this task is in
 `tmp/indy_profile_prototype_before/icr2_driver.gd`; do not overwrite later work
 with that snapshot. Runtime `off` is the supported rollback, without reverting
@@ -196,7 +205,6 @@ tools/validate_line_profile_adapter.gd
 tools/validate_profile_tactical_planner.gd
 tools/validate_indy_profile_shadow.gd
 tools/validate_indy_profile_active.gd
-tools/validate_indy_profile_run.gd
 tools/validate_traffic_cadence.gd
 tools/validate_driving_plan_cadence.gd
 tools/validate_indy_attack_forecast.gd
@@ -278,42 +286,9 @@ reports unavailable player telemetry storage in this environment. These failures
 were reproduced using the saved old source in memory, without restoring project
 files; they are not counted as passing regression checks or repaired here.
 
-## Live run decisions and six-car reproduction
+## Six-car reproduction and historical tow experiment
 
-`game/ai/profile_run_planner.gd` adds a bounded action preview for a settled car
-following RACE on a straight. It compares pulling out now with another 0.5–2.5 s
-in the tow, using the existing native acceleration, wake-release, path-length and
-corner-speed forecast. A new intervention must forecast **full car clearance**,
-including the existing rear bumper margin, with positive closing speed. The
-first viable hold time is preferred; no qualifying action abandons the extra
-proposal and lets the previous profile/legacy handoff continue normally.
-
-**Run actions default to observation only**, including when F9 enables the
-profile experiment. Controlled comparisons did not establish improved racing,
-so the extra controller is not applied to normal active profile behaviour.
-For deliberate candidate testing, add `--indy-run-actions` after Godot's `--`,
-alongside `--indy-planner=active`. F9/off still rolls everything back. The log
-header, every application row and driver status identify `run_actions_enabled`.
-
-The forecast entry point now accepts an optional signed remaining-gap goal.
-Legacy callers still target overlap and produce the same numerical results.
-The full-clearance goal has its own cache key and numerical-oracle check; the
-Rust solver and vehicle physics are unchanged. This is an open-loop forecast,
-not a guarantee that a pass or subsequent merge will succeed.
-
-Only active mode with that extra opt-in can apply a new run action. Building retains the draft leader
-and checked escape; pulling out creates one encounter with preserved progress
-timers. Existing corner holds, launch restrictions, braking-leader exclusions,
-swept-path/rear clearance and final speed guards still apply. Cached escape and
-corner permission are rechecked every traffic update. The legacy encounter
-lifecycle still abandons stalled/losing attacks. F9/off releases all new policy
-state and resumes the existing AI from the current physical lane/encounter.
-
-Active log schema 3 adds the run action, completion goal, input speeds/tow,
-candidate hold times, forecasts and current application outcome. A lane already
-matching the legacy selection is now labelled agreement before clearance is
-tested; following an occupied RACE groove is not falsely counted as a rejected
-lane change.
+The experimental pull-out controller has been removed. The comparisons below record its historical results. Current active planner traces use schema 4 and record lane decisions and clearance outcomes.
 
 `tools/record_indy_train.gd` reproduces six live cars, initially 22 m apart at
 100 m/s, with seed 42, matched clean-air pace, warm tyres and equal fuel. Scenarios
@@ -343,8 +318,7 @@ The full-clearance candidate was also slower through the two leading cars:
 51.1/68.7 s versus the previous active policy's 50.6/58.6 s. Both 180 s runs
 recorded two contact-flagged physics steps on the leading car and no wall events.
 The equal-pace and faster-second 60 s cases had zero contact-flagged steps and
-wall events. These results support keeping the added controller opt-in and
-using its forecasts as diagnostics, rather than recommending it as a fix.
+wall events. These results led to the original decision to keep the trial opt-in.
 `builds/indy_run/retained/` verifies the final default observation configuration.
 Its full 180 s trace (1,801 sampled frames, including lane, speed and encounter
 state) is identical to the saved previous active policy. Targeted run, shadow,

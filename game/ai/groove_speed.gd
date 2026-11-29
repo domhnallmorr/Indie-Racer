@@ -143,14 +143,12 @@ func _attack_snapshot(driver, start: float, tail: float) -> PackedFloat64Array:
 	var coefficient := .5*float(values.get("air_density_kg_m3",1.225))*float(values.get("drag_area_m2",.8))/maxf(1,float(values.get("mass_kg",700.0))+car.player_state.fuel_mass_kg())
 	return PackedFloat64Array([start,car.speed_mps,driver.pace_scale,driver.base_lap_target_s/maxf(.001,driver.target_lap_s()),car.slipstream_speed_fraction,car.slipstream_drag_reduction,car.acceleration_limit,car.high_speed_acceleration_scale,coefficient,car.braking_limit,driver.braking_margin_m,tail])
 
-func attack_forecast(driver, candidate: float, leader: Node3D, gap: float, tow_hold_s: float = 0.0, goal_gap_m: float = NAN) -> Dictionary:
+func attack_forecast(driver, candidate: float, leader: Node3D, gap: float, tow_hold_s: float = 0.0) -> Dictionary:
 	var rival = leader.get_node_or_null("Driver")
 	if rival == null or not rival.has_method("_scaled_reference_speed"):
 		return {"viable":false,"gain_m":0.0,"seconds":0.0,"closing_mps":0.0}
 	var craft = driver.racecraft
-	# Legacy callers target overlap. Active run planning can request full car
-	# clearance by supplying a negative remaining gap, using the same solver.
-	var goal: float = craft.alongside_gap_m if is_nan(goal_gap_m) else goal_gap_m
+	var goal: float = craft.alongside_gap_m
 	var entry: int = craft.next_corner_indices[driver.index]
 	var to_entry := fposmod(driver.race_distances[entry]-craft.own.x,driver.race_length_m)
 	var horizon_m := INF
@@ -162,7 +160,7 @@ func attack_forecast(driver, candidate: float, leader: Node3D, gap: float, tow_h
 		var cap: float = rival.requested_speed if rival.traffic_reason.begins_with("collision_guard_") and rival.requested_speed > 0 else INF
 		context = {"own":_attack_snapshot(driver,craft.own.x,craft.lane_blend_distance_m),"other":_attack_snapshot(rival,craft.own.x+gap,cap),"choice":rival.groove_speed.effective_choice(rival),"results":{}}
 		if planning_active: forecast_contexts[key] = context
-	var result_key := [candidate,gap,tow_hold_s,goal]
+	var result_key := [candidate,gap,tow_hold_s]
 	if context.results.has(result_key):
 		return context.results[result_key]
 	var own: PackedFloat64Array = context.own
@@ -175,7 +173,7 @@ func attack_forecast(driver, candidate: float, leader: Node3D, gap: float, tow_h
 	if NativeAi.verify:
 		if forecast_reference == null:
 			forecast_reference = load("res://tools/fixtures/attack_forecast_reference.gd")
-		NativeAi.check_attack_forecast(result,forecast_reference.attack_forecast(driver,candidate,leader,gap,tow_hold_s,goal))
+		NativeAi.check_attack_forecast(result,forecast_reference.attack_forecast(driver,candidate,leader,gap,tow_hold_s))
 	return result
 
 const MIN_ATTACK_CLOSING_MPS := .2

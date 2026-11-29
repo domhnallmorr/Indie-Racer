@@ -74,7 +74,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		KEY_F12: page_name = "session"
 		KEY_F10: page_name = "controls"
-		KEY_8: page_name = "diagnostics"
+		KEY_8:
+			if not visible and practice.player.get_node("Cockpit").active:
+				return
+			page_name = "diagnostics"
 		KEY_9: page_name = "timing"
 		KEY_ESCAPE:
 			if visible:

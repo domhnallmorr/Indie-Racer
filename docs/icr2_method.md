@@ -46,7 +46,7 @@ collisions; a lap-time target is not a guarantee of the measured lap time.
   reference points, in metres and seconds. This is our JSON format, **not binary
   compatible with an original ICR2 race.lp**. Runtime rejects a stale racing line.
 - `pit_out.lp.json`: authored departure/cruise/merge settings over the existing
-  per-box exit route. The geographic 80 km/h limiter always takes priority.
+  per-box exit route. The geographic 60 mph limiter always takes priority.
 
 Pit-out cruise is 180 km/h once outside the limiter, with the ramp toward racing
 speed starting 340 m before the route joins the racing line. The former 120 km/h

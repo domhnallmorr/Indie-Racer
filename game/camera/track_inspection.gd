@@ -1,5 +1,5 @@
 extends Camera3D
-## Exterior and TV cameras. 1/2/3/4: overview/pits/banking/car; T: TV.
+## Exterior/TV/onboard cameras. PgUp: mounts; PgDn: chase; Left: TV.
 const TV_CAMERA_POSITIONS := [
 	# Straightaway shots look out from the infield across the racing surface.
 	Vector3(65, 11, 85),
@@ -22,11 +22,19 @@ var follow_player := true
 var followed_ai := -1
 var tv_mode := false
 var tv_camera_index := -1
+var onboard_mode := false
+var onboard_index := -1
+# Car-local mounts: roll hoop, nose, rear crash structure (car forward is -Z).
+const ONBOARD_MOUNTS := [Vector3(0,1.15,.55),Vector3(0,.4,-2.4),Vector3(0,.4,2.65)]
+const TCAM_FOV := 55.0
+const TCAM_PITCH := -22.0
 
 func _process(_delta: float) -> void:
 	if not current:
 		return
-	if tv_mode:
+	if onboard_mode:
+		_update_onboard_camera()
+	elif tv_mode:
 		_update_tv_camera()
 	elif follow_player:
 		focus_player()
@@ -38,12 +46,12 @@ func _ready() -> void:
 	_update_camera()
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseMotion and current and not tv_mode and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
+	if event is InputEventMouseMotion and current and not tv_mode and not onboard_mode and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
 		yaw -= event.relative.x * 0.005
 		pitch = clampf(pitch + event.relative.y * 0.005, 0.08, 1.55)
 		_update_camera()
 		return
-	if event is InputEventMouseButton and current and not tv_mode and event.pressed:
+	if event is InputEventMouseButton and current and not tv_mode and not onboard_mode and event.pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
 			distance = maxf(2.0, distance * 0.88)
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
@@ -52,15 +60,23 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if not event is InputEventKey or not event.pressed or event.echo:
 		return
-	var key: Key = event.keycode
+	var key: Key = event.keycode if event.keycode != 0 else event.physical_keycode
+	# Cockpit seat controls take precedence over exterior camera shortcuts.
+	var cockpit = get_parent().player.get_node("Cockpit")
+	if cockpit.active and key in [KEY_2, KEY_4, KEY_6, KEY_8]:
+		return
 	if event.physical_keycode in [KEY_KP_ADD,KEY_KP_SUBTRACT]:
 		key = event.physical_keycode
-	var activates_exterior: bool = key in [KEY_1, KEY_2, KEY_3, KEY_4, KEY_6, KEY_7, KEY_T, KEY_KP_ADD, KEY_KP_SUBTRACT]
+	var activates_exterior: bool = key in [KEY_1, KEY_2, KEY_3, KEY_4, KEY_6, KEY_7, KEY_LEFT, KEY_PAGEUP, KEY_PAGEDOWN, KEY_KP_ADD, KEY_KP_SUBTRACT]
 	if activates_exterior:
+		var preserve_onboard: bool = current and onboard_mode and key in [KEY_KP_ADD, KEY_KP_SUBTRACT]
 		make_current()
+		if not preserve_onboard:
+			onboard_mode = false
+			near = .5
 	if not current:
 		return
-	if key in [KEY_1, KEY_2, KEY_3, KEY_4, KEY_6, KEY_7]:
+	if key in [KEY_1, KEY_2, KEY_3, KEY_4, KEY_6, KEY_7, KEY_PAGEDOWN]:
 		fov = 75.0
 	match key:
 		KEY_1:
@@ -93,9 +109,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			var circuit := get_parent().get_node("MileOval")
 			if circuit.get("bank_focus") != null:
 				target = circuit.to_global(circuit.bank_focus)
-		KEY_4:
+		KEY_4, KEY_PAGEDOWN:
 			tv_mode = false
-			followed_ai = -1
+			if key == KEY_4:
+				followed_ai = -1
 			follow_player = true
 			distance = 7.0
 			yaw = 0.8
@@ -114,19 +131,48 @@ func _unhandled_input(event: InputEvent) -> void:
 			distance = 12.0
 			pitch = .45
 			focus_player()
-		KEY_T:
+		KEY_PAGEUP:
+			tv_mode = false
+			follow_player = false
+			onboard_mode = true
+			onboard_index = posmod(onboard_index+1,ONBOARD_MOUNTS.size())
+			near = .025
+			fov = TCAM_FOV if onboard_index == 0 else 75.0
+		KEY_LEFT:
 			_activate_tv()
 		KEY_KP_ADD, KEY_KP_SUBTRACT:
 			_cycle_tv_subject(1 if key == KEY_KP_ADD else -1)
 	_update_camera()
 
 func _update_camera() -> void:
+	if onboard_mode:
+		_update_onboard_camera()
+		return
 	if tv_mode:
 		_update_tv_camera()
 		return
 	var previous_position := global_position
-	position = target + Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch)) * distance
-	look_at(target)
+	var offset := Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch)) * distance
+	var up := Vector3.UP
+	if follow_player:
+		var pose := _subject_render_pose(followed_subject())
+		offset = pose.basis * offset
+		up = pose.basis.y
+	global_position = target + offset
+	look_at(target,up)
+	_reset_doppler_after_cut(previous_position)
+
+func _update_onboard_camera() -> void:
+	var previous_position := global_position
+	var subject := followed_subject()
+	var pose := _subject_render_pose(subject)
+	var visual := subject.get_node("Visual") as Node3D
+	var mount := Transform3D(Basis.IDENTITY,ONBOARD_MOUNTS[onboard_index])
+	if onboard_index == 0:
+		mount.basis = Basis(Vector3.RIGHT,deg_to_rad(TCAM_PITCH))
+	elif onboard_index == 2:
+		mount.basis = Basis(Vector3.UP,PI)
+	global_transform = pose * visual.transform * mount
 	_reset_doppler_after_cut(previous_position)
 
 func _reset_doppler_after_cut(previous_position: Vector3) -> void:
@@ -142,7 +188,7 @@ func followed_subject() -> Node3D:
 
 func focus_player() -> void:
 	var subject := followed_subject()
-	target = _subject_render_pose(subject).origin + Vector3(0, .45, 0)
+	target = _subject_render_pose(subject) * Vector3(0, .45, 0)
 	_update_camera()
 
 func _subject_render_pose(subject: Node3D) -> Transform3D:
@@ -150,6 +196,8 @@ func _subject_render_pose(subject: Node3D) -> Transform3D:
 	return smoothing.render_pose() if smoothing != null else subject.global_transform
 
 func _activate_tv() -> void:
+	onboard_mode = false
+	near = .5
 	tv_mode = true
 	follow_player = false
 	tv_camera_index = -1
@@ -157,7 +205,7 @@ func _activate_tv() -> void:
 	_update_tv_camera(true)
 
 func _cycle_tv_subject(direction: int) -> void:
-	var ordered := _ordered_cars()
+	var ordered := _tv_ordered_cars()
 	if ordered.is_empty():
 		return
 	var current_subject := followed_subject()
@@ -166,7 +214,24 @@ func _cycle_tv_subject(direction: int) -> void:
 		index = 0 if direction < 0 else -1
 	var selected: Node3D = ordered[posmod(index+direction,ordered.size())]
 	followed_ai = get_parent().ai_cars.find(selected)
-	_activate_tv()
+	if onboard_mode:
+		_update_onboard_camera()
+	else:
+		_activate_tv()
+
+func _tv_ordered_cars() -> Array:
+	var parent := get_parent()
+	var ordered: Array = [parent.player] + parent.ai_cars
+	# Include pit-lane and stalled cars; completed laps do not affect cycling.
+	if parent.race_control != null:
+		var offsets: Dictionary = {}
+		for car in ordered:
+			offsets[car] = parent.race_control.position_of(car)
+		ordered.sort_custom(func(a, b):
+			if not is_equal_approx(offsets[a],offsets[b]):
+				return offsets[a] < offsets[b]
+			return a.get_instance_id() < b.get_instance_id())
+	return ordered
 
 func _ordered_cars() -> Array:
 	var parent := get_parent()

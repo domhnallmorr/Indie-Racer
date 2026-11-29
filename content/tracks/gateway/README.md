@@ -1,4 +1,4 @@
-# Gateway International Raceway — first scenery pass
+# Gateway International Raceway — scenery and NR2003 pits
 
 Choose **Gateway International Raceway (Placeholder)** in Race Weekend setup,
 then **Private Testing**. No AI opponents or pace car are required. Other session
@@ -13,17 +13,59 @@ not independently verified 2001 venue dimensions.
 
 Rendering and collision share source heights, sampled approximately every two
 metres with source section boundaries included. A uniform vertical translation
-keeps the paving above the placeholder ground without changing slopes. The apron
-includes the inner source control line at lateral 10.8712 m; pit extensions beyond
-source coverage hold that line's height.
+keeps the paving above the placeholder ground without changing slopes. The retained
+racing surface includes the native banking and longitudinal elevations. The
+provisional apron is replaced by the NR2003 pit perimeter
+described below, with its inner seam welded to the retained racing edge.
 
-Includes basic road, apron, outer collision wall, finish markings, ordered lap
-timing, inspection cameras and simple pit access with one player stall. Constant
-18.1864 m road width, pit footprint and scenery remain provisional. `source.json`
+Includes road, outer collision wall, finish markings, ordered lap timing,
+inspection cameras and NR2003-derived pit access with 43 stall anchors. The
+18.1864 m racing width is retained; scenery remains approximate. `source.json`
 records source provenance and assumptions; `banking.json` records sampled road
 heights and banking. The source archive stays outside the project. No original
-textures, scenery or LP opponent profiles are imported. The `ai/` directory holds
-shared session paths and timing gates only.
+textures, scenery or LP opponent speed profiles are imported. The `ai/` directory
+holds shared session paths and timing gates only.
+
+## NR2003 pit lane
+
+The user-supplied `gateway_js.dat`, `pit0.lp` and adjacent `track.ini` provide
+numeric pit geometry: 55 PTF sections, a 689-sample PIT0 lateral route, 43 regular
+stall poses, a pace-car stall and a **40 mph / 64.37376 km/h** limit. Material
+boundaries, painted lines, grass islands, concrete service paving and low pit
+walls come from decoded descriptors; the game creates its own meshes and colours.
+The original archive, artwork and LP speed values are not bundled.
+
+The source lap is 2,066.020 m, while the retained ICR2 lap is 2,011.662 m.
+Longitudinal positions are normalized to the retained lap. A rigid registration
+(rotation and translation, no scale fit) is followed by local inner-edge
+alignment to keep source lateral widths in metres. The source inner racing edge
+varies by section; it is welded to the existing ICR2 inner edge. The original
+placeholder apron is removed because it overlaps Gateway's close-set pit wall
+and travel lane. Plan tangents blend over 6 m; heights blend over 12 m from the
+retained road into source pit heights translated upward by 0.25 m. This is an
+adaptation to the retained oval, not an exact transplant of the NR2003 oval.
+
+The route includes the turns-three/four approach and turns-one/two exit. Source
+limiter start/end stations are 1,841.68 m and 231.54 m across start/finish; the
+exit stays on the source route through the 643.39 m apron merge marker before
+joining the racing reference at 698.82 m. These are NR2003 source distances.
+The adapted route is approximately 1,474 m long. All 43 stalls have bay marks,
+collision support and pit/limiter coverage. The player keeps the first stall ID;
+additional anchors do not enable AI session modes.
+
+`pit_source.json` stores numeric descriptors and source hashes for repeatable
+builds without the external game installation:
+
+```powershell
+# Refresh the compact numeric source from the supplied folder:
+python tools/build_gateway_pits.py --source 'C:\path\to\gateway_js'
+# Reapply it to the existing ICR2 oval:
+python tools/build_gateway_pits.py
+```
+
+`build_gateway.py` automatically reapplies this pit layout after rebuilding the
+base oval when `pit_source.json` is present. The pit builder preserves the racing
+mesh, reference lap, outer wall, timing and unrelated session settings.
 
 ## Period scenery
 
@@ -65,10 +107,10 @@ All meshes, shaders and the layout mask are authored locally. Reference images
 are not bundled or used as textures. Stand extents, building dimensions, roof
 colours, road-course curves, drag-strip placement and distant structures are
 approximate. This is a recognisable first pass, not a surveyed reconstruction of
-a specific race weekend. The oval geometry, lateral banking, pit footprint,
-session paths and timing data remain unchanged. The roval and drag strip are
+a specific race weekend. The scenery pass preserves the oval geometry, lateral
+banking and timing. The subsequent pit refinement updates the pit paths and footprint. The roval and drag strip are
 scenery, not supported alternate racing layouts; scoring-pylon numbers are
-decorative. Pit dimensions still need their own refinement pass.
+decorative.
 
 `scenery.gd` batches procedural meshes by material and uses MultiMesh for trees.
 Filtered seat and fence shaders keep fine detail readable at distance. Infield
@@ -85,13 +127,18 @@ python tools/validate_gateway_elevation.py 'C:\path\to\Gateway_98.dat'
 ```
 
 Godot runtime validation: `--headless --path . --script tools/validate_gateway.gd`.
+Additional pit checks: `--headless --path . --script tools/validate_gateway_pits.gd`
+and `--headless --fixed-fps 120 --path . --script tools/validate_gateway_pit_drive.gd`.
+They check route/tyre/stall collision support, barrier clearance, speed-zone
+coverage and a complete low-speed physics traversal.
+
 Checks cover menu restrictions, solo spawning, collision banking for each lateral
 road band, road/pit heights, ordered lap timing, pit departure, reset, scenery
 assembly, perimeter collision and environment restoration.
 
 `tools/capture_gateway.gd` captures overview, grandstands, turn-one seating,
-backstretch, infield, drag strip, pit lane and real cockpit/mirror views into
+backstretch, infield, drag strip, pit lane, entry, exit, stalls and real cockpit/mirror views into
 `tmp/gateway_*.png`.
 
-Future work: refined scenery detail and road/pit boundaries, opponent paths and pacing, then
+Future work: refined scenery detail, opponent paths and pacing, then
 race validation before enabling additional `supported_session_modes`.

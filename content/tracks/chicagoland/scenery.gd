@@ -46,7 +46,7 @@ func build(data: Dictionary) -> void:
 	var wire := ShaderMaterial.new()
 	wire.shader = preload("res://content/tracks/chicagoland/catch_fence.gdshader")
 	_materials["Wire"] = wire
-	_build_infield(apron,pits)
+	_build_infield(apron,pits,data.get("infield_boundary",[]))
 	_build_earth_banks()
 	_build_paddock()
 	# The original long frontstretch stand has shallow end sections at T1/T4.
@@ -258,18 +258,21 @@ func _nearest_row(rows: Array, point: Vector3) -> int:
 			best = i
 	return best
 
-func _build_infield(apron: Array, pits: Array) -> void:
+func _build_infield(apron: Array, pits: Array, imported_boundary: Array = []) -> void:
 	_begin_group("Infield")
 	var boundary: Array[Vector3] = []
 	# Use the back of pit road, then the apron around the rest of the oval.
 	# This preserves both merge lanes and the full pit stall footprint.
-	for row in pits: boundary.append(_v(row[-1]))
-	var first := _nearest_row(apron,_v(pits[0][0]))
-	var last := _nearest_row(apron,_v(pits[-1][0]))
-	var cursor := (last+1) % (apron.size()-1)
-	while cursor != first:
-		boundary.append(_v(apron[cursor][-1]))
-		cursor = (cursor+1) % (apron.size()-1)
+	if not imported_boundary.is_empty():
+		for p in imported_boundary: boundary.append(_v(p))
+	else:
+		for row in pits: boundary.append(_v(row[-1]))
+		var first := _nearest_row(apron,_v(pits[0][0]))
+		var last := _nearest_row(apron,_v(pits[-1][0]))
+		var cursor := (last+1) % (apron.size()-1)
+		while cursor != first:
+			boundary.append(_v(apron[cursor][-1]))
+			cursor = (cursor+1) % (apron.size()-1)
 	var plateau: Array[Vector3] = []
 	var polygon := PackedVector2Array()
 	for p in boundary:

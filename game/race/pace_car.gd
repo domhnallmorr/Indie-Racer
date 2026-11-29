@@ -1,4 +1,5 @@
 extends Node3D
+signal pulling_away
 var update_clock = preload("res://game/ai/update_clock.gd").new()
 ## Reusable formation/caution vehicle. Routes reuse the authored pit lane.
 enum Phase { PARKED, LEADING, PULLING_AWAY, PIT_ENTRY, DEPLOYING, CAUTION }
@@ -107,8 +108,7 @@ func _advance_step(delta: float) -> void:
 		_advance_caution(delta)
 		return
 	if phase == Phase.LEADING and progress >= pull_away_distance:
-		phase = Phase.PULLING_AWAY
-		model.flashing = false
+		_begin_pull_away()
 	var remaining := route.get_baked_length()-progress
 	var target: float = track_data.pace_speed_kph/3.6
 	if phase == Phase.LEADING and is_instance_valid(leader):
@@ -243,7 +243,7 @@ func _place_on(path: Curve3D, at: float, loop: bool) -> void:
 	_update_visual_grounding()
 
 func return_from_caution() -> void:
-	if phase == Phase.PARKED or phase == Phase.PIT_ENTRY:
+	if phase in [Phase.PARKED, Phase.PIT_ENTRY, Phase.PULLING_AWAY]:
 		return
 	if phase == Phase.DEPLOYING:
 		# Complete the deployment before taking the normal circuit return route.
@@ -251,8 +251,12 @@ func return_from_caution() -> void:
 		model.flashing = false
 		return
 	_build_route(true)
+	_begin_pull_away()
+
+func _begin_pull_away() -> void:
 	phase = Phase.PULLING_AWAY
 	model.flashing = false
+	pulling_away.emit()
 
 func _add_bay_label() -> void:
 	var label := Label3D.new()

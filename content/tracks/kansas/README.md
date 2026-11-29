@@ -1,4 +1,4 @@
-# Kansas: early-2000s scenery first pass
+# Kansas: early-2000s scenery and NR2003 pit lane
 
 Choose **Kansas Speedway (Placeholder)** in Race Weekend setup, then **Private
 Testing**. No AI opponents or pace car are required. Other session modes remain
@@ -13,16 +13,42 @@ ICR2 geometry, not independently verified 2001 venue dimensions.
 Rendering and collision use identical source heights sampled approximately every
 two metres, including all source section boundaries. One uniform vertical offset
 keeps paving above the placeholder ground without altering slopes. The 7.5 m apron
-includes the final source control line at lateral 15.24 m; pit extensions beyond
-source coverage hold that line's elevation.
+includes the final source control line at lateral 15.24 m. The oval and apron
+retain their original vertices; added pit surfaces blend from the apron into
+the NR2003 pit elevations over 28 m laterally, with the pit floor at +0.25 m.
 
 Includes road, apron, outer collision wall, finish markings, ordered lap
-timing, inspection cameras and a simple pit lane with one player stall. The
-constant 16.764 m road width, pit footprint and scenery remain provisional.
+timing, inspection cameras and an NR2003-derived pit complex with 43 stalls. The
+constant 16.764 m racing width and scenery remain provisional.
 `source.json` records archive provenance and assumptions; `banking.json` records
 sampled road-edge heights and banking. The original archive stays outside the
-project. No source textures, scenery or LP opponent data are imported. The `ai/`
-directory holds shared reference paths and timing gates only.
+project. No source textures, scenery or LP speeds are imported. The `ai/`
+directory holds shared reference paths and timing gates only; Kansas still has
+no opponent racing profile.
+
+## Pit lane
+
+`pit_source.json` caches numeric geometry decoded from the supplied NR2003
+`kansas.dat` / `kansas.ptf`, PIT0 lateral samples from `pit0.lp`, and the 43
+stall poses, pace-car pose, merge stations and 45 mph (72.42048 km/h) limit from
+the companion `track.ini` in the same local installation. Source hashes are
+recorded there; the original archive and LP file are not bundled.
+
+The pit complex replaces the former apron-following placeholder with a service
+lane behind the broad tri-oval grass island, concrete stall paving, bay outlines,
+low collision walls, entry access and an extended apron exit around turns one
+and two. Surface descriptors determine pavement widths and grass/runoff islands;
+PIT0 determines the passing route. Matching collision meshes, stall areas and
+limiter polygons cover the new layout. Painted transverse lines mark the limiter
+start and end. The exit route continues beyond the limiter to the source merge
+station near the backstretch.
+
+The NR reference lap is 2,413.239 m, compared with the retained ICR2 2,415.885 m.
+A rigid horizontal registration has 5.969 m RMS residual; local corrections at
+equal normalized lap stations attach the pit complex to the existing oval.
+The NR lateral datum is offset by 5.48944 m to match the retained racing edges,
+and a small width correction joins the apron seam. This is an adaptation to
+the ICR2 track, rather than an unchanged reproduction of the NR2003 circuit.
 
 ## Scenery
 
@@ -43,8 +69,8 @@ The same terrain positions place grandstand footings, lamps and motorhomes.
 
 The infield contains six long blue-roof garages, hauler rows, low cream service
 buildings, a central plaza, victory-lane and fuel canopies, a scoring pylon and
-motorhomes. Grass follows the back of the existing provisional pit lane and the
-apron, with a mown front lawn. Modern road-course paving and the casino are
+motorhomes. Grass follows the imported pit/runoff boundary, with a mown front
+lawn. The fuel canopy sits behind the service lane. Modern road-course paving and the casino are
 omitted. A low wooded horizon and sparse distant trees frame the open grounds.
 
 All visuals are authored geometry, shaders and SVG masks; no reference photos
@@ -56,10 +82,26 @@ props; the terrain and original track barrier provide collision. Pylon numbers
 are decorative, not live timing. The private sky and sunlight settings restore
 the host environment when the track is removed.
 
+## Surface textures
+
+`textures/asphalt.png`, `textures/concrete.png` and `textures/grass.png` are
+original raster albedo assets generated with the built-in OpenAI image tool.
+The complete prompts are recorded in `textures/generation.json`. No NR2003
+texture assets are used. Asphalt and concrete repeat at a three-metre scale;
+short-cut turf repeats at two metres, with broad colour variation and subtle
+mowing stripes breaking up the grass.
+
+`surface_materials.gd` supplies shared materials to the road, apron, pit surfaces,
+infield and outside earth banks. The circuit has road-aligned paving seams, fine
+tar repairs and a darker rubber groove weighted toward the corners. Concrete
+has slab joints. Mipmaps, anisotropic sampling and derivative-filtered markings
+reduce distant shimmer; texture-derived bump lighting adds surface detail.
+This material pass does not change the road mesh, banking or collision heights.
+
 This is a first pass inspired by the early venue, not a reconstruction of a
 specific race weekend. Building footprints, stand dimensions, earthwork heights,
-colours, parking and vegetation remain approximate. The pit footprint and racing
-width retain the existing import assumptions described above.
+colours, parking and vegetation remain approximate. Pit geometry uses the source
+adaptation described above; racing width retains the original import assumption.
 
 ## References and period choices
 
@@ -88,6 +130,15 @@ Rebuild and validate with Python's standard library:
 ```powershell
 python tools/build_kansas.py 'C:\path\to\Kansas.dat'
 python tools/validate_kansas_elevation.py 'C:\path\to\Kansas.dat'
+python tools/build_kansas_pits.py
+```
+
+The first two commands require the original **ICR2** archive. The main builder
+automatically reapplies cached pits when `pit_source.json` exists. Refresh that
+cache from the separate **NR2003** installation with:
+
+```powershell
+python tools/build_kansas_pits.py --source 'C:\Papyrus\NASCAR Racing 2003 Season\tracks\kansas'
 ```
 
 Godot runtime validation: `--headless --path . --script tools/validate_kansas.gd`.
@@ -95,12 +146,23 @@ Checks cover menu restrictions, solo spawning, road/pit collision heights,
 collision banking, ordered lap timing, pit departure, reset, scenery construction,
 grass-bank rise and collision, and environment restoration.
 
+`--headless --path . --script tools/validate_kansas_pits.gd` additionally checks
+all 2,188 pit route samples, both tyre tracks, all 43 complete stall footprints,
+barrier clearance, source limiter coverage and racing-surface exclusion. The
+measured maximum route/floor height error is about 0.016 m.
+
+`--headless --fixed-fps 120 --path . --script tools/validate_kansas_pit_drive.gd`
+drives the real player physics through the approximately 2,064 m approach,
+pit lane and exit. The validated traversal completed with zero wall impacts or
+unsupported suspension ticks. It is a low-speed geometry check, not opponent AI.
+
 Run `--path . --script tools/capture_kansas.gd` with a graphical Godot build to
 capture overview, frontstretch, backstretch, grass-bank, embankment, infield,
-pit and two real cockpit/mirror views into `tmp/kansas_*.png`. It uses the normal
+pit lane, pit overview, entry, exit and two real cockpit/mirror views into
+`tmp/kansas_*.png`. It uses the normal
 game scene and static batching. Geometry rebuilds leave the separate scenery
 scripts and authored masks intact.
 
-Future work: refine period measurements and textures, road and pit boundaries,
+Future work: refine period measurements and textures, racing-surface boundaries,
 opponent paths and pacing, then race validation before enabling additional
 `supported_session_modes`.

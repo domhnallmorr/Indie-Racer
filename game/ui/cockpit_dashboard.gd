@@ -1,9 +1,11 @@
 extends Control
-## Period LCD: real speed, gear, RPM, fuel and the session's existing lap clock.
+## Period LCD: driving instruments, lap timing and car condition.
 const SIZE := Vector2(960,440)
 const INK := Color("263127")
 const GHOST := Color("98a28a")
 const BACKGROUND := Color("b1baa2")
+const WING_STATUS := ["WING OK", "WING LIGHT", "WING SEVERE", "WING LOST"]
+const WING_STATUS_COLORS := [INK, Color("f5d54a"), Color("f69c47"), Color("bfc3c7")]
 const SEGMENTS := {
 	"0": [0,1,2,3,4,5], "1": [1,2], "2": [0,1,6,4,3],
 	"3": [0,1,6,2,3], "4": [5,6,1,2], "5": [0,5,6,2,3],
@@ -17,26 +19,32 @@ var readouts: Dictionary = {}
 
 func _ready() -> void:
 	custom_minimum_size = SIZE
+	refresh()
+
+func refresh() -> void:
 	readouts = sample_readouts()
 	queue_redraw()
+	var display := get_viewport() as SubViewport
+	if display != null:
+		display.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 func _process(delta: float) -> void:
 	refresh_time += delta
 	if refresh_time >= .05:
 		refresh_time = fmod(refresh_time,.05)
-		readouts = sample_readouts()
-		queue_redraw()
+		refresh()
 
 func sample_readouts() -> Dictionary:
 	var data := {"speed":0,"gear":"N","rpm":0.0,"redline":13800.0,"fuel":0.0,
 		"lap":"OUT","current":"--:--.---","last":"--:--.---","best":"--:--.---",
 		"session":"PRACTICE","servicing":false,"service_remaining":0.0,"limiter":false,"engine":true,
-		"bars_active":false,"front_bar":1.0,"rear_bar":1.0}
+		"bars_active":false,"front_bar":1.0,"rear_bar":1.0,"front_wing_damage":0}
 	if not is_instance_valid(player):
 		return data
-	data.speed = clampi(int(round(absf(player.speed_mps)*3.6)),0,999)
+	data.speed = clampi(int(round(absf(player.speed_mps)/0.44704)),0,999)
 	data.gear = player.gear_text
 	data.rpm = player.engine_rpm
+	data.front_wing_damage = player.front_wing_damage
 	if player.physics_ready:
 		data.redline = player.sim.p.redline_rpm
 		data.bars_active = player.sim.suspension.enabled and player.sim.suspension.wheel_travel_enabled and player.sim.suspension.rate_model.independent_bars
@@ -121,6 +129,37 @@ func _anti_roll_bar(label: String, scale: float, y: float) -> void:
 	draw_rect(Rect2(354,y,bar_fill_width(scale),13),INK)
 	text_at("%3d%%" % int(round(scale*100)),Vector2(526,y+12),16)
 
+func _draw_car_overview(wing_damage: int) -> void:
+	draw_set_transform(Vector2(876,194))
+	# Each wheel and its suspension have their own shape at both axles.
+	for axle_y in [38,110]:
+		for side in [-1,1]:
+			draw_colored_polygon(PackedVector2Array([
+				Vector2(9*side,axle_y-9),Vector2(31*side,axle_y-3),
+				Vector2(31*side,axle_y+3),Vector2(9*side,axle_y+9),
+			]),Color("62715e"))
+			var tyre_x := -44 if side < 0 else 29
+			draw_rect(Rect2(tyre_x,axle_y-14,15,28),INK)
+	# Narrow nose, sidepods and tapered engine cover.
+	draw_colored_polygon(PackedVector2Array([
+		Vector2(-5,12),Vector2(5,12),Vector2(9,50),Vector2(22,61),
+		Vector2(22,85),Vector2(12,102),Vector2(10,128),Vector2(-10,128),
+		Vector2(-12,102),Vector2(-22,85),Vector2(-22,61),Vector2(-9,50),
+	]),INK)
+	draw_colored_polygon(PackedVector2Array([
+		Vector2(-6,59),Vector2(6,59),Vector2(8,72),Vector2(4,83),
+		Vector2(-4,83),Vector2(-8,72),
+	]),GHOST)
+	# The rear wing is distinct from the chassis so it can show its own condition.
+	draw_rect(Rect2(-30,125,60,14),INK)
+	draw_line(Vector2(-25,131),Vector2(25,131),GHOST,2)
+	draw_rect(Rect2(-41,0,82,18),INK)
+	draw_rect(Rect2(-38,3,76,12),WING_STATUS_COLORS[wing_damage])
+	var label: String = WING_STATUS[wing_damage]
+	var label_width := font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x
+	text_at(label,Vector2(-label_width*.5,164),16)
+	draw_set_transform(Vector2.ZERO)
+
 func _draw() -> void:
 	if readouts.is_empty():
 		return
@@ -141,7 +180,7 @@ func _draw() -> void:
 		var pos := _tach_point(float(i)/14)
 		text_at(str(i),pos+Vector2(-9,-9),18)
 	text_at("RPM x 1000",Vector2(52,182),17)
-	text_at("km/h",Vector2(60,217),24)
+	text_at("MPH",Vector2(60,217),24)
 	digits("%03d" % readouts.speed,Vector2(58,240),104)
 	draw_line(Vector2(316,191),Vector2(316,361),Color("819075"),2)
 	text_at("GEAR",Vector2(351,217),24)
@@ -154,6 +193,8 @@ func _draw() -> void:
 		var y := 219.0+row*48
 		text_at(title,Vector2(510,y+25),19)
 		digits(value,Vector2(605,y),38)
+	draw_line(Vector2(817,191),Vector2(817,361),Color("819075"),2)
+	_draw_car_overview(readouts.front_wing_damage)
 	draw_line(Vector2(38,367),Vector2(922,367),Color("819075"),2)
 	text_at("FUEL",Vector2(54,412),23)
 	digits("%04.1f" % readouts.fuel,Vector2(133,384),32)

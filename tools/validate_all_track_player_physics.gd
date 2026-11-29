@@ -27,7 +27,7 @@ func run() -> void:
 		var monitor = main.get_node("PitMonitor")
 		monitor.open()
 		monitor._open_roll()
-		check(monitor.roll.mechanical_controls.visible and monitor.roll.wheel_travel.button_pressed,track_id+": suspension setup available")
+		check(monitor.roll.mechanical_controls.visible and car._suspension_owns_support(),track_id+": suspension setup available")
 		monitor.close()
 		# Settle at the actual pit spawn, using collision geometry and road sampling.
 		for tick in range(120):

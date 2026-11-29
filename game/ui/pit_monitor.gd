@@ -262,7 +262,7 @@ func _open_gearing() -> void:
 
 func _open_roll() -> void:
 	roll.refresh()
-	_show_page(roll_page,roll.front.get_line_edit() if roll.legacy_row.visible else roll.front_bar.get_line_edit())
+	_show_page(roll_page,roll.front_bar.get_line_edit())
 
 func _fuel(amount: float) -> void:
 	if available():

@@ -9,10 +9,10 @@ var target_lane := 0.0
 var state := "clear"
 var opponent: Node3D
 var draft_leader: Node3D
-var draft_line_seeking_enabled := true
-var reconsider_inside_exit := false
-var inside_return_blend_distance_m := 0.0
-var tow_pull_out_anticipation_m := 2.0
+var draft_line_seeking_enabled := false
+var reconsider_inside_exit := true
+var inside_return_blend_distance_m := 220.0
+var tow_pull_out_anticipation_m := .5
 var passing_wait_reason := ""
 var planning_cache_active := false
 var lane_clear_cache := {}
@@ -36,6 +36,10 @@ var nearby: Array[Dictionary] = []
 var own := Vector2.ZERO
 var enabled := false
 var physical_corridor_width := false
+var max_lane_offset_m := 0.0
+var minimum_passing_separation_m := 0.0
+var inside_clear_run_m := PackedFloat64Array()
+var outside_clear_run_m := PackedFloat64Array()
 var lane_change_blocked := false
 var lane_clear_seconds := 0.0
 var corner_id := ""
@@ -51,6 +55,11 @@ var queue_seconds := 0.0
 var edge_entry_speed_mps := INF
 const TUNING_PATH := "res://content/racecraft.json"
 const TUNING_DEFAULTS := {
+	"draft_line_seeking_enabled": false,
+	"reconsider_inside_exit": true,
+	"inside_return_blend_distance_m": 220.0,
+	"tow_pull_out_anticipation_m": 0.5,
+
 	"passing_speed_factor": 1.0,
 	"road_edge_speed_start_m": 7.0,
 	"alongside_gap_m": 4.5,
@@ -127,6 +136,8 @@ var projection_cache: Dictionary = {}
 func configure(data: Dictionary, race: PackedVector3Array, overrides: Dictionary = {}, corner_data: Dictionary = {}) -> void:
 	enabled = false
 	physical_corridor_width = bool(data.get("physical_corridor_width",false))
+	max_lane_offset_m = 0.0
+	minimum_passing_separation_m = maxf(0.0,float(data.get("minimum_passing_separation_m",0.0)))
 	_reset_corner_commitment()
 	corner_regions.clear()
 	next_corner_indices.clear()
@@ -166,8 +177,16 @@ func configure(data: Dictionary, race: PackedVector3Array, overrides: Dictionary
 		var width := inner[i].distance_to(outer[i])
 		if width < 10 or inside[i].distance_to(outside[i]) < 5:
 			return
+		if physical_corridor_width:
+			for limit in [inner[i],outer[i],inside[i],outside[i]]:
+				max_lane_offset_m = maxf(max_lane_offset_m,race[i].distance_to(limit))
 		for point in [inside[i],outside[i],race[i]]:
-			if point.distance_to(Geometry3D.get_closest_point_to_segment(point,inner[i],outer[i])) > .05:
+			var nearest: Vector3 = Geometry3D.get_closest_point_to_segment(point,inner[i],outer[i])
+			# A physical corridor may span banked road and a curved apron.
+			# Its bounds constrain lateral position; the supported surface need
+			# not lie on the straight 3D chord between its two edge heights.
+			var error: float = Vector2(point.x-nearest.x,point.z-nearest.z).length() if physical_corridor_width else point.distance_to(nearest)
+			if error > .05 or (physical_corridor_width and absf(point.y-nearest.y) > .5):
 				return
 		projection_points.append(Vector2(race[i].x,race[i].z))
 	for first in range(0,race.size(),PROJECTION_BLOCK_SIZE):
@@ -177,6 +196,7 @@ func configure(data: Dictionary, race: PackedVector3Array, overrides: Dictionary
 		projection_blocks.append(bounds)
 	_configure_corner_regions(corner_data,race)
 	_cache_next_corners()
+	_cache_passing_clearance(race)
 	enabled = true
 
 func _configure_corner_regions(data: Dictionary, race: PackedVector3Array) -> void:
@@ -274,13 +294,42 @@ func _outside_corner_approach(driver) -> bool:
 	var reserve: float = absf(lane)*lane_blend_distance_m+driver.car.speed_mps*(CORNER_LANE_SETTLE_S+1.0)
 	return distance <= maxf(reserve,driver.car.speed_mps*6.0)
 
+func _cache_passing_clearance(race: PackedVector3Array) -> void:
+	# Distance to the next narrow section, including across the lap seam.
+	# Geometry is static: avoid scanning hundreds of points per traffic tick.
+	inside_clear_run_m.resize(race.size())
+	outside_clear_run_m.resize(race.size())
+	for side in [-1,1]:
+		var points: PackedVector3Array = inside if side < 0 else outside
+		var distances := PackedFloat64Array()
+		distances.resize(race.size())
+		var clear := 0.0
+		for step in range(race.size()*2-1,-1,-1):
+			var at := step%race.size()
+			var separation := points[at]-race[at]
+			clear = 0.0 if Vector2(separation.x,separation.z).length() < minimum_passing_separation_m else clear+race[at].distance_to(race[(at+1)%race.size()])
+			if step < race.size(): distances[at] = clear
+		if side < 0: inside_clear_run_m = distances
+		else: outside_clear_run_m = distances
+
+func passing_path_has_room(driver, candidate: float, wait_s: float = 0.0) -> bool:
+	if minimum_passing_separation_m <= 0 or is_zero_approx(candidate):
+		return true
+	# Reserve enough longitudinal room for the blend and a short attack,
+	# including a possible return before the two paths converge.
+	var horizon := _blend_distance(candidate)+maxf(8,driver.car.speed_mps)*(3.0+wait_s)
+	var distances: PackedFloat64Array = inside_clear_run_m if candidate < 0 else outside_clear_run_m
+	return distances[driver.index] >= minf(horizon,driver.race_length_m)
+
 func _lane_change_fits_before_corner(driver, candidate: float, wait_s: float = 0.0) -> bool:
+	if not is_zero_approx(candidate) and not is_equal_approx(candidate,target_lane) and not passing_path_has_room(driver,candidate,wait_s):
+		return false
 	if candidate > 0.0 and _outside_corner_approach(driver) and not _alongside_for_corner():
 		if not driver.has_method("profile_outside_approach_allowed") or not driver.profile_outside_approach_allowed(wait_s):
 			return false
-	# Once overlap ends, allow a safely checked return from the high groove
-	# even in the corner. Swept-path and rear clearance remain mandatory.
-	if is_zero_approx(candidate) and maxf(lane,target_lane) > 0.0 and not corner_id.is_empty() and not _alongside_for_corner():
+	# A gradual return can span a corner from either passing groove. The
+	# swept-path/rear-clearance checks still decide whether the move is safe.
+	if is_zero_approx(candidate) and maxf(absf(lane),absf(target_lane)) > 0.0 and not _alongside_for_corner():
 		return true
 	# Preserve an accepted destination, including blends delayed by traffic.
 	# Launch release and physical collision/side-room protection remain separate.
@@ -302,7 +351,7 @@ func _lane_change_fits_before_corner(driver, candidate: float, wait_s: float = 0
 
 func _blend_distance(candidate: float) -> float:
 	# Broad inside-to-RACE gaps need a gentler return. Use this distance for
-	# both movement and merge/corner budgets so a short chute cannot rush it.
+	# both movement and traffic forecasts, including returns through corners.
 	if lane < 0.0 and is_zero_approx(candidate):
 		return maxf(lane_blend_distance_m,inside_return_blend_distance_m)
 	return lane_blend_distance_m
@@ -341,6 +390,10 @@ func _load_tuning(overrides: Dictionary) -> void:
 	else:
 		push_warning("Invalid racecraft defaults; using built-in values")
 	_merge_tuning(values,overrides,"track racecraft overrides")
+	draft_line_seeking_enabled = values.draft_line_seeking_enabled
+	reconsider_inside_exit = values.reconsider_inside_exit
+	inside_return_blend_distance_m = values.inside_return_blend_distance_m
+	tow_pull_out_anticipation_m = values.tow_pull_out_anticipation_m
 	passing_speed_factor = values.passing_speed_factor
 	road_edge_speed_start_m = values.road_edge_speed_start_m
 	alongside_gap_m = values.alongside_gap_m
@@ -378,6 +431,10 @@ func _merge_tuning(values: Dictionary, incoming: Dictionary, source: String) -> 
 			push_warning("Unknown racecraft tuning key %s in %s" % [key,source])
 			continue
 		var value = incoming[key]
+		if TUNING_DEFAULTS[key] is bool:
+			if value is bool: values[key] = value
+			else: push_warning("Invalid boolean racecraft tuning value for %s in %s" % [key,source])
+			continue
 		if not (value is float or value is int) or not is_finite(value) or value <= 0 or (key == "passing_speed_factor" and value > 1.08):
 			push_warning("Invalid racecraft tuning value for %s in %s" % [key,source])
 			continue
@@ -699,13 +756,25 @@ func update(driver, delta: float) -> void:
 		state = "returning"
 	if not corner_id.is_empty():
 		desired = corner_lane
+		# Release an unused passing groove once the battle has ended. A return
+		# may continue through a bend; final clearance and blending apply below.
+		if opponent == null and draft_leader == null and launch_weight <= 0.0 and green_launch_lane_hold_remaining_s <= 0.0 and not _alongside_for_corner():
+			desired = 0.0
 		if state == "clear":
-			state = "corner_hold"
-	# Experimental selection runs before the existing final clearance and blend.
+			state = "returning" if is_zero_approx(desired) and absf(lane) > .01 else "corner_hold"
+	# Profile selection runs before the final clearance and lane blend.
 	if driver.has_method("profile_planner_choice"):
 		desired = driver.profile_planner_choice(desired,delta)
+	# Release an attack before its path converges with RACE. An occupied
+	# return still waits for the normal swept traffic checks; never snap across.
+	if not is_zero_approx(desired) and not passing_path_has_room(driver,desired) and not _alongside_for_corner() and lane_clear(driver,0.0):
+		desired = 0.0
+		opponent = null
+		draft_leader = null
+		corner_lane = 0.0
+		state = "returning"
 	# Never cross through another car to return to the ideal line or change lanes.
-	# Returns to RACE also need room to settle before the next corner.
+	# Returns to RACE can span corners while retaining the full traffic checks.
 	if desired != target_lane and (not _lane_change_fits_before_corner(driver,desired) or not lane_clear(driver,desired,opponent,draft_leader)):
 		desired = target_lane
 		state = "holding_lane"
@@ -961,6 +1030,8 @@ func lane_clear(driver, candidate: float, ignored: Node3D = null, following: Nod
 	return lane_clear_cache[key]
 
 func _lane_clear(driver, candidate: float, ignored: Node3D, following: Node3D) -> bool:
+	if not is_zero_approx(candidate) and not is_equal_approx(candidate,target_lane) and not passing_path_has_room(driver,candidate):
+		return false
 	var destination := lane_lateral(driver,candidate,0)
 	for other in nearby:
 		if other.car == following and _front_merge_clear(driver,other,candidate):
@@ -1156,6 +1227,11 @@ func traffic_speed(driver, request: float) -> float:
 	# A legal target does not guarantee the body stays on it. Shed speed early
 	# when tracking error consumes the road-edge reserve, retaining lane priority.
 	var edge_start := minf(road_edge_speed_start_m,lateral_half_width(inner[driver.index],outer[driver.index])) if physical_corridor_width else road_edge_speed_start_m
+	if physical_corridor_width and minimum_passing_separation_m > 0.0:
+		# Edge-following RACE can legitimately use the whole authored car-centre
+		# corridor. A fixed central +/-8 m guard mislabels its low apex as an
+		# off-road excursion and applies severe braking in a packed field.
+		edge_start = lateral_half_width(inner[driver.index],outer[driver.index])
 	if absf(own.y) <= edge_start-.15:
 		edge_entry_speed_mps = INF
 	if absf(own.y) > edge_start:

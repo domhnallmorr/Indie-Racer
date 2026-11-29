@@ -7,8 +7,10 @@ Apply any edits on the individual setup pages first, enter a name such as
 existing name asks before replacing it.
 
 Each snapshot contains the body package, both wing angles, final drive, six gear
-ratios, roll balance, suspension and wheel travel toggles, damping scales,
+ratios, roll balance, damping scales,
 anti-roll bars, four shock settings, four camber angles and selected fuel load.
+Legacy suspension and wheel-travel flags remain readable for compatibility;
+loading a player setup always enables the current suspension model.
 Names belong to the current track and persist after closing the game. Loading a
 snapshot in the pits applies the complete setup and updates the usual track
 autosaves. Further setup edits do not change the named snapshot until saved again.

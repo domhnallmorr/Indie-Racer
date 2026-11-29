@@ -13,6 +13,8 @@ const FUEL_PACE_PENALTY_S_PER_GAL := 0.0218
 var profile_ready := false
 const NativeAi = preload("res://game/ai/native_ai.gd")
 var native_speed_profile: RefCounted
+var lane_speed_profiles: Dictionary = {}
+var lane_speed_samples: Dictionary = {}
 var groove_speed = preload("res://game/ai/groove_speed.gd").new()
 var pit_profile: Dictionary = {}
 var profile_error := ""
@@ -26,9 +28,9 @@ var tow_straight_weights := PackedFloat64Array()
 var tow_pace_weights := PackedFloat64Array()
 var tactical_pace_weights := PackedFloat64Array()
 var tow_segment_lengths := PackedFloat64Array()
-@export_enum("15 Hz:15", "30 Hz:30", "60 Hz:60") var speed_plan_hz := 60
-@export_enum("15 Hz:15", "30 Hz:30", "60 Hz:60") var steering_plan_hz := 60
-var planning_full_rate_safety := true
+@export_enum("15 Hz:15", "30 Hz:30", "60 Hz:60") var speed_plan_hz := 30
+@export_enum("15 Hz:15", "30 Hz:30", "60 Hz:60") var steering_plan_hz := 30
+var planning_full_rate_safety := false
 var speed_plan_updates := 0
 var steering_plan_updates := 0
 var driving_plan_mode := -1
@@ -44,13 +46,29 @@ var profile_planner_error := ""
 var steering_lookahead_base_m := 4.0
 var steering_lookahead_time_s := .22
 var steering_lookahead_max_m := 22.0
+var ai_max_dirty_air_speed_loss := preload("res://game/vehicle/slipstream.gd").DEFAULT_AI_MAX_DIRTY_AIR_SPEED_LOSS
+var cold_tyre_penalty_scale := 1.0
 
 func configure_performance(sampled: Dictionary, profile: Dictionary) -> void:
 	super.configure_performance(sampled,profile)
-	speed_plan_hz = int(profile.get("speed_plan_hz",60))
-	steering_plan_hz = int(profile.get("steering_plan_hz",60))
-	planning_full_rate_safety = bool(profile.get("planning_full_rate_safety",true))
-	# Indianapolis stores its measured hybrid cadence in the track profile.
+	# Match the native planner's supported 0–10% loss range; missing/invalid
+	# values reset to the default when configuring a different track.
+	ai_max_dirty_air_speed_loss = preload("res://game/vehicle/slipstream.gd").DEFAULT_AI_MAX_DIRTY_AIR_SPEED_LOSS
+	var dirty_loss = profile.get("ai_max_dirty_air_speed_loss",ai_max_dirty_air_speed_loss)
+	if (dirty_loss is float or dirty_loss is int) and is_finite(dirty_loss) and dirty_loss >= 0.0 and dirty_loss <= 0.1:
+		ai_max_dirty_air_speed_loss = float(dirty_loss)
+	else:
+		push_warning("Invalid ai_max_dirty_air_speed_loss; using 3% default")
+	cold_tyre_penalty_scale = 1.0
+	var cold_scale = profile.get("cold_tyre_penalty_scale",1.0)
+	if (cold_scale is float or cold_scale is int) and is_finite(cold_scale) and cold_scale >= 0.0:
+		cold_tyre_penalty_scale = float(cold_scale)
+	else:
+		push_warning("Invalid cold_tyre_penalty_scale; using default cold tyre penalty")
+	speed_plan_hz = int(profile.get("speed_plan_hz",30))
+	steering_plan_hz = int(profile.get("steering_plan_hz",30))
+	planning_full_rate_safety = bool(profile.get("planning_full_rate_safety",false))
+	# Tracks may override the shared hybrid cadence in their profile.
 	for argument in OS.get_cmdline_user_args():
 		if argument in ["--ai-plan-hz=30","--ai-plan-hz=60"]:
 			speed_plan_hz = int(argument.get_slice("=",1))
@@ -60,11 +78,14 @@ func configure_performance(sampled: Dictionary, profile: Dictionary) -> void:
 
 func configure(vehicle: Node3D, race_data: Dictionary, delay: float, record_telemetry: bool = false) -> void:
 	# Reconfiguration must not retain an observer for previous track data.
-	set_profile_planner_mode("off")
+	_close_profile_planner()
 	profile_planner_directory = ""
-	if is_in_group("indy_profile_drivers"): remove_from_group("indy_profile_drivers")
+	if is_in_group("profile_ai_drivers"): remove_from_group("profile_ai_drivers")
 	# Parent diagnostic columns describe pedal/tyre controls, so use our own schema.
 	super.configure(vehicle,race_data,delay,false)
+	lane_speed_profiles.clear()
+	lane_speed_samples.clear()
+	car.ai_max_dirty_air_speed_loss = ai_max_dirty_air_speed_loss
 	# race.lp remains the clean-air pace reference.  The aligned PASS1/PASS2
 	# geometry from the corridor supplies tactical alternatives while racing.
 	# The reference controller's calibrated clean-air path reaches about 7.2 m
@@ -72,19 +93,8 @@ func configure(vehicle: Node3D, race_data: Dictionary, delay: float, record_tele
 	# the general bicycle driver keeps its more conservative 7 m response.
 	racecraft.road_edge_speed_start_m = 8.0
 	var path: String = race_data.profile_directory
-	# Indianapolis driving trial: 50% more AI drag benefit; player tow and
-	# wake geometry stay shared and unchanged. Ctrl+F9 restores standard tow.
-	car.ai_draft_scale = 1.5 if path == "res://content/tracks/indianapolis/ai/" else 1.0
-	racecraft.draft_line_seeking_enabled = path != "res://content/tracks/indianapolis/ai/"
-	racecraft.reconsider_inside_exit = path == "res://content/tracks/indianapolis/ai/"
-	# Avoid a rapid sweep across Indy's broad short-chute RACE/inside gap.
-	racecraft.inside_return_blend_distance_m = 220.0 if path == "res://content/tracks/indianapolis/ai/" else 0.0
-	racecraft.tow_pull_out_anticipation_m = .5 if path == "res://content/tracks/indianapolis/ai/" else 2.0
-	if path == "res://content/tracks/indianapolis/ai/":
-		for argument in OS.get_cmdline_user_args():
-			if argument == "--ai-draft-line-seeking=on": racecraft.draft_line_seeking_enabled = true
-			if argument == "--ai-draft-scale=1.0": car.ai_draft_scale = 1.0
-			elif argument == "--ai-draft-scale=1.5": car.ai_draft_scale = 1.5
+	for argument in OS.get_cmdline_user_args():
+		if argument == "--ai-draft-line-seeking=on": racecraft.draft_line_seeking_enabled = true
 	var profile = JSON.parse_string(FileAccess.get_file_as_string(path+"race.lp.json"))
 	var pit = JSON.parse_string(FileAccess.get_file_as_string(path+"pit_out.lp.json"))
 	if not profile is Dictionary or not pit is Dictionary:
@@ -101,6 +111,22 @@ func configure(vehicle: Node3D, race_data: Dictionary, delay: float, record_tele
 			profile_error = "Invalid pit-out profile: "+key
 			push_error(profile_error)
 			return
+	var exit_curve = pit.get("exit_speed_by_remaining_m",[])
+	var previous_distance := -1.0
+	if not exit_curve is Array:
+		profile_error = "Invalid pit-out speed curve"
+		push_error(profile_error)
+		return
+	for sample in exit_curve:
+		if not sample is Array or sample.size() != 2 or not (sample[0] is float or sample[0] is int) or not (sample[1] is float or sample[1] is int):
+			profile_error = "Invalid pit-out speed sample"
+			push_error(profile_error)
+			return
+		if not is_finite(float(sample[0])) or not is_finite(float(sample[1])) or sample[0] <= previous_distance or sample[0] <= 0 or sample[1] <= 0:
+			profile_error = "Invalid pit-out speed curve order or value"
+			push_error(profile_error)
+			return
+		previous_distance = sample[0]
 	if profile.get("reference_points") != race_data.points or profile.get("speed_mps",[]).size() != race.size():
 		profile_error = "ICR2 profile is stale; rebuild it for the current racing line"
 		push_error(profile_error)
@@ -124,6 +150,23 @@ func configure(vehicle: Node3D, race_data: Dictionary, delay: float, record_tele
 				push_error(profile_error)
 				return
 			tactical_speeds.append(value)
+	if profile.has("lane_speed_mps"):
+		if not profile.lane_speed_mps is Dictionary:
+			profile_error = "Invalid lane speed profiles"
+			return
+		for side in ["inside","outside"]:
+			var values: Variant = profile.lane_speed_mps.get(side)
+			if not values is Array or values.size() != race.size():
+				profile_error = "Lane speed profile does not match racing line"
+				return
+			var samples := PackedFloat64Array()
+			for i in range(values.size()):
+				var value: Variant = values[i]
+				if not (value is float or value is int) or not is_finite(value) or value <= 0 or value > reference_speeds[i]+.00001:
+					profile_error = "Invalid lane reference speed"
+					return
+				samples.append(value)
+			lane_speed_samples[side] = samples
 	pit_profile = pit
 	for key in ["steering_lookahead_base_m","steering_lookahead_time_s","steering_lookahead_max_m"]:
 		var value = profile.get(key,get(key))
@@ -173,8 +216,7 @@ func configure(vehicle: Node3D, race_data: Dictionary, delay: float, record_tele
 	groove_speed.configure(self,path,race_data.get("corner_regions",{}))
 	profile_ready = true
 	profile_planner_directory = path
-	if path == "res://content/tracks/indianapolis/ai/":
-		add_to_group("indy_profile_drivers")
+	if racecraft.enabled: add_to_group("profile_ai_drivers")
 	_configure_profile_planner_option()
 	if record_telemetry:
 		DirAccess.make_dir_recursive_absolute("user://telemetry")
@@ -185,38 +227,32 @@ func configure(vehicle: Node3D, race_data: Dictionary, delay: float, record_tele
 			diagnostic.store_line("time_s,mode,index,x_m,y_m,z_m,speed_kph,profile_kph,target_kph,line_error_m,reason,racecraft,lane,target_lane,opponent,passes,grounded,vertical_mps,collisions,floor_normal_x,floor_normal_y,floor_normal_z,weekend_offset,aptitude_offset,stint_offset,race_form_offset,race_shape,race_distance_fraction,race_trend_offset,performance_offset")
 
 func _configure_profile_planner_option() -> void:
-	var requested := "active" if profile_planner_directory == "res://content/tracks/indianapolis/ai/" else "off"
 	var directory := ""
 	for argument in OS.get_cmdline_user_args():
-		if argument.begins_with("--indy-planner="):
-			requested = argument.trim_prefix("--indy-planner=")
-		elif argument.begins_with("--indy-planner-log-dir="):
-			directory = argument.trim_prefix("--indy-planner-log-dir=")
-	if requested != "off":
-		set_profile_planner_mode(requested,directory)
+		if argument.begins_with("--ai-planner-log-dir=") or argument.begins_with("--indy-planner-log-dir="):
+			directory = argument.get_slice("=",1)
+	set_profile_planner_mode("active",directory)
 
-func set_profile_planner_mode(requested: String, directory: String = "") -> bool:
-	# Off closes the experiment; legacy racecraft resumes from the current
-	# encounter/lane state so rollback never teleports a car to another line.
+func _close_profile_planner() -> void:
 	if profile_planner != null:
 		profile_planner.close()
 		profile_planner = null
-	profile_planner_error = ""
-	if requested == "off":
-		return true
-	if requested not in ["shadow","active"]:
-		profile_planner_error = "unsupported_mode"
+
+func set_profile_planner_mode(requested: String, directory: String = "") -> bool:
+	# Active profile selection is the only supported driving policy.
+	# Reject retired comparison modes without disturbing a running planner.
+	if requested != "active":
 		return false
-	if not profile_ready or profile_planner_directory != "res://content/tracks/indianapolis/ai/" or not racecraft.enabled:
-		profile_planner_error = "requires_indianapolis_profile"
+	_close_profile_planner()
+	profile_planner_error = ""
+	if not profile_ready or not racecraft.enabled:
+		profile_planner_error = "requires_valid_profile_and_corridor"
 		return false
 	var observer = preload("res://game/ai/profile_planner_shadow.gd").new()
-	observer.mode = requested
-	if requested == "shadow" and directory.is_empty(): directory = "user://telemetry/indy_planner"
+	observer.mode = "active"
 	var configured: bool = observer.configure(self,directory)
-	# Optional diagnostic storage must not prevent an active driving trial.
-	# Invalid profile data still fails closed; shadow mode requires its log.
-	if not configured and not (requested == "active" and observer.adapter.ready):
+	# Optional diagnostic storage must not prevent driving with valid profiles.
+	if not configured and not observer.adapter.ready:
 		profile_planner_error = observer.error
 		observer.close()
 		return false
@@ -235,16 +271,8 @@ func profile_planner_applied() -> void:
 func get_profile_planner_status() -> Dictionary:
 	return {"mode":"off","error":profile_planner_error} if profile_planner == null else profile_planner.status()
 
-func _advance_traffic(delta: float, physics_tick: int = -1) -> void:
-	var changed := traffic_last_mode != int(mode) or traffic_last_ghost != car_ghost
-	var observation_delta := delta if changed else traffic_elapsed+delta
-	super._advance_traffic(delta,physics_tick)
-	if profile_planner != null and profile_planner.mode == "shadow" and traffic_refresh:
-		profile_planner.observe(self,observation_delta)
-
 func _exit_tree() -> void:
-	if profile_planner != null:
-		profile_planner.close()
+	_close_profile_planner()
 	super._exit_tree()
 
 func _drive_step(delta: float) -> void:
@@ -358,12 +386,22 @@ func _update_index(position: Vector3) -> void:
 	var best := INF
 	var nearest := index
 	var side_bounds: Vector3 = racecraft._side_room_bounds(self)
+	if side_bounds.z == 0.0 and absf(racecraft.lane) <= .0001 and racecraft.launch_weight <= 0.0:
+		super._update_index(position)
+		return
+	# A blended or traffic-clamped lane point lies within this radius of
+	# its reference vertex. Skip it only when it cannot beat the current best.
+	var search_radius_squared := INF
 	for step in range(-2,35):
 		var candidate := posmod(index+step,race.size())
+		if position.distance_squared_to(race[candidate]) > search_radius_squared:
+			continue
 		var error := position.distance_squared_to(_street_lane_point(candidate,side_bounds))
 		if error < best:
 			best = error
 			nearest = candidate
+			var radius := sqrt(best) + float(racecraft.max_lane_offset_m) + .001
+			search_radius_squared = radius * radius
 	if index > race.size()-35 and nearest < 35:
 		laps += 1
 	index = nearest
@@ -377,19 +415,22 @@ func _sample_steering_curvature(position: Vector3) -> float:
 	var points := race if mode == Mode.RACING else route
 	var closest := Geometry3D.get_closest_point_to_segment(position,points[index],points[(index+1)%points.size()])
 	var origin_offset := closest.distance_to(points[index])
+	var side_bounds := Vector3(INF,INF,INF)
+	if mode == Mode.RACING and racecraft.enabled:
+		side_bounds = racecraft._side_room_bounds(self)
 	if mode == Mode.RACING and racecraft.enabled and racecraft.physical_corridor_width:
-		var a := _street_lane_point(index)
-		var b := _street_lane_point((index+1)%race.size())
+		var a := _street_lane_point(index,side_bounds)
+		var b := _street_lane_point((index+1)%race.size(),side_bounds)
 		var fraction := clampf((position-a).dot(b-a)/maxf(a.distance_squared_to(b),.001),0,1)
 		origin_offset = fraction*race[index].distance_to(race[(index+1)%race.size()])
 	# race.lp supplies the common longitudinal speed coordinate, but its PASS1/
 	# PASS2 alternatives are intentionally laterally displaced.  Measure the
 	# existing off-line safety correction from the selected blended path instead
 	# of treating a correctly held passing line as a tracking failure.
-	var intended_point: Vector3 = racecraft.ahead(self,origin_offset) if mode == Mode.RACING else closest
+	var intended_point: Vector3 = racecraft.ahead(self,origin_offset,side_bounds) if mode == Mode.RACING else closest
 	current_line_error = Vector2(position.x-intended_point.x,position.z-intended_point.z).length()
 	var lookahead := _steering_lookahead()
-	var target_point: Vector3 = racecraft.ahead(self,origin_offset+lookahead) if mode == Mode.RACING else _ahead(origin_offset+lookahead)
+	var target_point: Vector3 = racecraft.ahead(self,origin_offset+lookahead,side_bounds) if mode == Mode.RACING else _ahead(origin_offset+lookahead)
 	var target: Vector3 = car.track.to_global(target_point)
 	var offset: Vector3 = car.global_basis.inverse()*(target-car.global_position)
 	offset.y = 0
@@ -401,24 +442,42 @@ func _steering_lookahead() -> float:
 func _planned_speed() -> float:
 	# Authored pit routes remain in the controller; shared speed math is native.
 	if mode == Mode.PIT_EXIT:
-		# Authored route phases; acceleration/braking limits make continuous ramps.
-		var remaining := route_distances[-1]-route_distances[index]
-		var join_speed := _scaled_reference_speed(reference_speeds[route_join_index])
-		var cruise: float = pit_profile.cruise_kph/3.6
-		var request := lerpf(cruise,join_speed,clampf(1-remaining/float(pit_profile.merge_acceleration_m),0,1))
-		if index < 21:
-			request = minf(request,float(pit_profile.departure_kph)/3.6)
-		return request
+		var position: Vector3 = car.track.to_local(car.global_position)
+		var segment := route[mini(index+1,route.size()-1)]-route[index]
+		var offset := clampf((position-route[index]).dot(segment.normalized()),0,segment.length())
+		return _merge_route_speed(index,route_distances[-1]-route_distances[index]-offset)
 	if native_speed_profile == null:
 		return 0.0
 	var position: Vector3 = car.track.to_local(car.global_position)
 	var segment := race[(index+1)%race.size()]-race[index]
 	var fraction := clampf((position-race[index]).dot(segment)/maxf(segment.length_squared(),.001),0,1)
 	var tactical: bool = not tactical_speeds.is_empty() and (maxf(absf(racecraft.lane),absf(racecraft.target_lane)) > .01 or racecraft.launch_weight > 0.0 or racecraft._side_room_bounds(self).z > 0.0)
-	var result: float = native_speed_profile.planned_speed(index,fraction,segment.length(),pace_scale,base_lap_target_s,target_lap_s(),racecraft.speed_factor(),tactical,mode == Mode.RACING,car.slipstream_speed_fraction,car.dirty_air_speed_loss(),car.speed_mps,car.braking_limit,braking_margin_m)
-	if NativeAi.verify:
-		var expected: float = NativeAi.verification_reference.planned_speed(self)
+	if not lane_speed_profiles.is_empty(): tactical = false
+	var tailwind: float = car.tailwind_mps() if mode == Mode.RACING else 0.0
+	var next := (index+1)%race.size()
+	var reference := lerpf(reference_speeds[index],reference_speeds[next],fraction)
+	# At fixed power, P is proportional to ground speed times airspeed squared.
+	# Around still air, ground speed changes by 2/3 of the along-track wind.
+	# Share the tow planner's straight mask and braking preview for speed gains.
+	var wind_speed_delta := (2.0/3.0)*tailwind
+	var planner_tow: float = car.slipstream_speed_fraction+maxf(0.0,wind_speed_delta)/maxf(reference,1.0)
+	var result: float = native_speed_profile.planned_speed(index,fraction,segment.length(),pace_scale,base_lap_target_s,target_lap_s(),racecraft.speed_factor(),tactical,mode == Mode.RACING,planner_tow,car.dirty_air_speed_loss(),car.speed_mps,car.braking_limit,braking_margin_m)
+	if not lane_speed_profiles.is_empty() and mode == Mode.RACING:
+		# Physical position includes launch and alongside displacement. A target
+		# lane or nearby car alone must not switch on a worst-of-all-lanes cap.
+		var choice: float = racecraft.current_lane_choice(self)
+		if absf(choice) > .00001:
+			var selected: RefCounted = lane_speed_profiles["inside" if choice < 0 else "outside"]
+			var cap: float = selected.planned_speed(index,fraction,segment.length(),pace_scale,base_lap_target_s,target_lap_s(),racecraft.speed_factor(),true,true,planner_tow,car.dirty_air_speed_loss(),car.speed_mps,car.braking_limit,braking_margin_m)
+			result = lerpf(result,minf(result,cap),absf(choice))
+	if NativeAi.verify and lane_speed_profiles.is_empty():
+		var expected: float = NativeAi.verification_reference.planned_speed(self,planner_tow)
 		NativeAi.check_speed(result,expected)
+	if wind_speed_delta < 0.0:
+		var straight_weight := lerpf(tow_straight_weights[index],tow_straight_weights[next],fraction)
+		var straight_target := _scaled_reference_speed(reference)*racecraft.speed_factor()
+		var wind_cap := straight_target*(1.0+planner_tow*straight_weight)+wind_speed_delta*straight_weight
+		result = minf(result,maxf(0.0,wind_cap))
 	if groove_speed.enabled and mode == Mode.RACING:
 		var choice: float = groove_speed.effective_choice(self)
 		var cap: float = groove_speed.limit(self,fraction,choice)
@@ -451,6 +510,13 @@ func _cache_tow_profile() -> void:
 	if native_speed_profile != null:
 		var configured: bool = native_speed_profile.configure(reference_speeds,tactical_speeds,tow_straight_weights,tow_pace_weights,tactical_pace_weights,tow_segment_lengths,driver_speed_weighting == "profile_range",reference_min_speed,reference_peak_speed)
 		assert(configured,"Native speed profile rejected track data")
+		for side in lane_speed_samples:
+			var samples: PackedFloat64Array = lane_speed_samples[side]
+			var weights := PackedFloat64Array()
+			for value in samples: weights.append(_reference_straight_weight(value))
+			var planner: RefCounted = NativeAi.create_speed_profile()
+			assert(planner != null and planner.configure(reference_speeds,samples,tow_straight_weights,tow_pace_weights,weights,tow_segment_lengths,driver_speed_weighting == "profile_range",reference_min_speed,reference_peak_speed),"Native lane profile rejected track data")
+			lane_speed_profiles[side] = planner
 
 func _tow_straight_weight(at: int) -> float:
 	# Use a broad stencil to avoid tiny vertex noise on authored straights.
@@ -511,7 +577,24 @@ func tyre_pace_penalty_s() -> float:
 		# Cap the time reference on long circuits so tyre degradation stays
 		# monotonic rather than amplifying this character beyond the wear model.
 		curve = minf(base_lap_target_s,40.0)*performance.tyre_curve_offset(state.tyre_condition)
-	return maxf(0.0,state.tyre_pace_penalty_s()+curve)
+	return maxf(0.0,state.tyre_pace_penalty_s(cold_tyre_penalty_scale)+curve)
 
 func effective_pace_scale() -> float:
 	return reference_lap_s/maxf(.001,target_lap_s())
+
+func _merge_route_speed(at_index: int, remaining: float) -> float:
+	var join_speed := _scaled_reference_speed(reference_speeds[route_join_index])
+	var request := lerpf(float(pit_profile.cruise_kph)/3.6,join_speed,clampf(1-remaining/float(pit_profile.merge_acceleration_m),0,1))
+	var curve: Array = pit_profile.get("exit_speed_by_remaining_m",[])
+	if not curve.is_empty():
+		var distance := 0.0
+		var speed := join_speed
+		request = float(curve[-1][1])/3.6
+		for sample in curve:
+			if remaining <= float(sample[0]):
+				request = lerpf(speed,float(sample[1])/3.6,clampf((remaining-distance)/(float(sample[0])-distance),0,1))
+				break
+			distance = float(sample[0])
+			speed = float(sample[1])/3.6
+	if at_index < 21: request = minf(request,float(pit_profile.departure_kph)/3.6)
+	return request

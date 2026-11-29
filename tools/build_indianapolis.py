@@ -179,7 +179,7 @@ def build(source):
           'pit_boxes':boxes[:26],'pace_car_box':dict(boxes[26],id='pace_car_pit'),
           'pit_lane':{'path_file':'ai/reference_paths.json','half_width_m':5,'min_height_m':-.5,'max_height_m':10,
           'pit_box_area_xz':polygon([LAP-170+i*3 for i in range(111)],-5,12)},
-          'pit_speed_zone':{'limit_kph':80,'polygon_xz':polygon([LAP-240+i*3 for i in range(151)],-5,12),
+          'pit_speed_zone':{'limit_kph':96.56064,'polygon_xz':polygon([LAP-240+i*3 for i in range(151)],-5,12),
           'exit_line_x':limiter['position'][0],'exit_pose':limiter}})
     write('ai/reference_paths.json',{'units':'metres','reference_length_m':LAP,'straight_length_m':starts[29]-starts[21],
           'reference_path':closed(lambda s:point(s,INNER-width(s)/2)),'pit_path':pit,

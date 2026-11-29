@@ -31,7 +31,7 @@ func validate() -> void:
 	for i in range(360):
 		await physics_frame
 		car.drive_step(DT,1,0,0)
-		check(absf(car.speed_mps) <= 80.0/3.6+.01,"Actual pit cap")
+		check(absf(car.speed_mps) <= car.track_data.speed_limit_kph/3.6+.01,"Actual pit cap")
 	print("PIT speed=%.2f pos=%s rpm=%.0f" % [car.speed_mps*3.6,car.position,car.engine_rpm])
 	check(car.track.to_local(car.global_position).x > -10 and car.speed_mps > 18,"Player leaves stall and accelerates")
 	check(car.sim.suspension.has_support(),"Pit suspension ground contact")
@@ -39,7 +39,7 @@ func validate() -> void:
 	for i in range(25):
 		await physics_frame
 		car.drive_step(DT,1,0,0)
-	check(car.track.to_local(car.global_position).x > 195 and car.speed_mps > 80.0/3.6+.2,"Exit releases player limiter")
+	check(car.track.to_local(car.global_position).x > 195 and car.speed_mps > car.track_data.speed_limit_kph/3.6+.2,"Exit releases player limiter")
 	place(car,Vector3(0,.025,130),PI,15)
 	var wall_rebound := false
 	for i in range(120):

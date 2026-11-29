@@ -73,7 +73,10 @@ func validate() -> void:
 		if absf((driver.route[i]-driver.route[-1]).dot(heading.cross(Vector3.UP))) < 3.4:
 			first = i
 			break
-	var enter_time: float = (driver.route_distances[first]-driver.route_distances[driver.index])/40.0
+	# Place the conflict at the new acceleration-aware arrival time. A fixed
+	# 40 m/s fixture now puts the rival behind the accelerating departure.
+	var arrivals: PackedFloat64Array = driver._merge_arrival_times(driver.route_distances[driver.index])
+	var enter_time: float = arrivals[first-driver.index]
 	# Place traffic by race arc distance, matching the predictor on this curved
 	# backstraight; tangent projection is not an accurate racing-lane position.
 	var traffic_s: float = driver.race_distances[driver.route_join_index]+(driver.route[first]-driver.route[-1]).dot(heading)-100*enter_time

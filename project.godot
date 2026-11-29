@@ -20,9 +20,9 @@ config/features=PackedStringArray("4.7", "GL Compatibility")
 
 [autoload]
 
+MachineDiagnostics="*res://game/render/machine_diagnostics.gd"
 ContentCatalog="*res://game/content/content_catalog.gd"
 WindowControls="*res://game/main/window_controls.gd"
-ProfilePlannerControl="*res://game/ai/profile_planner_control.gd"
 
 [debug]
 

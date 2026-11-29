@@ -11,9 +11,18 @@ var _previous_environment: Environment
 var _track_environment: Environment
 var _sun: DirectionalLight3D
 var _previous_sun_energy := 1.2
+const SurfaceMaterials = preload("res://content/tracks/kansas/surface_materials.gd")
+var _road_material: ShaderMaterial
+var _apron_material: ShaderMaterial
+var _pit_material: ShaderMaterial
+var _concrete_material: ShaderMaterial
+var _grass_material: ShaderMaterial
+var _road_distances := PackedFloat32Array()
+var _corner_weights := PackedFloat32Array()
 
 func _ready() -> void:
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/tracks/kansas/geometry.json"))
+	_prepare_materials(data)
 	camera_positions = data.cameras
 	bank_focus = _v(data.bank_focus)
 	pit_focus = _v(data.pit_focus)
@@ -25,10 +34,7 @@ func _ready() -> void:
 	plane.size = Vector2(10000,10000)
 	ground.mesh = plane
 	ground.position.y = -.2
-	var grounds := ShaderMaterial.new()
-	grounds.shader = preload("res://content/tracks/kansas/grounds.gdshader")
-	grounds.set_shader_parameter("infield_layout", preload("res://content/tracks/kansas/infield_layout.svg"))
-	ground.material_override = grounds
+	ground.material_override = SurfaceMaterials.grounds()
 	add_child(ground)
 	if not Engine.is_editor_hint():
 		ground.create_trimesh_collision()
@@ -88,11 +94,41 @@ func _material(colour: String) -> StandardMaterial3D:
 	mat.roughness = .95
 	return mat
 
+func _prepare_materials(data: Dictionary) -> void:
+	_road_material = SurfaceMaterials.paving(true)
+	_apron_material = SurfaceMaterials.paving(false,false,1.16)
+	_pit_material = SurfaceMaterials.paving()
+	_concrete_material = SurfaceMaterials.paving(false,true)
+	_grass_material = SurfaceMaterials.grounds(false)
+	_road_distances.clear()
+	_corner_weights.clear()
+	var centers: Array[Vector3] = []
+	for strip in data.strips:
+		if strip.name == "RacingSurface":
+			for row in strip.rows: centers.append((_v(row[0])+_v(row[-1]))*.5)
+	_road_distances.append(0)
+	for i in range(1,centers.size()):
+		_road_distances.append(_road_distances[-1]+centers[i].distance_to(centers[i-1]))
+	var count := centers.size()-1
+	for i in range(centers.size()):
+		var a := centers[i]-centers[posmod(i-8,count)]
+		var b := centers[(i+8)%count]-centers[i]
+		var curvature := absf(Vector2(a.x,a.z).angle_to(Vector2(b.x,b.z)))/maxf((a.length()+b.length())*.5,.01)
+		_corner_weights.append(clampf(curvature*195,0,1))
+
 func _build_strip(data: Dictionary) -> void:
 	var rows: Array = data.rows
 	var builder := SurfaceTool.new()
 	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var mat := _material(data.colour)
+	var mat: Material = _material(data.colour)
+	if data.name == "RacingSurface": mat = _road_material
+	if data.name == "Apron": mat = _apron_material
+	if data.name == "PitRoad": mat = _pit_material
+	if str(data.name).begins_with("PitSurface_"):
+		if data.colour == "#535451": mat = _pit_material
+		if data.colour == "#a3a398": mat = _concrete_material
+	if data.get("nr2003_pits",false) and data.colour == "#647b43":
+		mat = _grass_material
 	if data.get("double_sided",false):
 		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	builder.set_material(mat)
@@ -102,8 +138,19 @@ func _build_strip(data: Dictionary) -> void:
 			var b := _v(rows[i+1][j])
 			var c := _v(rows[i+1][j+1])
 			var d := _v(rows[i][j+1])
-			for p in [a,c,b,a,d,c]:
-				builder.set_uv(Vector2(p.x,p.z))
+			var vertices := [a,c,b,a,d,c]
+			var row_indices := [i,i+1,i+1,i,i,i+1]
+			for k in range(6):
+				var p: Vector3 = vertices[k]
+				var row_index: int = row_indices[k]
+				if data.name == "RacingSurface":
+					var inner := _v(rows[row_index][-1])
+					var across := _v(rows[row_index][0])-inner
+					across.y = 0
+					builder.set_uv(Vector2(_road_distances[row_index],(p-inner).dot(across.normalized())))
+					builder.set_uv2(Vector2(_corner_weights[row_index],across.length()))
+				else:
+					builder.set_uv(Vector2(p.x,p.z))
 				builder.add_vertex(p)
 	builder.generate_normals()
 	var instance := MeshInstance3D.new()
@@ -112,11 +159,13 @@ func _build_strip(data: Dictionary) -> void:
 	add_child(instance)
 	if data.collision and not Engine.is_editor_hint():
 		instance.create_trimesh_collision()
-		if data.name == "RacingSurface":
+		if data.name in ["RacingSurface","Apron"] or data.get("drivable",false):
 			# This mesh contains only the road skin; barriers are separate bodies.
 			# Vehicle contact handling can verify spurious lateral triangle-edge
 			# normals against the walkable face before applying a wall impulse.
 			instance.get_child(0).set_meta("drivable_surface",true)
+		if str(data.name).begins_with("PitWall"):
+			instance.get_child(0).set_meta("pit_wall",true)
 		if data.get("double_sided",false):
 			var shape: ConcavePolygonShape3D = instance.get_child(0).get_child(0).shape
 			shape.backface_collision = true

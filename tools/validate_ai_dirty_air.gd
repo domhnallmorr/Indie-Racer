@@ -14,6 +14,24 @@ func validate() -> void:
 	root.add_child(main)
 	var car = main.ai_cars[0]
 	var driver = car.get_node("Driver")
+	var profile: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/tracks/indianapolis/ai/profiles.json")).classes.open_wheel
+	check(is_equal_approx(car.ai_max_dirty_air_speed_loss,float(profile.ai_max_dirty_air_speed_loss)),"Track profile reaches the live car")
+	var probe = load("res://game/ai/icr2_driver.gd").new()
+	var tuning := profile.duplicate(true)
+	tuning.ai_max_dirty_air_speed_loss = .06
+	probe.configure_performance(driver.ratings,tuning)
+	check(is_equal_approx(probe.ai_max_dirty_air_speed_loss,.06),"Track override supports a different loss")
+	tuning.ai_max_dirty_air_speed_loss = 0.0
+	probe.configure_performance(driver.ratings,tuning)
+	check(probe.ai_max_dirty_air_speed_loss == 0.0,"Track override can disable the penalty")
+	tuning.erase("ai_max_dirty_air_speed_loss")
+	probe.configure_performance(driver.ratings,tuning)
+	check(is_equal_approx(probe.ai_max_dirty_air_speed_loss,.03),"Missing setting restores 3% after reconfiguration")
+	probe.free()
+	car.dirty_air_strength = 1.0
+	car.ai_max_dirty_air_speed_loss = .06
+	check(is_equal_approx(car.dirty_air_speed_loss(),.06),"Car uses configured loss rather than global tuning")
+	car.ai_max_dirty_air_speed_loss = float(profile.ai_max_dirty_air_speed_loss)
 	driver.mode = driver.Mode.RACING
 	car.speed_mps = 90.0
 	var corner_cases := 0
@@ -37,11 +55,11 @@ func validate() -> void:
 			car.dirty_air_strength = 1.0
 			var full: float = driver._planned_speed()
 			check(full <= half+.00001 and half <= clean+.00001,"Increasing wake must not increase speed")
-			check(full >= clean*.985-.00001,"Penalty must stay within 1.5 percent")
+			check(full >= clean*(1.0-car.ai_max_dirty_air_speed_loss)-.00001,"Penalty must stay within configured track maximum")
 			max_loss_kph = maxf(max_loss_kph,(clean-full)*3.6)
 			if driver.tow_straight_weights[at] < .01:
 				corner_cases += 1
-				check(full < clean*.99,"Core corner must receive moderate dirty-air penalty")
+				check(full <= clean*(1.0-car.ai_max_dirty_air_speed_loss*.65)+.00001,"Core corner receives configured dirty-air penalty")
 			if driver.tow_straight_weights[at] == 1.0:
 				if absf(full-clean) < .00001: straight_cases += 1
 				elif full < clean-.01: approach_cases += 1

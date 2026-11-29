@@ -10,7 +10,7 @@ func check(ok: bool, message: String) -> void:
 		push_error(message)
 
 func run() -> void:
-	root.set_meta("roster_selection",{"session_mode":"race","file":"res://content/rosters/icr2_full/manifest.json","seed":42})
+	root.set_meta("roster_selection",{"session_mode":"race","file":"res://content/rosters/icr2_full/manifest.json","seed":42,"player_telemetry":false,"ai_telemetry":false})
 	var main = load("res://game/main/main.tscn").instantiate()
 	root.add_child(main)
 	main.process_mode = Node.PROCESS_MODE_DISABLED
@@ -86,7 +86,9 @@ func run() -> void:
 	check(main.lap_timing.standings()[0] == second,"Cars within one sector rank by actual progress, not original grid")
 	# An incident can happen while every survivor is already in the pits.
 	for car in [lead,lapper,third]:
-		car.global_transform = car.get_node("Driver").pit_box_pose
+		var driver = car.get_node("Driver")
+		driver.mode = driver.Mode.WAITING
+		car.global_transform = driver.pit_box_pose
 		car.update_zone_state()
 	check(control.call_caution("All survivors pitting"),"Yellow may begin with no on-track leader")
 	check(control.queue.is_empty() and control.may_service(lead),"Existing pit cars remain eligible for service")

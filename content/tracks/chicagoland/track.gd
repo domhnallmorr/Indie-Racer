@@ -11,12 +11,16 @@ var _previous_environment: Environment
 var _track_environment: Environment
 var _sun: DirectionalLight3D
 var _previous_sun_energy := 1.2
+var _pit_grass: ShaderMaterial
 
 func _ready() -> void:
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/tracks/chicagoland/geometry.json"))
 	camera_positions = data.cameras
 	bank_focus = _v(data.bank_focus)
 	pit_focus = _v(data.pit_focus)
+	_pit_grass = ShaderMaterial.new()
+	_pit_grass.shader = preload("res://content/tracks/chicagoland/grounds.gdshader")
+	_pit_grass.set_shader_parameter("use_infield_layout",false)
 	for strip in data.strips:
 		_build_strip(strip)
 	var ground := MeshInstance3D.new()
@@ -92,7 +96,8 @@ func _build_strip(data: Dictionary) -> void:
 	var rows: Array = data.rows
 	var builder := SurfaceTool.new()
 	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var mat := _material(data.colour)
+	var mat: Material = _material(data.colour)
+	if data.get("nr2003_pits",false) and data.colour == "#647b43": mat = _pit_grass
 	if data.get("double_sided",false):
 		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	builder.set_material(mat)
@@ -112,11 +117,13 @@ func _build_strip(data: Dictionary) -> void:
 	add_child(instance)
 	if data.collision and not Engine.is_editor_hint():
 		instance.create_trimesh_collision()
-		if data.name == "RacingSurface":
+		if data.name in ["RacingSurface","Apron"] or data.get("drivable",false):
 			# This mesh contains only the road skin; barriers are separate bodies.
 			# Vehicle contact handling can verify spurious lateral triangle-edge
 			# normals against the walkable face before applying a wall impulse.
 			instance.get_child(0).set_meta("drivable_surface",true)
+		if str(data.name).begins_with("PitWall"):
+			instance.get_child(0).set_meta("pit_wall",true)
 		if data.get("double_sided",false):
 			var shape: ConcavePolygonShape3D = instance.get_child(0).get_child(0).shape
 			shape.backface_collision = true

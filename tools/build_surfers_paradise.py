@@ -214,9 +214,9 @@ def build(source, geometry_only=False, update_second_chicane=False):
           'heading_deg':pose(4290,0)['heading_deg'],'row_spacing_m':9,'lane_spacing_m':4},
           'green_point':point(lap-80),'green_normal':tangent(lap-80)},
           'pit_boxes':boxes,'pace_car_box':dict(id='pace_car_pit',**pose(pace_s,pit_d(pace_s)+6)),
-          'pit_lane':{'path_file':'ai/reference_paths.json','half_width_m':3.4,'min_height_m':-.5,'max_height_m':2,
+          'pit_lane':{'exclude_racing_surface':True,'path_file':'ai/reference_paths.json','half_width_m':3.4,'min_height_m':-.5,'max_height_m':2,
           'pit_box_area_xz':polygon([4120+i*2 for i in range(151)],-3.4,9)},
-          'pit_speed_zone':{'limit_kph':80,'polygon_xz':polygon([4120+(lap+80-4120)*i/250 for i in range(251)],-3.4,9),
+          'pit_speed_zone':{'limit_kph':96.56064,'polygon_xz':polygon([4120+(lap+80-4120)*i/250 for i in range(251)],-3.4,9),
           'exit_line_x':limiter['position'][0],'exit_pose':limiter}})
     write('ai/reference_paths.json',{'units':'metres','reference_length_m':lap,'straight_length_m':680,
           'reference_path':closed(lambda s:point(s,second_offset(s))),'pit_path':pit,

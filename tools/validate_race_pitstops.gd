@@ -49,7 +49,7 @@ func run() -> void:
 				began.erase(car.name)
 				assert(car.player_state.fuel_gal > capacity-.01,"Refill completed")
 			if car.player_state.is_in_pit_speed_zone:
-				assert(car.speed_mps*3.6 <= 80.1,"Pit limiter")
+				assert(car.speed_mps*3.6 <= car.track_data.speed_limit_kph+.1,"Pit limiter")
 		if main.session.status == main.session.Status.FINISHED:
 			break
 	if main.session.status != main.session.Status.FINISHED:

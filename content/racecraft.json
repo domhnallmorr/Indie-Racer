@@ -27,6 +27,10 @@
     "green_launch_lane_hold_s": 6.0,
     "green_launch_acceleration_mps2": 5.0,
     "green_launch_acceleration_window_s": 5.0,
-    "green_launch_row_delay_s": 0.1
+    "green_launch_row_delay_s": 0.1,
+    "draft_line_seeking_enabled": false,
+    "reconsider_inside_exit": true,
+    "inside_return_blend_distance_m": 220.0,
+    "tow_pull_out_anticipation_m": 0.5
   }
 }

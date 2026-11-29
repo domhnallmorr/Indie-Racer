@@ -55,7 +55,17 @@ func _record_frame(now_usec: int) -> void:
 		last_frame_usec = now_usec
 		last_physics_frame = physics_frame
 		if report_context.is_empty():
-			report_context = {"track":practice.track_session_file,"seed":practice.active_seed,"session_mode":practice.session_mode,"ai_cars":practice.ai_cars.size(),"window_size":str(DisplayServer.window_get_size()),"window_mode":DisplayServer.window_get_mode(),"renderer":ProjectSettings.get_setting("rendering/renderer/rendering_method")}
+			report_context = {
+				"track": practice.track_session_file,
+				"seed": practice.active_seed,
+				"session_mode": practice.session_mode,
+				"ai_cars": practice.ai_cars.size(),
+				"pid": OS.get_process_id(),
+				"window_size": str(DisplayServer.window_get_size()),
+				"window_mode": DisplayServer.window_get_mode(),
+				"renderer": RenderingServer.get_current_rendering_method(),
+				"rendering_driver": RenderingServer.get_current_rendering_driver_name(),
+			}
 		return
 	var frame_ms := (now_usec-last_frame_usec)/1000.0
 	var physics_ticks := physics_frame-last_physics_frame

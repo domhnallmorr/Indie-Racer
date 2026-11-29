@@ -4,12 +4,16 @@ F5 starts practice in the driver's view in the assigned pit box. WASD now drives
 the car; see `docs/driving.md` for limiter behaviour and reset controls.
 See `docs/practice.md` for session and spawn configuration.
 
-- **5:** cockpit; **1–4:** existing exterior inspection views.
+- **Right arrow** (or **5**): cockpit; **1–4:** existing exterior inspection views.
+- **Page Up:** cycle T-cam on the roll hoop, forward-facing nose, rear-facing crash structure.
+- **Page Down:** chase the currently selected player or AI car; orbit angle follows the car through turns. **4** returns to player chase.
+- **Left arrow:** TV trackside camera.
 - **[ / ]:** decrease/increase vertical field of view (45–85°, default 65°).
-- **Page Up / Page Down:** adjust local eye height (0.73–0.94 m, default 0.80 m).
-  The default is 4 cm lower than the original cockpit. The vehicle's model offset
-  is applied separately; these numbers are not height above the road.
-- **Home:** reset eye height and field of view. Adjustments are session-only.
+- **2 / 4 / 6 / 8:** in cockpit, move the seat down / left / right / up by 1 cm.
+  Hold to repeat; the number pad also works with Num Lock on. Height is limited
+  to 0.73�0.94 m and sideways movement to 12 cm each way. Outside cockpit, the
+  existing camera shortcuts and **8** diagnostics remain available.
+- **Home:** reset seat position and field of view. Adjustments are session-only.
 - **H:** show/hide the driving status and black box panels for a clear dash view.
   The mirror, spotter and menus remain available. Closing a menu preserves this choice.
 - Exterior views retain right-drag orbit and wheel zoom.
@@ -33,9 +37,9 @@ The separate metric interior source is
 `--background --python tools/build_cockpit.py` to regenerate both (overwrites edits).
 The interior has a continuous curved painted coaming, tapered carbon-lined tub,
 six-sided recessed instrument housing with a sun hood, rubber edge seals, metal
-fasteners and a right-hand auxiliary switch panel. Switches and the rotary dial
+fasteners and a left-hand auxiliary switch panel. Switches and the rotary dial
 are visual details. There is no interior steering wheel or driver model.
-The left-hand gear lever moves briefly on accepted manual or automatic shifts
+The right-hand gear lever moves briefly on accepted manual or automatic shifts
 and returns to centre. Its shaft and knob share the `GearLeverPivot` node.
 
 The IR-05 dash fit is now authored in the interior model rather than applied with
@@ -43,8 +47,8 @@ runtime width/rearward metadata. Camera framing is designed around the default
 seat/FOV; extreme settings may crop cockpit edges. The full LCD is verified at
 0.76, 0.80 and 0.84 m with the default 65-degree FOV.
 
-The builder authors seamless 512-pixel carbon twill albedo, normal and roughness
-maps at a consistent physical scale (2 mm tows). Maps are embedded in the GLB,
+The builder authors seamless 1024-pixel 2/2 carbon twill albedo, normal and roughness
+maps with 2 mm tows, fine filament detail and a satin resin finish. Maps are embedded in the GLB,
 packed into the Blend, and extracted alongside the GLB by Godot on import.
 Keep the generated `cockpit_CarbonTwill_*.png` files and their import settings with
 the model. Static meshes are joined by material; the complete cockpit uses nine
@@ -60,7 +64,7 @@ anti-roll settings as bars and percentages. Longer means stiffer;
 in 5% steps. Adjustments are for the session until saved through pit setup.
 Out-laps show dashes until timing is armed; race lap numbers stop at the scheduled
 distance. Refuelling status and the remaining service time appear along the bottom.
-Unsupported water/oil readings are omitted. Speed remains km/h; this does not
+Unsupported water/oil readings are omitted. Speed is displayed in MPH; this does not
 change the physics or session units. See `player_physics.md` for controls and tuning.
 
 The exterior's physical mirrors are hidden from the cockpit camera. A single

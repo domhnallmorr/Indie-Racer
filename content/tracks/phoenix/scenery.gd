@@ -31,10 +31,17 @@ func build(data: Dictionary) -> void:
 		for p in data.pit_inner_boundary: boundary.append(_v(p))
 	else:
 		for row in pits: boundary.append(_v(row[-1]))
+	var pit_rear_segments := 0
+	for i in range(boundary.size()-1):
+		var station := _stations[_nearest_row(apron,boundary[i])]
+		# The supplied rear boundary continues around the pit-exit lane in
+		# Turns 1–2; keep that fence beyond the frontstretch pit area.
+		if station > PIT_WALL_END and station < _lap*.5: break
+		pit_rear_segments = i+1
 	boundary.append_array(_build_backstretch_verge(apron, pits, first, last))
 	_reprofile_turn4(boundary,apron)
 	_build_infield(boundary)
-	_build_walls(boundary)
+	_build_walls(boundary,pit_rear_segments)
 	_build_pit_wall(apron)
 	_build_fence(outside)
 	var advertising := Node3D.new()
@@ -214,7 +221,7 @@ func _tarmac_triangle(surface: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) 
 		surface.set_uv(Vector2(p.x, p.z))
 		surface.add_vertex(p)
 
-func _build_walls(boundary: Array[Vector3]) -> void:
+func _build_walls(boundary: Array[Vector3], pit_rear_segments: int) -> void:
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var center := Vector3.ZERO
@@ -238,9 +245,9 @@ func _build_walls(boundary: Array[Vector3]) -> void:
 		_quad(surface, inner[i] + up, inner[j] + up, back[j] + up, back[i] + up,Vector2(distance,1.05),Vector2(end,1.55))
 		distance = end
 	_finish(surface, "InteriorWalls", _white_concrete(), true)
-	_build_inner_fence(inner,back)
+	_build_inner_fence(inner,back,pit_rear_segments)
 
-func _build_inner_fence(front: Array[Vector3], back: Array[Vector3]) -> void:
+func _build_inner_fence(front: Array[Vector3], back: Array[Vector3], pit_rear_segments: int) -> void:
 	var mesh := SurfaceTool.new()
 	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var steel := SurfaceTool.new()
@@ -248,6 +255,9 @@ func _build_inner_fence(front: Array[Vector3], back: Array[Vector3]) -> void:
 	var distance := 0.0
 	var next_post := 0.0
 	for i in range(front.size()):
+		# Keep the concrete rear pit wall, without mesh, rails or posts above
+		# the pit-lane section. The rest of the interior fence is retained.
+		if i < pit_rear_segments: continue
 		var j := (i+1)%front.size()
 		var a := (front[i]+back[i])*.5+Vector3.UP*1.05
 		var b := (front[j]+back[j])*.5+Vector3.UP*1.05
@@ -356,6 +366,7 @@ func _build_fence(rows: Array) -> void:
 		distance += segment
 	var wire := ShaderMaterial.new()
 	wire.shader = preload("res://content/tracks/phoenix/catch_fence.gdshader")
+	wire.set_shader_parameter("outer_fence", true)
 	_finish(mesh, "OutsideCatchFence", wire)
 	_finish(steel, "FencePostsAndRails", _material(Color("727b80")))
 

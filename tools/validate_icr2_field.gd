@@ -27,7 +27,7 @@ func validate() -> void:
 		await physics_frame
 		for car in main.ai_cars:
 			var driver = car.get_node("Driver")
-			if car.player_state.is_in_pit_speed_zone and car.speed_mps*3.6 > 80.1:
+			if car.player_state.is_in_pit_speed_zone and car.speed_mps*3.6 > car.track_data.speed_limit_kph+.1:
 				limiter_ticks += 1
 			if driver.mode == 2:
 				peak_speed_kph = maxf(peak_speed_kph,car.speed_mps*3.6)

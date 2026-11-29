@@ -35,6 +35,7 @@ func capture() -> void:
 	assert(cockpit.virtual_mirror.visible)
 	assert(cockpit.virtual_mirror.get_child(0).flip_h)
 	assert(cockpit.gear_lever != null)
+	assert(cockpit.interior.to_local(cockpit.gear_lever.global_position).x > 0)
 	for item in cockpit.interior.find_children("*","MeshInstance3D",true,false):
 		assert(not "Steering" in item.name)
 	for key in [KEY_1,KEY_2,KEY_3,KEY_4,KEY_5]:
@@ -49,14 +50,20 @@ func capture() -> void:
 		for mirror in cockpit.mirror_views:
 			assert(mirror.render_target_update_mode == (SubViewport.UPDATE_ALWAYS if key == KEY_5 else SubViewport.UPDATE_DISABLED))
 	# Freeze a real scene for repeatable on-track art captures and telemetry checks.
-	preview.process_mode = Node.PROCESS_MODE_DISABLED
-	cockpit.process_mode = Node.PROCESS_MODE_ALWAYS
+	await physics_frame
 	preview.get_node("HUD").hide()
 	preview.get_node("PitMonitor").hardware.hide()
 	player.global_transform = preview.get_node("MileOval").global_transform*Transform3D(Basis(Vector3.UP,-PI*.5),Vector3(-60,.025,129))
-	player.get_node("Visual").transform = Transform3D.IDENTITY
-	for i in range(30):
-		player._update_visual_grounding(1.0/60)
+	# The frozen car must sample the straight after leaving its pit position.
+	player.reset_dynamics()
+	player._sample_suspension_road(1.0/60)
+	player._update_visual_grounding(1.0/60)
+	assert(player.sim.suspension.road_present.count(1) == 4)
+	for i in range(4):
+		var travel: float = player.suspension_wheels[i].position.y - player.suspension_wheel_origins[i].y
+		assert(absf(travel) < .015, "Wheel displaced on flat capture straight")
+	preview.process_mode = Node.PROCESS_MODE_DISABLED
+	cockpit.process_mode = Node.PROCESS_MODE_ALWAYS
 	player.speed_mps = 82.5
 	player.sim.u = 82.5
 	player.sim.gear = 5
@@ -73,9 +80,9 @@ func capture() -> void:
 	entry.last = 29.471
 	entry.best = 29.125
 	var data: Dictionary = dashboard.sample_readouts()
-	assert(data.speed == 297 and data.gear == "5" and data.lap == "4")
+	assert(data.speed == 185 and data.gear == "5" and data.lap == "4")
 	assert(data.current == "0:13.478" and data.last == "0:29.471" and data.best == "0:29.125")
-	assert(is_equal_approx(data.fuel,21.5*3.785411784))
+	assert(is_equal_approx(data.fuel,21.5))
 	assert(data.session == "PRIVATE TESTING")
 	# Accepted shifts animate; the lever returns to its neutral pose.
 	cockpit.set_process(false)

@@ -1,5 +1,7 @@
 extends PanelContainer
 
+signal traffic_updated(detected_sides: int, occupied_sides: int, driving_enabled: bool)
+
 var practice: Node
 var spotter = preload("res://game/race/spotter.gd").new()
 var label: Label
@@ -30,10 +32,12 @@ func _physics_process(delta: float) -> void:
 		spotter.reset()
 		clear_seconds = 0.0
 		hide()
+		traffic_updated.emit(0, 0, false)
 		return
 	clear_seconds = maxf(0.0, clear_seconds - delta)
-	spotter.update(practice.player, practice.ai_cars, delta)
+	var detected_sides: int = spotter.update(practice.player, practice.ai_cars, delta)
 	visible = spotter.occupied_sides != 0 or clear_seconds > 0.0
+	traffic_updated.emit(detected_sides, spotter.occupied_sides, true)
 
 func _on_callout(message: String, occupied_sides: int) -> void:
 	label.text = "SPOTTER  •  " + message

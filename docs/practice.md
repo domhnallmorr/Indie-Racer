@@ -14,6 +14,22 @@ Diagnostics screens in the shared race UI; selecting the active screen, choosing
 Drive or pressing Escape returns to the track. Player driving input is suspended
 while the UI is open, while the session clock and AI continue.
 
+## Wind
+
+Set wind in Race Weekend Setup. **Constant** accepts a compass direction and
+0–30 mph. The direction is where the wind blows toward. **Random** draws one
+wind for the session, with values closer to the track's usual wind more likely.
+The same seed, track and session type reproduce the same wind. Use `-1` to
+generate a seed, and check F12 for the active seed and wind.
+
+The player uses the full apparent wind for drag and downforce. Opponents use
+the wind along their heading to adjust drag and straight-line pace.
+Tracks can override the `wind` profile in their `session.json`. The defaults
+are north at track-local −Z, a wind blowing north at 10 mph, and variations of
+±45° and ±5 mph. `north_heading_deg` rotates clockwise from track-local −Z.
+The remaining fields are `direction_deg`, `direction_variation_deg`,
+`speed_mph` and `speed_variation_mph`.
+
 ## Private Testing
 
 Private Testing uses the same practice clock, pit departure, fuel, tyre wear,

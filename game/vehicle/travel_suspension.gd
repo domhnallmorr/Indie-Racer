@@ -90,13 +90,19 @@ func advance_travel(dt: float, mass: float, p: Dictionary, normal_gravity: float
 	var weights := PackedFloat64Array([f*.5,f*.5,(1.0-f)*.5,(1.0-f)*.5])
 	var ir: float = roll_inertia_kgm2*roll_stiffness_scale*mass/p.mass_kg
 	var ip: float = pitch_inertia_kgm2*mass/p.mass_kg
+	var reachable := PackedByteArray([0,0,0,0])
 	for i in range(4):
-		compression[i] = ride_height_m-gaps[i]+road_velocity[i]*sample_time_s-heave_delta_m-xs[i]*pitch-ys[i]*roll
+		var road_compression: float = ride_height_m-gaps[i]+road_velocity[i]*sample_time_s-heave_delta_m-xs[i]*pitch-ys[i]*roll
+		reachable[i] = int(road_present[i] and road_compression >= -rebound_travel_m)
+		# Once the wheel reaches its droop stop, lower or missing terrain cannot
+		# stretch the spring/anti-roll network further. Feeding that unreachable
+		# height into the coupled springs creates large forces at the other wheels.
+		compression[i] = road_compression if reachable[i] else -rebound_travel_m
 		# Changing road coordinates rotates both the gap and relative body angle.
 		# Those frame-rate terms cancel in physical spring travel. Road-point
 		# velocity already carries the bump input; adding frame rate again
 		# creates a second damper impulse and disturbs axle balance.
-		compression_rate[i] = road_velocity[i]-heave_velocity_mps-xs[i]*pitch_rate-ys[i]*roll_rate
+		compression_rate[i] = road_velocity[i]-heave_velocity_mps-xs[i]*pitch_rate-ys[i]*roll_rate if reachable[i] else 0.0
 	var elastic := rate_model.forces(compression,compression_rate,p,mass)
 	var total := 0.0
 	var roll_support := 0.0
@@ -106,7 +112,7 @@ func advance_travel(dt: float, mass: float, p: Dictionary, normal_gravity: float
 		bump_stop_loads[i] = bump_stop_stiffness_n_m*maxf(0.0,compression[i]-bump_travel_m)
 		# A wheel beyond droop or with no road cannot exert force. A damper
 		# cannot pull the road upwards; all delivered normal loads are unilateral.
-		contact[i] = int(road_present[i] and compression[i] >= -rebound_travel_m and spring+bump_stop_loads[i] > 0)
+		contact[i] = int(reachable[i] and spring+bump_stop_loads[i] > 0)
 		loads[i] = maxf(0.0,spring+bump_stop_loads[i]) if contact[i] else 0.0
 		if not contact[i]: bump_stop_loads[i] = 0.0
 		total += loads[i]

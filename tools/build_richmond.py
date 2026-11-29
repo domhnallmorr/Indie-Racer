@@ -2,7 +2,8 @@
 
 Usage: python tools/build_richmond.py PATH_TO_nrichmon.dat
 Retains TRK plan geometry and cubic cross-section elevations at native scale.
-Pit access and scenery remain authored placeholders.
+Pit access is adapted from pit_source.json when that numeric source is present.
+Scenery remains an authored period interpretation.
 """
 import argparse
 import hashlib
@@ -17,6 +18,7 @@ PACKAGE = ROOT / 'content/tracks/richmond'
 
 
 def build(source):
+    previous_session = json.loads((PACKAGE/'session.json').read_text()) if (PACKAGE/'session.json').exists() else {}
     raw = source.read_bytes()
     track = Track(dat_member(raw, 'nrichmon.trk'))
     lap = track.length * UNIT
@@ -115,13 +117,14 @@ def build(source):
 
     exit_pose = pose(pit_end-50, pit_d(pit_end-50))
     write('session.json', {'schema_version': 1, 'units': 'metres', 'path_based_pits': True,
-          'race': {'laps': 10, 'pace_speed_kph': 80, 'grid': {'origin': point(30, 0, .025),
+          'race': {'full_distance_laps': previous_session.get('race',{}).get('full_distance_laps',250),
+                   'laps': 10, 'pace_speed_kph': 80, 'grid': {'origin': point(30, 0, .025),
                    'heading_deg': pose(30, 0)['heading_deg'], 'row_spacing_m': 9, 'lane_spacing_m': 5},
                    'green_point': point(0), 'green_normal': tangent(0)},
           'pit_boxes': [box], 'pace_car_box': pace_box,
           'pit_lane': {'path_file': 'ai/reference_paths.json', 'half_width_m': 5, 'min_height_m': -.5,
                        'max_height_m': max_height+2, 'pit_box_area_xz': polygon([lap-65, lap-25])},
-          'pit_speed_zone': {'limit_kph': 80, 'polygon_xz': polygon(pit_ss[30:-30]),
+          'pit_speed_zone': {'limit_kph': 96.56064, 'polygon_xz': polygon(pit_ss[30:-30]),
                              'exit_line_x': exit_pose['position'][0], 'exit_pose': exit_pose}})
     write('ai/reference_paths.json', {'units': 'metres', 'reference_length_m': lap,
           'reference_path': [point(s) for s in loop], 'pit_path': [point(s, pit_d(s), .008) for s in pit_ss],
@@ -149,6 +152,12 @@ def build(source):
                        'inner': point(s, inner)} for s in ss]})
     print(f'Built Richmond: {lap:.3f} m, {len(track.sections)} source sections, {len(ss)} mesh segments; '
           f'DAT banking {min(bank(s) for s in ss):.3f} to {max(bank(s) for s in ss):.3f} degrees.')
+    if (PACKAGE/'pit_source.json').exists():
+        from build_richmond_pits import build as build_pits
+        build_pits()
+    if (PACKAGE/'ai/nr2003_lines.json').exists():
+        from build_richmond_ai import build as build_ai
+        build_ai()
 
 
 if __name__ == '__main__':

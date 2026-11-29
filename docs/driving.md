@@ -1,5 +1,13 @@
 # Basic driving
 
+In Controls (F10), wheel setup provides assignable **Next screen**, **Previous
+screen**, **Screen up**, and **Screen down** buttons. Click an assignment, then
+press the desired wheel button; bindings save automatically. Enable calibrated
+wheel and pedals to use them. Next/previous wrap through the F1–F5 driving panels
+(Lap Timing, Standings, Fuel, Tyres, Tyre Loads). Up/down scroll one row at a time
+on Standings and leave other screens alone. These controls also work with native
+force feedback enabled and while parked in the pits.
+
 **Player update:** see `player_physics.md` for the dynamic bicycle controller and
 new gearing controls. S is now brake only; V selects reverse while nearly stopped.
 For the Indianapolis and Texas player travel model, J/K soften/stiffen the front anti-roll
@@ -14,13 +22,16 @@ F5 starts practice in the pit stall, in cockpit view.
 - S: brake to a stop; keep holding to reverse, capped at 20 km/h.
 - Releasing W/S coasts down gradually. Steering works while moving, including reverse.
 - R: reset the car to its assigned pit box without restarting the session clock.
-- 4: following exterior inspection view; 5: cockpit. Other camera controls remain.
-- T: TV trackside mode. Numpad + / - follows the next / previous car in current
-  physical track order, including the player, and wraps at either end of the field.
+- Page Up: cycle roll-hoop T-cam, forward nose camera, rear-facing crash-structure camera.
+- Page Down: chase the selected player or AI car, maintaining its angle relative to the turning car. 4 returns to player chase.
+- Right arrow (or 5): cockpit.
+- Left arrow: TV trackside mode. Numpad + follows the next car ahead around the circuit;
+  numpad - follows the next car behind. This includes the player and cars in the
+  pits, ignores completed laps, and wraps around the circuit's start/finish seam.
 
 From the stall, steer gently right into the adjacent pit travel lane, then straighten.
-The limiter caps speed at **80 km/h** in the pit-speed zone, including the pit boxes.
-A yellow transverse line, painted 80 and PIT LIMIT sign mark the existing entry
+The limiter caps speed at **60 mph** in the pit-speed zone, including the pit boxes.
+A yellow transverse line, painted 60 and PIT LIMIT sign mark the existing entry
 boundary at track-local **X = -130 m**, near the end of the pit-lane taper.
 The separator wall extends back to that line, with crash barrels protecting its
 new nose. The limiter zone stays on the pit side of the wall.

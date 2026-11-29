@@ -7,6 +7,7 @@ const GAME_SCENE := "res://game/main/main.tscn"
 const DEFAULT_LAPS := 10
 const DEFAULT_ROSTER := "res://content/rosters/irl_2001/manifest.json"
 const RosterData = preload("res://game/race/roster_data.gd")
+const SessionWind = preload("res://game/race/session_wind.gd")
 
 @onready var main_screen: Control = $Center/MainMenu
 @onready var setup_screen: Control = $Center/WeekendSetup
@@ -19,6 +20,11 @@ const RosterData = preload("res://game/race/roster_data.gd")
 @onready var incident_scale: CheckBox = $Center/WeekendSetup/Panel/Margin/Layout/IncidentScale
 @onready var strength_select: HSlider = $Center/WeekendSetup/Panel/Margin/Layout/StrengthRow/StrengthSelect
 @onready var strength_label: Label = $Center/WeekendSetup/Panel/Margin/Layout/StrengthRow/StrengthLabel
+@onready var wind_row: HBoxContainer = $Center/WeekendSetup/Panel/Margin/Layout/WindRow
+@onready var wind_mode: OptionButton = wind_row.get_node("WindMode")
+@onready var wind_direction: OptionButton = wind_row.get_node("WindDirection")
+@onready var wind_speed: SpinBox = wind_row.get_node("WindSpeed")
+@onready var wind_seed: SpinBox = wind_row.get_node("SessionSeed")
 @onready var race_summary: Label = $Center/WeekendMenu/Panel/Margin/Layout/Summary
 
 var current_screen := Screen.MAIN
@@ -104,6 +110,16 @@ func _ready() -> void:
 	strength_select.value_changed.connect(_on_strength_changed)
 	strength_select.value = selection.get("ai_strength", 100)
 	_on_strength_changed(strength_select.value)
+	wind_mode.add_item("Constant")
+	wind_mode.add_item("Random")
+	wind_mode.select(maxi(0,SessionWind.MODES.find(selection.get("wind_mode","constant"))))
+	for compass in SessionWind.DIRECTIONS:
+		wind_direction.add_item(str(compass))
+	wind_direction.select(clampi(int(selection.get("wind_direction",0)),0,SessionWind.DIRECTIONS.size()-1))
+	wind_speed.value = float(selection.get("wind_speed_mph",0.0))
+	wind_seed.value = int(selection.get("seed",-1))
+	wind_mode.item_selected.connect(_update_wind_controls)
+	_update_wind_controls(wind_mode.selected)
 	_populate_rosters(str(selection.get("file", DEFAULT_ROSTER)))
 	if get_tree().root.get_meta("return_to_weekend", false):
 		get_tree().root.set_meta("return_to_weekend", false)
@@ -180,6 +196,11 @@ func _show_screen(screen: Screen) -> void:
 			race_summary.text += "\nUp to %d opponents (pit stall capacity)" % (int(track.pit_boxes)-1)
 		race_summary.text += "\nAI strength: %d" % int(strength_select.value)
 		race_summary.text += "  •  Incidents: "+incident_select.get_item_text(incident_select.selected)
+		race_summary.text += "\nWind: "
+		if wind_mode.selected == 1:
+			race_summary.text += "Random" if wind_seed.value < 0.0 else "Random (seed %d)" % int(wind_seed.value)
+		else:
+			race_summary.text += "Calm" if wind_speed.value == 0.0 else "%d mph toward %s" % [int(wind_speed.value),wind_direction.get_item_text(wind_direction.selected)]
 		if incident_scale.button_pressed:
 			race_summary.text += "\nIncident scaling: %d%% of full-distance chance" % roundi(_incident_scale_factor()*100.0)
 		var results: Array = get_tree().root.get_meta("roster_selection", {}).get("qualifying_results", [])
@@ -206,6 +227,19 @@ func _on_race_weekend_pressed() -> void:
 func _on_strength_changed(value: float) -> void:
 	strength_label.text = "AI STRENGTH: %d" % int(value)
 
+func _update_wind_controls(index: int) -> void:
+	wind_direction.visible = index == 0
+	wind_speed.visible = index == 0
+	wind_seed.visible = index == 1
+
+func _wind_selection() -> Dictionary:
+	return {
+		"wind_mode": SessionWind.MODES[wind_mode.selected],
+		"wind_direction": wind_direction.selected,
+		"wind_speed_mph": wind_speed.value,
+		"seed": int(wind_seed.value),
+	}
+
 func _full_distance_laps() -> int:
 	var track_id := str(track_select.get_item_metadata(track_select.selected))
 	var package: Dictionary = ContentCatalog.tracks.get(track_id,{})
@@ -230,11 +264,13 @@ func _on_options_back_pressed() -> void:
 func _on_setup_continue_pressed() -> void:
 	if roster_select.selected < 0:
 		return
-	get_tree().root.set_meta("roster_selection", {"file": roster_select.get_item_metadata(roster_select.selected),
+	var selection := {"file": roster_select.get_item_metadata(roster_select.selected),
 		"track_id":track_select.get_item_metadata(track_select.selected),
 		"incident_mode":["off","ai_only","everyone"][incident_select.selected],
 		"scale_incidents_with_race_length":incident_scale.button_pressed,
-		"ai_strength":int(strength_select.value)})
+		"ai_strength":int(strength_select.value)}
+	selection.merge(_wind_selection())
+	get_tree().root.set_meta("roster_selection",selection)
 	selected_track_name = track_select.get_item_text(track_select.selected)
 	_show_screen(Screen.WEEKEND)
 
@@ -258,6 +294,7 @@ func _on_start_session(mode: String) -> void:
 		"incident_mode": ["off","ai_only","everyone"][incident_select.selected],
 		"scale_incidents_with_race_length": incident_scale.button_pressed,
 	}, true)
+	selection.merge(_wind_selection(),true)
 	if mode == "qualifying":
 		selection.erase("qualifying_grid")
 		selection.erase("qualifying_results")

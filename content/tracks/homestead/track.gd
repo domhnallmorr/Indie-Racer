@@ -8,6 +8,7 @@ var pit_focus := Vector3.ZERO
 var overview_distance := 1100.0
 var _road_material: ShaderMaterial
 var _paved_material: ShaderMaterial
+var _apron_material: ShaderMaterial
 var _wall_material: ShaderMaterial
 var _road_distances := PackedFloat32Array()
 var _corner_weights := PackedFloat32Array()
@@ -43,6 +44,14 @@ func _ready() -> void:
 	infield.name = "HomesteadInfield"
 	add_child(infield)
 	infield.build()
+	var victory_lane = preload("res://content/tracks/homestead/victory_lane.gd").new()
+	victory_lane.name = "VictoryLane"
+	add_child(victory_lane)
+	victory_lane.build()
+	var pit_garages = preload("res://content/tracks/homestead/pit_garages.gd").new()
+	pit_garages.name = "PitGarageTerraces"
+	add_child(pit_garages)
+	pit_garages.build()
 	var stands = preload("res://content/tracks/homestead/grandstand.gd").new()
 	stands.name = "MainGrandstand"
 	add_child(stands)
@@ -55,14 +64,30 @@ func _ready() -> void:
 	palms.name = "BackstretchPalms"
 	add_child(palms)
 	palms.build(data)
+	var flags = preload("res://content/tracks/homestead/backstretch_flags.gd").new()
+	flags.name = "BackstretchFlags"
+	add_child(flags)
+	flags.build(data)
+	var service_area = preload("res://content/tracks/homestead/backstretch_service_area.gd").new()
+	service_area.name = "BackstretchServiceArea"
+	add_child(service_area)
+	service_area.build(data)
 	_wall_lettering(data)
 	var session: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/tracks/homestead/session.json"))
+	var stations = preload("res://content/tracks/homestead/pit_stations.gd").new()
+	stations.name = "PitStations"
+	stations.outline_material = _paved_material.duplicate()
+	stations.outline_material.set_shader_parameter("stall_paint",true)
+	add_child(stations)
 	for box in session.pit_boxes:
 		var label := Label3D.new()
 		label.text = str(session.pit_boxes.find(box)+1)
 		label.position = _v(box.position)+Vector3.UP*.04
 		label.rotation_degrees = Vector3(-90,float(box.heading_deg),0)
 		label.pixel_size = .045
+		label.modulate = Color(.91,.88,.80,.82)
+		label.outline_size = 5
+		label.outline_modulate = Color(.15,.15,.14,.62)
 		add_child(label)
 
 func _configure_environment() -> void:
@@ -87,6 +112,8 @@ func _prepare_materials(data: Dictionary) -> void:
 	_paved_material = _road_material.duplicate()
 	_paved_material.set_shader_parameter("racing_surface",false)
 	_paved_material.set_shader_parameter("pavement_color",Vector3(.42,.42,.39))
+	_apron_material = _paved_material.duplicate()
+	_apron_material.set_shader_parameter("apron_repairs",true)
 	_wall_material = ShaderMaterial.new()
 	_wall_material.shader = preload("res://content/tracks/homestead/wall.gdshader")
 	var rows: Array = data.strips[0].rows
@@ -145,9 +172,18 @@ func _build_strip(data: Dictionary) -> void:
 		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	builder.set_material(mat)
 	if data.name == "RacingSurface": builder.set_material(_road_material)
-	if data.name in ["Apron","PitRoad"]: builder.set_material(_paved_material)
-	if data.name == "OuterWall": builder.set_material(_wall_material)
+	if data.name == "Apron": builder.set_material(_apron_material)
+	if data.name in ["PitRoad","PitExitRoad","PitExitConnector","PitExitMerge","PitEntryRoad","PitEntryApproach","PitEntryConnector","PitLaneInnerApron","PitCanopyPad"]: builder.set_material(_paved_material)
+	if data.name in ["GroundPitExitVerge","GroundPitEntryVerge","GroundInnerWallVerge"]:
+		var turf := ShaderMaterial.new()
+		turf.shader = preload("res://content/tracks/homestead/ground_surface.gdshader")
+		turf.set_shader_parameter("base_color",Color("657c43"))
+		turf.set_shader_parameter("secondary_color",Color("8b8d51"))
+		builder.set_material(turf)
+	if data.name in ["OuterWall","InnerWall","InnerWallCaps"]: builder.set_material(_wall_material)
+	var wall_distance := 0.0
 	for i in range(rows.size()-1):
+		if i > 0: wall_distance += _v(rows[i][0]).distance_to(_v(rows[i-1][0]))
 		for j in range(rows[i].size()-1):
 			var a := _v(rows[i][j])
 			var b := _v(rows[i+1][j])
@@ -165,8 +201,20 @@ func _build_strip(data: Dictionary) -> void:
 					var width := across.length()
 					builder.set_uv(Vector2(_road_distances[row_index],(p-inner).dot(across/width)))
 					builder.set_uv2(Vector2(_corner_weights[row_index],width))
+				elif data.name == "Apron":
+					var edge := _v(rows[row_index][0])
+					var across := Vector2(p.x-edge.x,p.z-edge.z)
+					builder.set_uv(Vector2(_road_distances[row_index],across.length()))
 				elif data.name == "OuterWall":
 					builder.set_uv(Vector2(_road_distances[row_index],p.y-float(rows[row_index][1][1])))
+					builder.set_uv2(Vector2(0.0,1.0 if j == 1 else 0.0))
+				elif data.name in ["InnerWall","InnerWallCaps"]:
+					var distance := wall_distance
+					if row_index > i: distance += _v(rows[i+1][0]).distance_to(_v(rows[i][0]))
+					builder.set_uv(Vector2(distance,p.y-float(rows[row_index][0][1])))
+					# Only the inner pit-lane straight has bare concrete. Keep this
+					# flag constant across each quad, including its upper cap.
+					builder.set_uv2(Vector2(1.0 if data.name == "InnerWall" and float(data.sample_distances_m[i]) >= 2168.184386 else 0.0,0))
 				else:
 					builder.set_uv(Vector2(p.x,p.z))
 				builder.add_vertex(p)
@@ -177,7 +225,7 @@ func _build_strip(data: Dictionary) -> void:
 	add_child(instance)
 	if data.collision and not Engine.is_editor_hint():
 		instance.create_trimesh_collision()
-		if data.name == "RacingSurface":
+		if data.name in ["RacingSurface","Apron","PitRoad","PitExitRoad","PitExitConnector","PitExitMerge","PitEntryRoad","PitEntryApproach","PitEntryConnector","PitLaneInnerApron","PitCanopyPad","GroundPitExitVerge","GroundPitEntryVerge","GroundInnerWallVerge"]:
 			# This mesh contains only the road skin; barriers are separate bodies.
 			# Vehicle contact handling can verify spurious lateral triangle-edge
 			# normals against the walkable face before applying a wall impulse.

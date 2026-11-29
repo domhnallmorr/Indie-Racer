@@ -42,7 +42,7 @@ func record() -> void:
 	Engine.physics_ticks_per_second = HZ
 	var scenario := option("scenario","equal")
 	var mode := option("planner-mode","active")
-	var draft_scale := float(option("draft-scale","1.5"))
+	var draft_scale := 1.5
 	var seconds := clampf(float(option("seconds","60")),5,300)
 	var output := option("output","res://builds/indy_run/"+scenario+".json")
 	root.set_meta("roster_selection",{"track_id":"indianapolis","file":"res://content/rosters/irl_2001/manifest.json","seed":42,"session_mode":"practice","ai_strength":100,"incident_mode":"off","ai_telemetry":false,"player_telemetry":false})
@@ -71,7 +71,6 @@ func record() -> void:
 		var car = cars[i]
 		var driver = car.get_node("Driver")
 		resetter.reset(car)
-		car.ai_draft_scale = draft_scale
 		driver.practice_cycle = false
 		driver.race_pit_cycle = false
 		driver.race_plan.failure_progress = INF
@@ -127,7 +126,7 @@ func record() -> void:
 			for car in cars: snapshot.append(diagnose(car.get_node("Driver")))
 			diagnostics.append({"time_s":float(tick)/HZ,"cars":snapshot})
 		if tick%(30*HZ) == 0: print("TRAIN ",scenario," t=",float(tick)/HZ," progress=",progress)
-	var summary := {"scenario":scenario,"planner_mode":mode,"ai_draft_scale":draft_scale,"draft_line_seeking_enabled":cars[0].get_node("Driver").racecraft.draft_line_seeking_enabled,"run_actions_enabled":mode == "active" and "--indy-run-actions" in OS.get_cmdline_user_args(),"duration_s":seconds,"contact_steps":contacts,"wall_events":walls,"progress_m":progress,"completed_pair_passes":completed}
+	var summary := {"scenario":scenario,"planner_mode":mode,"ai_draft_scale":draft_scale,"draft_line_seeking_enabled":cars[0].get_node("Driver").racecraft.draft_line_seeking_enabled,"duration_s":seconds,"contact_steps":contacts,"wall_events":walls,"progress_m":progress,"completed_pair_passes":completed}
 	var result := {"schema_version":1,"setup":"Six cars 22 m apart; identical warm tyres/fuel/clean-air calibration except +1.5% nominated follower pace. Live production physics/tow/contact/planning, seed 42. Completed-pair times mark first 7 m of longitudinal clearance, not a completed merge.","ids":cars.map(func(car): return str(car.name)),"summary":summary,"frames":frames,"diagnostics":diagnostics}
 	DirAccess.make_dir_recursive_absolute(output.get_base_dir())
 	var file := FileAccess.open(output,FileAccess.WRITE)

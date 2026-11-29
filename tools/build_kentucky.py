@@ -2,7 +2,7 @@
 
 Usage: python tools/build_kentucky.py PATH_TO_kentucky.dat
 Retains TRK plan geometry and cubic cross-section elevations at native scale.
-Pit access and scenery remain authored placeholders.
+Cached NR2003 pit geometry is reapplied when available; scenery is authored.
 """
 import argparse
 import hashlib
@@ -122,7 +122,7 @@ def build(source):
           'pit_boxes': [box], 'pace_car_box': pace_box,
           'pit_lane': {'path_file': 'ai/reference_paths.json', 'half_width_m': 5, 'min_height_m': -.5,
                        'max_height_m': max_height+2, 'pit_box_area_xz': polygon([lap-65, lap-25])},
-          'pit_speed_zone': {'limit_kph': 80, 'polygon_xz': polygon(pit_ss[30:-30]),
+          'pit_speed_zone': {'limit_kph': 96.56064, 'polygon_xz': polygon(pit_ss[30:-30]),
                              'exit_line_x': exit_pose['position'][0], 'exit_pose': exit_pose}})
     write('ai/reference_paths.json', {'units': 'metres', 'reference_length_m': lap,
           'reference_path': [point(s) for s in loop], 'pit_path': [point(s, pit_d(s), .008) for s in pit_ss],
@@ -153,6 +153,9 @@ def build(source):
                        for a,b in zip(road_laterals,road_laterals[1:])]} for s in ss]})
     print(f'Built Kentucky: {lap:.3f} m, {len(track.sections)} source sections, {len(ss)} mesh segments; '
           f'DAT banking {min(bank(s) for s in ss):.3f} to {max(bank(s) for s in ss):.3f} degrees.')
+    if (PACKAGE/'pit_source.json').exists():
+        from build_kentucky_pits import build as build_pits
+        build_pits()
 
 
 if __name__ == '__main__':

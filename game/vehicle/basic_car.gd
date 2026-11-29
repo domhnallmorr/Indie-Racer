@@ -20,6 +20,7 @@ const WALL_RESTITUTION := 0.25
 const WALL_FRICTION := 0.12
 const WALL_IMPACT_MIN_MPS := 1.0
 signal wall_impact(impact: Dictionary)
+signal car_impact(position: Vector3, closing_speed_mps: float)
 var last_wall_impact: Dictionary = {}
 var wall_impact_this_step: Dictionary = {}
 var contact_drift := Vector3.ZERO
@@ -226,6 +227,10 @@ func _resolve_car_contacts(incoming: Vector3, swept_collision: KinematicCollisio
 				var impulse := normal*(-closing*(1.0+CAR_RESTITUTION)*.5)
 				resolved += impulse
 				other._receive_contact_velocity(other_velocity-impulse)
+				var hit_position := collision.get_position(hit)
+				car_impact.emit(hit_position,-closing)
+				if other.has_signal(&"car_impact"):
+					other.emit_signal(&"car_impact",hit_position,-closing)
 	for i in range(static_normals.size()):
 		var normal := static_normals[i]
 		var closing := maxf(0.0,-resolved.dot(normal))

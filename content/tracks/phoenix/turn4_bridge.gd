@@ -112,13 +112,13 @@ func _build_bank(samples: Array) -> void:
 					surface.set_uv(Vector2(p.x, p.z))
 					surface.add_vertex(p)
 	surface.generate_normals()
+	surface.generate_tangents()
 	var bank := MeshInstance3D.new()
 	bank.name = "TaperedEarthBank"
 	bank.mesh = surface.commit()
-	var material := ShaderMaterial.new()
-	material.shader = preload("res://content/tracks/phoenix/hill_ground.gdshader")
-	bank.material_override = material
+	bank.material_override = preload("res://content/tracks/phoenix/earth_bank.tres")
 	add_child(bank)
+	preload("res://content/tracks/phoenix/bank_scenery.gd").populate(bank, rows, 78, 2.0, 1256)
 
 func _sample(samples: Array, station: float) -> Dictionary:
 	for i in range(samples.size()-1):

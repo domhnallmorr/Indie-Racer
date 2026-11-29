@@ -36,14 +36,45 @@ func validate() -> void:
 	car.reset_dynamics()
 	state._physics_process(.36)
 	check(state.pit_stall_state == state.StallState.SERVICING and not state.engine_running,"Player race stop starts refuelling")
-	check(state.service_duration_seconds >= 10.0 and state.service_duration_seconds <= 13.0,"Player service duration is in range")
+	check(is_equal_approx(state.service_duration_seconds,state.TYRE_SERVICE_SECONDS),"Small refill is limited by concurrent tyre service")
 	var sampled_duration: float = state.service_duration_seconds
 	state._physics_process(sampled_duration-.01)
 	check(state.pit_stall_state == state.StallState.SERVICING and state.fuel_gal < 3.0,"Player held for sampled service time")
 	state._physics_process(.01)
 	check(state.pit_stall_state == state.StallState.RELEASING and state.engine_running and is_equal_approx(state.fuel_gal,3.0),"Player released full after service")
 	state.start_refuelling(11.5)
-	check(is_equal_approx(state.service_duration_seconds,11.5) and state.service_remaining == 11.5,"Scheduled AI service duration is retained")
+	check(is_equal_approx(state.service_duration_seconds,state.TYRE_SERVICE_SECONDS),"No fuel added still requires tyre service")
+	state.pit_stall_state = state.StallState.NONE
+	state.fuel_capacity_gal = 35
+	state.fuel_gal = 0
+	state.start_refuelling(11.5)
+	check(is_equal_approx(state.service_duration_seconds,11.5),"Empty 35-gallon tank retains sampled full-delivery time")
+	state.pit_stall_state = state.StallState.NONE
+	state.fuel_gal = 5
+	state.tyre_condition = .75
+	var tyre_set: int = state.tyre_set_id
+	state.start_refuelling(11.5,10,false)
+	check(state.service_duration_seconds < state.TYRE_SERVICE_SECONDS,"Fuel-only short-fill is faster than changing tyres")
+	state._physics_process(state.service_duration_seconds+.01)
+	check(is_equal_approx(state.fuel_gal,10) and state.tyre_set_id == tyre_set,"Short-fill stops at target and preserves tyres")
+	state.pit_stall_state = state.StallState.NONE
+	state.start_refuelling(11.5,3,false)
+	check(is_equal_approx(state.service_target_fuel,10),"Target below current fuel never drains tank")
+	state.punctured = true
+	state.start_refuelling(11.5,10,false)
+	check(state.service_change_tyres and state.service_duration_seconds >= state.TYRE_SERVICE_SECONDS,"Puncture forces tyre replacement")
+	state._physics_process(state.service_duration_seconds+.01)
+	check(not state.punctured and state.tyre_set_id == tyre_set+1,"Emergency service repairs puncture")
+	state.pit_stall_state = state.StallState.NONE
+	state.race_fuel_target_gal = -1
+	state.adjust_race_fuel(-5)
+	check(state.planned_race_fuel() == 30 and state.fuel_gal == 10,"Next-stop selection does not change live fuel")
+	var box = main.get_node("HUD/BlackBox")
+	box.select_page(2)
+	box.race_service_controls.get_child(0).pressed.emit()
+	check(state.planned_race_fuel() == 29,"F3 minus button reduces next-stop target")
+	box.race_service_controls.get_child(1).pressed.emit()
+	check(state.planned_race_fuel() == 30,"F3 plus button increases next-stop target")
 	main.free()
 	for failure in failures:
 		push_error(failure)

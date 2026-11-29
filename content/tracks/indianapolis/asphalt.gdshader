@@ -46,6 +46,6 @@ void fragment() {
         rubber *= smoothstep(.65,1.25,lateral)*(1.0-smoothstep(UV2.y-1.0,UV2.y-.25,lateral));
     }
     ALBEDO = asphalt*(1.0-rubber_strength*rubber);
-    ROUGHNESS = .96-.10*rubber;
-    SPECULAR = .14;
+    ROUGHNESS = mix(.96, .67, rubber);
+    SPECULAR = mix(.14, .26, rubber);
 }

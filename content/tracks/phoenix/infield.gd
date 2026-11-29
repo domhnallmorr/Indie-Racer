@@ -4,6 +4,9 @@ extends Node3D
 ## Paddock props use the level interior; wall-side RVs use terrain-fitted pads.
 const RV = preload("res://content/tracks/mile_oval/camping/rvs.gd")
 const TRUCK = preload("res://content/tracks/mile_oval/transporters/transporters.gd")
+const MARSHAL := preload("res://content/tracks/phoenix/textures/track_marshal.png")
+const PORTABLE_TOILET := preload("res://content/tracks/phoenix/textures/portable_toilet.png")
+const WASTE_BIN := preload("res://content/tracks/phoenix/textures/waste_bin.png")
 const PAINT := ["ad3b30", "34567b", "c7a447", "4f7057", "ded8c5", "754b3f", "adb5ba"]
 var footprints: Array[Dictionary] = []
 var plateau := PackedVector2Array()
@@ -34,9 +37,11 @@ func build(interior: Array[Vector3], height: float, boundary: Array[Vector3], te
 		var surface := SurfaceTool.new()
 		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 		_ground[key] = surface
-	_build_camping()
+	var banking: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/tracks/phoenix/banking.json"))
+	_build_camping(banking.samples)
 	_build_paddock()
 	_build_open_infield()
+	_build_trackside_sprites(banking.samples)
 	# Paint the existing collision skin instead of stacking near-coplanar meshes.
 	# This also keeps the graded perimeter continuous with the flat interior.
 	if _cached_mask == null:
@@ -72,15 +77,14 @@ func _raster_triangle(pixels: PackedByteArray, a: Vector3, b: Vector3, c: Vector
 		var right := mini(MASK_SIZE.x-1,floori(maxf(hits[0],hits[1])-.5))
 		for x in range(left,right+1): pixels[y*MASK_SIZE.x+x] = layer
 
-func _build_camping() -> void:
-	var banking: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/tracks/phoenix/banking.json"))
+func _build_camping(samples: Array) -> void:
 	var groups: Array = [[], [], [], [], []]
 	# Nose of each RV is about 3 m behind the wall; retain an aisle between rows.
 	for zone in [[530.0,21,2,8.6],[820.0,23,1,9.0]]:
 		var aisle: Array = []
 		for slot in range(zone[1]):
 			var station: float = zone[0]+slot*zone[3]
-			var wall := _camp_wall_frame(banking.samples,station)
+			var wall := _camp_wall_frame(samples,station)
 			aisle.append(wall.origin+wall.basis.z*19.0)
 			for row in range(zone[2]):
 				if (slot+row*3)%11 == 7: continue
@@ -103,15 +107,37 @@ func _build_camping() -> void:
 		_batch("Camp"+RV.MODEL_NAMES[variant],factory.make_rv(variant),groups[variant])
 	factory.free()
 	_frame = Transform3D.IDENTITY
+
+func _build_trackside_sprites(samples: Array) -> void:
+	var props := Node3D.new()
+	props.name = "TracksideSprites"
+	add_child(props)
+	# Pair the marshals just behind the interior wall, clear of pit and merge lanes.
+	for station in [60.0, 300.0, 455.0, 755.0, 1090.0, 1290.0]:
+		var wall := _camp_wall_frame(samples, station)
+		_add_ground_sprite(props, "Marshal", MARSHAL, 1.80, wall * Vector3(-0.8, 0, 1.7))
+		_add_ground_sprite(props, "Marshal", MARSHAL, 1.74, wall * Vector3(0.8, 0, 2.0), true)
+	# Campsite and paddock facilities sit clear of the existing service lanes.
 	for i in range(6):
-		var p := Vector3(12+i*1.5,0,-89)
-		p.y = ground_height(Vector2(p.x,p.z))-floor_height
-		_frame = Transform3D(Basis.IDENTITY,p)
-		_box(Vector3(0,1.1,0),Vector3(1.05,2.2,1.12),"4d706d")
-		_box(Vector3(0,2.23,0),Vector3(1.13,.14,1.2),"d6d1bd")
-		_box(Vector3(0,1.15,-.575),Vector3(.82,1.95,.035),"698b84")
-		_box(Vector3(.26,1.05,-.61),Vector3(.08,.12,.04),"dbd8c7")
-	_frame = Transform3D.IDENTITY
+		_add_ground_sprite(props, "PortableToilet", PORTABLE_TOILET, 2.3, Vector3(12 + i * 1.5, 0, -89))
+	for i in range(3):
+		_add_ground_sprite(props, "PortableToilet", PORTABLE_TOILET, 2.3, Vector3(186 + i * 1.5, 0, 87))
+	for p in [Vector3(10.5, 0, -89), Vector3(191, 0, 87), Vector3(147, 0, 108)]:
+		_add_ground_sprite(props, "WasteBin", WASTE_BIN, 1.1, p)
+
+func _add_ground_sprite(parent: Node3D, label: String, texture: Texture2D, height: float, foot: Vector3, mirrored := false) -> void:
+	var sprite := Sprite3D.new()
+	sprite.name = label
+	sprite.texture = texture
+	sprite.pixel_size = height / texture.get_height()
+	foot.y = ground_height(Vector2(foot.x, foot.z)) - floor_height
+	sprite.position = foot + Vector3.UP * height * 0.5
+	sprite.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	sprite.shaded = true
+	sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	sprite.flip_h = mirrored
+	parent.add_child(sprite, true)
 
 func _camp_wall_frame(samples: Array, station: float) -> Transform3D:
 	var inner := Vector3.ZERO

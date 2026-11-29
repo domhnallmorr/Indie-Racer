@@ -3,7 +3,7 @@ extends RefCounted
 ## Frozen GDScript calculation oracle. Loaded only for numerical verification.
 const WAKE_LENGTH_M := 75.0
 
-static func planned_speed(driver) -> float:
+static func planned_speed(driver, tow: float) -> float:
 	var position: Vector3 = driver.car.track.to_local(driver.car.global_position)
 	var segment = driver.race[(driver.index+1)%driver.race.size()]-driver.race[driver.index]
 	var fraction = clampf((position-driver.race[driver.index]).dot(segment)/maxf(segment.length_squared(),.001),0,1)
@@ -22,11 +22,10 @@ static func planned_speed(driver) -> float:
 		tactical_cap = driver._scaled_reference_speed(lerpf(driver.tactical_speeds[driver.index],driver.tactical_speeds[(driver.index+1)%driver.race.size()],fraction),fuel_scale)
 		result = minf(result,tactical_cap)
 	var dirty_loss: float = driver.car.dirty_air_speed_loss()
-	if driver.mode != driver.Mode.RACING or (driver.car.slipstream_speed_fraction < .00001 and dirty_loss <= 0.0 and driver.tactical_speeds.is_empty()):
+	if driver.mode != driver.Mode.RACING or (tow < .00001 and dirty_loss <= 0.0 and driver.tactical_speeds.is_empty()):
 		return result
 	# Only increase straight-line pace. Preview the same profile ahead so the
 	# tow cannot delay braking for a bend or override lane-change speed factors.
-	var tow: float = driver.car.slipstream_speed_fraction
 	var baseline: float = result
 	var clean_squared: float = result*result
 	result *= 1.0+tow*driver.tow_straight_weights[driver.index]

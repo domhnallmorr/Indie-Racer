@@ -18,35 +18,168 @@ func run() -> void:
 	menu._on_setup_continue_pressed()
 	check(menu.selected_track_name.contains("Homestead"), "Homestead is selectable")
 	for name in ["Practice", "Qualifying", "Race"]:
-		check(menu.weekend_screen.get_node("Panel/Margin/Layout/"+name).disabled, name+" disabled until AI exists")
+		check(not menu.weekend_screen.get_node("Panel/Margin/Layout/"+name).disabled, name+" available with AI")
 	check(not menu.weekend_screen.get_node("Panel/Margin/Layout/PrivateTesting").disabled, "Solo testing available")
 	menu.free()
-	# A stale/externally requested race must also safely become a solo session.
-	root.set_meta("roster_selection", {"track_id":"homestead","session_mode":"race","file":"res://missing_roster.json","player_telemetry":false,"ai_telemetry":false})
+	# Solo testing stays available after AI sessions are enabled.
+	root.set_meta("roster_selection", {"track_id":"homestead","session_mode":"private_testing","file":"res://content/rosters/icr2_test/manifest.json","player_telemetry":false,"ai_telemetry":false})
 	var main = load("res://game/main/main.tscn").instantiate()
 	root.add_child(main)
 	for i in range(5): await physics_frame
-	check(main.session_mode == "private_testing" and not main.ai_enabled, "Unsupported session falls back to solo")
+	check(main.session_mode == "private_testing" and not main.ai_enabled, "Private Testing remains solo")
 	check(main.ai_cars.is_empty() and main.pace_car == null, "No opponents or pace car")
 	check(main.player.physics_ready and main.player.driving_enabled, "Player physics ready")
 	check(main.player_state.pit_stall_state == main.player_state.StallState.STOPPED, "Player starts in stall")
 	check(main.track_data.contains_pit_lane(main.track_data.pit_box_transform().origin), "Stall is in pit area")
 	var panel = main.get_node("HUD/RaceUI/Shell/Layout/Content/Pages/RosterPanel")
-	for i in range(3): check(panel.session_choice.is_item_disabled(i), "Restart AI mode disabled")
+	for i in range(3): check(not panel.session_choice.is_item_disabled(i), "Restart AI mode available")
 	check(not panel.start.disabled, "Solo restart works without a roster")
 	var reference: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/tracks/homestead/ai/reference_paths.json"))
 	var track: Node3D = main.get_node("MileOval")
+	# Sample inside the former triangular gap downstream of the last stall,
+	# including the area between the exit road and the inner apron.
+	for xi in range(164,186):
+		for zi in range(179,183):
+			var p := track.to_global(Vector3(xi,.25,zi))
+			var query := PhysicsRayQueryParameters3D.create(p+Vector3.UP,p-Vector3.UP,1)
+			query.exclude = [main.player.get_rid()]
+			var hit := root.world_3d.direct_space_state.intersect_ray(query)
+			check(not hit.is_empty() and absf(hit.position.y-p.y) < .02,"Continuous pit paving beyond last stall: "+str(p))
+	check(main.track_data.pit_boxes.size() == 27,"27 configured pit stalls")
+	check(track.has_node("PitStations") and track.get_node("PitStations").stations.size() == 27,"27 canopy stations built")
+	if track.has_node("PitStations"):
+		var stations = track.get_node("PitStations").stations
+		for i in range(main.track_data.pit_boxes.size()):
+			var box: Dictionary = main.track_data.pit_boxes[i]
+			var p := vec(box.position)
+			check(main.track_data.contains_pit_lane(p),"Stall belongs to pit area: "+str(i+1))
+			var query := PhysicsRayQueryParameters3D.create(p+Vector3.UP*2,p-Vector3.UP,1)
+			query.exclude = [main.player.get_rid()]
+			var hit := root.world_3d.direct_space_state.intersect_ray(query)
+			check(not hit.is_empty() and absf(hit.position.y-.25) < .02,"Stall has flat paving: "+str(i+1))
+			check(stations[i].has_node("FabricRoof"),"Stall has canopy: "+str(i+1))
+			check(stations[i].get_meta("pit_box_id") == box.id,"Canopy matches assigned stall")
+			check(stations[i].position.distance_to(p) > 9,"Canopy equipment stays behind inner wall")
+			if i > 0: check(p.distance_to(vec(main.track_data.pit_boxes[i-1].position)) > 12,"Stalls have space between boxes")
 	# Catch partial _ready failures that otherwise leave the road test passing.
-	for branch in ["MainGrandstand","OuterCatchFence","HomesteadInfield","BackstretchPalms","FrontstretchPitWall"]:
+	for branch in ["MainGrandstand","OuterCatchFence","HomesteadInfield","VictoryLane","BackstretchPalms","BackstretchFlags","FrontstretchPitWall"]:
 		check(track.has_node(branch), "Scenery missing: "+branch)
 		if track.has_node(branch):
 			check(track.get_node(branch).get_child_count() > 0,"Scenery not built: "+branch)
+	if track.has_node("VictoryLane"):
+		var victory = track.get_node("VictoryLane")
+		check(victory.has_node("VictoryLaneSign") and victory.has_node("BuildingSign"),"Victory Lane and adjoining building both built")
+		var max_z := -INF
+		for child in victory.get_children():
+			if not child is MeshInstance3D: continue
+			var bounds: AABB = child.get_aabb()
+			for corner in range(8):
+				max_z = maxf(max_z,child.to_global(bounds.get_endpoint(corner)).z)
+		check(max_z < 166,"Victory Lane forecourt stays behind pit canopies")
 	if track.has_node("BackstretchPalms"):
-		check(int(track.get_node("BackstretchPalms").get_meta("tree_count",0)) >= 50,"Backstretch palm row populated")
+		var palms = track.get_node("BackstretchPalms")
+		var distances: Array = palms.get_meta("tree_distances",[])
+		check(distances.size() >= 30 and distances.size() <= 40,"Only the near backstraight palm row remains")
+		check(not distances.is_empty() and absf(float(distances[0])-990.3111) < .001,"Palm row starts 30 m after T2")
+		for distance in distances:
+			check(float(distance) >= 990.311 and float(distance) <= 1461.054,"Palms stay clear of both turns")
+		var positions: Array = palms.get_meta("tree_positions",[])
+		var baseline: Vector3 = positions[-1]-positions[0]
+		baseline.y = 0
+		for p in positions:
+			var offset: Vector3 = p-positions[0]
+			offset.y = 0
+			check(offset.cross(baseline.normalized()).length() < .02,"Palms form one straight row")
+	if track.has_node("BackstretchFlags"):
+		var flags = track.get_node("BackstretchFlags")
+		check(flags.get_child_count() == 2,"Two separate flagpoles")
+		for pole_name in ["AmericanFlagpole","FloridaFlagpole"]:
+			var pole = flags.get_node_or_null(pole_name)
+			check(pole != null,"Flagpole exists: "+pole_name)
+			if pole == null: continue
+			check(absf(float(pole.get_meta("lap_distance_m"))-1225.6821768) <= 12.001,"Flags centered halfway down backstraight")
+			check(pole.get_node("Mast").mesh.height >= 26,"Flags use large poles")
+			check(pole.get_node("Flag").material_override.get_shader_parameter("flag_texture") != null,"Flag artwork loaded")
 	if track.has_node("OuterCatchFence"):
 		var fence = track.get_node("OuterCatchFence")
 		check(fence._point(0,0).distance_to(fence._point(fence._length,0)) < .01,"Fence closes on wall")
 	var corner_weights := Array(track._corner_weights)
+	var geometry: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/tracks/homestead/geometry.json"))
+	var zone: PackedVector2Array = main.track_data.speed_zone
+	var half: int = zone.size()/2
+	for line_name in ["PitSpeedStartLine","PitSpeedEndLine"]:
+		check(track.has_node(line_name),"White speed-zone line exists: "+line_name)
+		for strip in geometry.strips:
+			if strip.name != line_name: continue
+			var a := (vec(strip.rows[0][0])+vec(strip.rows[1][0]))*.5
+			var b := (vec(strip.rows[0][1])+vec(strip.rows[1][1]))*.5
+			var first: Vector2 = zone[0] if line_name == "PitSpeedStartLine" else zone[half-1]
+			var second: Vector2 = zone[-1] if line_name == "PitSpeedStartLine" else zone[half]
+			check(Vector2(a.x,a.z).distance_to(first) < .001 and Vector2(b.x,b.z).distance_to(second) < .001,"White line matches enforced zone boundary")
+	check(absf(float(geometry.pit_exit.turn_end_m)-float(geometry.pit_exit.verge_end_m)-90) < .001,"Grass ends 90 m before T2 exit")
+	var original_position: Vector3 = main.player.global_position
+	for strip in geometry.strips:
+		if strip.name not in ["PitExitRoad","GroundPitExitVerge","PitExitMerge","GroundInnerWallVerge","PitEntryRoad","PitEntryApproach","PitEntryConnector","GroundPitEntryVerge","PitLaneInnerApron"]: continue
+		for i in range(0,strip.rows.size()-1,7):
+			var a := vec(strip.rows[i][0])
+			var b := vec(strip.rows[i][-1])
+			var width := Vector2(b.x-a.x,b.z-a.z).length()
+			if strip.name == "PitEntryRoad": check(absf(width-7) < .001,"Pit entry road is 7 m wide")
+			if strip.name == "PitExitRoad":
+				var from_join := a.distance_to(vec(strip.rows[0][0]))
+				if from_join < 20:
+					check(width >= 6.999 and width <= 9.501,"Pit exit joins full-width paving before narrowing")
+				else:
+					check(absf(width-7) < .001,"Pit exit road is 7 m wide beyond join taper")
+			if strip.name in ["GroundPitExitVerge","GroundPitEntryVerge"]: check(absf(width-12) < .001,"Pit access verge is 12 m wide")
+			if strip.name == "GroundInnerWallVerge":
+				check(width > 0 and width <= 20.001,"Inner wall grass gap stays within 20 m")
+				if a.z < -190 and a.x > -240 and a.x < 200:
+					check(absf(width-20) < .001,"Backstraight has 20 m of grass beyond apron")
+			var next_a := vec(strip.rows[i+1][0])
+			var next_b := vec(strip.rows[i+1][-1])
+			var p: Vector3 = track.to_global((a+b+next_a+next_b)*.25)
+			var hit := root.world_3d.direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(p+Vector3.UP*3,p-Vector3.UP,1))
+			check(not hit.is_empty() and absf(hit.position.y-p.y) < .02,"Pit exit collision follows paving/verge: "+str(strip.name)+" row="+str(i)+" point="+str(p)+" hit="+str(hit.get("position")))
+			main.player.global_position = p+Vector3.UP*.1
+			main.player._surface_grip()
+			check((main.player.surface_name == "grass") == strip.name.begins_with("Ground"),"Pit exit surface grip matches material")
+	main.player.global_position = original_position
+	check(absf(float(geometry.pit_entry.start_m)-1491.0532536) < .001,"Pit entry begins at Turn 3 entry")
+	check(main.track_data.contains_pit_lane(vec(reference.pit_path[0])),"Turn 3 approach belongs to pit route")
+	for i in range(1,reference.pit_path.size()):
+		check(vec(reference.pit_path[i]).distance_to(vec(reference.pit_path[i-1])) < 6,"Pit route is continuous through entry/lane/exit")
+	check(track.has_node("InnerWall"),"Continuous T1/T2/backstraight inner wall exists")
+	for strip in geometry.strips:
+		if strip.name != "InnerWall": continue
+		check(strip.rows[0] == strip.rows[-1],"Inner wall closes through pit lane without a gap")
+		var straight_a := Vector2.ZERO
+		var straight_b := Vector2(float(strip.rows[-1][0][0]),float(strip.rows[-1][0][2]))
+		var straight_started := false
+		for i in range(strip.rows.size()):
+			if float(strip.sample_distances_m[i]) < float(geometry.inner_wall.straight_start_m): continue
+			check(absf(float(strip.rows[i][1][1])-float(strip.rows[i][0][1])-.55) < .001,"Pit lane inner wall is half-height")
+			var p := Vector2(float(strip.rows[i][0][0]),float(strip.rows[i][0][2]))
+			if not straight_started:
+				straight_a = p
+				straight_started = true
+			check(p.distance_to(Geometry2D.get_closest_point_to_segment(p,straight_a,straight_b)) < .002,"Pit lane inner wall is straight")
+		check(straight_started,"Pit lane inner wall reaches the approach")
+		for i in range(0,strip.rows.size()-1,13):
+			var face := track.to_global((vec(strip.rows[i][0])+vec(strip.rows[i+1][0]))*.5)
+			var back := track.to_global((vec(strip.rows[i][3])+vec(strip.rows[i+1][3]))*.5)
+			var inward := (back-face).normalized()
+			for side in [-1.0,1.0]:
+				var height := (float(strip.rows[i][1][1])-float(strip.rows[i][0][1])+float(strip.rows[i+1][1][1])-float(strip.rows[i+1][0][1]))*.5
+				var center := (face+back)*.5+Vector3.UP*height*.5
+				var hit := root.world_3d.direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(center+inward*side*2,center-inward*side*2,1))
+				check(not hit.is_empty() and hit.collider.get_parent().name in ["InnerWall","InnerWallCaps"],"Inner wall blocks both sides: row="+str(i))
+			for point in reference.pit_path:
+				var p := vec(point)
+				check(Vector2(p.x-face.x,p.z-face.z).length() > 5,"Pit-out route clears inner wall")
+			for box in main.track_data.pit_boxes:
+				var p := vec(box.position)
+				check(Vector2(p.x-face.x,p.z-face.z).length() > 4,"Inner wall clears pit stall")
 	if track.has_node("FrontstretchPitWall"):
 		var wall = track.get_node("FrontstretchPitWall")
 		for i in range(0,wall.track_faces.size(),15):

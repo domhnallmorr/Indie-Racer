@@ -1,9 +1,11 @@
 extends Node3D
 const TrackSessionData = preload("res://game/race/track_session_data.gd")
 const Roster = preload("res://game/race/roster_data.gd")
+const COCKPIT_SHADOW_DISTANCE_M := 320.0
 @export_file("*.json") var roster_file := "res://content/rosters/icr2_full/manifest.json"
 @export var roster_seed := -1
 var active_seed := 0
+var wind = preload("res://game/race/session_wind.gd").new()
 var roster = Roster.new()
 var ai_profiles: Dictionary = {}
 @export_file("*.json") var track_session_file := "res://content/tracks/mile_oval/session.json"
@@ -20,7 +22,7 @@ var qualifying_control: Node
 var session_mode := "practice"
 var grid_ids: Array = []
 var player_grid_slot := 0
-var indy_start
+var rolling_start
 var formation_leader: Node3D
 var pace_car: Node3D
 var race_control: Node
@@ -32,6 +34,11 @@ var ai_session_clock = preload("res://game/ai/update_clock.gd").new()
 @onready var session = $Session
 @onready var player: Node3D = $DisplayCar
 @onready var player_state = $DisplayCar/PlayerState
+@onready var driver_eye: Camera3D = $DisplayCar/Cockpit.camera
+@onready var sun: DirectionalLight3D = $Sun
+var track_shadow_distance: float
+var track_shadow_mode: DirectionalLight3D.ShadowMode
+var cockpit_shadows := false
 
 func _ready() -> void:
 	var selection: Dictionary = get_tree().root.get_meta("roster_selection", {})
@@ -52,6 +59,10 @@ func _ready() -> void:
 		circuit.name = "MileOval"
 		add_child(circuit)
 		track_session_file = str(package.package_path)+"/session.json"
+	# Capture the track's lighting after its scene has applied any overrides.
+	track_shadow_distance = sun.directional_shadow_max_distance
+	track_shadow_mode = sun.directional_shadow_mode
+	_update_camera_shadows()
 	if batch_static_visuals:
 		visual_batches.build($MileOval)
 	roster_file = selection.get("file",roster_file)
@@ -99,6 +110,8 @@ func _ready() -> void:
 	player_state.assigned_pit_box_id = track_data.pit_boxes[0].id
 	player.track_data = track_data
 	player.track = $MileOval
+	wind.configure(selection,track_data.wind_profile,active_seed,selected_track,session_mode,$MileOval.global_basis)
+	player.wind_world_mps = wind.world_mps
 	player.player_state = player_state
 	player.driving_enabled = true
 	if not player.physics_ready:
@@ -156,14 +169,16 @@ func _ready() -> void:
 		pace_car.name = "PaceCar"
 		add_child(pace_car)
 		pace_car.configure($MileOval,track_data,formation_leader,session_mode == "race")
-	if session_mode == "race" and selected_track == "indianapolis":
-		indy_start = preload("res://game/race/indy_start.gd").new()
-		indy_start.configure(self)
+	if session_mode == "race" and not track_data.launch_zone.is_empty():
+		rolling_start = preload("res://game/race/rolling_start.gd").new()
+		rolling_start.configure(self)
 	race_control = preload("res://game/race/race_control.gd").new()
 	race_control.name = "RaceControl"
 	add_child(race_control)
 	race_control.configure(self)
 	session.race_control = race_control
+	var clockwise: bool = ContentCatalog.tracks.get(selected_track, {}).get("direction") == "clockwise"
+	$SpotterAudio.configure(self, clockwise)
 	incidents = preload("res://game/race/session_incidents.gd").new()
 	incidents.name = "Incidents"
 	add_child(incidents)
@@ -213,13 +228,16 @@ func _build_grid(selection: Dictionary) -> void:
 	for entry in roster.race_entries():
 		fallback.append(entry.id)
 	fallback.append("player")
-	if session_mode == "race" and selection.get("qualifying_grid",[]).is_empty() and not roster.entries.is_empty():
+	var track_id := track_session_file.get_base_dir().get_file()
+	var has_historical_grid: bool = roster.data.get("race_grid") is Array and roster.data.get("historical_grid_track") == track_id
+	var qualifying_grid: Array = selection.get("qualifying_grid", [])
+	if session_mode == "race" and qualifying_grid.is_empty() and not has_historical_grid and not roster.entries.is_empty():
 		var reference: Dictionary = {}
 		if roster.data.get("ai_method","bicycle") == "ICR2":
 			reference = JSON.parse_string(FileAccess.get_file_as_string(track_session_file.get_base_dir()+"/ai/race.lp.json"))
-		fallback = preload("res://game/race/simulated_qualifying.gd").grid(roster,active_seed,track_session_file.get_base_dir().get_file(),ai_profiles,reference)
+		fallback = preload("res://game/race/simulated_qualifying.gd").grid(roster,active_seed,track_id,ai_profiles,reference)
 	grid_ids = []
-	for id in selection.get("qualifying_grid", []):
+	for id in qualifying_grid:
 		if id in fallback and id not in grid_ids:
 			grid_ids.append(id)
 	for id in fallback:
@@ -252,9 +270,14 @@ func _return_to_weekend(save_qualifying: bool = false) -> void:
 	get_tree().change_scene_to_file.call_deferred("res://game/main/menu.tscn")
 
 func _add_race_ui() -> void:
+	var flag_hud := preload("res://game/ui/flag_hud.gd").new()
+	flag_hud.name = "Flag"
+	$HUD.add_child(flag_hud)
+	flag_hud.configure(session, race_control)
 	var spotter_hud := preload("res://game/ui/spotter_hud.gd").new()
 	spotter_hud.name = "Spotter"
 	spotter_hud.practice = self
+	spotter_hud.traffic_updated.connect($SpotterAudio.update_traffic)
 	$HUD.add_child(spotter_hud)
 	var black_box := preload("res://game/ui/black_box.gd").new()
 	black_box.name = "BlackBox"
@@ -279,12 +302,12 @@ func _add_race_ui() -> void:
 
 func _physics_process(_delta: float) -> void:
 	_update_pit_state()
-	if indy_start != null and session.status in [session.Status.FORMATION,session.Status.RUNNING]:
-		indy_start.step(_delta)
+	if rolling_start != null and session.status in [session.Status.FORMATION,session.Status.RUNNING]:
+		rolling_start.step(_delta)
 	if ai_session_clock.advance(_delta) <= 0.0: return
 	if session.status == session.Status.FORMATION and formation_leader != null:
 		var leader_position: Vector3 = $MileOval.to_local(formation_leader.global_position)
-		if indy_start == null and pace_car.clear_of_track and track_data.in_green_zone(leader_position):
+		if rolling_start == null and pace_car.clear_of_track and track_data.in_green_zone(leader_position):
 			session.show_green()
 	elif session.session_type == session.SessionType.RACE and session.status == session.Status.RUNNING and lap_timing != null:
 		for entry in lap_timing.entries:
@@ -293,8 +316,16 @@ func _physics_process(_delta: float) -> void:
 				break
 
 func _process(delta: float) -> void:
+	_update_camera_shadows()
 	green_banner_seconds = maxf(0.0,green_banner_seconds-delta)
 	_update_hud()
+
+func _update_camera_shadows() -> void:
+	if cockpit_shadows == driver_eye.current:
+		return
+	cockpit_shadows = driver_eye.current
+	sun.directional_shadow_max_distance = minf(track_shadow_distance,COCKPIT_SHADOW_DISTANCE_M) if cockpit_shadows else track_shadow_distance
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if cockpit_shadows and track_shadow_mode == DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS else track_shadow_mode
 
 func _update_pit_state() -> void:
 	player_state.set_in_pit_lane(track_data.contains_pit_lane($MileOval.to_local(player.global_position)))
@@ -304,9 +335,9 @@ func _update_hud() -> void:
 	var status_text: String
 	if session.session_type == session.SessionType.RACE:
 		if session.status == session.Status.FORMATION:
-			status_text = "FORMATION LAP — HOLD %.0f km/h" % track_data.pace_speed_kph
+			status_text = "FORMATION LAP — HOLD %.0f MPH" % (track_data.pace_speed_kph/1.609344)
 			if pace_car != null and pace_car.phase != pace_car.Phase.LEADING:
-				status_text = indy_start.instruction() if indy_start != null else "PACE CAR IN — HOLD FORMATION UNTIL GREEN"
+				status_text = rolling_start.instruction() if rolling_start != null else "PACE CAR IN — HOLD FORMATION UNTIL GREEN"
 		elif session.status == session.Status.FINISHED:
 			status_text = "RACE COMPLETE"
 		elif race_control != null and race_control.active():
@@ -319,9 +350,9 @@ func _update_hud() -> void:
 	if qualifying_control != null:
 		status_text = qualifying_control.instruction()
 	var location := "PIT LANE" if player_state.is_in_pit_lane else "OUTSIDE PIT LANE"
-	var limiter := "80 km/h LIMITER ON" if player_state.is_in_pit_speed_zone else "LIMITER OFF"
+	var limiter := "%.0f MPH LIMITER ON" % (track_data.speed_limit_kph/1.609344) if player_state.is_in_pit_speed_zone else "LIMITER OFF"
 	var session_name: String = session.display_name().to_upper()
-	$HUD/Panel/Label.text = "%s  •  %s\n%s  •  %s" % [session_name,status_text,location,limiter]
+	var hud_text := "%s  •  %s\n%s  •  %s" % [session_name,status_text,location,limiter]
 	$HUD/Panel/Label.modulate = Color("ffcf42") if race_control != null and race_control.active() else Color.WHITE
 	if not player_state.incident_name.is_empty():
 		var advice := "PUNCTURE — SLOW DOWN, PIT FOR TYRES"
@@ -329,16 +360,16 @@ func _update_hud() -> void:
 			advice = "OUT — "+player_state.incident_name.to_upper()
 		elif player_state.terminal_failure:
 			advice = player_state.incident_name.to_upper()+" — RETURN TO PITS TO RETIRE"
-		$HUD/Panel/Label.text += "\n"+advice
+		hud_text += "\n"+advice
 	if session_mode != "race" and player_state.pit_stall_state == player_state.StallState.STOPPED:
-		$HUD/Panel/Label.text += "\nENTER: pit monitor" if player.get_node("Cockpit").active else "\n5: cockpit pit monitor"
+		hud_text += "\nENTER: pit monitor" if player.get_node("Cockpit").active else "\n5: cockpit pit monitor"
 	if not player.get_node("Cockpit").active:
-		$HUD/Panel/Label.text += "\n%.0f km/h  •  GEAR %s  •  %.0f RPM" % [absf(player_state.speed_mps)*3.6,player.gear_text,player.engine_rpm]
+		hud_text += "\n%.0f MPH  •  GEAR %s  •  %.0f RPM" % [absf(player_state.speed_mps)/0.44704,player.gear_text,player.engine_rpm]
 	var followed: int = $InspectionCamera.followed_ai
 	if $InspectionCamera.tv_mode:
 		var subject: Node3D = $InspectionCamera.followed_subject()
 		var driver_name := "Player" if subject == player else str(subject.get_meta("driver_name",subject.name))
-		$HUD/Panel/Label.text += "\nTV CAMERA  •  P%d  •  %s" % [$InspectionCamera.followed_position(),driver_name]
+		hud_text += "\nTV CAMERA  •  P%d  •  %s" % [$InspectionCamera.followed_position(),driver_name]
 	elif followed >= 0 and followed < ai_cars.size():
 		var followed_driver = ai_cars[followed].get_node("Driver")
 		var driver_status: String = ["IN BOX","PIT EXIT","RACING","FORMATION","PIT IN"][followed_driver.mode]
@@ -346,8 +377,9 @@ func _update_hud() -> void:
 			driver_status = "RETURNING — "+followed_driver.race_plan.failure_name().to_upper()
 		elif followed_driver.race_plan.retired:
 			driver_status = "OUT — "+followed_driver.race_plan.failure_name().to_upper()
-		$HUD/Panel/Label.text += "\nFOLLOWING  %s  •  %s" % [ai_cars[followed].get_meta("driver_name",str(ai_cars[followed].name)),driver_status]
-	$HUD/Panel/Label.text += "\nF12 MENU  •  9 TIMING  •  F1–F5 INFO"
+		hud_text += "\nFOLLOWING  %s  •  %s" % [ai_cars[followed].get_meta("driver_name",str(ai_cars[followed].name)),driver_status]
+	hud_text += "\nF12 MENU  •  9 TIMING  •  F1–F5 INFO"
+	$HUD/Panel/Label.text = hud_text
 
 func _load_roster() -> bool:
 	if not roster.load_roster(roster_file):
@@ -432,20 +464,14 @@ func _spawn_ai() -> void:
 		vehicle.global_transform = $MileOval.global_transform * (track_data.grid_transform(grid_slot) if session_mode == "race" else track_data.pit_box_transform(i+1))
 		vehicle.track_data = track_data
 		vehicle.track = $MileOval
+		vehicle.wind_world_mps = wind.world_mps
 		vehicle.player_state = state
 		state.configure_fuel(vehicle.parameters.values,max_fuel_capacity_gal if session_mode == "race" else 0.0)
 		_configure_track_fuel(state)
 		state.assigned_pit_box_id = track_data.pit_boxes[i+1].id
 		vehicle.update_zone_state()
-		for mesh in vehicle.get_node("Visual").find_children("*","MeshInstance3D",true,false):
-			for surface in range(mesh.mesh.get_surface_count()):
-				var original = mesh.get_active_material(surface)
-				if original != null and original.resource_name == "Livery_RacingRed":
-					var paint = original.duplicate()
-					paint.albedo_color = Color.html(entry.colour)
-					mesh.set_surface_override_material(surface,paint)
-		if entry.has("livery"):
-			preload("res://content/vehicles/open_wheel/liveries/apply_livery.gd").apply(vehicle.get_node("Visual"), load(entry.livery))
+		var livery: Texture2D = load(entry.livery) if entry.has("livery") else null
+		preload("res://content/vehicles/open_wheel/liveries/apply_livery.gd").apply(vehicle.get_node("Visual"),livery,Color.html(entry.colour))
 		if batch_ai_visuals and vehicle.has_node("WheelVisuals") and not "--no-ai-visual-batches" in OS.get_cmdline_user_args():
 			# Chassis pieces move together. Preserve the original materials and
 			# wheel branches (including their animated tyre lettering).
@@ -483,6 +509,7 @@ func _spawn_ai() -> void:
 			metadata.set_value("roster","file",roster_file)
 			metadata.set_value("roster","seed",active_seed)
 			metadata.set_value("roster","ai_strength",ai_strength)
+			metadata.set_value("run","wind_world_mps",wind.world_mps)
 			metadata.set_value("driver","entry",entry)
 			metadata.set_value("driver","ratings",sampled)
 			metadata.set_value("driver","track_profile",ai_profiles[entry.spec.ai_class])
@@ -507,7 +534,10 @@ func _spawn_ai() -> void:
 func _on_green_flag() -> void:
 	green_banner_seconds = 4.0
 	lap_timing.reset_for_race()
-	if indy_start != null: return
+	if rolling_start != null:
+		if rolling_start.green_shown: return
+		# Explicit session greens (e.g. diagnostic fixtures) bypass formation.
+		rolling_start.complete = true
 	for vehicle in ai_cars:
 		vehicle.get_node("Driver").release_to_race()
 
@@ -545,7 +575,7 @@ func _add_limiter_end_marker() -> void:
 	line.material_override = material
 	$MileOval.add_child(line)
 	var sign := Label3D.new()
-	sign.text = "END 80\nFULL SPEED"
+	sign.text = "END %.0f MPH\nFULL SPEED" % (track_data.speed_limit_kph/1.609344)
 	sign.font_size = 64
 	sign.pixel_size = .012
 	sign.position = Vector3(track_data.speed_exit_x,2.2,94.5)

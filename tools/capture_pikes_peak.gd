@@ -19,6 +19,10 @@ func capture() -> void:
 	camera.make_current()
 	DirAccess.make_dir_recursive_absolute("res://tmp")
 	var views := [
+		["finish_detail",Vector3(0,5,153),Vector3(0,4.6,187)],
+		["pit_entry",Vector3(-420,240,-230),Vector3(-230,0,-20)],
+		["pit_exit",Vector3(420,210,130),Vector3(230,0,0)],
+		["pit_lane_detail",Vector3(-120,65,185),Vector3(0,0,128)],
 		["overview",Vector3(350,360,-390),Vector3(0,0,15)],
 		["grandstands",Vector3(-185,22,78),Vector3(15,12,220)],
 		["infield",Vector3(300,130,-190),Vector3(-50,0,20)],

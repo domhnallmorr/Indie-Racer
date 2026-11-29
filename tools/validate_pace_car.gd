@@ -10,10 +10,14 @@ func run() -> void:
 	root.set_meta("roster_selection",{"file":"res://content/rosters/icr2_full/manifest.json","seed":42,"session_mode":"race"})
 	var main = load("res://game/main/main.tscn").instantiate()
 	root.add_child(main)
-	# Crossing the green zone must not release the field while the pace car
+	# Reaching the launch-zone end must not release the field while the pace car
 	# is still on track. Also exercise a human pole sitter after qualifying.
 	main.formation_leader = main.player
-	main.player.global_position = main.get_node("MileOval").to_global(main.track_data.green_point+Vector3(2,0,0))
+	var start = main.rolling_start
+	var player_slot: int = start.cars.find(main.player)
+	start.cars[player_slot] = start.cars[0]
+	start.cars[0] = main.player
+	main.player.global_position = main.get_node("MileOval").to_global(start.circuit.sample_baked(fposmod(start.zone_end+2,start.circuit.get_baked_length())))
 	main._physics_process(1.0/60)
 	check(main.session.status == main.session.Status.FORMATION,"Human leader cannot get green before pace car clears")
 	main.pace_car.clear_of_track = true
@@ -57,7 +61,7 @@ func run() -> void:
 			check(pace.clear_of_track,"Green only after pace car clears track")
 			print("GREEN t=",tick/120.0," pace=",pace.global_position," leader=",main.formation_leader.global_position)
 		if main.track_data.contains_speed_limit_zone(main.get_node("MileOval").to_local(pace.global_position)):
-			check(pace.speed_mps*3.6 <= 80.1,"Pace car respects pit speed limit")
+			check(pace.speed_mps*3.6 <= pace.track_data.speed_limit_kph+.1,"Pace car respects pit speed limit")
 		if pace.phase == pace.Phase.PARKED:
 			break
 	check(green,"Formation reaches green")

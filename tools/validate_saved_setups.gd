@@ -52,6 +52,12 @@ func run() -> void:
 	check(Setups.apply(car,race) == OK and car.player_state.fuel_gal == 3,"Saved fuel respects reduced race tank capacity")
 	car.player_state.fuel_capacity_gal = 35
 	Setups.apply(car,race)
+	var legacy := race.duplicate(true)
+	legacy.dynamic_roll_pitch = false
+	legacy.wheel_travel = false
+	check(Setups.save(key,"Legacy",legacy) == OK,"Old comparison snapshot remains readable")
+	check(Setups.load_in_pits(car,key,"Legacy") == OK and car._suspension_owns_support(),"Old snapshot loads tuning with current suspension enabled")
+	check(Setups.capture(car) == race,"Legacy flags preserve the remaining setup")
 	var bad := race.duplicate(true)
 	bad.forward_ratios = [1,2]
 	check(Setups.apply(car,bad) == ERR_INVALID_DATA and Setups.capture(car) == race,"Bad snapshot has no partial effects")
@@ -68,7 +74,7 @@ func run() -> void:
 	var menu = load("res://game/main/menu.tscn").instantiate()
 	root.add_child(menu)
 	menu._on_race_pressed()
-	check(menu.race_setup_select.item_count == 3,"Pre-race picker lists saved setups")
+	check(menu.race_setup_select.item_count == 4,"Pre-race picker lists saved setups")
 	for i in range(menu.race_setup_select.item_count):
 		if menu.race_setup_select.get_item_text(i) == "Race": menu.race_setup_select.select(i)
 	menu._preview_race_setup(menu.race_setup_select.selected)

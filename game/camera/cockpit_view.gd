@@ -4,6 +4,8 @@ const DASH = preload("res://game/ui/cockpit_dashboard.gd")
 const DEFAULT_EYE_HEIGHT := .80
 const MIN_EYE_HEIGHT := .73
 const MAX_EYE_HEIGHT := .94
+const MAX_SIDE_OFFSET := .12
+const SEAT_STEP := .01
 const DEFAULT_FOV := 65.0
 var camera: Camera3D
 var interior: Node3D
@@ -12,6 +14,7 @@ var active := false
 var rear_cameras: Array[Camera3D] = []
 var rear_local_poses: Array[Transform3D] = []
 var dashboard_view: SubViewport
+var dashboard: DASH
 var virtual_mirror: PanelContainer
 var gear_lever: Node3D
 var last_gear := ""
@@ -56,8 +59,7 @@ func _ready() -> void:
 	display.disable_3d = true
 	display.render_target_update_mode = SubViewport.UPDATE_ONCE
 	add_child(display)
-	var dashboard := Control.new()
-	dashboard.set_script(DASH)
+	dashboard = DASH.new()
 	dashboard.player = get_parent()
 	display.add_child(dashboard)
 	_surface("Dashboard", Vector3(0,.58,-.181), Vector2(.374,.172), display, false)
@@ -174,32 +176,43 @@ func activate() -> void:
 	active = true
 	virtual_mirror.show()
 	camera.make_current()
-	dashboard_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	dashboard.set_process(true)
+	dashboard.refresh()
 	for mirror in mirror_views:
 		mirror.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 
 func deactivate() -> void:
 	active = false
 	virtual_mirror.hide()
+	dashboard.set_process(false)
 	dashboard_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	for mirror in mirror_views:
 		mirror.render_target_update_mode = SubViewport.UPDATE_DISABLED
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed:
-		var key: Key = event.keycode
+	if event is InputEventKey and event.pressed and active and camera.current and get_parent().driving_enabled:
+		var seat_key: Key = event.keycode if event.keycode != 0 else event.physical_keycode
+		if seat_key in [KEY_2, KEY_KP_2, KEY_4, KEY_KP_4, KEY_6, KEY_KP_6, KEY_8, KEY_KP_8]:
+			match seat_key:
+				KEY_2, KEY_KP_2: camera.position.y = maxf(MIN_EYE_HEIGHT, camera.position.y - SEAT_STEP)
+				KEY_8, KEY_KP_8: camera.position.y = minf(MAX_EYE_HEIGHT, camera.position.y + SEAT_STEP)
+				KEY_4, KEY_KP_4: camera.position.x = maxf(-MAX_SIDE_OFFSET, camera.position.x - SEAT_STEP)
+				KEY_6, KEY_KP_6: camera.position.x = minf(MAX_SIDE_OFFSET, camera.position.x + SEAT_STEP)
+			get_viewport().set_input_as_handled()
+			return
+	if event is InputEventKey and event.pressed and not event.echo:
+		var key: Key = event.keycode if event.keycode != 0 else event.physical_keycode
 		if event.physical_keycode in [KEY_KP_ADD,KEY_KP_SUBTRACT]:
 			key = event.physical_keycode
-		if key == KEY_5:
+		if key in [KEY_5, KEY_RIGHT]:
 			activate()
-		elif key in [KEY_1, KEY_2, KEY_3, KEY_4, KEY_6, KEY_7, KEY_T, KEY_KP_ADD, KEY_KP_SUBTRACT]:
+		elif key in [KEY_1, KEY_2, KEY_3, KEY_4, KEY_6, KEY_7, KEY_LEFT, KEY_PAGEUP, KEY_PAGEDOWN, KEY_KP_ADD, KEY_KP_SUBTRACT] and (not active or key not in [KEY_2, KEY_4, KEY_6]):
 			deactivate()
 		elif active:
 			match key:
 				KEY_BRACKETLEFT: camera.fov = maxf(45, camera.fov - 2)
 				KEY_BRACKETRIGHT: camera.fov = minf(85, camera.fov + 2)
-				KEY_PAGEUP: camera.position.y = minf(MAX_EYE_HEIGHT, camera.position.y + .01)
-				KEY_PAGEDOWN: camera.position.y = maxf(MIN_EYE_HEIGHT, camera.position.y - .01)
 				KEY_HOME:
+					camera.position.x = 0.0
 					camera.position.y = DEFAULT_EYE_HEIGHT
 					camera.fov = DEFAULT_FOV

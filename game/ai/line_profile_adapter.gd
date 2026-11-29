@@ -1,5 +1,5 @@
 extends RefCounted
-## Indianapolis experiment: SI profiles for three authored, station-aligned grooves.
+## SI profiles for three authored, station-aligned grooves on any track.
 ## This adapts the existing calibrated speed caps, not NR2003's vehicle constants.
 ## It never writes to a driver, vehicle, source arrays or a production planner.
 var ready := false

@@ -2,6 +2,8 @@
 extends "res://content/tracks/homestead/mesh_builder.gd"
 ## Turn 4 glass-fronted landmark and lower bleachers, from April 2013 imagery.
 ## Approximate dimensions fitted to the imported oval; the building is level.
+var floodlight_mounts: Array[Transform3D] = []
+
 func build(seating_frames: Array[Transform3D],building_frame: Transform3D) -> void:
 	for entry in [["deck","999e9c"],["seats","c5c9c6"],["steel","b4b7ae"],
 		["supports","646d69"],["sandstone","b9a47c"],["trim","d1c8ac"],
@@ -88,10 +90,7 @@ func _suite_block() -> void:
 			_box("trim",Vector3(side*63.2,28.3,z),Vector3(.32,21.8,.12))
 	_box("trim",Vector3(0,39.4,34),Vector3(WIDTH+1.2,.65,19.3))
 	_box("roof",Vector3(0,39.8,34),Vector3(WIDTH+1.7,.20,19.8))
-	for light in range(11):
-		var x := -59.0+light*11.8
-		_beam("steel",Vector3(x,39.8,27),Vector3(x,43.5,26),.15)
-		_beam("supports",Vector3(x-2.1,43.5,26),Vector3(x+2.1,43.5,26),.12)
-		for lamp in range(5):
-			_box("supports",Vector3(x-1.8+lamp*.9,43.5,26),Vector3(.65,.43,.5))
-			_box("lamps",Vector3(x-1.8+lamp*.9,43.5,25.72),Vector3(.52,.30,.08))
+	for light in range(6):
+		var mount := _placement
+		mount.origin = _placement*Vector3(-59.0+light*23.6,39.9,27)
+		floodlight_mounts.append(mount)

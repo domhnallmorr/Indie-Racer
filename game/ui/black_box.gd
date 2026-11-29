@@ -13,6 +13,8 @@ var pages: Array[Control] = []
 var tabs: Array[Button] = []
 var lap_values: Dictionary = {}
 var fuel_values: Dictionary = {}
+var race_service_controls: HBoxContainer
+var race_tyres_button: Button
 var tyre_value: Label
 var tyre_temperature: Label
 var tyre_bar: ProgressBar
@@ -101,10 +103,24 @@ func _ready() -> void:
 	fuel_grid.columns = 2
 	fuel_grid.add_theme_constant_override("v_separation", 6)
 	pages[2].add_child(fuel_grid)
-	for key in ["Remaining", "Tank capacity", "Use / lap", "Est. laps left", "Pit service"]:
+	for key in ["Remaining", "Tank capacity", "Use / lap", "Est. laps left", "Pit service", "Next stop"]:
 		_label(fuel_grid, key + ":", 16, AMBER).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		fuel_values[key] = _label(fuel_grid, "—", 16)
 		fuel_values[key].horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	race_service_controls = HBoxContainer.new()
+	pages[2].add_child(race_service_controls)
+	for step in [-1.0,1.0]:
+		var button := Button.new()
+		button.text = "- 1 GAL" if step < 0 else "+ 1 GAL"
+		button.focus_mode = Control.FOCUS_NONE
+		button.pressed.connect(func(): practice.player_state.adjust_race_fuel(step))
+		race_service_controls.add_child(button)
+	race_tyres_button = Button.new()
+	race_tyres_button.focus_mode = Control.FOCUS_NONE
+	race_tyres_button.pressed.connect(func():
+		if practice.player_state.pit_stall_state != practice.player_state.StallState.SERVICING:
+			practice.player_state.race_change_tyres = not practice.player_state.race_change_tyres)
+	race_service_controls.add_child(race_tyres_button)
 	pages[3].add_theme_constant_override("separation", 4)
 	_label(pages[3], "Tyre condition", 17, AMBER)
 	tyre_value = _label(pages[3], "100.0%", 30)
@@ -193,6 +209,14 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif active_page == 1 and key in [KEY_UP,KEY_DOWN]:
 		scroll_standings(-1 if key == KEY_UP else 1)
 		get_viewport().set_input_as_handled()
+
+func navigate(control: String) -> void:
+	match control:
+		"screen_next": select_page(active_page + 1)
+		"screen_previous": select_page(active_page - 1)
+		"screen_up", "screen_down":
+			if active_page == 1:
+				scroll_standings(-1 if control == "screen_up" else 1)
 
 func scroll_standings(direction: int) -> void:
 	standings_first = clampi(displayed_first+direction,0,maxi(0,standings_count-standing_rows.size()))
@@ -300,7 +324,12 @@ func refresh() -> void:
 	tyre_temperature.modulate = Color(.3,.85,.45) if state.tyre_warmup_laps >= state.TYRE_WARMUP_LAPS else Color(.45,.75,1.0)
 	tyre_bar.visible = state.tyre_wear_active()
 	tyre_fill.bg_color = Color(0.3, 0.85, 0.45) if state.tyre_condition > 0.5 else (AMBER if state.tyre_condition > 0.25 else Color(1.0, 0.35, 0.25))
-	fuel_values["Pit service"].text = "Fuel + tyres: %.1f s" % state.service_remaining if state.pit_stall_state == state.StallState.SERVICING else ("In pit lane" if state.is_in_pit_lane else "On track")
+	fuel_values["Pit service"].text = ("Fuel + tyres: %.1f s" if state.service_change_tyres else "Fuel only: %.1f s") % state.service_remaining if state.pit_stall_state == state.StallState.SERVICING else ("In pit lane" if state.is_in_pit_lane else "On track")
+	race_service_controls.visible = racing
+	race_tyres_button.text = "Tyres: YES" if state.race_change_tyres else "Tyres: NO"
+	for button in race_service_controls.get_children():
+		button.disabled = state.pit_stall_state == state.StallState.SERVICING
+	fuel_values["Next stop"].text = ("To %.1f gal / %s" % [state.planned_race_fuel(),"tyres" if state.race_change_tyres else "fuel only"]) if racing else "Full race service"
 	match active_page:
 		0: footer.text = "Player  •  " + ("Timed lap" if entry.armed else "Cross start/finish to begin timing")
 		1: footer.text = "P%d–%d / %d • ↑/↓ scroll • Gap seconds (− ahead)" % [first + 1, mini(first + standing_rows.size(), sorted.size()), sorted.size()]

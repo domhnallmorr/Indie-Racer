@@ -1,13 +1,56 @@
 # Performance investigation
 
+## Phoenix packed-field cockpit, 20 November 2026
+
+A recorded 1080p Phoenix practice with 27 opponents averaged 59.3 FPS over
+691.6 seconds, with 192 frames longer than 33.3 ms. To reproduce the heavier
+traffic consistently, the benchmark starts all 27 opponents in a moving pack
+and drives the player car on autopilot.
+
+The two 35-second measurements used the same seed, an eight-second warmup,
+1920×1080 fullscreen with VSync, the cockpit mirror and telemetry. They ran
+sequentially on a GeForce RTX 4060 Ti using Godot 4.7.2's Compatibility renderer.
+World and player physics ran at 120 Hz, AI movement at 60 Hz and planning at 30 Hz.
+
+| Packed-field measurement | Before | After |
+| --- | ---: | ---: |
+| Average FPS | 37.5 | 58.3 |
+| 95th percentile frame time | 35.0 ms | 23.6 ms |
+| 99th percentile frame time | 61.2 ms | 34.4 ms |
+| Frames longer than 33.3 ms | 122 | 22 |
+| Frames longer than 50 ms | 26 | 0 |
+| Median draw calls per frame | 3,316 | 1,945 |
+
+Car panels that use the same paint now share one material per car so the renderer
+can draw them together. The cockpit uses up to 320 m of directional shadows
+and two shadow splits at Phoenix. The exterior and replay cameras use the track's
+1,200 m setting and four splits. The dashboard viewport redraws when its instruments
+refresh. AI lane searches skip points that cannot be closest to the car. All 27
+opponents finished the matched runs with identical positions, speeds and lap counts.
+
+A longer run averaged 58.8 FPS over 90 seconds. Its 99th percentile frame time
+was 32.5 ms, with 44 frames longer than 33.3 ms and none longer than 50 ms.
+The slowest complete ten-second interval averaged 56.4 FPS.
+
+To repeat the 35-second run from the project root on a 1080p display, use
+
+```sh
+godot --path . --fullscreen res://tools/profile_indy_practice.tscn -- --track=phoenix --layout=pack --moving-player --warmup=8 --seconds=35 --output=res://builds/phoenix_pack_profile.json
+```
+
+## Earlier Indianapolis investigations
+
+Current configuration: active profile selection and 1.5x AI draft are permanent.
+F9/Ctrl+F9 and the old planner-mode/draft-scale startup overrides have been retired.
+Any comparison instructions and results below are historical; see `docs/shared_ai.md`.
+
 ## Current Indianapolis defaults (30 October)
 
 The measured hybrid is now Indianapolis's normal track profile: 60 Hz AI
 movement/contact handling, 30 Hz steering/speed planning, no automatic
 close-traffic/pit promotion of planning to 60 Hz. Mode/ghost transitions still
 refresh immediately. Other tracks keep their existing authored rates/guards.
-The active F9 line planner and +50% AI draft also start enabled. Separate
-run-action control stays off. Normal active play does not create planner trace
+The active F9 line planner and +50% AI draft also start enabled. Normal active play does not create planner trace
 files; provide `--indy-planner-log-dir=...` for diagnostics.
 
 `--ai-plan-hz=60` restores full-rate planning; `--ai-plan-guarded` restores
@@ -59,7 +102,7 @@ Four complete measured laps per driver are used; the full-60-Hz behaviour
 control is retained from the preceding unchanged-default experiment.
 
 The strict hybrid also passes formation/launch with zero contacts/walls/support
-losses, and quick 100/220/350 km/h normal-groove pit entries with 80 km/h limiter
+losses, and quick 100/220/350 km/h normal-groove pit entries with 60 mph limiter
 arrival/peak and correct stalls. The 48 corner encounters have zero contact
 or wall flags. Pair dirty-air costs at 20/40/60 m are 47.85/24.93/3.83 ms,
 versus baseline 47.89/23.02/3.87 ms. The selected-rate scheduling regression

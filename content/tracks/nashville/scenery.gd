@@ -1,7 +1,7 @@
 @tool
 extends Node3D
 ## Early-2000s Nashville Superspeedway: silver stands, glazed tower and rural grounds.
-## Seating dimensions are authored; native road and pit data remain untouched.
+## Seating dimensions are authored; native road data are retained; the infield follows the imported pit boundary.
 var _wall: Array = []
 var _distances := PackedFloat32Array()
 var _length := 0.0
@@ -46,7 +46,7 @@ func build(data: Dictionary) -> void:
 	var wire := ShaderMaterial.new()
 	wire.shader = preload("res://content/tracks/nashville/catch_fence.gdshader")
 	_materials["Wire"] = wire
-	_build_infield(apron,pits)
+	_build_infield(apron,pits,data.get("infield_boundary",[]))
 	_build_earth_banks()
 	_build_paddock()
 	# Original central stand and the lower event wings visible in the developer aerial.
@@ -262,18 +262,21 @@ func _nearest_row(rows: Array, point: Vector3) -> int:
 			best = i
 	return best
 
-func _build_infield(apron: Array, pits: Array) -> void:
+func _build_infield(apron: Array, pits: Array, imported_boundary: Array = []) -> void:
 	_begin_group("Infield")
 	var boundary: Array[Vector3] = []
 	# Use the back of pit road, then the apron around the rest of the oval.
 	# This preserves both merge lanes and the full pit stall footprint.
-	for row in pits: boundary.append(_v(row[-1]))
-	var first := _nearest_row(apron,_v(pits[0][0]))
-	var last := _nearest_row(apron,_v(pits[-1][0]))
-	var cursor := (last+1) % (apron.size()-1)
-	while cursor != first:
-		boundary.append(_v(apron[cursor][-1]))
-		cursor = (cursor+1) % (apron.size()-1)
+	if not imported_boundary.is_empty():
+		for p in imported_boundary: boundary.append(_v(p))
+	else:
+		for row in pits: boundary.append(_v(row[-1]))
+		var first := _nearest_row(apron,_v(pits[0][0]))
+		var last := _nearest_row(apron,_v(pits[-1][0]))
+		var cursor := (last+1) % (apron.size()-1)
+		while cursor != first:
+			boundary.append(_v(apron[cursor][-1]))
+			cursor = (cursor+1) % (apron.size()-1)
 	var plateau: Array[Vector3] = []
 	var polygon := PackedVector2Array()
 	for p in boundary:
@@ -393,22 +396,23 @@ func _build_paddock() -> void:
 			_hauler(Vector3(-104+row*54,0.12,77+i*12),i+row)
 	for i in range(17):
 		_hauler(Vector3(15,0.12,-255+i*12),i)
-	_box("Cream",Vector3(72,3.1,5),Vector3(37,6,31))
-	_box("Roof",Vector3(72,6.3,5),Vector3(39,0.5,33))
+	# Keep the victory canopy and office behind the NR2003 pit wall.
+	_box("Cream",Vector3(47,3.1,5),Vector3(37,6,31))
+	_box("Roof",Vector3(47,6.3,5),Vector3(39,0.5,33))
 	for z in range(-7,19,6):
-		_box("Glass",Vector3(90.55,3.6,z),Vector3(0.08,2.4,4.6))
-	_label("NASHVILLE",Vector3(90.62,5.6,5),0.023,PI/2)
-	_box("Concrete",Vector3(118,0.2,5),Vector3(42,0.2,40))
-	_box("Blue",Vector3(114,5.3,5),Vector3(12,0.65,23))
-	for x in [109.0,119.0]:
+		_box("Glass",Vector3(65.55,3.6,z),Vector3(0.08,2.4,4.6))
+	_label("NASHVILLE",Vector3(65.62,5.6,5),0.023,PI/2)
+	_box("Concrete",Vector3(83,0.2,5),Vector3(42,0.2,40))
+	_box("Blue",Vector3(89,5.3,5),Vector3(12,0.65,23))
+	for x in [84.0,94.0]:
 		for z in [-5.0,15.0]: _beam("Steel",Vector3(x,0.12,z),Vector3(x,5,z),0.12)
 	_box("Cream",Vector3(-61,2.3,5),Vector3(30,4.4,28))
 	_box("Roof",Vector3(-61,4.7,5),Vector3(32,0.45,30))
 	# Small fuel shelter, utility huts and pit-service equipment.
-	_box("White",Vector3(111,4.7,275),Vector3(17,0.5,16))
-	for x in [104.0,118.0]:
+	_box("White",Vector3(96,4.7,275),Vector3(17,0.5,16))
+	for x in [89.0,103.0]:
 		for z in [269.0,281.0]: _beam("Steel",Vector3(x,0.12,z),Vector3(x,4.5,z),0.1)
-	for z in [270.0,275.0,280.0]: _box("Red",Vector3(111,1.4,z),Vector3(1.1,2.5,1.0))
+	for z in [270.0,275.0,280.0]: _box("Red",Vector3(96,1.4,z),Vector3(1.1,2.5,1.0))
 	_commit()
 
 func _camper(center: Vector3, basis: Basis, index: int) -> void:

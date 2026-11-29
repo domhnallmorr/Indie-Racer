@@ -116,13 +116,13 @@ def build(source):
 
     exit_pose = pose(pit_end-50, pit_d(pit_end-50))
     write('session.json', {'schema_version': 1, 'units': 'metres', 'path_based_pits': True,
-          'race': {'laps': 10, 'pace_speed_kph': 80, 'grid': {'origin': point(30, 0, .025),
+          'race': {'laps': 10, 'pace_speed_kph': 100, 'grid': {'origin': point(30, 0, .025),
                    'heading_deg': pose(30, 0)['heading_deg'], 'row_spacing_m': 9, 'lane_spacing_m': 5},
                    'green_point': point(0), 'green_normal': tangent(0)},
           'pit_boxes': [box], 'pace_car_box': pace_box,
           'pit_lane': {'path_file': 'ai/reference_paths.json', 'half_width_m': 5, 'min_height_m': -.5,
                        'max_height_m': max_height+2, 'pit_box_area_xz': polygon([lap-65, lap-25])},
-          'pit_speed_zone': {'limit_kph': 80, 'polygon_xz': polygon(pit_ss[30:-30]),
+          'pit_speed_zone': {'limit_kph': 96.56064, 'polygon_xz': polygon(pit_ss[30:-30]),
                              'exit_line_x': exit_pose['position'][0], 'exit_pose': exit_pose}})
     write('ai/reference_paths.json', {'units': 'metres', 'reference_length_m': lap,
           'reference_path': [point(s) for s in loop], 'pit_path': [point(s, pit_d(s), .008) for s in pit_ss],
@@ -148,6 +148,10 @@ def build(source):
     write('banking.json', {'units': 'metres', 'source': 'miami.trk cubic elevations',
           'samples': [{'distance_m': s, 'banking_deg': bank(s), 'outer': point(s, outer),
                        'inner': point(s, inner)} for s in ss]})
+    # Refresh the authored extension's source when the native import is rebuilt.
+    (PACKAGE/'pit_exit_source.json').unlink(missing_ok=True)
+    from build_homestead_pit_exit import build as build_pit_exit
+    build_pit_exit(PACKAGE)
     print(f'Built Homestead: {lap:.3f} m, {len(track.sections)} source sections, {len(ss)} mesh segments; '
           f'DAT banking {min(bank(s) for s in ss):.3f} to {max(bank(s) for s in ss):.3f} degrees.')
 

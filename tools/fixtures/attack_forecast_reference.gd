@@ -22,7 +22,7 @@ static func _path_ratio(driver, at: int, choice: float) -> float:
 	var b: Vector3 = driver.race[next].lerp(alternative[next],absf(choice))
 	return a.distance_to(b)/maxf(.001,driver.race_distances[at+1]-driver.race_distances[at])
 
-static func attack_forecast(driver, candidate: float, leader: Node3D, gap: float, tow_hold_s: float = 0.0, goal_gap_m: float = NAN) -> Dictionary:
+static func attack_forecast(driver, candidate: float, leader: Node3D, gap: float, tow_hold_s: float = 0.0) -> Dictionary:
 	var groove = driver.groove_speed
 	# A small open-loop forecast, not a guarantee of a pass. Require overlap
 	# within the preview, or by the first third of the next corner. Preserve
@@ -31,7 +31,7 @@ static func attack_forecast(driver, candidate: float, leader: Node3D, gap: float
 	if rival == null or not rival.has_method("_scaled_reference_speed"):
 		return {"viable":false,"gain_m":0.0,"seconds":0.0,"closing_mps":0.0}
 	var craft = driver.racecraft
-	var goal: float = craft.alongside_gap_m if is_nan(goal_gap_m) else goal_gap_m
+	var goal: float = craft.alongside_gap_m
 	var entry: int = craft.next_corner_indices[driver.index]
 	var to_entry := fposmod(driver.race_distances[entry]-craft.own.x,driver.race_length_m)
 	var horizon_m := INF

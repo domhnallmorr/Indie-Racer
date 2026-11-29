@@ -1,5 +1,5 @@
 extends RefCounted
-## Indianapolis shadow observation or guarded experimental lane selection.
+## Shared profile lane selection with optional shadow observation.
 const Adapter = preload("res://game/ai/line_profile_adapter.gd")
 const Planner = preload("res://game/ai/profile_tactical_planner.gd")
 const SAMPLE_SECONDS := 1.0
@@ -19,15 +19,6 @@ var control_elapsed := 1.0
 var last_outcome: Dictionary = {}
 var outcome_counts: Dictionary = {}
 var pending_row: Dictionary = {}
-var run_planner = preload("res://game/ai/profile_run_planner.gd").new()
-var run_decision: Dictionary = {}
-var run_leader: Node3D
-var run_elapsed := 1.0
-var run_attack_car: Node3D
-var run_attack_lane := 0.0
-# Six-car comparisons have not established a race-quality improvement. Keep
-# this extra controller opt-in while active profile mode records its proposals.
-var run_actions_enabled := "--indy-run-actions" in OS.get_cmdline_user_args()
 
 func outside_approach_allowed(driver, wait_s: float = 0.0) -> bool:
 	var craft = driver.racecraft
@@ -55,10 +46,9 @@ func outside_approach_allowed(driver, wait_s: float = 0.0) -> bool:
 	# clearance estimate, then retain the existing rear-merge settling margin.
 	return clearance/closing+blend_s+craft.rear_merge_settle_s+maxf(0,wait_s) < distance/maxf(8.0,speed)
 
-func _outcome(driver, legacy: float, selected: float, reason: String) -> float:
+func _outcome(legacy: float, selected: float, reason: String) -> float:
 	last_outcome = {"evaluation_id":evaluation_count,"legacy_choice":legacy,
-		"requested_choice":selected,"reason":reason,"run_actions_enabled":run_actions_enabled and mode == "active"}
-	if not run_decision.is_empty(): last_outcome["run"] = run_decision
+		"requested_choice":selected,"reason":reason}
 	outcome_counts[reason] = int(outcome_counts.get(reason,0))+1
 	return selected
 
@@ -78,34 +68,32 @@ func applied(driver) -> void:
 
 func active_choice(driver, legacy_choice: float, delta: float) -> float:
 	var craft = driver.racecraft
-	if mode != "active" or driver.mode != driver.Mode.RACING or driver.car_ghost or craft.launch_weight > 0.0 or craft.green_launch_lane_hold_remaining_s > 0.0 or not craft.corner_id.is_empty() or craft._alongside_for_corner():
-		run_decision = {}
-		run_leader = null
-		return _outcome(driver,legacy_choice,legacy_choice,"phase_or_corner_hold")
-	run_elapsed += delta
+	if mode != "active" or driver.mode != driver.Mode.RACING or driver.car_ghost:
+		return _outcome(legacy_choice,legacy_choice,"phase_or_corner_hold")
+	# Static groove time and switching cost must not prolong a finished pass.
+	# Let the normal clearance/blend machinery complete the requested return.
+	if is_zero_approx(legacy_choice) and craft.opponent == null and craft.draft_leader == null and maxf(absf(craft.lane),absf(craft.target_lane)) > .01 and craft.launch_weight <= 0.0 and craft.green_launch_lane_hold_remaining_s <= 0.0 and not craft._alongside_for_corner():
+		last_decision = {}
+		control_elapsed = 1.0
+		return _outcome(legacy_choice,legacy_choice,"complete_clear_return")
+	if craft.launch_weight > 0.0 or craft.green_launch_lane_hold_remaining_s > 0.0 or not craft.corner_id.is_empty() or craft._alongside_for_corner():
+		return _outcome(legacy_choice,legacy_choice,"phase_or_corner_hold")
 	if craft.cooldown_s > 0.0 and craft.opponent == null:
-		run_decision = {}
-		return _outcome(driver,legacy_choice,legacy_choice,"recovery_cooldown")
+		return _outcome(legacy_choice,legacy_choice,"recovery_cooldown")
 	control_elapsed += delta
 	if control_elapsed >= .5:
 		control_elapsed = 0.0
 		observe(driver,1.0,legacy_choice)
-	# Static travel times cannot value a measured tow run. Keep an accepted
-	# attack under the legacy progress/abandonment rules, and arbitrate new runs
-	# with the same live acceleration forecast used by the speed guard.
-	var run: Dictionary = _run_choice(driver,legacy_choice)
-	if not run.is_empty():
-		return _outcome(driver,legacy_choice,float(run.lane),run.reason)
 	if last_decision.is_empty() or not last_decision.valid or last_decision.reason == "no_eligible_candidate":
-		return _outcome(driver,legacy_choice,legacy_choice,"no_eligible_profile_choice")
+		return _outcome(legacy_choice,legacy_choice,"no_eligible_profile_choice")
 	var choice: float = last_decision.chosen_lane
 	if is_equal_approx(choice,legacy_choice):
-		return _outcome(driver,legacy_choice,legacy_choice,"agrees_with_legacy")
+		return _outcome(legacy_choice,legacy_choice,"agrees_with_legacy")
 	# Cached preferences are rechecked against CURRENT traffic every update.
 	if not craft._lane_change_fits_before_corner(driver,choice):
-		return _outcome(driver,legacy_choice,legacy_choice,"corner_transition_veto")
+		return _outcome(legacy_choice,legacy_choice,"corner_transition_veto")
 	if not craft.lane_clear(driver,choice):
-		return _outcome(driver,legacy_choice,legacy_choice,"current_clearance_veto")
+		return _outcome(legacy_choice,legacy_choice,"current_clearance_veto")
 	var leader: Node3D
 	var gap := INF
 	for other in craft.nearby:
@@ -116,58 +104,13 @@ func active_choice(driver, legacy_choice: float, delta: float) -> float:
 	# Static profile scores must not spend a tow before the live closure and
 	# pull-out budget releases it. Keep accepted attacks under their own rules.
 	if choice != 0.0 and is_zero_approx(legacy_choice) and is_zero_approx(craft.lane) and is_zero_approx(craft.target_lane) and leader != null and craft.draft_leader == leader:
-		return _outcome(driver,legacy_choice,legacy_choice,"preserve_tow")
+		return _outcome(legacy_choice,legacy_choice,"preserve_tow")
 	if not continuing and choice != 0.0 and leader != null and not driver.passing_lane_viable(choice,leader,gap):
-		return _outcome(driver,legacy_choice,legacy_choice,"pass_viability_veto")
+		return _outcome(legacy_choice,legacy_choice,"pass_viability_veto")
 	if continuing:
-		return _outcome(driver,legacy_choice,choice,"continue_existing_choice")
+		return _outcome(legacy_choice,choice,"continue_existing_choice")
 	_accept_choice(driver,choice,leader,gap)
-	return _outcome(driver,legacy_choice,choice,"new_profile_choice")
-
-func _run_choice(driver, legacy: float) -> Dictionary:
-	var craft = driver.racecraft
-	if run_actions_enabled and is_instance_valid(run_attack_car) and craft.opponent == run_attack_car and is_equal_approx(legacy,run_attack_lane):
-		run_decision = {"action":"pull_now","reason":"existing_attack","lane":legacy,"leader":str(craft.opponent.name)}
-		return {"lane":legacy,"reason":"preserve_run_attack"}
-	run_attack_car = null
-	var leader: Dictionary = {}
-	for other in craft.nearby:
-		if other.gap > craft.alongside_gap_m and other.gap < craft.passing_commit_max_gap_m and absf(other.lateral-craft.own.y) < 5.0 and (leader.is_empty() or other.gap < leader.gap):
-			leader = other
-	if leader.is_empty() or craft.cooldown_s > 0.0 or craft.state in ["alongside","leaving_room","returning"] or not is_zero_approx(legacy) or not is_equal_approx(craft.lane,legacy) or not is_equal_approx(craft.lane,craft.target_lane) or not craft._tow_run_conditions(driver,leader.car):
-		run_decision = {}
-		run_leader = null
-		return {}
-	if run_leader != leader.car or run_elapsed >= .5 or run_decision.is_empty() or run_decision.reason == "existing_attack":
-		run_decision = run_planner.evaluate(driver,leader,legacy)
-		run_leader = leader.car
-		run_elapsed = 0.0
-	if not run_actions_enabled: return {}
-	var choice: float = run_decision.lane
-	# A cached run never grants clearance: recheck the current swept path,
-	# stopping room and corner budget on every traffic update.
-	if run_decision.action != "abandon" and not run_planner.escape_clear(driver,choice,leader,float(run_decision.hold_s)):
-		run_decision = {"action":"abandon","reason":"escape_closed","lane":legacy,"leader":str(leader.car.name)}
-		craft.tow_run_car = null
-		craft.tow_run_lane = NAN
-		return {"lane":legacy,"reason":"run_escape_veto"}
-	if run_decision.action == "pull_now":
-		_accept_choice(driver,choice,leader.car,leader.gap)
-		run_attack_car = leader.car
-		run_attack_lane = choice
-		return {"lane":choice,"reason":"run_pull_now"}
-	if run_decision.action == "build_tow" and craft.lane_clear(driver,legacy,null,leader.car):
-		craft.draft_leader = leader.car
-		craft.tow_run_car = leader.car
-		craft.tow_run_lane = choice
-		craft.passing_wait_reason = "building_run"
-		craft.state = "drafting"
-		return {"lane":legacy,"reason":"run_build_tow"}
-	if run_decision.action == "build_tow":
-		run_decision = {"action":"abandon","reason":"following_path_blocked","lane":legacy,"leader":str(leader.car.name)}
-	# Abandon only the extra proposal; the existing profile/legacy handoff
-	# retains its normal viability checks and already checked tow preparation.
-	return {}
+	return _outcome(legacy_choice,choice,"new_profile_choice")
 
 func _accept_choice(driver, choice: float, leader: Node3D, gap: float) -> void:
 	var craft = driver.racecraft
@@ -193,6 +136,9 @@ func configure(driver, directory: String) -> bool:
 		caps.append(driver._scaled_reference_speed(driver.reference_speeds[at],1.0))
 		inside.append(driver.groove_speed.speed_factor(at,-1.0))
 		outside.append(driver.groove_speed.speed_factor(at,1.0))
+		if not driver.lane_speed_samples.is_empty():
+			inside[-1] = minf(inside[-1],driver._scaled_reference_speed(driver.lane_speed_samples.inside[at],1.0)/caps[-1])
+			outside[-1] = minf(outside[-1],driver._scaled_reference_speed(driver.lane_speed_samples.outside[at],1.0)/caps[-1])
 	if not adapter.configure(driver.race,driver.racecraft.inside,driver.racecraft.outside,caps,inside,outside,driver.car.braking_limit):
 		error = adapter.error
 		return false
@@ -202,17 +148,16 @@ func configure(driver, directory: String) -> bool:
 	if DirAccess.make_dir_recursive_absolute(directory) != OK:
 		error = "log_directory_unavailable"
 		return false
-	log_path = directory.path_join("indy_profile_"+str(driver.car.name).validate_filename()+"_"+str(Time.get_ticks_usec())+".jsonl")
+	log_path = directory.path_join("ai_profile_"+str(driver.car.name).validate_filename()+"_"+str(Time.get_ticks_usec())+".jsonl")
 	log_file = FileAccess.open(log_path,FileAccess.WRITE)
 	if log_file == null:
 		error = "log_file_unavailable"
 		return false
 	# Spread one-second samples across the field instead of one logging burst.
 	elapsed = posmod(hash(str(driver.car.name)),1000)/1000.0
-	_write({"type":"profile","schema_version":3 if mode == "active" else 2,"mode":mode,"car":str(driver.car.name),
-		"profile":adapter.summary(),"policy":"profile_time_with_live_run_v2" if mode == "active" else "adapted_profile_time_v1",
-		"run_actions_enabled":run_actions_enabled if mode == "active" else false,
-		"limits":["static_reference_caps","station_aligned_preview","uniform_live_pace_scale","open_loop_full_clearance_run_forecast" if mode == "active" else "no_tow_or_acceleration_forecast"],
+	_write({"type":"profile","schema_version":4 if mode == "active" else 2,"mode":mode,"car":str(driver.car.name),
+		"profile":adapter.summary(),"policy":"profile_time_with_live_clearance" if mode == "active" else "adapted_profile_time_v1",
+		"limits":["static_reference_caps","station_aligned_preview","uniform_live_pace_scale","no_tow_or_acceleration_forecast"],
 		"sample_seconds":.5 if mode == "active" else SAMPLE_SECONDS,"max_decision_rows":MAX_DECISION_ROWS})
 	log_file.flush()
 	return true
@@ -265,7 +210,7 @@ func observe(driver, delta: float, legacy_choice: float = NAN) -> void:
 	if last_decision.valid:
 		# Store the pure evaluator's input so a disagreement can be replayed.
 		row["snapshot"] = snapshot
-	row["schema_version"] = 3 if mode == "active" else 2
+	row["schema_version"] = 4 if mode == "active" else 2
 	row["evaluation_id"] = evaluation_count
 	if mode == "active":
 		if not pending_row.is_empty():
@@ -297,4 +242,4 @@ func close() -> void:
 func status() -> Dictionary:
 	return {"mode":mode,"ready":adapter.ready,"error":error,"log_path":log_path,
 		"decision_count":decision_count,"evaluation_count":evaluation_count,"log_limit_reached":log_limit_reached,
-		"run_actions_enabled":run_actions_enabled and mode == "active","last_outcome":last_outcome,"outcome_counts":outcome_counts}
+		"last_outcome":last_outcome,"outcome_counts":outcome_counts}

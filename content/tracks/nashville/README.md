@@ -1,4 +1,4 @@
-# Nashville Superspeedway — first scenery pass
+# Nashville Superspeedway: NR2003 pit lane
 
 Choose **Nashville Superspeedway (Placeholder)** in Race Weekend setup, then
 **Private Testing**. No AI opponents or pace car are required. Opponent practice,
@@ -13,16 +13,42 @@ the supplied ICR2 geometry, not independently verified 2001 venue dimensions.
 Rendering and collision use identical source heights, sampled approximately
 every two metres with source section boundaries included. A uniform vertical
 translation keeps paving above the placeholder ground without changing slopes.
-The apron includes the last source control line at lateral 15.24 m, and pit
-extensions beyond source coverage hold its height.
+The retained apron includes the last ICR2 source control line at lateral 15.24 m
+and ends at 15.7296 m. New pit surfaces blend laterally over 28 m into decoded
+NR2003 elevations, with a +0.25 m vertical offset.
 
 Includes basic concrete-coloured road, apron, outer collision wall, finish
-markings, ordered lap timing, inspection cameras and simple pit access with one
-player stall. Constant 18.288 m road width and pit layout are provisional.
+markings, ordered lap timing, inspection cameras and NR2003 pit access with 43
+stall anchors. The retained road has a constant 18.288 m width.
 `source.json` records provenance and assumptions; `banking.json` records sampled
 edge heights and banking. The original DAT stays outside the project. No source
 textures, scenery or LP opponent profiles are imported. The `ai/` directory holds
-shared session paths and timing gates only.
+shared session paths and timing gates only; PIT0 supplies pit routing, not an
+opponent driving or speed profile.
+
+## NR2003 pit geometry
+
+`pit_source.json` contains compact numeric data decoded from the supplied
+`nashvilleSS09.dat` / `nashvilleSS09.ptf`, `pit0.lp` and adjacent `track.ini`.
+It records hashes, 59 PTF sections, surface boundaries, low ground walls,
+43 angled stall poses, the pace-car anchor and pit event distances. The original
+archive, textures, scenery objects and LP speeds remain outside the project.
+
+The NR reference lap is 2,145.804 m, compared with the retained ICR2 lap of
+2,139.391 m. A rigid registration (4.213 m RMS before local correction), followed
+by local reference alignment, adapts the pit layout to the retained oval. Pit
+mesh rows match the retained apron exactly; the plan correction fades over 6 m.
+The NR inner road edge at lateral 6.598702 m maps to ICR2 lateral 8.2296 m. Consequently,
+this is an adaptation of the supplied track geometry, not an exact NR2003 copy.
+
+The PIT0 lateral samples use a 3 m lattice. The 1.79 km game route includes the
+long turn-three approach, frontstretch pit road and turn-one/two apron exit.
+Pavement bands, paint, grass islands and concrete stall strip follow PTF edges;
+43 locally authored bay outlines follow the source stall positions and angles.
+The 45 mph (72.42048 km/h) limiter uses source event positions, with a documented
+0.75 m end allowance to contain the front corner of the angled first stall after
+registration. Track pavement is excluded from pit classification. Grass scenery
+starts at the imported outer pit/infield boundary, avoiding pavement overlap.
 
 ## Early-2000s scenery
 
@@ -55,7 +81,8 @@ All mesh geometry, material masks and shaders are authored locally. Reference
 photos are not bundled or used as textures. Building dimensions, seat counts,
 wing extents, terrain profiles and landmark positions are approximate; this is
 a recognisable period-oriented pass rather than a surveyed reconstruction.
-The source road, banking, pit access and timing data are unchanged.
+The source road, banking and timing data are retained. The central office,
+victory canopy and fuel shelter sit behind the imported pit wall.
 
 `scenery.gd` batches procedural details by material; distant trees use MultiMesh.
 Filtered shader bands keep seating and fence wire readable at driving distance.
@@ -68,15 +95,33 @@ Rebuild and validate using Python's standard library:
 ```powershell
 python tools/build_nashville.py 'C:\path\to\nashvile.dat'
 python tools/validate_nashville_elevation.py 'C:\path\to\nashvile.dat'
+# Rebuild pits from cached numeric source, without the original NR2003 files:
+python tools/build_nashville_pits.py
+# Refresh that cache from the supplied NR2003 track folder:
+python tools/build_nashville_pits.py --source 'C:\Papyrus\NASCAR Racing 2003 Season\tracks\nashvilleSS09'
 ```
+
+The base oval builder reapplies cached NR2003 pits automatically.
 
 Godot runtime validation: `--headless --path . --script tools/validate_nashville.gd`.
 Checks cover menu restrictions, solo spawning, collision banking, road/pit
 contact heights, ordered lap timing, pit departure, reset, scenery assembly,
 outer terrain collision and environment restoration. `tools/capture_nashville.gd`
-captures overview, grandstand, infield, pit and real cockpit/mirror views into
+captures overview, grandstand, infield, pit entry/exit and real cockpit/mirror views into
 `tmp/nashville_*.png`.
 
-Future work: refined scenery dimensions/detail and road/pit boundaries, AI paths
-and pacing, then race
-validation before enabling additional `supported_session_modes`.
+Additional pit checks:
+
+```powershell
+Godot --headless --path . --script tools/validate_nashville_pits.gd
+Godot --headless --fixed-fps 120 --path . --script tools/validate_nashville_pit_drive.gd
+```
+
+The first checks every route sample, tyre footprint, all stall centres/corners,
+barrier clearance, collision heights and limiter coverage. The second drives the
+real player physics through the complete route at approximately 12 m/s. It is a
+low-speed validation controller, not opponent AI. The validated traversal had no
+barrier impacts or unsupported ticks; peak suspension heave speed was 0.109 m/s.
+
+Future work: refined scenery detail, opponent AI paths and pacing, followed by
+race validation before enabling additional `supported_session_modes`.

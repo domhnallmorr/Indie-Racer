@@ -32,7 +32,7 @@ Right-drag orbit and wheel zoom also work when following an AI car.
 `game/ai/oval_driver.gd` has WAITING, PIT_EXIT and RACING phases. It generates a
 smooth 36 m stall departure, joins the existing `ai/reference_paths.json` pit path,
 then extends the final taper across the apron to join the racing line on the
-backstraight. The player and AI share the 80 km/h zone; the limiter releases before
+backstraight. The player and AI share the 60 mph zone; the limiter releases before
 T1. AI then targets 120 km/h through the exit route, rather than accelerating to
 its racing pace in the narrow bypass.
 
@@ -56,7 +56,7 @@ scene creates a fresh pair. R resets only the player; the AI continue circulatin
 
 ## Validation
 
-`tools/validate_ai.gd` runs 180 simulated seconds, checking both departures, 80 km/h
+`tools/validate_ai.gd` runs 180 simulated seconds, checking both departures, 60 mph
 compliance, acceleration after the limit, merge completion and repeated circuits.
 The initial run reached the race line at roughly 34 and 41 seconds, completed over
 four full circuits thereafter, and stayed within approximately 1.3 m of the line.
@@ -65,3 +65,20 @@ These are automated empty-track results, not a guarantee for arbitrary player tr
 `tools/validate_ai_traffic.gd` checks departure blocking, the merge-gap decision,
 following speed and AI camera switching. Existing practice and driving regression
 checks also pass. `tools/capture_ai.gd` renders the assigned cars in their boxes.
+
+## Pit merge restart prediction
+
+Shared merge checks integrate arrival times over the remaining pit route using
+the car acceleration curve, the pit-out spatial speed targets and pit-speed
+zones. Forecasts start at actual speed, including rest, instead of a fixed
+minimum cruise speed. The legacy mile-oval merge uses the same route check.
+Committed merging cars ahead count as traffic; trailing pit cars follow rather
+than holding the leading car. Homestead and Atlanta join the inside groove and
+hold that lane briefly after handoff. No timeout forces entry into traffic.
+
+`tools/validate_all_track_pit_merges.gd` discovers every track with an AI profile
+and checks blocked/released joins, passing traffic packets at slow and fast
+pit-out targets, finite restart forecasts and trailing queue exclusions.
+`tools/validate_homestead_ai.gd -- --field --staggered` spreads 26 opponent
+departures across 375 seconds and runs 500 seconds of practice, checking all
+cars join, complete laps, remain supported and avoid contacts.

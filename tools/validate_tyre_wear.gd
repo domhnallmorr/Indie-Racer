@@ -10,7 +10,7 @@ func check(condition: bool, message: String) -> void:
 		failures.append(message)
 
 func validate() -> void:
-	root.set_meta("roster_selection", {"session_mode":"race", "race_laps":100, "file":"res://content/rosters/icr2_test/manifest.json", "seed":1234})
+	root.set_meta("roster_selection", {"session_mode":"race", "race_laps":100, "file":"res://content/rosters/icr2_test/manifest.json", "seed":1234,"player_telemetry":false,"ai_telemetry":false})
 	var main = load("res://game/main/main.tscn").instantiate()
 	root.add_child(main)
 	var state = main.player_state
@@ -68,18 +68,20 @@ func validate() -> void:
 	state.consume_tyre_distance(lap*200)
 	check(state.tyre_condition == 0.0 and is_equal_approx(state.tyre_grip_multiplier(),state.WORN_TYRE_GRIP),"Wear and player grip have safe floors")
 	state.start_refuelling(10.0)
-	state._physics_process(9.0)
+	state._physics_process(state.service_duration_seconds-.01)
 	check(state.tyre_condition == 0.0,"Tyres are not renewed before service completes")
-	state._physics_process(1.0)
+	state._physics_process(.02)
 	check(state.tyre_condition == 1.0 and state.pit_stall_state == state.StallState.RELEASING,"Player service restores tyres before release")
 	check(state.tyre_warmup_laps == 0,"Player service fits cold tyres")
 	check(is_equal_approx(state.tyre_wear_rate,player_rate),"Player retains variation through pit stops")
 	var rates := []
+	var rates_by_car := {}
 	for car in main.ai_cars:
 		var ai = car.player_state
 		var driver = car.get_node("Driver")
 		check(ai.tyre_wear_rate >= .85 and ai.tyre_wear_rate <= 1.15,"AI wear stays in range")
 		rates.append(ai.tyre_wear_rate)
+		rates_by_car[str(car.name)] = ai.tyre_wear_rate
 		var seed_value: int = driver.ratings.get("variation_seed",0)
 		var rate: float = ai.tyre_wear_rate
 		ai.configure_tyre_wear(seed_value)
@@ -235,12 +237,12 @@ func validate() -> void:
 	panel.refresh()
 	check(panel.tyre_rows.size() == 4 and panel.tyre_rows[0][1].text == "100.0%","F4 exposes individual tyre conditions")
 	main.free()
-	root.set_meta("roster_selection", {"session_mode":"practice", "file":"res://content/rosters/icr2_test/manifest.json", "seed":1234})
+	root.set_meta("roster_selection", {"session_mode":"practice", "file":"res://content/rosters/icr2_test/manifest.json", "seed":1234,"player_telemetry":false,"ai_telemetry":false})
 	var practice = load("res://game/main/main.tscn").instantiate()
 	root.add_child(practice)
 	check(is_equal_approx(practice.player_state.tyre_wear_rate,player_rate),"Practice initializes the same player variation for the same seed")
 	for i in range(practice.ai_cars.size()):
-		check(is_equal_approx(practice.ai_cars[i].player_state.tyre_wear_rate,rates[i]),"Practice initializes the same AI variation for the same seed")
+		check(is_equal_approx(practice.ai_cars[i].player_state.tyre_wear_rate,rates_by_car[str(practice.ai_cars[i].name)]),"Practice initializes the same AI variation for the same seed")
 	practice.free()
 	for failure in failures:
 		push_error(failure)

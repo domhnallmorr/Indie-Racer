@@ -64,7 +64,7 @@ func validate() -> void:
 					if outside_examples.size() < 8 and tick%5 == 0:
 						outside_examples.append({"time":tick/60.0,"car":car.name,"index":driver.index,"offset":offset,"position":str(local),"speed":car.speed_mps*3.6,"line_error":driver.current_line_error})
 						print("TEXAS boundary ",outside_examples[-1])
-			if car.player_state.is_in_pit_speed_zone and car.speed_mps*3.6 > 80.1:
+			if car.player_state.is_in_pit_speed_zone and car.speed_mps*3.6 > car.track_data.speed_limit_kph+.1:
 				limiter_errors += 1
 		if tick%3600 == 3599:
 			print("TEXAS seconds=",(tick+1)/60," leader_laps=",main.lap_timing.entries[1].laps," peak_kph=",peak)

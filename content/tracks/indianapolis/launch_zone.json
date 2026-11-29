@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "units": "metres",
+  "start_point": [
+    -676.88726,
+    0.28276,
+    272.87958
+  ],
+  "end_point": [
+    -481.48498,
+    0.56538,
+    353.86203
+  ],
+  "end_offset_m": 30.0,
+  "pace_pull_away_point": [
+    -482.25504,
+    0.46593,
+    -354.83982
+  ],
+  "instruction": "TURN 4 APEX TO EXIT"
+}

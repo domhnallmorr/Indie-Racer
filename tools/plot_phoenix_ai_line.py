@@ -104,7 +104,7 @@ def main():
             (passing['inside'], '#059669', 'Inside AI passing line', '--'),
             (passing['outside'], '#9333ea', 'Outside AI passing line', '--')]:
         zoom.plot(points[:, 0], points[:, 1], color=color, label=label, ls=style, lw=2)
-    zoom.set(xlim=(-105, 135), ylim=(-110, -195), aspect='equal',
+    zoom.set(xlim=(-205, 170), ylim=(-95, -195), aspect='equal',
              xlabel='X (m)', ylabel='Z (m)', title='Phoenix | dogleg apex detail')
     zoom.grid(color='#cbd5e1', alpha=.4, lw=.6)
     zoom.legend(loc='lower center', ncol=3, frameon=False, fontsize=10)
@@ -112,9 +112,14 @@ def main():
     for extension in ('png', 'svg'):
         detail.savefig(args.output.with_name(args.output.name + '_dogleg').with_suffix('.' + extension),
                        dpi=180, facecolor='white')
+    permitted_inner = np.array(corridor['inner'])[:, [0,2]]
+    permitted_outer = np.array(corridor['outer'])[:, [0,2]]
+    span = permitted_inner-permitted_outer
+    lateral = np.sum((line-permitted_outer)*span,axis=1)/np.sum(span**2,axis=1)
     summary = {'ai_points': len(line)-1, 'boundary_samples': len(samples),
                'min_outer_clearance_m': min(outer_gap), 'min_inner_clearance_m': min(inner_gap),
-               'outside_samples': int(sum(o < 0 or i < 0 for o, i in zip(outer_gap, inner_gap)))}
+               'over_inner_paint_samples': int(sum(i < 0 for i in inner_gap)),
+               'outside_permitted_corridor_samples': int(sum((lateral < 0) | (lateral > 1)))}
     args.output.with_suffix('.json').write_text(json.dumps(summary, indent=2) + '\n')
     print(json.dumps(summary, indent=2))
     print(args.output.with_suffix('.png'))

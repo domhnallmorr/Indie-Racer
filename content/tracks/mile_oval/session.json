@@ -321,7 +321,7 @@
     }
   ],
   "pit_speed_zone": {
-    "limit_kph": 80.0,
+    "limit_kph": 96.56064,
     "polygon_xz": [
       [
         -130.0,
@@ -345,6 +345,8 @@
   "pit_lane": {
     "path_file": "ai/reference_paths.json",
     "half_width_m": 5.0,
+    "entry_taper_m": 55.0,
+    "exit_taper_m": 55.0,
     "min_height_m": -0.5,
     "max_height_m": 2.5,
     "pit_box_area_xz": [

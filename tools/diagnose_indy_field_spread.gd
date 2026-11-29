@@ -53,7 +53,6 @@ func run() -> void:
 		driver.race_plan.failure_progress = INF
 		driver.performance.enabled = false
 		driver.rivals.assign(cars if variant != "clean" else [])
-		car.ai_draft_scale = 1.5
 		if variant == "no_groove": driver.groove_speed.enabled = false
 		if variant == "clean":
 			car.slipstream_enabled = false
