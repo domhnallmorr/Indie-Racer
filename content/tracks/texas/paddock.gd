@@ -2,13 +2,14 @@
 extends Node3D
 ## Period-inspired paddock scenery. Fixed placements keep access lanes open.
 const TRUCK = preload("res://content/tracks/mile_oval/transporters/transporters.gd")
+const INFIELD = preload("res://content/tracks/texas/infield.gd")
 const PAINT := ["b74438","304d75","dfbc50","42725a","d3d3c7","654e79"]
 var _surface: SurfaceTool
 
 func _ready() -> void:
 	_surface = _builder()
-	for x in [-140.0,10.0,160.0]:
-		_garage(Vector3(x-32,-.12,99))
+	for x in INFIELD.GARAGE_YARD_CENTERS:
+		_garage(Vector3(x-32,INFIELD.GARAGE_APRON_Y,99))
 	var buildings := MeshInstance3D.new()
 	buildings.name = "GarageBlocks"
 	buildings.mesh = _surface.commit()
@@ -17,25 +18,23 @@ func _ready() -> void:
 	var truck_mesh: ArrayMesh = factory._make_truck()
 	factory.free()
 	var trucks: Array[Transform3D] = []
-	for x in [-140.0,10.0,160.0]:
-		for dx in [1.0,15.0,29.0,43.0]:
-			for z in [66.0,99.0,136.0]:
-				trucks.append(Transform3D(Basis.IDENTITY,Vector3(x+dx,-.12,z)))
+	for x in INFIELD.GARAGE_YARD_CENTERS:
+		for dx in INFIELD.TRANSPORTER_COLUMNS:
+			for z in INFIELD.TRANSPORTER_ROWS:
+				trucks.append(Transform3D(Basis.IDENTITY,Vector3(x+dx,INFIELD.YARD_ASPHALT_Y,z)))
 	_batch("TeamTransporters",truck_mesh,trucks,true)
 	for variant in range(3):
 		_surface = _builder()
 		_motorhome(variant)
 		var camper_mesh := _surface.commit()
 		var campers: Array[Transform3D] = []
-		for row in range(3):
-			for slot in range(19):
-				if (slot+row*2)%3 != variant or (slot+row*3)%7 == 0: continue
-				var x := -198.0+slot*22.0
-				var z := -12.0 if row == 0 else (-140.0 if row == 1 else -157.0)
-				# Back rows stay between the two arms of the infield circuit.
-				if row > 0 and absf(x)>155: continue
-				var yaw := PI if row == 2 else 0.0
-				campers.append(Transform3D(Basis(Vector3.UP,yaw),Vector3(x,-.18,z)))
+		for area in range(INFIELD.CAMP_PITCHES.size()):
+			var pitches: Array = INFIELD.CAMP_PITCHES[area]
+			for slot in range(posmod(variant-area,3),pitches.size(),3):
+				var pitch: Vector3 = pitches[slot]
+				var position := Vector3(pitch.x,INFIELD.CAMP_PITCH_Y,pitch.y)
+				var heading := Basis(Vector3.UP,deg_to_rad(pitch.z))
+				campers.append(Transform3D(heading,position))
 		_batch("Motorhomes%d" % variant,camper_mesh,campers,false)
 	_surface = null
 

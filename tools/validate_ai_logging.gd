@@ -38,7 +38,7 @@ func validate() -> void:
 		var lines := FileAccess.get_file_as_string(paths[i]).strip_edges().split("\n")
 		assert(lines.size() == expected_rows[i] and lines.size() > 1)
 		for line in lines:
-			assert(line.split(",").size() == 22, "Texas telemetry schema must stay intact")
+			assert(line.split(",").size() == 30, "Texas ICR2 telemetry schema must stay intact")
 	print("AI LOGGING PASSED: Texas staggered flushes, both controller buffers, live rows and shutdown preservation; FPS counter present.")
 	quit()
 

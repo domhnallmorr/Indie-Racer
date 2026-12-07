@@ -24,7 +24,10 @@ func run() -> void:
 	root.set_meta("roster_selection", {"track_id":"richmond","session_mode":"private_testing","player_telemetry":false,"ai_telemetry":false})
 	var main = load("res://game/main/main.tscn").instantiate()
 	var original_environment: Environment = main.get_node("WorldEnvironment").environment
-	var original_sun_energy: float = main.get_node("Sun").light_energy
+	var sun: DirectionalLight3D = main.get_node("Sun")
+	var original_sun_energy := sun.light_energy
+	var original_sun_color := sun.light_color
+	var original_sun_rotation := sun.rotation_degrees
 	root.add_child(main)
 	for i in range(5): await physics_frame
 	check(main.session_mode == "private_testing" and not main.ai_enabled, "Private testing stays solo")
@@ -54,6 +57,8 @@ func run() -> void:
 	check(track.has_node("Scenery/OldDominionTurnThree/Seats"), "Period turn-three stands built")
 	check(track.has_node("Scenery/CatchFencing/Wire"), "Catch fence built")
 	check(track.has_node("Scenery/Infield/Grass"), "Graded infield built")
+	check(track.has_node("Scenery/StarterStand/Starter"), "Starter stand built")
+	check(track.has_node("Scenery/PerimeterServiceRoads/ServicePaving"), "Perimeter road built")
 	check(main.get_node("WorldEnvironment").environment != original_environment, "Track uses its own environment")
 	var banking: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/tracks/richmond/banking.json"))
 	for i in range(0, banking.samples.size()-1, 7):
@@ -94,9 +99,28 @@ func run() -> void:
 	event.pressed = true
 	main._unhandled_input(event)
 	check(main.player_state.pit_stall_state == main.player_state.StallState.STOPPED, "Reset returns to stall")
+	var crowd_path := "Scenery/Commonwealth/RaceCrowd"
+	var sky: ShaderMaterial = main.get_node("WorldEnvironment").environment.sky.sky_material
+	check(not track.has_node(crowd_path) and sky.get_shader_parameter("twilight") == 0.0, "Solo uses daylight and empty stands")
+	var race = preload("res://game/race/session.gd").new()
+	race.start_race(10)
+	timing.clock = 0.0
+	track.configure_session_lighting(race,timing)
+	check(track.has_node(crowd_path) and sky.get_shader_parameter("twilight") == 1.0, "Race formation has crowd and twilight")
+	var road = track.get_node("RacingSurface").get_active_material(0)
+	check(road.get_shader_parameter("floodlight_intensity") > 0.0, "Oval floodlights are on before green")
+	race.show_green()
+	timing.clock = 100.0
+	track._process(0.0)
+	var night_progress: float = sky.get_shader_parameter("night")
+	check(night_progress > 0.0 and night_progress < 1.0, "Race time advances the night lighting")
+	race.finish_race()
+	check(sky.get_shader_parameter("night") == 1.0, "Race finish reaches full night")
+	race.free()
 	main.remove_child(track)
 	check(main.get_node("WorldEnvironment").environment == original_environment, "Track removal restores shared environment")
-	check(is_equal_approx(main.get_node("Sun").light_energy,original_sun_energy), "Track removal restores sunlight")
+	check(is_equal_approx(sun.light_energy,original_sun_energy) and sun.light_color == original_sun_color
+		and sun.rotation_degrees.is_equal_approx(original_sun_rotation), "Track removal restores sunlight")
 	track.free()
 	main.free()
 	for failure in failures: push_error(failure)

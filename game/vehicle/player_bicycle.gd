@@ -1,4 +1,6 @@
 extends "res://game/vehicle/basic_car.gd"
+
+signal telemetry_recording_changed(recording: bool)
 const Config = preload("res://game/vehicle/physics_config.gd")
 const Model = preload("res://game/vehicle/bicycle_model.gd")
 const Gearing = preload("res://game/vehicle/gearing_setup.gd")
@@ -52,7 +54,7 @@ func update_zone_state() -> void:
 	player_state.is_in_pit_speed_zone = false
 	for index in [0,2]:
 		var local := track.to_local(global_transform*contacts[index])
-		if local.y >= track_data.min_height and local.y <= track_data.max_height and Geometry2D.is_point_in_polygon(Vector2(local.x,local.z),track_data.speed_zone):
+		if local.y >= track_data.min_height and local.y <= track_data.max_height and track_data.is_in_speed_zone_polygon(Vector2(local.x,local.z)):
 			player_state.is_in_pit_speed_zone = true
 			break
 
@@ -405,13 +407,18 @@ func slipstream_forward_speed() -> float:
 
 func _input(event: InputEvent) -> void:
 	if human_controlled and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F11 and physics_ready:
-		if telemetry.file != null:
-			telemetry.stop()
-		else:
-			var error: Error = telemetry.start(self)
-			if error != OK:
-				push_error("Could not start telemetry: " + error_string(error))
+		set_telemetry_recording(not telemetry.is_recording())
 		get_viewport().set_input_as_handled()
+
+func set_telemetry_recording(enabled: bool) -> void:
+	if enabled:
+		var error: Error = telemetry.start(self)
+		if error != OK:
+			push_error("Could not start player telemetry: " + error_string(error))
+	else:
+		telemetry.stop(false)
+	telemetry_recording_changed.emit(telemetry.is_recording())
+
 var engine_rpm: float:
 	get: return sim.rpm() if physics_ready else 0.0
 var gear_text: String:
@@ -472,6 +479,9 @@ func _physics_process(delta: float) -> void:
 		drive_step(delta, inputs.x, inputs.y, inputs.z, wheel_input.steering_from_wheel)
 	elif is_instance_valid(wheel_input):
 		wheel_input.stop_force_feedback()
+
+func visual_steering_angle() -> float:
+	return sim.steer
 
 func drive_step(delta: float, throttle_input: float, brake_input: float, steering: float, direct_wheel_steering := false) -> void:
 	if not physics_ready:

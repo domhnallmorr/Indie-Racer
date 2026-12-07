@@ -4,21 +4,40 @@ func _initialize() -> void:
 	call_deferred("validate")
 
 func validate() -> void:
-	root.set_meta("roster_selection",{"track_id":"indianapolis","file":"res://content/rosters/irl_2001/manifest.json","seed":42,"session_mode":"practice","ai_telemetry":false,"incident_mode":"off"})
+	root.set_meta("roster_selection",{"track_id":"indianapolis","file":"res://content/rosters/irl_2001_indy500/manifest.json","seed":42,"session_mode":"practice","ai_telemetry":false,"incident_mode":"off"})
 	var main = load("res://game/main/main.tscn").instantiate()
 	root.add_child(main)
 	main.set_process(false)
 	var track: Node3D = main.get_node("MileOval")
 	var stations: Node3D = track.get_node("PitStations")
-	assert(stations.stations.size() == 33)
-	assert(stations.get_node("TyreStacks").multimesh.instance_count == 198)
-	assert(stations.get_node("TyreStacks").get_meta("stack_count") == 66)
+	assert(stations.stations.size() == 34)
+	assert(stations.get_node("TyreStacks").multimesh.instance_count == 204)
+	assert(stations.get_node("TyreStacks").get_meta("stack_count") == 68)
 	assert(stations.find_children("*","CollisionObject3D",true,false).is_empty())
+	var apron := stations.get_node("WorkstationApron") as MeshInstance3D
+	var apron_material := apron.get_active_material(0) as ShaderMaterial
+	assert(float(apron_material.get_shader_parameter("concrete_panel_m")) > 0.0)
+	assert(apron.mesh.get_surface_count() == 1 and apron.mesh.surface_get_array_len(0) == 18)
+	var concourse := track.get_node("TerraceInfield")
+	for mesh_name in ["asphalt","concrete","paint","BrickLine"]:
+		assert(concourse.get_node(mesh_name).mesh.get_aabb().has_volume())
+	assert(concourse.find_children("*","CollisionObject3D",true,false).is_empty())
 	var terrace := track.get_node("Grandstands/TowerTerrace")
 	assert(absf(terrace.get_meta("pit_wall_clearance_m")-10.475) < .001)
+	var entry := track.get_node("PitEntryAccess") as MeshInstance3D
+	var entry_x := entry.get_aabb().position.x
+	var apron_min := apron.to_local(track.to_global(Vector3(entry_x,0,320.0)))
+	assert(absf(apron_min.x-apron.get_aabb().position.x) < .05,"Apron does not reach pit entry")
+	var walkway: Vector3 = concourse.walkway_edge()
+	assert(_on_apron(apron,Vector3(terrace.global_position.x,0,walkway.z)),"Apron misses the rear walkway")
+	for tier in [terrace]+terrace.find_children("UpperSection*","Node3D",false,false):
+		var benches := tier.get_node("Benches") as MeshInstance3D
+		for corner in range(8):
+			var at := benches.to_global(benches.get_aabb().get_endpoint(corner))
+			assert(_on_apron(apron,at),"Apron does not cover "+str(tier.name))
 	var cars: Array = [main.player]
 	cars.append_array(main.ai_cars)
-	assert(cars.size() == 33)
+	assert(cars.size() == 34)
 	var ids := {}
 	for car in cars:
 		car.set_physics_process(false)
@@ -42,6 +61,8 @@ func validate() -> void:
 				var infield := 17.5+offset.dot(-pose.basis.x)
 				assert(infield > 22.05 and infield < 32.525,"Equipment clearance")
 				assert(absf(offset.dot(-pose.basis.z)) < 7.15,"Equipment crosses pit box boundary")
+				assert(_on_apron(apron,track.to_global(at)),
+					"Workstation footprint extends beyond the concrete apron")
 		assert(car.global_position.distance_to(track.to_global(pose.origin)) < .1)
 		assert(car.player_state.inside_stall(),"Service target mismatch at stall "+str(i))
 		assert(not ids.has(car.player_state.assigned_pit_box_id))
@@ -63,7 +84,7 @@ func validate() -> void:
 				rays += 1
 	assert(main.track_data.contains_pit_lane(main.track_data.pace_car_box.origin))
 	assert(main.track_data.contains_speed_limit_zone(main.track_data.pace_car_box.origin))
-	print("INDY PIT LAYOUT PASS: 33 unique cars; 14.3 m spacing; ",rays," pavement/zone probes; service targets; separate pace bay")
+	print("INDY PIT LAYOUT PASS: 34 unique cars; 14.3 m spacing; ",rays," pavement/zone probes; service targets; separate pace bay")
 	if DisplayServer.get_name() != "headless":
 		main.get_node("HUD").hide()
 		for canvas in main.player.find_children("*","CanvasLayer",true,false): canvas.hide()
@@ -76,12 +97,28 @@ func validate() -> void:
 		camera.make_current()
 		for frame in range(8): await process_frame
 		await RenderingServer.frame_post_draw
-		root.get_texture().get_image().save_png("res://tmp/indianapolis_33_pit_boxes.png")
+		root.get_texture().get_image().save_png("res://tmp/indianapolis_34_pit_boxes.png")
 		var station: Node3D = stations.stations[10]
 		camera.position = station.global_position+Vector3(-13,9,22)
 		camera.look_at(station.global_position+Vector3(1,1,0))
 		for frame in range(4): await process_frame
 		await RenderingServer.frame_post_draw
-		root.get_texture().get_image().save_png("res://tmp/indianapolis_pit_canopies.png")
+		assert(root.get_texture().get_image().save_png("res://tmp/indianapolis_pit_canopies.png") == OK)
+		camera.fov = 58.0
+		camera.position = track.to_global(Vector3(38,235,430))
+		camera.look_at(track.to_global(Vector3(35,0,250)))
+		for frame in range(4): await process_frame
+		await RenderingServer.frame_post_draw
+		assert(root.get_texture().get_image().save_png("res://tmp/indianapolis_terrace_infield.png") == OK)
+		camera.fov = 64.0
+		camera.position = track.to_global(Vector3(-132,232,451))
+		camera.look_at(track.to_global(Vector3(-132,0,306)))
+		for frame in range(4): await process_frame
+		await RenderingServer.frame_post_draw
+		assert(root.get_texture().get_image().save_png("res://tmp/indianapolis_extended_concrete_apron.png") == OK)
 	main.free()
 	quit()
+
+func _on_apron(apron: MeshInstance3D, at: Vector3) -> bool:
+	var local := apron.to_local(at)
+	return Geometry2D.is_point_in_polygon(Vector2(local.x,local.z),apron.get_meta("footprint"))

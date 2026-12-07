@@ -34,11 +34,13 @@ func validate() -> void:
 		return
 	var joined := {}
 	var exit_checkpoints := {}
+	var pit_approach_traffic := {}
 	var max_pit_error := 0.0
 	var max_race_error := 0.0
 	var min_road_clearance := INF
 	var contacts := 0
 	var contact_events := []
+	var merge_overlap_ticks := 0
 	var limiter_ticks := 0
 	var unsupported := 0
 	var min_join_kph := INF
@@ -94,10 +96,19 @@ func validate() -> void:
 			if driver.mode == driver.Mode.PIT_EXIT:
 				max_pit_error = maxf(max_pit_error,driver.current_line_error)
 				var remaining: float = driver.route_distances[-1]-driver.route_distances[driver.index]
+				# Speed can still be recovering when a traffic restriction clears.
+				if remaining <= 492.0 and driver.traffic_reason != "clear":
+					pit_approach_traffic[car.name] = driver.traffic_reason
+				# Pit cars have collision exceptions. Check their physical clearance
+				# separately from contacts in the active merge area.
+				if remaining <= 200.0 and driver._overlaps_rival():
+					if merge_overlap_ticks == 0:
+						print("HOMESTEAD MERGE OVERLAP car=",car.name," seconds=",(tick+1)/60.0)
+					merge_overlap_ticks += 1
 				for checkpoint in [891,792,640,492,291]:
 					var key: String = str(car.name)+"_"+str(checkpoint)
 					if remaining <= checkpoint and not exit_checkpoints.has(key):
-						exit_checkpoints[key] = {"remaining_m":remaining,"kph":car.speed_mps*3.6,"seconds":tick/60.0,"reason":driver.traffic_reason}
+						exit_checkpoints[key] = {"remaining_m":remaining,"kph":car.speed_mps*3.6,"seconds":tick/60.0,"reason":driver.traffic_reason,"approach_traffic":pit_approach_traffic.get(car.name,"")}
 			if driver.mode == driver.Mode.RACING:
 				if not joined.has(car.name):
 					joined[car.name] = (tick+1)/60.0
@@ -131,11 +142,14 @@ func validate() -> void:
 	var results := []
 	print("PIT EXIT CHECKPOINTS ",JSON.stringify(exit_checkpoints))
 	if not clean and mode == "practice":
+		var clear_pace_samples := 0
 		for car in main.ai_cars:
 			var key: String = str(car.name)+"_291"
 			check(exit_checkpoints.has(key),"Car reaches 600 m pit-out checkpoint")
-			if exit_checkpoints.has(key) and exit_checkpoints[key].reason == "clear":
-				check(exit_checkpoints[key].kph > 230,"Unobstructed pit-out pace follows player reference")
+			if exit_checkpoints.has(key) and exit_checkpoints[key].approach_traffic.is_empty():
+				clear_pace_samples += 1
+				check(exit_checkpoints[key].kph > 230,"Unobstructed pit-out pace follows player reference: "+str(car.name))
+		check(clear_pace_samples > 0,"At least one unobstructed pit-out pace sample")
 	for i in range(main.ai_cars.size()):
 		var entry: Dictionary = main.lap_timing.entries[i+1]
 		if not start_only:
@@ -153,6 +167,7 @@ func validate() -> void:
 			var name: String = str(main.ai_cars[i].name)
 			if joined.has(name): check(joined[name]-i*15 < 45,"Scheduled departure must merge within 45 seconds: "+name)
 	check(contacts == 0,"No vehicle contacts")
+	check(merge_overlap_ticks == 0,"No vehicle overlap during the pit merge")
 	check(unsupported == 0,"Road support throughout")
 	check(max_pit_error < 3.0,"Pit route tracking")
 	check(max_race_error < (9.0 if field else 4.0),"Racing path tracking")
@@ -173,8 +188,13 @@ func validate() -> void:
 			"AI brakes for the painted limiter line, not the Turn 3 pit approach")
 		var served := false
 		var rejoined := false
-		var fast_approach := false
 		var reached_limiter := false
+		var pace_checkpoints := [
+			Vector3(770,300,355), # Backstretch before turn-in.
+			Vector3(660,195,245), # Turn 3 pit-road opening.
+			Vector3(260,198,224), # Between Turns 3 and 4.
+		]
+		var pace_samples: Dictionary = {}
 		for tick in range(10800):
 			await physics_frame
 			if driver.mode == driver.Mode.PIT_ENTRY:
@@ -183,8 +203,10 @@ func validate() -> void:
 					reached_limiter = true
 					check(driver.car.speed_mps*3.6 <= main.track_data.speed_limit_kph+.1,"AI obeys limiter on pit entry")
 					check(remaining < 3.0,"AI limiter stays off through Turns 3 and 4")
-				elif remaining >= 300.0 and remaining <= 450.0:
-					fast_approach = fast_approach or driver.car.speed_mps*3.6 > 170.0
+				elif not field and driver.traffic_reason == "clear":
+					for checkpoint: Vector3 in pace_checkpoints:
+						if absf(remaining-checkpoint.x) <= 4.0 and not pace_samples.has(checkpoint.x):
+							pace_samples[checkpoint.x] = driver.car.speed_mps*3.6
 			if tick%3600 == 3599:
 				print("HOMESTEAD PIT seconds=",(tick+1)/60," mode=",driver.mode," index=",driver.index," stops=",driver.completed_fuel_stops," speed=",driver.car.speed_mps," position=",driver.car.global_position," target=",driver.route[-1])
 			served = served or driver.completed_fuel_stops > 0
@@ -193,9 +215,13 @@ func validate() -> void:
 				break
 		check(rejoined,"Pit entry, service and rejoin")
 		check(reached_limiter,"Pit entry crosses the limiter line")
-		if not field: check(fast_approach,"Clear approach carries speed through Turns 3 and 4")
+		if not field:
+			for checkpoint: Vector3 in pace_checkpoints:
+				var speed: float = pace_samples.get(checkpoint.x,0.0)
+				check(speed >= checkpoint.y and speed <= checkpoint.z,
+					"Clear pit-in pace at %.0f m to limiter: %.1f km/h" % [checkpoint.x,speed])
 		pit_rejoined = rejoined
-	var report := {"mode":mode,"field":field,"results":results,"joined":joined,"contacts":contacts,"contact_events":contact_events,"unsupported_samples":unsupported,"max_pit_error_m":max_pit_error,"max_race_error_m":max_race_error,"min_road_clearance_m":min_road_clearance if not clean else null,"min_join_kph":min_join_kph,"pit_rejoined":pit_rejoined,"errors":failures}
+	var report := {"mode":mode,"field":field,"results":results,"joined":joined,"contacts":contacts,"contact_events":contact_events,"merge_overlap_ticks":merge_overlap_ticks,"unsupported_samples":unsupported,"max_pit_error_m":max_pit_error,"max_race_error_m":max_race_error,"min_road_clearance_m":min_road_clearance if not clean else null,"min_join_kph":min_join_kph,"pit_rejoined":pit_rejoined,"errors":failures}
 	var file := FileAccess.open("res://builds/homestead_ai_"+mode+("_field" if field else "")+("_clean" if clean else "")+".json",FileAccess.WRITE)
 	file.store_string(JSON.stringify(report,"  "))
 	file.close()

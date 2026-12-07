@@ -1,8 +1,8 @@
 # Kansas: early-2000s scenery and NR2003 pit lane
 
-Choose **Kansas Speedway (Placeholder)** in Race Weekend setup, then **Private
-Testing**. No AI opponents or pace car are required. Other session modes remain
-disabled until opponent paths and race behaviour are developed.
+Choose **Kansas Speedway (Placeholder)** in Race Weekend setup. Practice,
+Qualifying and Race use the shared open-wheel AI. Private Testing is available
+for solo driving.
 
 The supplied `Kansas.dat` contains `Kansas.trk`: a 2,415.885 m circuit with 26
 source sections. Its native plan, cubic elevation profiles and banking transitions
@@ -22,9 +22,18 @@ timing, inspection cameras and an NR2003-derived pit complex with 43 stalls. The
 constant 16.764 m racing width and scenery remain provisional.
 `source.json` records archive provenance and assumptions; `banking.json` records
 sampled road-edge heights and banking. The original archive stays outside the
-project. No source textures, scenery or LP speeds are imported. The `ai/`
-directory holds shared reference paths and timing gates only; Kansas still has
-no opponent racing profile.
+project. No source textures, scenery or LP speeds are imported.
+
+## Opponent AI
+
+The Godot groove and passing limits use the NR2003 Kansas `race.lp`,
+`minrace.lp` and `maxrace.lp` lateral samples, mapped to the retained oval
+using normalized lap distance and the same lateral datum as the pit lane.
+The speed profile uses a provisional open-wheel estimate based on curvature
+and banking.
+
+Run `python tools/build_kansas_ai.py` to rebuild from the cached samples.
+Pass `--lp-dir <NR2003 Kansas folder>` to refresh them from the original files.
 
 ## Pit lane
 

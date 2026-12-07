@@ -1,8 +1,21 @@
 shader_type sky;
-float hash(vec2 p) { return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+float hash(ivec2 cell) {
+	// Shared corners need the same value no matter which noise cell samples them.
+	uint value = uint(cell.x) * 1597334677u ^ uint(cell.y) * 3812015801u;
+	value ^= value >> 16u;
+	value *= 0x7feb352du;
+	value ^= value >> 15u;
+	value *= 0x846ca68bu;
+	value ^= value >> 16u;
+	return float(value >> 8u) / 16777216.0;
+}
+
 float noise(vec2 p) {
- vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
- return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);
+	ivec2 cell = ivec2(floor(p));
+	vec2 blend = smoothstep(vec2(0.0), vec2(1.0), fract(p));
+	float lower = mix(hash(cell), hash(cell + ivec2(1, 0)), blend.x);
+	float upper = mix(hash(cell + ivec2(0, 1)), hash(cell + ivec2(1, 1)), blend.x);
+	return mix(lower, upper, blend.y);
 }
 void sky() {
  float h=max(EYEDIR.y,0.0);

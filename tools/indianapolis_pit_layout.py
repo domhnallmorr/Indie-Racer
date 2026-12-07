@@ -1,12 +1,12 @@
-"""Apply 33 Indianapolis race stalls plus a separate pace-car bay to built data."""
+"""Apply Indianapolis stalls for the 33-car field, player and pace car."""
 import json
 import math
 from pathlib import Path
 
 LAP = 4023.36
-COUNT = 33
+COUNT = 34
 LENGTH = 14.3
-FIRST = LAP+105-(COUNT-1)*LENGTH
+FIRST = LAP+105-32*LENGTH
 PACE = FIRST+COUNT*LENGTH
 ENTRY_BEFORE_WALL = 6.0
 
@@ -67,7 +67,7 @@ def apply(geometry, session, manifest):
     next(s for s in geometry['strips'] if s['name'] == 'PitDividerBase')['colour'] = '#4b4c4b'
     geometry['strips'].append(dict(name='PitSpeedEntryLine',colour='#e9e4d5',collision=False,
         rows=[[point(s,d,.04) for d in (-5,12)] for s in (entry_s-.15,entry_s+.15)]))
-    # Shared boundary lines enclose all 33 race bays and the pace-car bay.
+    # Shared boundary lines enclose the race bays and the pace-car bay.
     for i in range(COUNT+2):
         s = FIRST-LENGTH/2+i*LENGTH
         geometry['strips'].append(dict(name='PitBoxMark',colour='#d7b344',collision=False,
@@ -88,4 +88,4 @@ def update_package(package):
 
 if __name__ == '__main__':
     update_package(Path(__file__).resolve().parents[1]/'content/tracks/indianapolis')
-    print('Indianapolis: 33 race stalls at 14.3 m, separate pace bay, matched markings/service/speed zones')
+    print(f'Indianapolis: {COUNT} race stalls at 14.3 m, separate pace bay, matched markings/service/speed zones')

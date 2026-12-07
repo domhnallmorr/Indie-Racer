@@ -89,7 +89,7 @@ static func attack_forecast(driver, candidate: float, leader: Node3D, gap: float
 			var rival_point: Vector3 = driver.race[at].lerp(rival_path[at],absf(rival_choice))
 			var side := absf(Vector2(point.x-rival_point.x,point.z-rival_point.z).dot(outward))
 			var closing := maxf(0,own_speed-rival_speed)
-			var reserve: float = craft.collision_guard_gap_m+closing*.25+closing*closing/(2.0*craft._traffic_braking(driver))
+			var reserve: float = craft.passing_tow_reserve_m+closing*.25+closing*closing/(2.0*craft._traffic_braking(driver))
 			if side < 3.1 and gap-gain < reserve:
 				return {"viable":false,"gain_m":gain,"seconds":elapsed,"closing_mps":closing}
 		if gap-gain <= goal and own_speed > rival_speed+MIN_ATTACK_CLOSING_MPS:

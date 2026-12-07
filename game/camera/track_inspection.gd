@@ -1,5 +1,6 @@
 extends Camera3D
 ## Exterior/TV/onboard cameras. PgUp: mounts; PgDn: chase; Left: TV.
+const TrackTvCameras = preload("res://game/camera/track_tv_cameras.gd")
 const TV_CAMERA_POSITIONS := [
 	# Straightaway shots look out from the infield across the racing surface.
 	Vector3(65, 11, 85),
@@ -13,6 +14,9 @@ const TV_CAMERA_POSITIONS := [
 	Vector3(-70, 11, 85),
 ]
 const TV_SWITCH_ADVANTAGE_M := 45.0
+const TV_WALL_SET_CHANCE := 0.10
+const TV_SET_LAP_FRACTION := 0.39
+const TV_MIN_SHOT_M := 70.0
 
 var target := Vector3(51.79594, 0.45, 129)
 var distance := 7.0
@@ -22,6 +26,12 @@ var follow_player := true
 var followed_ai := -1
 var tv_mode := false
 var tv_camera_index := -1
+var tv_set_index := -1
+var _tv_next_set := -1
+var _tv_subject: Node3D
+var _tv_previous_distance := 0.0
+var _tv_set_distance := 0.0
+var _tv_random := RandomNumberGenerator.new()
 var onboard_mode := false
 var onboard_index := -1
 # Car-local mounts: roll hoop, nose, rear crash structure (car forward is -Z).
@@ -195,12 +205,14 @@ func _subject_render_pose(subject: Node3D) -> Transform3D:
 	var smoothing := subject.get_node_or_null("AIMotionSmoothing")
 	return smoothing.render_pose() if smoothing != null else subject.global_transform
 
-func _activate_tv() -> void:
+func _activate_tv(keep_set := false) -> void:
 	onboard_mode = false
 	near = .5
 	tv_mode = true
 	follow_player = false
 	tv_camera_index = -1
+	if not keep_set:
+		tv_set_index = -1
 	fov = 42.0
 	_update_tv_camera(true)
 
@@ -217,7 +229,7 @@ func _cycle_tv_subject(direction: int) -> void:
 	if onboard_mode:
 		_update_onboard_camera()
 	else:
-		_activate_tv()
+		_activate_tv(tv_mode)
 
 func _tv_ordered_cars() -> Array:
 	var parent := get_parent()
@@ -251,14 +263,83 @@ func _update_tv_camera(force_switch := false) -> void:
 	if not is_instance_valid(subject):
 		return
 	var track: Node3D = get_parent().get_node("MileOval")
+	var subject_pose := _subject_render_pose(subject)
+	var local_subject := track.to_local(subject_pose.origin)
+	var broadcast := track.get("tv_cameras") as TrackTvCameras
+	var eye: Vector3
+	var lead_seconds := .12
+	if broadcast != null:
+		eye = _broadcast_eye(broadcast, subject, local_subject, force_switch)
+		lead_seconds = 0.0 if tv_set_index == broadcast.wall_set_index else .06
+	else:
+		eye = _nearest_tv_eye(track, local_subject, force_switch)
+	var previous_position := global_position
+	global_position = track.to_global(eye)
+	var speed: float = absf(float(subject.get("speed_mps"))) if subject.get("speed_mps") != null else 0.0
+	var lead := -subject_pose.basis.z * clampf(speed*lead_seconds,0.0,12.0)
+	target = subject_pose.origin + lead + Vector3.UP*.7
+	look_at(target)
+	_reset_doppler_after_cut(previous_position)
+
+func _pick_tv_set(broadcast: TrackTvCameras, previous_set := -1) -> int:
+	var wall_set := broadcast.wall_set_index
+	if wall_set >= 0 and previous_set != wall_set and _tv_random.randf() < TV_WALL_SET_CHANCE:
+		return wall_set
+	var choices: Array[int] = []
+	for i in range(broadcast.sets.size()):
+		if i != wall_set and i != previous_set:
+			choices.append(i)
+	return choices[_tv_random.randi_range(0, choices.size()-1)]
+
+func _at_tv_set_cut(broadcast: TrackTvCameras, at: float, advance: float) -> bool:
+	var lap := broadcast.lap_length_m
+	if tv_set_index == broadcast.wall_set_index:
+		# Let the wall camera finish the pass before switching away.
+		var cut := broadcast.cut_distance(tv_set_index, broadcast.shot_index(tv_set_index, at))
+		var incoming_shot := broadcast.shot_index(_tv_next_set, cut)
+		var next_shot: int = (incoming_shot+1)%broadcast.sets[_tv_next_set].size()
+		var until_next := fposmod(broadcast.cut_distance(_tv_next_set, next_shot)-cut, lap)
+		return fposmod(at-cut, lap) < advance and until_next >= TV_MIN_SHOT_M
+	var cut := broadcast.cut_distance(_tv_next_set, broadcast.shot_index(_tv_next_set, at))
+	var outgoing_cut := broadcast.cut_distance(tv_set_index, tv_camera_index)
+	return fposmod(at-cut, lap) < advance and fposmod(cut-outgoing_cut, lap) >= TV_MIN_SHOT_M
+
+func _broadcast_eye(broadcast: TrackTvCameras, subject: Node3D, local_subject: Vector3, force_switch: bool) -> Vector3:
+	var at := broadcast.lap_distance(local_subject)
+	if tv_set_index < 0:
+		tv_set_index = _pick_tv_set(broadcast)
+	if force_switch or subject != _tv_subject:
+		_tv_next_set = -1
+		_tv_set_distance = 0.0
+	elif at != _tv_previous_distance:
+		# Ignore jumps and backwards motion when deciding to change broadcast sets.
+		var advance := fposmod(at-_tv_previous_distance, broadcast.lap_length_m)
+		if advance < 100.0:
+			_tv_set_distance += advance
+			if _tv_next_set < 0 and _tv_set_distance >= broadcast.lap_length_m*TV_SET_LAP_FRACTION:
+				_tv_next_set = _pick_tv_set(broadcast, tv_set_index)
+			if _tv_next_set >= 0 and _at_tv_set_cut(broadcast, at, advance):
+				tv_set_index = _tv_next_set
+				_tv_next_set = -1
+				_tv_set_distance = 0.0
+	_tv_subject = subject
+	_tv_previous_distance = at
+	tv_camera_index = broadcast.shot_index(tv_set_index, at)
+	var shot: Array = broadcast.sets[tv_set_index][tv_camera_index]
+	var eye: Vector3 = shot[1]
+	if tv_set_index == broadcast.wall_set_index:
+		fov = broadcast.WALL_FOV
+	else:
+		fov = clampf(rad_to_deg(2.0*atan(float(shot[2])/(2.0*maxf(eye.distance_to(local_subject), 1.0)))), 6.0, 62.0)
+	return eye
+
+func _nearest_tv_eye(track: Node3D, local_subject: Vector3, force_switch: bool) -> Vector3:
 	var positions: Array[Vector3] = []
 	if track.get("camera_positions") != null:
 		for p in track.camera_positions:
 			positions.append(Vector3(p[0],p[1],p[2]))
 	else:
 		positions.assign(TV_CAMERA_POSITIONS)
-	var subject_pose := _subject_render_pose(subject)
-	var local_subject := track.to_local(subject_pose.origin)
 	var best_index := 0
 	var best_distance := INF
 	for i in range(positions.size()):
@@ -272,10 +353,4 @@ func _update_tv_camera(force_switch := false) -> void:
 		if active_distance <= best_distance + TV_SWITCH_ADVANTAGE_M:
 			best_index = tv_camera_index
 	tv_camera_index = best_index
-	var previous_position := global_position
-	global_position = track.to_global(positions[tv_camera_index])
-	var speed: float = absf(float(subject.get("speed_mps"))) if subject.get("speed_mps") != null else 0.0
-	var lead := -subject_pose.basis.z * clampf(speed*.12,0.0,12.0)
-	target = subject_pose.origin + lead + Vector3.UP*.7
-	look_at(target)
-	_reset_doppler_after_cut(previous_position)
+	return positions[tv_camera_index]

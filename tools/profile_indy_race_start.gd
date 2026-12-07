@@ -102,7 +102,7 @@ func profile() -> void:
 			push_error("AI telemetry must be disabled")
 			get_tree().quit(1)
 			return
-	if main.ai_cars.size() != 32 or main.player.telemetry.file != null:
+	if main.ai_cars.size() != 32 or main.player.telemetry.is_recording():
 		push_error("Fixture requires 33 cars and disabled player telemetry")
 		get_tree().quit(1)
 		return

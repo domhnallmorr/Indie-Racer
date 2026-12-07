@@ -46,6 +46,9 @@ Content packages own their assets and tuning. Shared gameplay code stays in
 race sizes can be added with the race system; they are not tied to vehicle models.
 Player and AI should eventually use the same vehicle physics with different inputs.
 
+See [lessons learned](docs/lessons_learned.md) for gameplay rules and regression
+checks to carry into future versions or engine ports.
+
 ## Open the project
 
 Run `./tools/build_rust_ai.ps1` first (Rust MSVC toolchain and Windows linker
@@ -60,8 +63,10 @@ car in a text-configured pit box. [WASD driving](docs/driving.md) is available w
 banking, or the car; 5 returns to the cockpit. Exterior views use right-drag orbit
 and wheel zoom. Page Up cycles roll-hoop, nose and rear-facing onboard cameras;
 Page Down selects chase view, which turns with the car. Right arrow selects cockpit.
-Left arrow selects an automatic TV trackside view; numpad + / - cycles through
-the cars in their current order around the circuit. See [cockpit controls](docs/cockpit.md), [Mile Oval](docs/mile_oval.md)
+Left arrow selects an automatic TV trackside view. On tracks with three TV sets,
+the camera rotates between TV1 and TV2 at scheduled cuts and occasionally uses TV3
+for close passes along the outer wall. Numpad + / - cycles through the cars in
+their current order around the circuit. See [cockpit controls](docs/cockpit.md), [Mile Oval](docs/mile_oval.md)
 and [Open Wheel 95](docs/open_wheel.md) for Blender workflows and dimensions.
 [Player bicycle physics](docs/player_physics.md) now supplies tyre slip, aero and
 six-speed gearing from separate CFG files. W accelerates, S brakes, V selects reverse

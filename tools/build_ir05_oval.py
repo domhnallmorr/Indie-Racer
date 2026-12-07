@@ -36,9 +36,14 @@ front_y=point((0,FRONT_RAW,0)).y
 rear_y=point((0,REAR_RAW,0)).y
 NOSE_SHORTEN_M=.225
 FRONT_WHEEL_FORWARD_M=.10
+FRONT_SOURCE_HALF_TRACK_M=.715
+FRONT_HALF_TRACK_M=.825
+FRONT_WIDENING_PER_SIDE_M=FRONT_HALF_TRACK_M-FRONT_SOURCE_HALF_TRACK_M
 # Explicit mapping is tied to the archived source file, sorted by component size.
 road_wings={3,4,11,12,16,21,22,23,24,27,28,29,38,39,66,67}
 old_wheels={5,6,7,8,34,35,36,37,41,42,43,44,50,51,52,53,55,56,57,58}
+front_outboard_details={17,18}
+front_suspension_links={31,33,59,60}
 paint_ids={1,15,40,45,46,47,61}
 helmet_ids={0,14}
 HELMET_SCALE=1.15
@@ -58,6 +63,13 @@ for i,obj in enumerate(parts):
         continue
     for v in obj.data.vertices:
         v.co=point(v.co)
+        if i in front_outboard_details:
+            v.co.x+=math.copysign(FRONT_WIDENING_PER_SIDE_M,v.co.x)
+        if i in front_suspension_links:
+            # Keep the inboard mounts (within 0.19 m) fixed and move the
+            # outboard attachment geometry (beyond 0.55 m) with the hubs.
+            outboard=max(0.0,min(1.0,(abs(v.co.x)-.19)/(.55-.19)))
+            v.co.x+=math.copysign(outboard*FRONT_WIDENING_PER_SIDE_M,v.co.x)
         if i in helmet_ids:
             v.co=helmet_pivot+(v.co-helmet_pivot)*HELMET_SCALE
         # Compress only the body ahead of the front axle; keep chassis and suspension fixed.
@@ -94,10 +106,10 @@ for face in body.data.polygons:
     if face.center.z < .135 and abs(face.center.x) > .27:
         face.material_index=1
 
-# Reuse the existing high-resolution, hub-centred wheels, fitted to the source track.
+# Reuse the existing high-resolution, hub-centred wheels.
 wheel_code=shared.split('# Rounded slick shoulder profile, recessed twelve-spoke magnesium rims and brakes.')[1].split('# One globally packed UV atlas')[0]
 # Bring the front hubs forward to meet the source suspension; keep the body datum fixed.
-wheel_code=wheel_code.replace("('Front',1.5,.325,.30,.845),('Rear',-1.5,.35,.39,.805)","('Front',front_y+FRONT_WHEEL_FORWARD_M,.327,.348,.715),('Rear',rear_y,.327,.348,.823)")
+wheel_code=wheel_code.replace("('Front',1.5,.325,.30,.845),('Rear',-1.5,.35,.39,.805)","('Front',front_y+FRONT_WHEEL_FORWARD_M,.327,.348,FRONT_HALF_TRACK_M),('Rear',rear_y,.327,.348,.823)")
 # Suspension already exists in the STL; only generate wheel and rim geometry.
 wheel_code=wheel_code.split('        for height in')[0]
 exec(compile(wheel_code,'<shared wheel geometry>','exec'))
@@ -133,6 +145,7 @@ tail=tail.replace("'diffuser_rise_m':.09","'source':'ccjr / Dallara IR-05 / Cult
 # Save working model separately from the rejected generic model.
 tail=tail.replace("SOURCE/'open_wheel.blend'","SOURCE/'ir05_oval.blend'")
 tail=tail.replace("'wheelbase_m':3.0","'wheelbase_m':3.0+FRONT_WHEEL_FORWARD_M,'front_wheel_forward_m':FRONT_WHEEL_FORWARD_M,'nose_shortened_m':NOSE_SHORTEN_M,'nose_overhang_m':2.5-NOSE_SHORTEN_M-front_y-FRONT_WHEEL_FORWARD_M")
+tail=tail.replace("'units':'metres'","'front_track_m':2*FRONT_HALF_TRACK_M,'units':'metres'")
 tail=tail.replace('3 m wheelbase','3.1 m wheelbase')
 exec(compile(tail,'<shared UV export and preview>','exec'))
 # Neutral review images let the source silhouette and wing changes speak for themselves.

@@ -141,9 +141,15 @@ func fail(driver, kind: int = FailureType.ENGINE) -> void:
 	driver.service_started = -1.0
 	var timing = car.get_parent().get("lap_timing")
 	timing.retire(car,failure_name())
+	if control != null:
+		control.call_caution(failure_name()+": "+str(car.get_meta("driver_name",car.name)))
+		if control.active():
+			recovery_visual = preload("res://game/race/retirement_recovery_visual.gd").new()
+			recovery_visual.configure(car,control,driver.pit_box_pose)
 	if kind == FailureType.CRASH:
 		crash_motion.begin(car,control,true)
-		control.call_caution(failure_name()+": "+str(car.get_meta("driver_name",car.name)))
+		if is_instance_valid(recovery_visual):
+			crash_motion.returning_to_box.connect(recovery_visual.handoff, CONNECT_ONE_SHOT)
 		return
 	var local: Vector3 = car.track.to_local(car.global_position)
 	# Project onto the current segment to avoid jumping backwards on failure.
@@ -154,12 +160,6 @@ func fail(driver, kind: int = FailureType.ENGINE) -> void:
 	initial_offset = local-a.lerp(b,fraction)
 	if kind == FailureType.ENGINE:
 		_create_smoke(car)
-	if control != null:
-		control.call_caution(failure_name()+": "+str(car.get_meta("driver_name",car.name)))
-		if control.active():
-			recovery_visual = preload("res://game/race/retirement_recovery_visual.gd").new()
-			car.get_parent().add_child(recovery_visual)
-			recovery_visual.configure(driver)
 
 func failure_name() -> String:
 	return Rules.NAMES[failure_type]
@@ -227,9 +227,8 @@ func _update_return(driver, delta: float) -> void:
 			car.collision_layer = return_collision_layer
 			car.collision_mask = return_collision_mask
 			driver._update_car_collisions()
-			car.player_state.start_refuelling(driver.cycle_rng.randf_range(10.0,13.0))
+			car.player_state.start_refuelling(driver.cycle_rng.randf_range(10.0,13.0),car.player_state.planned_race_fuel(),true,true)
 			driver.service_duration_seconds = car.player_state.service_duration_seconds
-			driver.service_start_fuel = car.player_state.service_initial_fuel
 			driver.service_started = driver.elapsed
 			return
 		retired = true

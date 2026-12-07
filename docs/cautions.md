@@ -96,7 +96,7 @@ ahead after 0.15-0.30 seconds. See [starts and restarts](pace_car.md). Another
 incident cancels an announced restart. The same pace car supports repeated
 cautions.
 
-Each restart defers scripted spins and debris for ten laps of the leader's
+Each restart defers scripted spins and debris for seven laps of the leader's
 progress from the return to green. Pending incidents remain scheduled; they are not
 cancelled. Mechanical failures and manual cautions remain possible during this
 window. Punctures permit emergency service even while pits are closed.

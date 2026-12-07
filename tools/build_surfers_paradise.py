@@ -307,7 +307,7 @@ def build(source, geometry_only=False, update_second_chicane=False):
     for side in [0,1]:
         sign = -1 if side==0 else 1
         strip('RoadEdge',loop,[lambda s,side=side:edges(s)[side],lambda s,side=side,sign=sign:edges(s)[side]-sign*.14],'#eee8d1',False,.012)
-    def wall(name,svalues,d,side=None):
+    def wall(name,svalues,d,side=None,height=1.15):
         rows = []
         for s in svalues:
             lateral = d(s) if callable(d) else d
@@ -319,12 +319,12 @@ def build(source, geometry_only=False, update_second_chicane=False):
                     b = point(s,edges(s)[side]+wall_offset(s,region)+.45)
                 else:
                     b = [a[0],0,a[2]+(-.45 if side==0 else .45)*region['z_direction']]
-            rows.append([a,b,[b[0],1.15,b[2]],[a[0],1.15,a[2]],a])
+            rows.append([a,b,[b[0],height,b[2]],[a[0],height,a[2]],a])
         strips.append({'name':name,'rows':rows,'colour':'#ddd9c9','collision':True,'double_sided':True})
     wall('BeachWall',loop,lambda s:edges(s)[0]-.6,0)
     # Leave genuine openings at pit entry and exit, including driver Hermite joins.
     wall('CityWall',[s for s in loop if 330<=s<=4030],lambda s:edges(s)[1]+.15,1)
-    wall('PitDivider',[4140+i*2 for i in range(int((lap+45-4140)/2)+1)],lambda s:edges(s)[1]+.15)
+    wall('PitDivider',[4140+i*2 for i in range(int((lap+45-4140)/2)+1)],lambda s:edges(s)[1]+.15,height=.575)
     wall('PitBackWall',[4120+i*2 for i in range(int((lap+100-4120)/2)+1)],lambda s:pit_d(s)+10)
     paving = [4005+(lap+330-4005)*i/450 for i in range(451)]
     strip('PitRoad',paving,[lambda s:edges(s)[1],lambda s:max(edges(s)[1],pit_d(s)+10)],'#505457')

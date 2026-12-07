@@ -52,20 +52,97 @@ func run() -> void:
 		check(station.has_node("FabricRoof"), "Pit station builds shared canopy")
 	check(track.has_node("InnerWall"), "Backstraight inner wall exists")
 	var geometry: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/tracks/atlanta/geometry.json"))
+	var transition: Array = []
+	for strip in geometry.strips:
+		if strip.name == "Turn4Apron":
+			transition = strip.rows
+			break
+	check(transition.size() > 80, "Turn 4 has an extended bank-to-apron transition")
+	if not transition.is_empty():
+		var row: Array = transition[transition.size()/2]
+		var edge := vec(row[0])
+		var across := (vec(row[-1])-edge)*Vector3(1,0,1)
+		var normals: Array[Vector3] = []
+		for offset in [-.20,.10,.55,1.3,2.1,4.0,8.5]:
+			var point := track.to_global(edge+across.normalized()*offset)
+			var probe := PhysicsRayQueryParameters3D.create(point+Vector3.UP*2,point-Vector3.UP,1)
+			var hit := root.world_3d.direct_space_state.intersect_ray(probe)
+			var expected := "RacingSurface" if offset < 0 else "Turn4Apron"
+			check(not hit.is_empty() and hit.collider.get_parent().name == expected, "Turn 4 peel-off stays on pavement")
+			if not hit.is_empty():
+				normals.append(hit.normal)
+		if normals.size() == 7:
+			check(rad_to_deg(normals[0].angle_to(normals[1])) < 4.0, "Turn 4 apron carries the bank angle across the seam")
+			check(normals[4].y > .98 and normals[-1].y > .995, "Turn 4 apron levels out before pit entry")
+			var previous := normals[0]
+			for sample in range(120):
+				var point := track.to_global(edge+across.normalized()*(.03+.07*sample))
+				var probe := PhysicsRayQueryParameters3D.create(point+Vector3.UP*2,point-Vector3.UP,1)
+				var hit := root.world_3d.direct_space_state.intersect_ray(probe)
+				check(not hit.is_empty() and hit.collider.get_parent().name == "Turn4Apron", "Rounded apron has continuous paved support")
+				if not hit.is_empty():
+					check(rad_to_deg(previous.angle_to(hit.normal)) < 2.5, "Rounded apron has small crossfall steps")
+					previous = hit.normal
 	for strip in geometry.strips:
 		if strip.name not in ["InnerWall","InnerPitWall"]: continue
+		var height := 0.6 if strip.name == "InnerPitWall" else 1.2
 		for i in [strip.rows.size()/4,strip.rows.size()/2,strip.rows.size()*3/4]:
 			var base := vec(strip.rows[i][0])
 			var toward_road := (base-vec(strip.rows[i][1])).normalized()
-			var p := track.to_global(base+Vector3.UP*.6+toward_road*2)
-			var hit := root.world_3d.direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(p,p-toward_road*4,1))
-			check(not hit.is_empty(), "Backstraight inner wall blocks lateral travel")
-			if not hit.is_empty(): check(hit.collider.get_parent().name == strip.name, "Inner wall collision is separate from apron")
+			var top := vec(strip.rows[i][3])
+			check(absf(top.y - base.y - height) < 0.001, strip.name + " has the expected height")
+			var p := track.to_global(base + Vector3.UP * (height / 2.0) + toward_road * 2.0)
+			var ray := PhysicsRayQueryParameters3D.create(p, p - toward_road * 4.0, 1)
+			var hit := root.world_3d.direct_space_state.intersect_ray(ray)
+			check(not hit.is_empty() and hit.collider.get_parent().name == strip.name, strip.name + " blocks lateral travel below the top")
+			var above := Vector3.UP * (height / 2.0 + 0.1)
+			ray.from += above
+			ray.to += above
+			hit = root.world_3d.direct_space_state.intersect_ray(ray)
+			check(hit.is_empty() or hit.collider.get_parent().name != strip.name, strip.name + " has clearance above the top")
 	check(track.has_node("PitGrassVerge"), "Grass separates pits from apron")
 	var pit_path: Array = reference.pit_path
 	var straight_z := float(pit_path[pit_path.size()/2][2])
 	for i in range(65, pit_path.size()-65):
 		check(absf(float(pit_path[i][2])-straight_z)<.001, "Central pit road is straight")
+	var ai_path := main.track_data.ai_pit_path as PackedVector3Array
+	var center_path := main.track_data.pit_path as PackedVector3Array
+	check(ai_path.size() == center_path.size(), "AI lane uses the existing pit-road stations")
+	check(ai_path[0].is_equal_approx(center_path[0]) and ai_path[-1].is_equal_approx(center_path[-1]),
+		"AI lane retains the approach and merge endpoints")
+	var guide_start: float = main.track_data.pit_boxes[0].position[0]
+	var guide_end: float = main.track_data.pit_boxes[-1].position[0]
+	for point in ai_path:
+		if point.x >= guide_start and point.x <= guide_end:
+			check(absf(point.z - straight_z - 3.5) < .001, "AI lane is centered to the right of the stall markings")
+	var pit_approach := main.track_data.ai_pit_entry_approach as PackedVector3Array
+	check(pit_approach.size() > 2, "AI has a Turn 4 pit approach")
+	if pit_approach.size() > 2:
+		check(pit_approach[-1].is_equal_approx(ai_path[main.track_data.ai_pit_entry_join_index]),
+			"Turn 4 pit approach joins the travel lane")
+		var first_apron := Vector3.ZERO
+		for local_point in pit_approach:
+			var point := track.to_global(local_point)
+			var probe := PhysicsRayQueryParameters3D.create(point + Vector3.UP, point - Vector3.UP, 1)
+			var hit := root.world_3d.direct_space_state.intersect_ray(probe)
+			var surface := "" if hit.is_empty() else str(hit.collider.get_parent().name)
+			check(surface in ["RacingSurface","Turn4Apron","FrontstretchApron","PitRoad"], "Turn 4 entry has paved support")
+			if first_apron == Vector3.ZERO and surface == "Turn4Apron":
+				first_apron = local_point
+		check(first_apron.x < ai_path[0].x - 60.0, "AI peels onto the rounded apron well before pit road")
+	var exit_apron := main.track_data.ai_pit_exit_apron as PackedVector3Array
+	check(exit_apron.size() > 2, "AI pit exit has an apron route")
+	if exit_apron.size() > 2:
+		check(exit_apron[0].distance_to(ai_path[-1]) < 3.0, "AI pit exit joins the apron smoothly")
+		check(exit_apron[-1].x < 140.0 and exit_apron[-1].x > 0.0 and exit_apron[-1].z < -230.0,
+			"AI uses the apron until the backstretch")
+		for local_point in exit_apron:
+			if local_point.distance_to(ai_path[-1]) < 3.0:
+				continue
+			var point := track.to_global(local_point)
+			var probe := PhysicsRayQueryParameters3D.create(point + Vector3.UP, point - Vector3.UP, 1)
+			var hit := root.world_3d.direct_space_state.intersect_ray(probe)
+			check(not hit.is_empty() and hit.collider.get_parent().name == "Apron", "AI exit route stays on paved apron")
 	# Probe the middle of the verge, well clear of pavement on either side.
 	var verge_point := track.to_global(Vector3(0,0,straight_z+25))
 	var verge_hit := root.world_3d.direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(verge_point+Vector3.UP*8,verge_point-Vector3.UP,1))

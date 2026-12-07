@@ -6,6 +6,9 @@ var pit_boxes: Array = []
 var pace_car_box := Transform3D.IDENTITY
 var pit_path := PackedVector3Array()
 var ai_pit_path := PackedVector3Array()
+var ai_pit_exit_apron := PackedVector3Array()
+var ai_pit_entry_approach := PackedVector3Array()
+var ai_pit_entry_join_index := 0
 var pit_box_area := PackedVector2Array()
 var half_width := 5.0
 var pit_half_widths := PackedFloat32Array()
@@ -31,6 +34,7 @@ var grid_origin := Vector3(150.0,0.025,-125.0)
 var grid_heading_deg := 90.0
 var grid_row_spacing_m := 8.0
 var grid_lane_spacing_m := 5.0
+var grid_columns := 2
 var grid_follow_reference_path := false
 var grid_reference_distance_m := 0.0
 var _grid_reference := PackedVector3Array()
@@ -65,6 +69,9 @@ func load_config(path: String) -> Error:
 	pit_boxes.clear()
 	pit_path.clear()
 	ai_pit_path.clear()
+	ai_pit_exit_apron.clear()
+	ai_pit_entry_approach.clear()
+	ai_pit_entry_join_index = 0
 	pit_half_widths.clear()
 	pit_box_area.clear()
 	speed_zone.clear()
@@ -77,6 +84,8 @@ func load_config(path: String) -> Error:
 	var wind: Variant = data.get("wind",{})
 	if not wind is Dictionary:
 		return ERR_INVALID_DATA
+	if not wind.is_empty():
+		wind_profile.direction_deg = 0.0
 	for key in wind_profile:
 		if wind.has(key):
 			if not _number(wind[key]):
@@ -128,6 +137,8 @@ func load_config(path: String) -> Error:
 			if not _numbers(zone.get(key),3): return ERR_INVALID_DATA
 		if not _number(zone.get("end_offset_m")) or float(zone.end_offset_m) < 0.0: return ERR_INVALID_DATA
 		if not zone.get("instruction") is String: return ERR_INVALID_DATA
+		var reaction_scale = zone.get("grid_reaction_scale",1.0)
+		if not _number(reaction_scale) or reaction_scale <= 0.0 or reaction_scale > 1.0: return ERR_INVALID_DATA
 		launch_zone = zone
 	var boxes = data.get("pit_boxes")
 	var lane = data.get("pit_lane")
@@ -166,6 +177,26 @@ func load_config(path: String) -> Error:
 		if not _numbers(point, 3):
 			return ERR_INVALID_DATA
 		ai_pit_path.append(Vector3(point[0], point[1], point[2]))
+	if paths.has("ai_pit_exit_apron"):
+		var exit_apron: Variant = paths.ai_pit_exit_apron
+		if not exit_apron is Array or exit_apron.size() < 2:
+			return ERR_INVALID_DATA
+		for point in exit_apron:
+			if not _numbers(point, 3):
+				return ERR_INVALID_DATA
+			ai_pit_exit_apron.append(Vector3(point[0], point[1], point[2]))
+	if paths.has("ai_pit_entry_approach"):
+		var approach: Variant = paths.ai_pit_entry_approach
+		if not approach is Dictionary or not approach.get("points") is Array or approach.points.size() < 2:
+			return ERR_INVALID_DATA
+		var join_index: Variant = approach.get("join_index")
+		if not _number(join_index) or join_index != int(join_index) or join_index < 0 or join_index >= ai_pit_path.size()-1:
+			return ERR_INVALID_DATA
+		ai_pit_entry_join_index = int(join_index)
+		for point in approach.points:
+			if not _numbers(point, 3):
+				return ERR_INVALID_DATA
+			ai_pit_entry_approach.append(Vector3(point[0],point[1],point[2]))
 	if grid_follow_reference_path:
 		var reference: Variant = paths.get("reference_path")
 		if not reference is Array or reference.size()<3: return ERR_INVALID_DATA
@@ -296,8 +327,11 @@ func pit_approach_index(p: Vector3, before_m: float = 35.0, ai_travel := false) 
 
 func contains_speed_limit_zone(local_position: Vector3) -> bool:
 	var point := Vector2(local_position.x,local_position.z)
+	return is_in_speed_zone_polygon(point) and contains_pit_lane(local_position)
+
+func is_in_speed_zone_polygon(point: Vector2) -> bool:
 	if query_bounds_ready and not speed_zone_bounds.has_point(point): return false
-	return Geometry2D.is_point_in_polygon(point, speed_zone) and contains_pit_lane(local_position)
+	return Geometry2D.is_point_in_polygon(point, speed_zone)
 
 func _polygon_bounds(polygon: PackedVector2Array) -> Rect2:
 	var bounds := Rect2(polygon[0],Vector2.ZERO)
@@ -312,13 +346,19 @@ func pit_box_transform(index: int = 0) -> Transform3D:
 	var p: Array = box.position
 	return Transform3D(Basis(Vector3.UP, deg_to_rad(box.heading_deg)), Vector3(p[0], p[1], p[2]))
 
+func grid_row(index: int) -> int:
+	return floori(float(index) / grid_columns)
+
+func grid_lateral_offset(index: int) -> float:
+	return (index % grid_columns - (grid_columns - 1) * 0.5) * grid_lane_spacing_m
+
 func grid_transform(index: int) -> Transform3D:
 	var basis := Basis(Vector3.UP,deg_to_rad(grid_heading_deg))
 	var forward := -basis.z
 	var right := basis.x
-	var row := index / 2
-	var side := -0.5 if index % 2 == 0 else 0.5
-	var position := grid_origin-forward*row*grid_row_spacing_m+right*side*grid_lane_spacing_m
+	var row := grid_row(index)
+	var lateral := grid_lateral_offset(index)
+	var position := grid_origin-forward*row*grid_row_spacing_m+right*lateral
 	if grid_follow_reference_path:
 		var station := grid_reference_distance_m-row*grid_row_spacing_m
 		var a := _grid_reference_point(station-.5)
@@ -327,7 +367,7 @@ func grid_transform(index: int) -> Transform3D:
 		forward.y = 0
 		forward = forward.normalized()
 		basis = Basis(Vector3.UP,atan2(-forward.x,-forward.z))
-		position = _grid_reference_point(station)+basis.x*side*grid_lane_spacing_m
+		position = _grid_reference_point(station)+basis.x*lateral
 	if not _grid_road.is_empty():
 		# Physics bodies stay upright. Clear the uphill edge of the 1.85 x 4.35 m
 		# chassis, then let the existing tyre-grounding code settle the visual.

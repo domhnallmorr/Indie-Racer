@@ -18,13 +18,44 @@ func validate() -> void:
 	var compact = main.get_node("HUD/Panel")
 	var black_box = main.get_node("HUD/BlackBox")
 	var spotter_hud = main.get_node("HUD/Spotter")
+	var radio = main.get_node("SpotterAudio")
+	var track = main.get_node("MileOval")
+	var pit_pose: Transform3D = track.global_transform * main.track_data.pit_box_transform()
+	var track_pose: Transform3D = track.global_transform * main.track_data.grid_transform(0)
 	check(not spotter_hud.visible, "Spotter starts quiet with no traffic")
+	var clip := AudioStreamWAV.new()
+	var samples := PackedByteArray()
+	samples.resize(8000)
+	clip.mix_rate = 8000
+	clip.data = samples
+	radio.banks[radio.GREEN_FLAG] = [clip]
+	main.player.global_transform = pit_pose
+	main._update_pit_state()
+	check(main.player_state.is_in_pit_lane and not radio.play_event(radio.GREEN_FLAG, true), "Pit lane blocks priority radio calls")
+	main.player.global_transform = track_pose
+	main._update_pit_state()
 	var nearby := Node3D.new()
 	main.add_child(nearby)
 	nearby.global_position = main.player.global_position + main.player.global_basis.x * 3.0
 	main.ai_cars.append(nearby)
 	spotter_hud._physics_process(0.1)
 	check(spotter_hud.visible and spotter_hud.label.text.contains("CAR RIGHT"), "Spotter displays nearby traffic")
+	check(radio.play_event(radio.GREEN_FLAG, true) and radio.voice.playing, "Radio plays after pit exit")
+	main.player.global_transform = pit_pose
+	main._update_pit_state()
+	nearby.global_position = main.player.global_position + main.player.global_basis.x * 3.0
+	spotter_hud._physics_process(0.1)
+	check(not spotter_hud.visible and spotter_hud.spotter.occupied_sides == 0, "Pit entry hides and resets the traffic warning")
+	check(not radio.voice.playing and not radio.clear_armed, "Pit entry stops playback and disarms the clear call")
+	main.player.global_transform = track_pose
+	main._update_pit_state()
+	main.ai_cars.erase(nearby)
+	spotter_hud._physics_process(0.1)
+	check(not spotter_hud.visible, "Pit exit without traffic does not show a stale clear warning")
+	nearby.global_position = main.player.global_position + main.player.global_basis.x * 3.0
+	main.ai_cars.append(nearby)
+	spotter_hud._physics_process(0.1)
+	check(spotter_hud.visible and spotter_hud.label.text.contains("CAR RIGHT"), "Pit exit restores traffic warnings")
 	ui.open_page("timing")
 	spotter_hud._physics_process(0.1)
 	check(not spotter_hud.visible and spotter_hud.spotter.occupied_sides == 0, "Menu suppresses and resets spotter")

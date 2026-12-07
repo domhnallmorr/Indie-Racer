@@ -52,24 +52,39 @@ def envelope(speeds, lengths, braking=12, acceleration=5):
 
 
 class Road:
-    def __init__(self):
-        self.lap=read('ai/reference_paths.json')['reference_length_m']
-        self.samples=read('banking.json')['samples']
+    def __init__(self, package=PACKAGE, outer=OUTER, inner=INNER):
+        self.outer, self.inner = outer, inner
+        self.lap=json.loads((package/'ai/reference_paths.json').read_text(encoding='utf-8'))['reference_length_m']
+        self.samples=json.loads((package/'banking.json').read_text(encoding='utf-8'))['samples']
         self.samples.append(dict(self.samples[0],distance_m=self.lap))
         self.stations=[p['distance_m'] for p in self.samples]
+        self.band_edges = []
+        if 'bands' in self.samples[0]:
+            source = json.loads((package/'source.json').read_text(encoding='utf-8'))
+            self.band_edges = source['road_laterals_m']
 
     def sample(self,s):
         s%=self.lap;i=min(len(self.samples)-2,max(0,bisect.bisect_right(self.stations,s)-1))
         return self.samples[i],self.samples[i+1],(s-self.stations[i])/(self.stations[i+1]-self.stations[i])
 
     def point(self,s,d):
-        a,b,t=self.sample(s);f=(d-OUTER)/(INNER-OUTER)
+        a,b,t=self.sample(s);f=(d-self.outer)/(self.inner-self.outer)
+        if self.band_edges:
+            i = self.band_index(d)
+            a,b = a['bands'][i],b['bands'][i]
+            f = (d-self.band_edges[i])/(self.band_edges[i+1]-self.band_edges[i])
         outer=[x+(y-x)*t for x,y in zip(a['outer'],b['outer'])]
         inner=[x+(y-x)*t for x,y in zip(a['inner'],b['inner'])]
         return [round(x+(y-x)*f,5) for x,y in zip(outer,inner)]
 
-    def bank(self,s):
+    def band_index(self,d):
+        return min(len(self.band_edges)-2,max(0,bisect.bisect_right(self.band_edges,d)-1))
+
+    def bank(self,s,d=None):
         a,b,t=self.sample(s)
+        if self.band_edges and d is not None:
+            i = self.band_index(d)
+            a,b = a['bands'][i],b['bands'][i]
         return math.radians(a['banking_deg']+(b['banking_deg']-a['banking_deg'])*t)
 
 

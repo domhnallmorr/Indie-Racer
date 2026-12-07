@@ -3,27 +3,52 @@ extends Node3D
 ## Surfaces and collisions share exactly the same imported sample geometry.
 ## Build visuals in the 3D editor too; physics is only needed during play.
 var camera_positions: Array = []
+var tv_cameras: RefCounted
 var bank_focus := Vector3.ZERO
 var pit_focus := Vector3.ZERO
 var overview_distance := 650.0
+const RACE_REFERENCE_LAP_SECONDS := 17.1
+const NIGHT_PROGRESS := 0.72
+const SurfaceMaterials = preload("res://content/tracks/richmond/surface_materials.gd")
+const Lighting = preload("res://content/tracks/richmond/lighting.gd")
+
 var _environment_host: WorldEnvironment
 var _previous_environment: Environment
 var _track_environment: Environment
+var _sky_material: ShaderMaterial
 var _sun: DirectionalLight3D
 var _previous_sun_energy := 1.2
-const SurfaceMaterials = preload("res://content/tracks/richmond/surface_materials.gd")
+var _previous_sun_color := Color.WHITE
+var _previous_sun_rotation := Vector3.ZERO
+var _lighting: Lighting
+var _scenery: Node3D
+var _lighting_session: Node
+var _lap_timing: Node
+var _lighting_progress := 0.0
 var _road_material: ShaderMaterial
 var _apron_material: ShaderMaterial
 var _pit_material: ShaderMaterial
 var _grass_material: ShaderMaterial
+var _wall_material: ShaderMaterial
+var _paint_materials: Dictionary = {}
 var _road_stations := PackedFloat32Array()
 var _corner_weights := PackedFloat32Array()
 
 func _ready() -> void:
+	set_process(false)
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/tracks/richmond/geometry.json"))
+	var session: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/tracks/richmond/session.json"))
 	camera_positions = data.cameras
+	if not Engine.is_editor_hint():
+		tv_cameras = preload("res://game/camera/configured_track_tv_cameras.gd").new("res://content/tracks/richmond/tv_cameras.json", data)
 	bank_focus = _v(data.bank_focus)
 	pit_focus = _v(data.pit_focus)
+	_lighting = Lighting.new()
+	_lighting.name = "Floodlights"
+	add_child(_lighting)
+	for strip in data.strips:
+		if strip.name == "OuterWall":
+			_lighting.prepare(strip.rows, session.pit_boxes)
 	_prepare_materials(data)
 	for strip in data.strips:
 		_build_strip(strip)
@@ -37,12 +62,11 @@ func _ready() -> void:
 	add_child(ground)
 	if not Engine.is_editor_hint():
 		ground.create_trimesh_collision()
-	var scenery := preload("res://content/tracks/richmond/scenery.gd").new()
-	scenery.name = "Scenery"
-	add_child(scenery)
-	scenery.build(data)
+	_scenery = preload("res://content/tracks/richmond/scenery.gd").new()
+	_scenery.name = "Scenery"
+	add_child(_scenery)
+	_scenery.build(data, session.pit_boxes, _lighting)
 	_apply_environment()
-	var session: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/tracks/richmond/session.json"))
 	for box in session.pit_boxes:
 		var label := Label3D.new()
 		label.text = str(session.pit_boxes.find(box)+1)
@@ -64,10 +88,15 @@ func _apply_environment() -> void:
 		_track_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		_track_environment.ambient_light_color = Color(0.8,0.86,1.0)
 		_track_environment.ambient_light_energy = 0.65
-	var sky_material := ShaderMaterial.new()
-	sky_material.shader = preload("res://content/tracks/richmond/virginia_sky.gdshader")
+	_sky_material = ShaderMaterial.new()
+	_sky_material.shader = preload("res://content/tracks/richmond/virginia_sky.gdshader")
+	_sky_material.set_shader_parameter("twilight", 0.0)
+	_sky_material.set_shader_parameter("night", 0.0)
+	_sky_material.set_shader_parameter("linearize_race_sky",
+		RenderingServer.get_current_rendering_method() != "gl_compatibility")
 	var richmond_sky := Sky.new()
-	richmond_sky.sky_material = sky_material
+	richmond_sky.radiance_size = Sky.RADIANCE_SIZE_32
+	richmond_sky.sky_material = _sky_material
 	_track_environment.background_mode = Environment.BG_SKY
 	_track_environment.sky = richmond_sky
 	_track_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -77,7 +106,50 @@ func _apply_environment() -> void:
 	_sun = get_parent().get_node_or_null("Sun") as DirectionalLight3D
 	if _sun != null:
 		_previous_sun_energy = _sun.light_energy
+		_previous_sun_color = _sun.light_color
+		_previous_sun_rotation = _sun.rotation_degrees
 		_sun.light_energy = 0.85
+
+func configure_session_lighting(session: Node, timing: Node) -> void:
+	if session.session_type != session.SessionType.RACE:
+		return
+	_lighting_session = session
+	_lap_timing = timing
+	_scenery.show_race_crowd()
+	_apply_race_lighting(0.0)
+	session.finished.connect(_finish_lighting)
+	set_process(true)
+
+func _process(_delta: float) -> void:
+	if _lighting_session.status != _lighting_session.Status.RUNNING:
+		return
+	var duration := RACE_REFERENCE_LAP_SECONDS * maxi(1, _lighting_session.race_laps)
+	var progress := minf(_lap_timing.clock / duration, NIGHT_PROGRESS)
+	if progress >= NIGHT_PROGRESS:
+		_finish_lighting()
+	elif progress >= _lighting_progress + 0.005:
+		_apply_race_lighting(progress)
+
+func _finish_lighting() -> void:
+	_apply_race_lighting(NIGHT_PROGRESS)
+	set_process(false)
+
+func _apply_race_lighting(progress: float) -> void:
+	_lighting_progress = progress
+	var night := smoothstep(0.0, NIGHT_PROGRESS, progress)
+	var intensity := lerpf(0.78, 1.0, night)
+	_sky_material.set_shader_parameter("twilight", 1.0)
+	_sky_material.set_shader_parameter("night", night)
+	_track_environment.ambient_light_color = Color("acc0e1").lerp(Color("acbbd4"), night)
+	_track_environment.ambient_light_energy = lerpf(0.56, 0.37, night)
+	if is_instance_valid(_sun):
+		_sun.rotation_degrees = Vector3(lerpf(-12.0, -4.0, night), -64.0, 0.0)
+		_sun.light_color = Color("ffd2a8")
+		_sun.light_energy = lerpf(0.40, 0.0, night)
+	_lighting.set_intensity(intensity)
+	_scenery.set_race_light(night)
+	for material in [_road_material, _apron_material, _pit_material, _wall_material] + _paint_materials.values():
+		material.set_shader_parameter("floodlight_intensity", intensity)
 
 func _exit_tree() -> void:
 	# Restore the host when changing tracks; never mutate the shared sky resource.
@@ -86,6 +158,8 @@ func _exit_tree() -> void:
 			_environment_host.environment = _previous_environment
 	if is_instance_valid(_sun):
 		_sun.light_energy = _previous_sun_energy
+		_sun.light_color = _previous_sun_color
+		_sun.rotation_degrees = _previous_sun_rotation
 
 func _material(colour: String) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
@@ -98,6 +172,9 @@ func _prepare_materials(data: Dictionary) -> void:
 	_apron_material = SurfaceMaterials.paving(false,1.6)
 	_pit_material = SurfaceMaterials.paving(false,1.1)
 	_grass_material = SurfaceMaterials.grounds(false)
+	_wall_material = ShaderMaterial.new()
+	_wall_material.shader = preload("res://content/tracks/richmond/concrete_wall.gdshader")
+	_wall_material.set_shader_parameter("concrete_texture", SurfaceMaterials.CONCRETE)
 	_road_stations.clear()
 	_corner_weights.clear()
 	var banking: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/tracks/richmond/banking.json"))
@@ -120,16 +197,36 @@ func _build_strip(data: Dictionary) -> void:
 	var rows: Array = data.rows
 	var builder := SurfaceTool.new()
 	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var mat: Material = _material(data.colour)
+	var wall: bool = data.name == "OuterWall" or str(data.name).begins_with("PitWall")
+	var paint: bool = data.name in ["InnerEdge", "OuterEdge", "Finish"] or data.colour in ["#d8bd60", "#eee6cd"]
+	var mat: Material
+	if wall:
+		mat = _wall_material
+	elif paint:
+		if not _paint_materials.has(data.colour):
+			var marking := ShaderMaterial.new()
+			marking.shader = preload("res://content/tracks/richmond/track_paint.gdshader")
+			marking.set_shader_parameter("paint_color", Color(data.colour).darkened(0.12))
+			_paint_materials[data.colour] = marking
+		mat = _paint_materials[data.colour]
+	else:
+		mat = _material(data.colour)
 	if data.name == "RacingSurface": mat = _road_material
 	if data.name == "Apron": mat = _apron_material
 	if data.name == "PitRoad" or (str(data.name).begins_with("PitSurface_") and data.colour == "#535451"):
 		mat = _pit_material
 	if data.get("nr2003_pits",false) and data.colour == "#647b43":
 		mat = _grass_material
-	if data.get("double_sided",false):
+	if data.get("double_sided",false) and mat is StandardMaterial3D:
 		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	builder.set_material(mat)
+	var needs_coverage := mat is ShaderMaterial and mat != _grass_material
+	var coverage: Dictionary = {}
+	var stations := PackedFloat32Array([0.0])
+	if wall:
+		for i in range(1, rows.size()):
+			var offset := _v(rows[i][0]) - _v(rows[i - 1][0])
+			stations.append(stations[-1] + Vector2(offset.x, offset.z).length())
 	for i in range(rows.size()-1):
 		for j in range(rows[i].size()-1):
 			var a := _v(rows[i][j])
@@ -141,12 +238,18 @@ func _build_strip(data: Dictionary) -> void:
 			for k in range(6):
 				var p: Vector3 = vertices[k]
 				var row_index: int = row_indices[k]
+				if needs_coverage:
+					if not coverage.has(p):
+						coverage[p] = _lighting.coverage(p)
+					builder.set_color(coverage[p])
 				if data.name == "RacingSurface":
 					var inner := _v(rows[row_index][-1])
 					var across := _v(rows[row_index][0])-inner
 					across.y = 0
 					builder.set_uv(Vector2(_road_stations[row_index],(p-inner).dot(across.normalized())))
 					builder.set_uv2(Vector2(_corner_weights[row_index],across.length()))
+				elif wall:
+					builder.set_uv(Vector2(stations[row_index], p.y - float(rows[row_index][0][1])))
 				else:
 					builder.set_uv(Vector2(p.x,p.z))
 				builder.add_vertex(p)

@@ -37,7 +37,7 @@ def overlay(c,art,u,v):
     a=rgba[:,3:4]/255
     c[hit]=(rgba[:,:3]*a+c[hit]*(1-a)).astype(np.uint8)
 
-def paint(p,normal,name):
+def paint(p,normal,name,decals):
     x,y,z=p.T
     c=np.tile(DARK,(len(p),1)).astype(np.uint8)
     if 'RearWing' in name or 'RearEndplate' in name: c[:]=SILVER
@@ -49,10 +49,16 @@ def paint(p,normal,name):
         c[y<.075]=DARK
         c[(z>1.35)&(y>.43)]=SILVER
     if abs(normal[0])>.65 and 'Wing' not in name and 'Endplate' not in name:
-        for art,cz,cy,w,h in side:
+        for art,cz,cy,w,h in decals:
             overlay(c,art,(z-cz)/w*(-1 if normal[0]>0 else 1)+.5,.5-(y-cy)/h)
     if normal[1]>.45 and name=='Nose':
         overlay(c,number,x/.23+.5,(z+1.66)/.28+.5)
     return c
 
-bake(paint,'robbie_mcgehee_2001.png')
+def build(filename='robbie_mcgehee_2001.png', extra_decals=()):
+    decals = [*side, *extra_decals]
+    bake(lambda points, normal, panel: paint(points, normal, panel, decals), filename)
+
+
+if __name__ == '__main__':
+    build()

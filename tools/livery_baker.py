@@ -4,7 +4,7 @@ Run with Python + numpy + Pillow. Does not change geometry or other liveries.
 from pathlib import Path
 import json, struct, subprocess
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'content/vehicles/open_wheel/liveries'
@@ -44,7 +44,24 @@ $bmp.Dispose()
     return np.asarray(im.crop(im.getbbox()))
 
 
-def bake(paint, filename):
+def infiniti_logo(colour):
+    image = Image.new("RGBA", (420, 230))
+    draw = ImageDraw.Draw(image)
+    draw.ellipse((82, 8, 338, 138), outline=colour, width=13)
+    draw.line([(142, 125), (210, 37), (278, 125)], fill=colour, width=15)
+    wordmark = Image.fromarray(lettering("I N F I N I T I", colour))
+    image.alpha_composite(wordmark.resize((404, 42), Image.Resampling.LANCZOS), (8, 173))
+    return np.asarray(image)
+
+
+def bake(paint, filename, *, base_filename=None):
+    """Project paint, or add decals in place to copies of an existing atlas's pixels."""
+    base = None
+    if base_filename is not None:
+        with Image.open(OUT / base_filename) as source:
+            if source.size != (SIZE, SIZE):
+                raise ValueError(f"{base_filename} does not match the shared livery atlas")
+            base = np.asarray(source.convert("RGB"))
     atlas = np.zeros((SIZE,SIZE,4), dtype=np.uint8)
     for node in gltf['nodes']:
         if 'mesh' not in node: continue
@@ -67,8 +84,15 @@ def bake(paint, filename):
                 mask=(s>=0)&(t>=0)&(s+t<=1)
                 p=pts[0]+s[mask,None]*(pts[1]-pts[0])+t[mask,None]*(pts[2]-pts[0])
                 n=np.cross(pts[1]-pts[0],pts[2]-pts[0]); n/=max(np.linalg.norm(n),1e-12)
-                atlas[yy[mask],xx[mask],:3]=paint(p,n,node.get('name',''))
-                atlas[yy[mask],xx[mask],3]=255
+                rows, columns = yy[mask], xx[mask]
+                panel = node.get('name', '')
+                if base is None:
+                    colours = paint(p, n, panel)
+                else:
+                    colours = base[rows, columns]
+                    paint(p, n, panel, colours)
+                atlas[rows, columns, :3] = colours
+                atlas[rows, columns, 3] = 255
     # Extend colour into empty UV gutters for filtering, preserving all island pixels.
     for _ in range(8):
         old=atlas.copy()

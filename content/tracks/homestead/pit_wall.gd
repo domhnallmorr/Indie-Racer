@@ -3,14 +3,14 @@ extends Node3D
 ## Main-straight separator: distances are measured inward from the outer wall.
 const OFFSET := 30.0
 const WIDTH := .45
-const HEIGHT := 1.10
+const HEIGHT := 0.55
 const GRASS_START := 24.0
 const START_X := -210.0
 const END_X := 195.0
 var track_faces: Array[Vector3] = []
 var outer_points: Array[Vector3] = []
 
-func build(data: Dictionary) -> void:
+func build(data: Dictionary, verge_material: Material) -> void:
 	var rows: Array = []
 	for strip in data.strips:
 		if strip.name != "OuterWall": continue
@@ -26,11 +26,7 @@ func build(data: Dictionary) -> void:
 	wall.set_material(paint)
 	var grass := SurfaceTool.new()
 	grass.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var turf := ShaderMaterial.new()
-	turf.shader = preload("res://content/tracks/homestead/ground_surface.gdshader")
-	turf.set_shader_parameter("base_color",Color("657c43"))
-	turf.set_shader_parameter("secondary_color",Color("8b8d51"))
-	grass.set_material(turf)
+	grass.set_material(verge_material)
 	var sections: Array = []
 	var verge: Array = []
 	for row in rows:

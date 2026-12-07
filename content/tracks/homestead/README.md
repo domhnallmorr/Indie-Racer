@@ -1,6 +1,6 @@
 # Homestead-Miami Speedway
 
-Choose **Homestead-Miami Speedway (Placeholder)** in Race Weekend setup, then
+Choose **Homestead-Miami Speedway** in Race Weekend setup, then
 **Practice**, **Qualifying**, **Race**, or **Private Testing**. AI sessions use
 your selected roster, limited to 27 entries including the player to fit the pit
 stalls. Private Testing remains solo. AI cars use a short pull-out connector to
@@ -18,10 +18,20 @@ above the placeholder ground without changing any slopes. `source.json` records
 the archive hash, elevation method and offset; `banking.json` records sampled
 road-edge heights and banking. The original archive remains outside the project.
 
+Press **Left Arrow** once for the TV view. It rotates to a different camera
+set automatically after about half a lap of driving, at the next suitable cut.
+TV1 and TV2 use cut distances from
+`miami.scr` (six shots each), with framing authored for this scene.
+TV3 has nine fixed-zoom cameras mounted on the track side of the outer wall.
+Each TV3 shot holds through the close pass before cutting to the next mount.
+TV3 has a 10% chance per eligible draw and is skipped on consecutive picks.
+
 Includes a textured road, apron, outer collision wall, start/finish markings,
 ordered timing gates, inspection cameras and frontstraight pit access with
 27 numbered pit stalls at approximately 12.31 m spacing. Each has a 9 m by
 4.8 m painted box and a team canopy with equipment behind the infield pit wall.
+A separate pace-car bay sits on the infield side, 28 m past stall 1 and before
+the pit-speed exit line.
 White transverse lines mark the actual start and end of the enforced pit-speed
 zone. A 7 m wide pit exit follows Turns 1–2, separated from the apron by
 a 12 m grass verge. The verge ends 90 m before Turn 2 ends (lap distance
@@ -75,7 +85,7 @@ The authored scenery follows the supplied trackside and Google Maps photographs:
   nonuniform source section boundaries, with inward-leaning upper posts.
 - Weathered turquoise outer-wall paint and frontstretch venue lettering.
 - A collidable frontstretch pit wall with its track-facing side 30 m inward
-  from the outer wall, 1.10 m high and 0.45 m thick. A textured, approximately
+  from the outer wall, 0.55 m high and 0.45 m thick. A textured, approximately
   6 m grass verge lies between the racing apron and the wall (on the driver's
   left). The roughly 404 m wall stops short of both pit access transitions;
   the verge tapers at the ends. Offset and dimensions are authored estimates.
@@ -157,6 +167,12 @@ the limiter line, reaching 270 km/h at the authored route end before blending
 to racing speed. `exit_speed_by_remaining_m` measures distance to the AI
 racing-line join, so every assigned stall uses the same spatial targets.
 Pit speed limits, traffic following and merge yielding still override it.
+
+The AI pit-in approach and speed targets use the player's 30 November
+recording at approximately 1243–1260 seconds. The entry line crosses the
+paved Turn 3 opening in a single arc. Speed targets follow the recorded
+braking before Turn 3, the pace through the separate pit road, and the
+final slowdown to 60 mph at the painted limiter line.
 
 ## ICR2 racing groove
 

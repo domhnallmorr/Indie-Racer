@@ -1,5 +1,6 @@
 extends RefCounted
 ## Scripted loss of control/coast, with collision-free recovery to the box.
+signal returning_to_box
 var elapsed := 0.0
 var dwell := 0.0
 var distance := 0.0
@@ -53,6 +54,7 @@ func update(car, control, box: Transform3D, delta: float) -> void:
 	else:
 		dwell += delta
 		if dwell >= 15.0:
+			returning_to_box.emit()
 			car.global_transform = box
 			car.reset_dynamics()
 			car.player_state.speed_mps = 0.0

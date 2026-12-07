@@ -4,6 +4,7 @@ extends Node3D
 const PIT_WALL_START := 1450.0
 const PIT_WALL_END := 190.0 # Also the grass start in tools/phoenix_pit_out.py.
 const PIT_WALL_LATERAL := 0.5 # Track-facing side is 0.25 m inside the white line.
+const PIT_WALL_HEIGHT := 0.525
 var _stations: Array[float] = []
 var _lap := 0.0
 
@@ -322,17 +323,17 @@ func _build_pit_wall(apron: Array) -> void:
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var distance := 0.0
-	var up := Vector3.UP*1.05
+	var up := Vector3.UP*PIT_WALL_HEIGHT
 	for i in range(points.size()-1):
 		var j := i+1
 		var next := distance+points[i].distance_to(points[j])
-		_quad(surface,front[i],front[j],front[j]+up,front[i]+up,Vector2(distance,0),Vector2(next,1.05))
-		_quad(surface,back[j],back[i],back[i]+up,back[j]+up,Vector2(next,0),Vector2(distance,1.05))
-		_quad(surface,front[i]+up,front[j]+up,back[j]+up,back[i]+up,Vector2(distance,1.05),Vector2(next,1.55))
+		_quad(surface,front[i],front[j],front[j]+up,front[i]+up,Vector2(distance,0),Vector2(next,PIT_WALL_HEIGHT))
+		_quad(surface,back[j],back[i],back[i]+up,back[j]+up,Vector2(next,0),Vector2(distance,PIT_WALL_HEIGHT))
+		_quad(surface,front[i]+up,front[j]+up,back[j]+up,back[i]+up,Vector2(distance,PIT_WALL_HEIGHT),Vector2(next,PIT_WALL_HEIGHT+.5))
 		distance = next
 	# Close both exposed noses; collision and visual use this same mesh.
-	_quad(surface,front[0],front[0]+up,back[0]+up,back[0],Vector2(0,0),Vector2(0.5,1.05))
-	_quad(surface,back[-1],back[-1]+up,front[-1]+up,front[-1],Vector2(0,0),Vector2(0.5,1.05))
+	_quad(surface,front[0],front[0]+up,back[0]+up,back[0],Vector2(0,0),Vector2(0.5,PIT_WALL_HEIGHT))
+	_quad(surface,back[-1],back[-1]+up,front[-1]+up,front[-1],Vector2(0,0),Vector2(0.5,PIT_WALL_HEIGHT))
 	_finish(surface,"PitWall",_white_concrete(),true)
 
 func _build_fence(rows: Array) -> void:

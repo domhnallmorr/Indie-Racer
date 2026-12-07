@@ -1,4 +1,4 @@
-# Richmond: early-2000s scenery first pass
+# Richmond: early-2000s raceway
 
 Choose **Richmond International Raceway (Placeholder)** in Race Weekend setup,
 then **Private Testing**, **Practice**, **Qualifying** or **Race**. Opponents use
@@ -166,7 +166,8 @@ z-fighting. Source-station UVs keep the dashes aligned around the turns.
 These are visual changes; road collision, grip, pit routing and AI pace retain
 their existing data.
 
-The real-scene capture tool includes `richmond_turns12.png`,
+The wall material adds concrete panels, grime and tire scuffs to the existing
+barrier mesh. The real-scene capture tool includes `richmond_turns12.png`,
 `richmond_turns34.png`, `richmond_surface_detail.png` and
 `richmond_grass_detail.png` alongside its overview and cockpit captures.
 
@@ -181,11 +182,21 @@ The real-scene capture tool includes `richmond_turns12.png`,
   and its upper backstretch tier, and Old Dominion/Colonial turn-three and
   turn-four stands. This preserves the enclosed bowl lost in later removals.
 - Aluminium bleacher rows, aisles, railings, exposed steel supports, continuous
-  catch fencing and daylight floodlight structures.
+  catch fencing, a start/finish flagstand and signs for the SunTrust Indy
+  Challenge, Dogwood, Old Dominion and the backstretch wall. Race sessions
+  populate the lower stands with instanced spectators in uneven groups.
 - A graded infield, garages, media building, hauler parking, fuel canopy,
-  utility buildings and a simple scoring pylon. Its numbers are decorative,
-  not connected to session timing.
-- Mown green grass, instanced deciduous trees and a low wooded Virginia sky.
+  utility buildings, open garage bays, pit carts, tire stacks, and a simple
+  scoring pylon with decorative numbers.
+- Mown grass, clustered deciduous woodland, exterior service roads, small
+  parking lots and a low wooded Virginia sky.
+
+Races start at twilight with the stadium lights already on. The sky darkens
+as the timed race progresses while the pit lights cast a warmer light over
+the stall lane. A lighting contribution authored on the visible pavement and
+walls keeps distant sections legible in Compatibility and the cockpit mirrors.
+The timing scales to the selected race distance. Practice, qualifying and
+private testing use daylight.
 
 This is a period-inspired first pass, not a surveyed reconstruction of a
 particular race weekend. Stand positions and the broad silhouette follow the
@@ -207,6 +218,8 @@ are restored when the track is removed, leaving other circuits' settings intact.
 
 Reference trail:
 
+- [2001 Indy Racing League event preview](https://au.motorsport.com/indycar/news/irl-richmond-preview/1894147/):
+  twilight start and finish under the lights for the inaugural SunTrust Indy Challenge.
 - [1998 track photographs reproduced by Daily Downforce](https://dailydownforce.com/does-nascar-have-an-attendance-problem/):
   old Veranda press box, bare aluminium seating and the enclosed stadium form.
 - [Older seating chart from Vivid Seats](https://www.vividseats.com/richmond-international-raceway-tickets/venue/1420)
@@ -238,8 +251,11 @@ Godot runtime validation: `--headless --path . --script tools/validate_richmond.
 Checks cover session availability, solo spawning, all 40 grid footprints, road/pit collision heights,
 collision banking, ordered lap timing, pit departure, reset, period scenery
 construction and environment restoration. `tools/capture_richmond.gd` captures
-overview, frontstretch, backstretch, Dogwood, infield, pit and real cockpit/mirror
-views into `tmp/richmond_*.png` using the normal game scene and static batching.
+daylight views into `tmp/richmond_*.png` using the normal game scene and static
+batching. Pass `-- --race` for the twilight grid and `-- --night` for the
+full-night lighting. Race images go into `tmp/richmond_twilight` or
+`tmp/richmond_night`. Append `--motion` after the separator for a sequence
+of cockpit and mirror frames sampled along the racing line.
 Additional pit validation: `--headless --path . --script tools/validate_richmond_pits.gd`.
 It checks every route centre and tyre-width footprint against real paved
 collision, vehicle-size barrier clearance, all 40 stall footprints, pit/speed-zone

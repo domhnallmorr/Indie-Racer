@@ -16,18 +16,19 @@ while the UI is open, while the session clock and AI continue.
 
 ## Wind
 
-Set wind in Race Weekend Setup. **Constant** accepts a compass direction and
-0–30 mph. The direction is where the wind blows toward. **Random** draws one
-wind for the session, with values closer to the track's usual wind more likely.
+Set wind in Race Weekend Setup. **Constant** accepts a **Wind from** compass
+direction and 0–30 mph. **Random** draws one wind for the session, with a uniform
+360° bearing for tracks without a custom wind profile.
 The same seed, track and session type reproduce the same wind. Use `-1` to
 generate a seed, and check F12 for the active seed and wind.
 
 The player uses the full apparent wind for drag and downforce. Opponents use
 the wind along their heading to adjust drag and straight-line pace.
-Tracks can override the `wind` profile in their `session.json`. The defaults
-are north at track-local −Z, a wind blowing north at 10 mph, and variations of
-±45° and ±5 mph. `north_heading_deg` rotates clockwise from track-local −Z.
-The remaining fields are `direction_deg`, `direction_variation_deg`,
+Tracks can set a `wind` profile in their `session.json` to favor a prevailing
+bearing. In that profile, `direction_deg` is where the wind blows toward
+(default 0°), and `direction_variation_deg` sets the spread (default ±45°).
+`north_heading_deg` rotates north clockwise from track-local −Z. Random wind
+speed defaults to 10 mph with ±5 mph of variation, configurable with
 `speed_mph` and `speed_variation_mph`.
 
 ## Private Testing
@@ -134,10 +135,11 @@ the Turn 4 green release, unrestricted player control and the ten-lap finish.
 
 ## AI practice pit cycles
 
-Each AI draws an initial departure delay of 0–7 minutes, then runs 6–20
-completed timed laps before taking the next pit entry. The out-lap does not count
-towards the run. Cars follow the last corners, brake into the pit lane and return
-to their assigned box. Once stopped, they wait a fresh random 4–10 minutes and
+Each AI draws an initial departure delay of 0–7 minutes, then randomly selects
+its stint length from six timed laps up to 80% of the full-tank range at that
+circuit, rounded down to whole laps. If the cap is below six, the AI uses the
+cap. The out-lap is untimed. Cars follow the last corners, brake into the pit lane
+and return to their assigned box. Once stopped, they wait a fresh random 4–10 minutes and
 start another randomly sized run. The roster seed also makes these choices
 repeatable. Session expiry prevents further departures and calls circulating cars back
 at the next pit entry. Select an AI with 6/7 to see its run target or box countdown.

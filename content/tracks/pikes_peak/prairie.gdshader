@@ -4,6 +4,7 @@ render_mode cull_disabled;
 uniform vec4 dry_colour : source_color = vec4(0.40, 0.38, 0.25, 1.0);
 uniform vec4 grass_colour : source_color = vec4(0.34, 0.37, 0.22, 1.0);
 uniform bool use_layout = true;
+uniform bool backstretch = false;
 uniform sampler2D infield_layout : filter_linear_mipmap_anisotropic, repeat_disable;
 varying vec3 world_position;
 varying vec3 local_position;
@@ -32,6 +33,26 @@ void fragment() {
 	float blades = mix(noise(p*vec2(95.0,18.0)),.5,smoothstep(.008,.08,footprint));
 	vec3 grass = mix(dry_colour.rgb, grass_colour.rgb, patches);
 	grass *= .78+tufts*.28+grain*.16+(blades-.5)*.12;
+	if (backstretch) {
+		vec2 site = local_position.xz;
+		float exterior = (1.0 - smoothstep(-225.0, -181.0, site.y)) *
+			(1.0 - smoothstep(840.0, 1300.0, abs(site.x)));
+		float swales = noise(site * vec2(0.006, 0.013)) * 0.70 + noise(site * 0.038) * 0.30;
+		float dust = smoothstep(0.30, 0.74, swales);
+		vec3 dry_prairie = mix(vec3(0.31, 0.32, 0.23), vec3(0.50, 0.43, 0.30), dust);
+		dry_prairie *= 0.86 + patches * 0.17 + tufts * 0.14 + grain * 0.14;
+		grass = mix(grass, dry_prairie, exterior);
+		// Two unpaved service routes leave the oval's maintained verge intact.
+		float access = site.y + 238.0 + 0.10 * site.x + sin(site.x * 0.022) * 7.0;
+		float spur = site.y + 362.0 - 0.43 * site.x + sin(site.x * 0.016) * 9.0;
+		float main_run = smoothstep(-625.0, -490.0, site.x) * (1.0 - smoothstep(430.0, 580.0, site.x));
+		float spur_run = smoothstep(-425.0, -335.0, site.x) * (1.0 - smoothstep(170.0, 308.0, site.x));
+		float shoulder = max(main_run * (1.0 - smoothstep(1.8, 3.8, abs(access))),
+			spur_run * (1.0 - smoothstep(1.3, 3.0, abs(spur))));
+		float ruts = main_run * (1.0 - smoothstep(0.30, 0.85 + footprint, abs(abs(access) - 0.90)));
+		vec3 service_dirt = vec3(0.51, 0.435, 0.32) * (0.90 + patches * 0.14 + grain * 0.18);
+		grass = mix(grass, service_dirt, exterior * clamp(shoulder * 0.63 + ruts * 0.22, 0.0, 1.0));
+	}
 	vec2 layout_uv = (local_position.xz + vec2(300.0, 170.0)) / vec2(600.0, 340.0);
 	vec3 layout = texture(infield_layout, layout_uv).rgb;
 	float inside = step(0.0, layout_uv.x) * step(layout_uv.x, 1.0) * step(0.0, layout_uv.y) * step(layout_uv.y, 1.0);

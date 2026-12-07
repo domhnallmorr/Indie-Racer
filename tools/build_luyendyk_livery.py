@@ -36,7 +36,6 @@ coke_red = lettering('Coca-Cola', SCARLET, True, 'Segoe Script')
 sprint = lettering('Sprint PCS', CREAM, True)
 bosch = lettering('BOSCH', CREAM, True)
 firestone = lettering('Firestone', CREAM, True)
-driver = lettering('ARIE LUYENDYK', CREAM, True)
 oldsmobile = lettering('OLDSMOBILE', INK, True)
 
 
@@ -47,7 +46,7 @@ def overlay(c, art, u, v):
     c[hit] = (rgba[:, :3] * a + c[hit] * (1 - a)).astype(np.uint8)
 
 
-def paint(p, normal, name):
+def paint(p, normal, name, driver, *, primary_sponsor=meijer):
     x, y, z = p.T
     c = np.tile(CREAM, (len(p), 1)).astype(np.uint8)
     if 'RearWing' in name or 'Endplate' in name:
@@ -77,7 +76,7 @@ def paint(p, normal, name):
         elif 'FrontEndplate' in name:
             decals = [(bosch, -2.035, .16, .23, .045)]
         else:
-            decals = [(meijer, .36, .31, 1.12, .22),
+            decals = [(primary_sponsor, .36, .31, 1.12, .22),
                       (number, .40, .855, .19, .18),
                       (sprint, .76, .665, .56, .075),
                       (coke_red, .87, .79, .30, .055),
@@ -92,11 +91,16 @@ def paint(p, normal, name):
             overlay(c, coke, .5 - x / .27, .5 - (z + 1.30) / .13)
             overlay(c, sprint, .5 - x / .28, .5 - (z + 1.04) / .12)
         if name == 'FrontWing':
-            overlay(c, meijer, .5 - (abs(x) - .53) / .48, .5 - (z + 2.035) / .22)
+            overlay(c, primary_sponsor, .5 - (abs(x) - .53) / .48, .5 - (z + 2.035) / .22)
         if name == 'RearWing':
             overlay(c, firestone, x / .85 + .5, (z - 2.30) / .20 + .5)
     return c
 
 
+def build(driver_name, filename):
+    driver = lettering(driver_name, CREAM, True)
+    bake(lambda points, normal, panel: paint(points, normal, panel, driver), filename)
+
+
 if __name__ == '__main__':
-    bake(paint, 'arie_luyendyk_2001.png')
+    build('ARIE LUYENDYK', 'arie_luyendyk_2001.png')

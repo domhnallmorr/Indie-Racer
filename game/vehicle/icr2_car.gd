@@ -6,6 +6,7 @@ var parameters = preload("res://game/vehicle/physics_config.gd").new()
 var physics_ready := false
 var acceleration_limit := 8.0
 var wind_world_mps := Vector3.ZERO
+var reference_steering_angle := 0.0
 # Smoothed full-throttle envelope (km/h, m/s²), rather than a gearbox model.
 # Texas player telemetry anchors the midrange; allow for shifts and traffic
 # braking rather than copying individual pedal-limited samples. The positive
@@ -128,6 +129,9 @@ func available_acceleration(at_speed_mps: float, wake_drag_reduction: float = -1
 	acceleration += .5*density*drag_area*drag_saved/mass
 	return minf(acceleration_limit,acceleration)
 
+func visual_steering_angle() -> float:
+	return reference_steering_angle
+
 func reference_step(delta: float, target_speed: float, curvature: float) -> void:
 	update_zone_state()
 	if player_state.is_in_pit_speed_zone:
@@ -139,7 +143,9 @@ func reference_step(delta: float, target_speed: float, curvature: float) -> void
 		speed_mps = move_toward(speed_mps,target_speed,braking_limit*delta)
 	# A simple kinematic envelope, including the banked oval's high-speed demand.
 	var yaw_limit := minf(1.6,65.0/maxf(speed_mps,1.0))
-	rotate_y(clampf(curvature*speed_mps,-yaw_limit,yaw_limit)*delta)
+	var yaw_rate := clampf(curvature*speed_mps,-yaw_limit,yaw_limit)
+	reference_steering_angle = atan(yaw_rate / maxf(speed_mps, 0.1) * wheelbase_m)
+	rotate_y(yaw_rate*delta)
 	var normal := road_support_normal() if has_road_support() else Vector3.UP
 	var forward := (-global_basis.z).slide(normal).normalized()
 	# This kinematic controller follows the road; it has no jump model.
@@ -313,6 +319,7 @@ func reset_dynamics() -> void:
 	_reset_wall_contacts()
 	_reset_visual_grounding()
 	speed_mps = 0
+	reference_steering_angle = 0.0
 	slipstream_target = 0.0
 	slipstream_strength = 0.0
 	slipstream_drag_reduction = 0.0

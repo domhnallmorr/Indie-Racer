@@ -7,6 +7,7 @@ var assigned_pit_box_id := ""
 var is_in_pit_speed_zone := false
 var speed_mps := 0.0
 signal pit_stall_changed
+signal pit_service_started
 signal fuel_changed
 enum StallState { NONE, STOPPED, SERVICING, RELEASING }
 var pit_stall_state: StallState = StallState.NONE
@@ -34,6 +35,11 @@ var service_initial_fuel := 0.0
 var service_duration_seconds := 10.0
 var service_target_fuel := 35.0
 var service_change_tyres := true
+var pit_service_call := ""
+var service_fault := PitFault.NONE
+var service_fault_seconds := 0.0
+var service_fuel_seconds := 0.0
+var service_work_complete := false
 var race_fuel_target_gal := -1.0
 var race_change_tyres := true
 const SERVICE_SETUP_SECONDS := 2.0
@@ -41,6 +47,8 @@ const TYRE_SERVICE_SECONDS := 6.0
 const REFUEL_MIN_SECONDS := 10.0
 const REFUEL_MAX_SECONDS := 13.0
 var refuel_rng := RandomNumberGenerator.new()
+var pit_fault_rng := RandomNumberGenerator.new()
+enum PitFault { NONE, TYRES, FUEL_CONNECT, FUEL_DISCONNECT, RESTART }
 
 # Four conditions ordered FL, FR, RL, RR; aggregate retained for AI pace.
 const TYRE_LIFE_M := 1609.344*100.0
@@ -194,30 +202,123 @@ func configure_stall(vehicle: Node3D, session_node: Node, pose: Transform3D) -> 
 	if session.session_type != session.SessionType.RACE:
 		park_in_stall()
 
-func planned_race_fuel() -> float:
-	return fuel_capacity_gal if race_fuel_target_gal < 0.0 else clampf(race_fuel_target_gal,0.0,fuel_capacity_gal)
+func finish_fuel_target_gal() -> float:
+	if session == null or session.session_type != session.SessionType.RACE or session.status != session.Status.RUNNING or session.race_control == null:
+		return INF
+	return session.race_control.finish_fuel_target_gal(car)
+
+func planned_race_fuel(requested_fuel: float = -1.0) -> float:
+	var finish_target := finish_fuel_target_gal()
+	if is_finite(finish_target):
+		return finish_target
+	return _requested_race_fuel(requested_fuel)
+
+func _requested_race_fuel(requested_fuel: float) -> float:
+	var target := requested_fuel if requested_fuel >= 0.0 else race_fuel_target_gal
+	return fuel_capacity_gal if target < 0.0 else clampf(target,0.0,fuel_capacity_gal)
 
 func adjust_race_fuel(delta_gal: float) -> void:
-	if pit_stall_state == StallState.SERVICING:
+	if pit_stall_state == StallState.SERVICING or is_finite(finish_fuel_target_gal()):
 		return
-	race_fuel_target_gal = clampf(planned_race_fuel()+delta_gal,minf(1.0,fuel_capacity_gal),fuel_capacity_gal)
+	race_fuel_target_gal = clampf(_requested_race_fuel(-1.0)+delta_gal,minf(1.0,fuel_capacity_gal),fuel_capacity_gal)
 	fuel_changed.emit()
 
 func service_seconds(target: float, full_tank_seconds: float = 11.5, tyres: bool = true) -> float:
+	return maxf(TYRE_SERVICE_SECONDS if tyres else SERVICE_SETUP_SECONDS,_fuel_service_seconds(target,full_tank_seconds))
+
+func _fuel_service_seconds(target: float, full_tank_seconds: float) -> float:
 	# A 35-gallon delivery takes the sampled 10-13 s including setup. Tyres
 	# run concurrently. These are gameplay timings, not historical measurements.
 	var added := maxf(0.0,minf(target,fuel_capacity_gal)-fuel_gal)
-	var fuel_seconds := SERVICE_SETUP_SECONDS+added/35.0*(full_tank_seconds-SERVICE_SETUP_SECONDS)
-	return maxf(TYRE_SERVICE_SECONDS if tyres else SERVICE_SETUP_SECONDS,fuel_seconds)
+	return SERVICE_SETUP_SECONDS+added/35.0*(full_tank_seconds-SERVICE_SETUP_SECONDS)
 
-func start_refuelling(full_tank_seconds: float = -1.0, target_fuel: float = -1.0, tyres: bool = true) -> void:
+func start_refuelling(full_tank_seconds: float = -1.0, target_fuel: float = -1.0, tyres: bool = true, race_stop := false) -> void:
 	var sampled := full_tank_seconds if full_tank_seconds >= REFUEL_MIN_SECONDS and full_tank_seconds <= REFUEL_MAX_SECONDS else refuel_rng.randf_range(REFUEL_MIN_SECONDS,REFUEL_MAX_SECONDS)
 	service_target_fuel = clampf(fuel_capacity_gal if target_fuel < 0.0 else target_fuel,fuel_gal,fuel_capacity_gal)
 	service_change_tyres = tyres or punctured
-	service_duration_seconds = service_seconds(service_target_fuel,sampled,service_change_tyres)
-	service_remaining = service_duration_seconds
 	service_initial_fuel = fuel_gal
+	service_fuel_seconds = _fuel_service_seconds(service_target_fuel,sampled)
+	service_fault = PitFault.NONE
+	service_fault_seconds = 0.0
+	service_work_complete = false
+	pit_service_call = ""
+	if race_stop:
+		_roll_pit_fault()
+	var tyre_seconds := TYRE_SERVICE_SECONDS if service_change_tyres else SERVICE_SETUP_SECONDS
+	var fuel_seconds := service_fuel_seconds
+	match service_fault:
+		PitFault.TYRES: tyre_seconds += service_fault_seconds
+		PitFault.FUEL_CONNECT, PitFault.FUEL_DISCONNECT: fuel_seconds += service_fault_seconds
+	service_duration_seconds = maxf(tyre_seconds,fuel_seconds)
+	if service_fault == PitFault.RESTART:
+		service_duration_seconds += service_fault_seconds
+	service_remaining = service_duration_seconds
 	pit_stall_state = StallState.SERVICING
+	pit_service_started.emit()
+
+func _roll_pit_fault() -> void:
+	var roll := pit_fault_rng.randf()
+	# Cumulative odds: 0.05% severe, 0.15% major, 0.8% moderate, 4% minor.
+	var minimum: float
+	var maximum: float
+	var faults: Array[PitFault] = []
+	if roll < .0005:
+		minimum = 15.0
+		maximum = 30.0
+	elif roll < .002:
+		minimum = 6.0
+		maximum = 15.0
+	elif roll < .01:
+		minimum = 2.0
+		maximum = 6.0
+	elif roll < .05:
+		minimum = .3
+		maximum = 2.0
+	else:
+		return
+	if roll >= .0005:
+		if service_change_tyres:
+			faults.append(PitFault.TYRES)
+		if service_target_fuel > service_initial_fuel:
+			faults.append(PitFault.FUEL_CONNECT)
+			faults.append(PitFault.FUEL_DISCONNECT)
+	if roll < .01 or faults.is_empty():
+		faults.append(PitFault.RESTART)
+	service_fault = faults[pit_fault_rng.randi_range(0,faults.size()-1)]
+	service_fault_seconds = lerpf(minimum,maximum,pow(pit_fault_rng.randf(),2.0))
+
+func update_pit_service(elapsed_seconds: float, duration_seconds: float) -> bool:
+	service_remaining = maxf(0.0,duration_seconds-elapsed_seconds)
+	var fuel_start := service_fault_seconds if service_fault == PitFault.FUEL_CONNECT else 0.0
+	var fuel_seconds := duration_seconds if service_fault == PitFault.NONE else service_fuel_seconds
+	var progress := clampf((elapsed_seconds-fuel_start)/fuel_seconds,0.0,1.0)
+	fuel_gal = lerpf(service_initial_fuel,service_target_fuel,progress)
+	fuel_changed.emit()
+	var work_end := duration_seconds-service_fault_seconds if service_fault == PitFault.RESTART else duration_seconds
+	pit_service_call = ""
+	match service_fault:
+		PitFault.TYRES:
+			if elapsed_seconds >= TYRE_SERVICE_SECONDS and elapsed_seconds < TYRE_SERVICE_SECONDS+service_fault_seconds:
+				pit_service_call = "TYRES, STAND BY"
+		PitFault.FUEL_CONNECT:
+			if elapsed_seconds < service_fault_seconds:
+				pit_service_call = "FUEL PROBE, STAND BY"
+		PitFault.FUEL_DISCONNECT:
+			if elapsed_seconds >= service_fuel_seconds and elapsed_seconds < service_fuel_seconds+service_fault_seconds:
+				pit_service_call = "FUEL PROBE, STAND BY"
+		PitFault.RESTART:
+			if elapsed_seconds >= work_end and service_remaining > 0.0:
+				pit_service_call = "ENGINE STALLED, RESTARTING"
+	if session.status != session.Status.RUNNING:
+		return false
+	if elapsed_seconds >= work_end and not service_work_complete:
+		service_work_complete = true
+		if service_change_tyres:
+			replace_tyres()
+		if car.human_controlled:
+			car.repair_front_wing()
+		selected_fuel_gal = service_target_fuel
+	return service_remaining == 0.0
 
 func inside_stall() -> bool:
 	var offset := stall_pose.affine_inverse()*car.global_position
@@ -232,14 +333,8 @@ func _physics_process(delta: float) -> void:
 	if car.get_meta("retired",false):
 		return
 	if car.human_controlled and pit_stall_state == StallState.SERVICING:
-		service_remaining = maxf(0.0,service_remaining-delta)
-		fuel_gal = lerpf(service_initial_fuel,service_target_fuel,1.0-service_remaining/service_duration_seconds)
-		fuel_changed.emit()
-		if service_remaining == 0.0 and session.status == session.Status.RUNNING:
-			if service_change_tyres:
-				replace_tyres()
-			car.repair_front_wing()
-			selected_fuel_gal = service_target_fuel
+		var remaining := maxf(0.0,service_remaining-delta)
+		if update_pit_service(service_duration_seconds-remaining,service_duration_seconds):
 			pit_stall_state = StallState.STOPPED
 			request_departure()
 		return
@@ -268,7 +363,7 @@ func _physics_process(delta: float) -> void:
 					car.get_parent().lap_timing.retire(car,incident_name)
 					pit_stall_changed.emit()
 					return
-				start_refuelling(-1.0,planned_race_fuel(),race_change_tyres)
+				start_refuelling(-1.0,planned_race_fuel(),race_change_tyres,true)
 				stopped_seconds = 0.0
 				pit_stall_changed.emit()
 			else:

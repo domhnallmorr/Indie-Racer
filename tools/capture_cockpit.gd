@@ -4,13 +4,13 @@ func _initialize() -> void:
 	call_deferred("capture")
 
 func capture() -> void:
-	root.set_meta("roster_selection", {"session_mode":"private_testing","seed":1234,"ai_telemetry":false})
+	root.set_meta("roster_selection", {"session_mode":"private_testing","seed":1234,"ai_telemetry":false,"player_telemetry":false})
 	var preview = load("res://game/main/main.tscn").instantiate()
 	# Keep capture logs inside the project, independent of local user-data access.
 	DirAccess.make_dir_recursive_absolute("res://builds")
 	DirAccess.make_dir_recursive_absolute("res://tmp/cockpit_capture")
-	preview.get_node("DisplayCar").telemetry.file = FileAccess.open("res://tmp/cockpit_capture/telemetry.csv",FileAccess.WRITE)
 	root.add_child(preview)
+	assert(preview.player.telemetry.start(preview.player,"res://tmp/cockpit_capture") == OK)
 	preview.get_node("HUD/FPSCounter").diagnostics_directory = "res://tmp/cockpit_capture"
 	for i in range(12):
 		await process_frame

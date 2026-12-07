@@ -125,6 +125,20 @@ func refresh() -> void:
 		preview.text = "Current roll stiffness: %.1f%% front / %.1f%% rear" % [rates.front_roll_fraction*100,(1-rates.front_roll_fraction)*100]
 		suspension_info.text += "\nWheel rates LF / RF / LR / RR: %.1f / %.1f / %.1f / %.1f N/mm." % [rates.corner_k[0]/1000,rates.corner_k[1]/1000,rates.corner_k[2]/1000,rates.corner_k[3]/1000]
 
+func has_pending_edits() -> bool:
+	var rates = shell.practice.player.sim.suspension.rate_model
+	var controls: Array[SpinBox] = [front_bar,rear_bar,bump,rebound]
+	controls.append_array(shocks)
+	controls.append_array(cambers)
+	var applied: Array = [rates.bar_scales[0]*100,rates.bar_scales[1]*100,
+		rates.bump_damping_scale*100,rates.rebound_damping_scale*100]
+	applied.append_array(Array(rates.shock_settings))
+	applied.append_array(Array(rates.camber_deg))
+	for i in range(controls.size()):
+		if not is_equal_approx(controls[i].value,snappedf(applied[i],controls[i].step)):
+			return true
+	return false
+
 func _process(_delta: float) -> void:
 	if is_visible_in_tree():
 		apply_button.disabled = not shell.practice.player.can_adjust_aero()

@@ -1,5 +1,7 @@
 shader_type spatial;
 uniform sampler2D atlas : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D worn_paths : filter_linear_mipmap, repeat_disable;
+uniform bool show_worn_paths = false;
 varying vec2 ground_position;
 
 float hash(vec2 p) { return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
@@ -32,6 +34,13 @@ void fragment() {
     vec3 turf = mix(detail,distant,smoothstep(.025,.25,footprint));
     float broad = noise(ground_position*.065)*.65+noise(ground_position*.19)*.35;
     ALBEDO = turf*vec3(.78,.95,.84)*(.95+.14*broad);
+    if (show_worn_paths) {
+        vec2 edge_variation = vec2(noise(ground_position*1.7),noise(ground_position*2.1+31.0))-.5;
+        float wear = texture(worn_paths,UV2+edge_variation*vec2(.0005,.0075)).r;
+        float patchiness = noise(ground_position*3.1)*.52+noise(ground_position*11.0)*.48;
+        vec3 earth = vec3(.32,.23,.135)*(.78+.36*patchiness+.20*broad);
+        ALBEDO = mix(ALBEDO,earth,wear*(.69+.26*patchiness));
+    }
     ROUGHNESS = 1.0;
     SPECULAR = .08;
 }

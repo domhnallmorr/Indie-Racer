@@ -11,6 +11,7 @@ var opponent: Node3D
 var draft_leader: Node3D
 var draft_line_seeking_enabled := false
 var reconsider_inside_exit := true
+var forecast_pass_commitment := false
 var inside_return_blend_distance_m := 220.0
 var tow_pull_out_anticipation_m := .5
 var passing_wait_reason := ""
@@ -20,6 +21,7 @@ var lateral_cache := {}
 var tow_run_car: Node3D
 var tow_run_lane := NAN
 const TOW_RUN_BUILD_TIMES := [.5,1.0,1.5,2.0,2.5]
+const CLOSE_TOW_RUN_BUILD_TIMES := [.25,.5,1.0,1.5,2.0,2.5]
 const Slipstream = preload("res://game/vehicle/slipstream.gd")
 var committed_s := 0.0
 var best_opponent_gap := INF
@@ -57,6 +59,7 @@ const TUNING_PATH := "res://content/racecraft.json"
 const TUNING_DEFAULTS := {
 	"draft_line_seeking_enabled": false,
 	"reconsider_inside_exit": true,
+	"forecast_pass_commitment": false,
 	"inside_return_blend_distance_m": 220.0,
 	"tow_pull_out_anticipation_m": 0.5,
 
@@ -70,6 +73,9 @@ const TUNING_DEFAULTS := {
 	"passing_status_gap_m": 10.0,
 	"passing_commit_min_gap_m": 25.0,
 	"passing_commit_max_gap_m": 40.0,
+	"passing_pull_out_max_gap_m": INF,
+	"passing_tow_reserve_m": INF,
+	"passing_clearance_m": 0.0,
 	"drafting_follow_max_gap_m": 75.0,
 	"passing_abandon_gap_m": 110.0,
 	"passing_losing_min_gap_m": 20.0,
@@ -99,6 +105,9 @@ var closing_speed_mps := 0.8
 var passing_status_gap_m := 10.0
 var passing_commit_min_gap_m := 25.0
 var passing_commit_max_gap_m := 40.0
+var passing_pull_out_max_gap_m := INF
+var passing_tow_reserve_m := INF
+var passing_clearance_m := 0.0
 var drafting_follow_max_gap_m := 75.0
 var passing_abandon_gap_m := 110.0
 var passing_losing_min_gap_m := 20.0
@@ -392,6 +401,7 @@ func _load_tuning(overrides: Dictionary) -> void:
 	_merge_tuning(values,overrides,"track racecraft overrides")
 	draft_line_seeking_enabled = values.draft_line_seeking_enabled
 	reconsider_inside_exit = values.reconsider_inside_exit
+	forecast_pass_commitment = values.forecast_pass_commitment
 	inside_return_blend_distance_m = values.inside_return_blend_distance_m
 	tow_pull_out_anticipation_m = values.tow_pull_out_anticipation_m
 	passing_speed_factor = values.passing_speed_factor
@@ -404,6 +414,8 @@ func _load_tuning(overrides: Dictionary) -> void:
 	passing_status_gap_m = values.passing_status_gap_m
 	passing_commit_min_gap_m = values.passing_commit_min_gap_m
 	passing_commit_max_gap_m = values.passing_commit_max_gap_m
+	passing_pull_out_max_gap_m = values.passing_pull_out_max_gap_m
+	passing_clearance_m = values.passing_clearance_m
 	drafting_follow_max_gap_m = values.drafting_follow_max_gap_m
 	passing_abandon_gap_m = values.passing_abandon_gap_m
 	passing_losing_min_gap_m = values.passing_losing_min_gap_m
@@ -414,6 +426,7 @@ func _load_tuning(overrides: Dictionary) -> void:
 	rear_merge_settle_s = values.rear_merge_settle_s
 	lane_blend_distance_m = values.lane_blend_distance_m
 	collision_guard_gap_m = values.collision_guard_gap_m
+	passing_tow_reserve_m = minf(collision_guard_gap_m,maxf(alongside_gap_m+2.0,values.passing_tow_reserve_m))
 	collision_guard_gain = values.collision_guard_gain
 	green_launch_guard_delay_s = values.green_launch_guard_delay_s
 	green_launch_lane_hold_s = values.green_launch_lane_hold_s
@@ -720,7 +733,8 @@ func update(driver, delta: float) -> void:
 				# A leader already off RACE does not require another passing groove.
 				if absf(leader.lateral-lane_lateral(driver,0.0,leader.gap)) > 3.1:
 					candidates.push_front(0.0)
-				for candidate in candidates:
+				for side_choice in candidates:
+					var candidate := passing_choice(driver,side_choice,leader.car,leader.gap)
 					if not _lane_change_fits_before_corner(driver,candidate):
 						continue
 					if driver.has_method("passing_lane_viable") and not driver.passing_lane_viable(candidate,leader.car,leader.gap):
@@ -866,7 +880,8 @@ func _draft_follow_lane(driver, previous_leader: Node3D) -> float:
 	if leader.gap <= pull_out_gap and not finishing_follow:
 		var can_attack := false
 		if driver.has_method("passing_lane_viable"):
-			for candidate in [-1.0,1.0]:
+			for side_choice in [-1.0,1.0]:
+				var candidate := passing_choice(driver,side_choice,leader.car,leader.gap)
 				if _lane_change_fits_before_corner(driver,candidate) and driver.passing_lane_viable(candidate,leader.car,leader.gap):
 					can_attack = true
 					break
@@ -879,10 +894,12 @@ func _draft_follow_lane(driver, previous_leader: Node3D) -> float:
 		# can use this forecast only while its escape lane remains clear.
 		if _tow_run_conditions(driver,leader.car) and driver.has_method("tow_run_viable"):
 			var clear_candidates: Array[float] = []
-			for candidate in [-1.0,1.0]:
+			for side_choice in [-1.0,1.0]:
+				var candidate := passing_choice(driver,side_choice,leader.car,leader.gap)
 				if lane_clear(driver,candidate,leader.car) and _close_pull_out_clear(driver,candidate,lane_lateral(driver,candidate,0),leader):
 					clear_candidates.append(candidate)
-			for hold_s in TOW_RUN_BUILD_TIMES:
+			var hold_times := CLOSE_TOW_RUN_BUILD_TIMES if passing_tow_reserve_m < collision_guard_gap_m else TOW_RUN_BUILD_TIMES
+			for hold_s in hold_times:
 				for candidate in clear_candidates:
 					if _lane_change_fits_before_corner(driver,candidate,hold_s) and driver.tow_run_viable(candidate,leader.car,leader.gap,hold_s):
 						tow_run_car = leader.car
@@ -900,8 +917,40 @@ func _traffic_braking(driver) -> float:
 	var reference_braking = driver.car.get("braking_limit")
 	return maxf(.01,float(reference_braking)*.8) if reference_braking != null else 12.0
 
+func pull_out_gap(driver, leader: Node3D, candidate: float) -> float:
+	if passing_tow_reserve_m >= collision_guard_gap_m:
+		return passing_pull_out_max_gap_m
+	var closing := maxf(0.0,driver.car.speed_mps-leader.speed_mps)
+	var blend_s := absf(candidate-lane)*_blend_distance(candidate)/maxf(8.0,driver.car.speed_mps)
+	# Keep an anticipation window for an earned run, even if only a short
+	# lateral move is needed. Traffic checks still use the actual blend.
+	var momentum_room := passing_pull_out_max_gap_m+closing
+	var blend_room := alongside_gap_m+2.0+closing*(blend_s+.25)
+	var braking_room := passing_tow_reserve_m+closing*.25+closing*closing/(2.0*_traffic_braking(driver))
+	return maxf(momentum_room,maxf(blend_room,braking_room)+tow_pull_out_anticipation_m)
+
+func passing_choice(driver, side: float, leader: Node3D, separation: float) -> float:
+	if passing_clearance_m <= 0.0 or is_zero_approx(side):
+		return side
+	var rival = leader.get_node_or_null("Driver")
+	var leader_lane: float = rival.racecraft.target_lane if rival != null else 0.0
+	var leader_offset := coordinates(driver,leader).y-lane_lateral(driver,leader_lane,separation)
+	var fraction := .25
+	# Use one stable fraction for the attack. Check the approaching road as
+	# well as this station, where the usable width can be quite different.
+	for distance in [0.0,separation,90.0,180.0,250.0]:
+		var base := lane_lateral(driver,0.0,distance)
+		var span := side*(lane_lateral(driver,side,distance)-base)
+		if span <= .01:
+			return side
+		var leader_lateral := lane_lateral(driver,leader_lane,distance)+leader_offset
+		fraction = maxf(fraction,(passing_clearance_m+side*(leader_lateral-base))/span)
+	return side*minf(1.0,fraction)
+
 func _tow_run_conditions(driver, leader: Node3D) -> bool:
-	if not driver.has_method("tow_run_viable") or not driver.groove_speed.enabled or not driver.groove_speed.attack_forecast_enabled or not driver.groove_speed.tow_run_enabled:
+	if not driver.has_method("tow_run_viable") or not driver.groove_speed.forecast_ready or not driver.groove_speed.attack_forecast_enabled or not driver.groove_speed.tow_run_enabled:
+		return false
+	if not driver.groove_speed.enabled and not is_finite(passing_pull_out_max_gap_m):
 		return false
 	if not corner_id.is_empty() or launch_weight > 0 or driver.car.speed_mps < 75 or leader.speed_mps < 75 or lane_change_blocked:
 		return false
@@ -914,10 +963,13 @@ func _tow_run_guard_allowed(driver, other: Dictionary) -> bool:
 	if not _tow_run_conditions(driver,other.car):
 		return false
 	var candidate := tow_run_lane if tow_run_car == other.car else NAN
-	if opponent == other.car and committed_s < 2.0 and not is_equal_approx(lane,target_lane):
+	var pulling_out: bool = opponent == other.car and committed_s < 2.0 and (
+		not is_equal_approx(lane,target_lane) or (passing_clearance_m > 0.0 and not is_zero_approx(target_lane)))
+	if pulling_out:
 		# Preserve a fresh pull-out's momentum while separation develops.
+		# The physical car can still be moving after a short blend ends.
 		candidate = target_lane
-	if not is_finite(candidate) or is_equal_approx(candidate,lane):
+	if not is_finite(candidate) or (is_equal_approx(candidate,lane) and not pulling_out):
 		return false
 	return _lane_change_fits_before_corner(driver,candidate) and lane_clear(driver,candidate,other.car) and _close_pull_out_clear(driver,candidate,lane_lateral(driver,candidate,0),other)
 
@@ -955,8 +1007,10 @@ func _reconsider_queued_pass(driver, desired: float, delta: float) -> float:
 	# From a passing groove, try RACE before crossing to the opposite side.
 	# Include the leader in clearance checks: the new path must actually leave
 	# its occupied lane, with enough longitudinal room for the whole pull-out.
-	var candidates := [0.0,-signf(lane)] if absf(lane) > .5 else [-1.0,1.0]
-	for candidate in candidates:
+	var passing_lane := absf(lane) > .5 or (passing_clearance_m > 0.0 and not is_zero_approx(lane))
+	var candidates := [0.0,-signf(lane)] if passing_lane else [-1.0,1.0]
+	for side_choice in candidates:
+		var candidate := passing_choice(driver,side_choice,leader.car,leader.gap)
 		if not _lane_change_fits_before_corner(driver,candidate):
 			continue
 		if driver.has_method("passing_lane_viable") and not driver.passing_lane_viable(candidate,leader.car,leader.gap):
@@ -1284,19 +1338,21 @@ func traffic_speed(driver, request: float) -> float:
 			continue
 		# Retain the short-gap response for close traffic, then constrain it
 		# by stopping distance below when the speed difference needs more room.
-		var guarded_speed: float = maxf(0,other.car.speed_mps+(other.gap-collision_guard_gap_m)*collision_guard_gain)
+		var checked_escape := _tow_run_guard_allowed(driver,other)
+		var reserve := passing_tow_reserve_m if checked_escape else collision_guard_gap_m
+		var guarded_speed: float = maxf(0,other.car.speed_mps+(other.gap-reserve)*collision_guard_gain)
 		# The short-gap proportional guard alone reacts too late to a stopped
 		# car or a large speed difference. Reserve braking distance and 0.25 s
 		# of closing travel while still allowing small pace differences to race.
 		var closing := maxf(0,driver.car.speed_mps-other.car.speed_mps)
 		var braking := _traffic_braking(driver)
-		var room := maxf(0,other.gap-collision_guard_gap_m-closing*.25)
+		var room := maxf(0,other.gap-reserve-closing*.25)
 		var leader_speed := maxf(0,other.car.speed_mps)
 		var safe_speed := sqrt(leader_speed*leader_speed+2.0*braking*room)
-		if _tow_run_guard_allowed(driver,other):
+		if checked_escape:
 			# A checked escape needs room for relative closure during the move.
 			# Include reaction travel and braking of that relative speed.
-			var closure_cap := maxf(0,sqrt(pow(braking*.25,2)+2.0*braking*maxf(0,other.gap-collision_guard_gap_m))-braking*.25)
+			var closure_cap := maxf(0,sqrt(pow(braking*.25,2)+2.0*braking*maxf(0,other.gap-reserve))-braking*.25)
 			safe_speed = maxf(safe_speed,leader_speed+closure_cap)
 		guarded_speed = minf(guarded_speed,safe_speed)
 		if guarded_speed < request:

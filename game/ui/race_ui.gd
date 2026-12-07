@@ -2,10 +2,14 @@ extends Control
 
 var practice: Node
 var timing: Node
+var tv_timing: Control
 var active_page := ""
 var driving_was_enabled := true
 var driving_panels_visible := true
 
+@onready var inspection_camera: Camera3D = practice.get_node("InspectionCamera")
+@onready var compact_hud: Control = practice.get_node("HUD/Panel")
+@onready var black_box: Control = practice.get_node("HUD/BlackBox")
 @onready var pages: Dictionary = {
 	"session": $Shell/Layout/Content/Pages/RosterPanel,
 	"timing": $Shell/Layout/Content/Pages/TimingPanel,
@@ -23,6 +27,16 @@ func _ready() -> void:
 	for page in pages.values():
 		page.hide()
 	hide()
+
+func _process(_delta: float) -> void:
+	_update_driving_panels()
+
+func _update_driving_panels() -> void:
+	var show_driving_hud := not visible and driving_panels_visible
+	var show_tv: bool = show_driving_hud and inspection_camera.current and inspection_camera.tv_mode
+	tv_timing.visible = show_tv
+	compact_hud.visible = show_driving_hud and not show_tv
+	black_box.visible = show_driving_hud
 
 func open_page(page_name: String) -> void:
 	if not pages.has(page_name):
@@ -44,14 +58,12 @@ func open_page(page_name: String) -> void:
 	if not visible:
 		driving_was_enabled = practice.player.driving_enabled
 	show()
-	practice.get_node("HUD/Panel").hide()
-	practice.get_node("HUD/BlackBox").hide()
+	_update_driving_panels()
 	practice.player.driving_enabled = false
 
 func close_shell() -> void:
 	hide()
-	practice.get_node("HUD/Panel").visible = driving_panels_visible
-	practice.get_node("HUD/BlackBox").visible = driving_panels_visible
+	_update_driving_panels()
 	practice.player.driving_enabled = driving_was_enabled
 	if practice.qualifying_control != null and not practice.qualifying_control.is_active(practice.player):
 		practice.player.driving_enabled = false
@@ -68,8 +80,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_H:
 			if not visible:
 				driving_panels_visible = not driving_panels_visible
-				practice.get_node("HUD/Panel").visible = driving_panels_visible
-				practice.get_node("HUD/BlackBox").visible = driving_panels_visible
+				_update_driving_panels()
 				get_viewport().set_input_as_handled()
 			return
 		KEY_F12: page_name = "session"

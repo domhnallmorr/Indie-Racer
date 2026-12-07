@@ -37,6 +37,43 @@ func put_on_track(main, car, turn: bool) -> void:
 			return
 	check(false,"Track has requested turn/straight")
 
+func check_crash_response(main, effect, wreck_pose: Transform3D, box: Transform3D) -> void:
+	check(is_instance_valid(effect), "Crash dispatches roadside recovery")
+	if not is_instance_valid(effect):
+		return
+	check(effect.stranded != null and effect.stranded.global_transform.is_equal_approx(wreck_pose),
+		"Wreck stays at the final spun pose after the simulation moves to the pits")
+	check(not effect.original.visible, "Pit-box car stays hidden during recovery")
+	var pace = main.pace_car
+	pace.phase = pace.Phase.CAUTION
+	pace.caution_distance = main.race_control.length*.99
+	effect._physics_process(1.0/60)
+	check(effect.pickup == null, "Crash crew waits through caution lap one")
+	pace.caution_distance = main.race_control.length*1.01
+	effect._physics_process(1.0/60)
+	check(effect.stage == effect.Stage.SAFETY and effect.crew.get_child_count() == 5, "Silverado and five crew attend the wreck on lap two")
+	var circuit: Curve3D = main.race_control.circuit
+	var track: Node3D = main.player.track
+	var station := circuit.get_closest_offset(track.to_local(wreck_pose.origin))
+	var forward := track.global_basis*(circuit.sample_baked(station+2.0)-circuit.sample_baked(station)).normalized()
+	check(forward.dot(-effect.pickup.global_basis.z) > .95, "Pickup faces along the track beside the spun car")
+	pace.caution_distance = main.race_control.length*2.01
+	effect.stage_seconds = 8.0
+	effect._physics_process(1.0/60)
+	check(effect.stage == effect.Stage.LOADING and not effect.crew.visible, "Crash crew clears the flatbed on lap three")
+	effect.stage_seconds = effect.LOAD_SECONDS
+	effect._physics_process(1.0/60)
+	check(effect.stage == effect.Stage.TOWING and effect.stranded.get_parent() == effect.flatbed, "Flatbed carries the wreck")
+	check(effect.find_children("*", "CollisionObject3D", true, false).is_empty(), "Crash response is visual only")
+	var track_data = main.track_data
+	var pit_index: int = track_data.nearest_pit_index(track.to_local(box.origin))
+	check(effect.tow_path.get_point_position(effect.tow_path.point_count-1).distance_to(track.to_global(track_data.pit_path[pit_index])) < .11,
+		"Tow reaches the pit lane beside the incident car's own box")
+	effect.tow_progress = effect.tow_path.get_baked_length()-.01
+	effect.stage_seconds = 10.0
+	effect._physics_process(1.0/60)
+	check(effect.stage == effect.Stage.DONE and effect.original.visible and main.race_control.caution_count == 1, "Tow restores one visible retired car without another caution")
+
 func run() -> void:
 	if "--live" in OS.get_cmdline_user_args():
 		await run_live()
@@ -109,9 +146,13 @@ func run() -> void:
 	crash_driver.car.speed_mps = 70
 	crash_driver.race_plan.fail(crash_driver,Rules.Kind.CRASH)
 	check(crash_driver.race_plan.retired and control.active(),"Turn crash always DNF plus yellow")
+	var ai_wreck := Transform3D.IDENTITY
 	for tick in range(750):
 		crash_driver.race_plan.update(crash_driver,1.0/30)
+		if tick == 180:
+			ai_wreck = crash_driver.car.get_node("Visual").global_transform
 	check(crash_driver.race_plan.recovered and not crash_driver.car.player_state.request_departure(),"Crash recovers to box without rejoining")
+	check_crash_response(main,crash_driver.race_plan.recovery_visual,ai_wreck,crash_driver.pit_box_pose)
 	control._restart()
 	var stopped = main.ai_cars[9].get_node("Driver")
 	stopped.race_plan.fail(stopped,Rules.Kind.TRANSMISSION)
@@ -123,9 +164,13 @@ func run() -> void:
 	put_on_track(main,main.player,true)
 	main.player.speed_mps = 70
 	check(main.incidents.trigger(Rules.Kind.CRASH) and main.player.get_meta("retired",false) and main.race_control.active(),"Player turn crash is DNF with caution")
+	var player_wreck := Transform3D.IDENTITY
 	for tick in range(750):
 		main.incidents._physics_process(1.0/30)
+		if tick == 180:
+			player_wreck = main.player.get_node("Visual").global_transform
 	check(main.incidents.motion.recovered and not main.player_state.request_departure(),"Player crash recovered and cannot restart")
+	check_crash_response(main,main.incidents.recovery_visual,player_wreck,main.player_state.stall_pose)
 	main.free()
 	main = fixture()
 	main.player.speed_mps = 60.0

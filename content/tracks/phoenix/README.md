@@ -1,6 +1,6 @@
-# Phoenix placeholder
+# Phoenix International Raceway
 
-Choose **Phoenix International Raceway (Placeholder)** in Race Weekend setup.
+Choose **Phoenix International Raceway** in Race Weekend setup.
 Practice, qualifying and races now support player-reference AI. Private Testing
 remains available for solo driving.
 
@@ -176,7 +176,7 @@ The Turn 4 inner wall follows a smooth sweep from near the bridge (station
 1350 m) to the back of pit entry (1475 m), replacing the previous outward bow
 to follow the revised orange annotation. Added collision paving fills the
 space between the earlier verge/pit edge and the reprofiled wall.
-`scenery.gd` also builds a 0.5 m thick, 1.05 m high frontstraight pit wall,
+`scenery.gd` also builds a 0.5 m thick, 0.525 m high frontstraight pit wall,
 from station 1450 m through start/finish to station 190 m. Its centre is 0.5 m
 inside the racing-surface inner edge, placing its track-facing side 0.25 m
 inside the white line. The wall foot follows the apron crossfall. The exposed ends are capped, with entry

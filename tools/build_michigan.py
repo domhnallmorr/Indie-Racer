@@ -116,7 +116,7 @@ def build(source):
           'roster_reference_lap_s':21.097133,'driver_pace_spread':.45,'driver_speed_weighting':'profile_range',
           'source':'Michigan RACE.LP speeds; lateral groove remapped between MINRACE/MAXRACE to authored widths. Player pace not yet calibrated.'})
     write('ai/profiles.json',json.loads((ROOT/'content/tracks/mile_oval/ai/profiles.json').read_text()))
-    write('ai/racecraft.json',{'schema_version':1,'overrides':{'passing_speed_factor':1.0,'lane_blend_distance_m':90}})
+    write('ai/racecraft.json',{'schema_version':1,'overrides':{'forecast_pass_commitment':True,'passing_speed_factor':1.0,'lane_blend_distance_m':90}})
     write('ai/pit_out.lp.json',{'schema_version':1,'departure_kph':55,'cruise_kph':140,'merge_acceleration_m':600})
 
     # Authored inset pit lane, continuing through turns 1/2 to a backstretch merge.

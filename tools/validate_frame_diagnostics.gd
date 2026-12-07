@@ -46,6 +46,9 @@ func validate() -> void:
 	assert(is_equal_approx(report.recent_hitches[0].elapsed_s,.56))
 	assert(is_equal_approx(report.recent_hitches[-1].elapsed_s,5.68))
 	assert("DriverEye" in report.recent_hitches[-1].camera)
+	var last_hitch: Dictionary = report.recent_hitches[-1]
+	assert(last_hitch.has_all(["player_csv_background_write_max_ms","player_csv_background_flush_max_ms","player_csv_queue_max_rows"]))
+	assert(last_hitch.pipeline_compilations.has_all(["canvas","surface","draw"]))
 	assert(report.has("window_size") and report.has("seed"))
 	assert(report.pid == OS.get_process_id())
 	assert(report.renderer == RenderingServer.get_current_rendering_method())

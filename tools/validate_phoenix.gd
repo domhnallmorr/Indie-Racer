@@ -115,11 +115,11 @@ func run() -> void:
 		var p: Vector3 = track.to_global(scenery._pit_wall_point(apron_rows,station))
 		var hit := root.world_3d.direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(p+Vector3.UP*2,p-Vector3.UP,1))
 		check(not hit.is_empty() and hit.collider.get_parent().name == "PitWall", "Pit wall top collision at "+str(station))
-		if not hit.is_empty(): check(absf(hit.position.y-p.y-1.05)<0.03,"Pit wall follows pavement elevation")
+		if not hit.is_empty(): check(absf(hit.position.y-p.y-.525)<0.03,"Pit wall is 0.525 m above pavement")
 		var tangent: Vector3 = track.to_global(scenery._pit_wall_point(apron_rows,station+1.0))-p
 		var across := Vector3(-tangent.z,0,tangent.x).normalized()*2.0
 		for side in [-1.0,1.0]:
-			var side_hit := root.world_3d.direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(p+Vector3.UP*0.5+across*side,p+Vector3.UP*0.5-across*side,1))
+			var side_hit := root.world_3d.direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(p+Vector3.UP*.25+across*side,p+Vector3.UP*.25-across*side,1))
 			check(not side_hit.is_empty() and side_hit.collider.get_parent().name == "PitWall","Pit wall collides from both sides")
 	for station in [1447.0,193.0]:
 		var p: Vector3 = track.to_global(scenery._pit_wall_point(apron_rows,station))

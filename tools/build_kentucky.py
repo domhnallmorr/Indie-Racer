@@ -116,7 +116,7 @@ def build(source):
 
     exit_pose = pose(pit_end-50, pit_d(pit_end-50))
     write('session.json', {'schema_version': 1, 'units': 'metres', 'path_based_pits': True,
-          'race': {'laps': 10, 'pace_speed_kph': 80, 'grid': {'origin': point(30, 0, .025),
+          'race': {'full_distance_laps': 200, 'laps': 10, 'pace_speed_kph': 80, 'grid': {'origin': point(30, 0, .025),
                    'heading_deg': pose(30, 0)['heading_deg'], 'row_spacing_m': 9, 'lane_spacing_m': 5},
                    'green_point': point(0), 'green_normal': tangent(0)},
           'pit_boxes': [box], 'pace_car_box': pace_box,
@@ -156,6 +156,9 @@ def build(source):
     if (PACKAGE/'pit_source.json').exists():
         from build_kentucky_pits import build as build_pits
         build_pits()
+        if (PACKAGE/'ai/nr2003_lines.json').exists():
+            from build_kentucky_ai import build as build_ai
+            build_ai()
 
 
 if __name__ == '__main__':

@@ -1,22 +1,20 @@
 extends RefCounted
-## One row per player physics tick, in metric units. Flush periodically and on stop.
-var file: FileAccess
+## Capture one row per player physics tick, in metric units.
+const CsvWriter = preload("res://game/vehicle/player_telemetry_writer.gd")
+
 var path := ""
 var elapsed := 0.0
-var flush_elapsed := 0.0
+var _writer: CsvWriter
+var _finishing: Array[CsvWriter] = []
+
+func is_recording() -> bool:
+	return _writer != null and _writer.is_running()
 
 func start(player: Node, directory: String = "user://telemetry") -> Error:
-	if file != null:
+	if is_recording():
 		return OK
-	var error := DirAccess.make_dir_recursive_absolute(directory)
-	if error != OK:
-		return error
-	path = directory + "/practice_" + Time.get_datetime_string_from_system().replace(":", "-") + "_" + str(Time.get_ticks_msec()) + ".csv"
-	file = FileAccess.open(path, FileAccess.WRITE)
-	if file == null:
-		return FileAccess.get_open_error()
-	elapsed = 0
-	flush_elapsed = 0
+	stop(false)
+	var new_path := directory + "/practice_" + Time.get_datetime_string_from_system().replace(":", "-") + "_" + str(Time.get_ticks_usec()) + ".csv"
 	var header := "time_s,dt_s,track_x_m,track_y_m,track_z_m,heading_deg,throttle_input,brake_input,steering_input,steer_deg,speed_kph,u_mps,v_left_mps,yaw_deg_s,rpm,gear,grounded,normal_x,normal_y,normal_z,gravity_forward_mps2,gravity_left_mps2,normal_gravity_mps2,grip_scale,surface,pit_limit,front_slip_deg,rear_slip_deg,front_slip_ratio,rear_slip_ratio,front_usage,rear_usage,front_load_n,rear_load_n,downforce_n,drag_n,collision_count,actual_x_mps,actual_y_mps,actual_z_mps,wheel_enabled,setup_open,fuel_gal,fuel_l,vehicle_mass_kg,wall_closing_mps,wall_delta_v_mps,wall_impulse_ns,wall_normal_energy_j"
 	header += ",aero_body_package,front_wing_deg,rear_wing_deg,airspeed_mps,front_downforce_n,rear_downforce_n,drag_area_m2,downforce_area_m2,front_aero_fraction,coefficient_area_scale,wind_forward_mps,wind_left_mps"
 	header += ",banking_load_n"
@@ -48,7 +46,6 @@ func start(player: Node, directory: String = "user://telemetry") -> Error:
 	header += ",ffb_enabled,ffb_active,ffb_faulted,ffb_gain,ffb_raw,ffb_target,ffb_filtered,ffb_last_sent,ffb_send_age_ms,ffb_updates,ffb_clipped"
 	header += ",fl_condition,fr_condition,rl_condition,rr_condition"
 	header += ",tyre_warmup_laps,tyre_temperature_fraction,tyre_temperature_grip"
-	file.store_csv_line(PackedStringArray(header.split(",")))
 	var metadata := ConfigFile.new()
 	metadata.set_value("run", "physics", player.parameters.values)
 	metadata.set_value("run", "handling_model", player.sim.handling_model_id())
@@ -74,22 +71,38 @@ func start(player: Node, directory: String = "user://telemetry") -> Error:
 	var feedback = player.wheel_input.force_feedback
 	metadata.set_value("run", "force_feedback", {"model":feedback.MODEL_VERSION,"rack_reference_nm":feedback.RACK_REFERENCE_NM,"settings":feedback.settings.duplicate()})
 	metadata.set_value("run", "track_transform", player.track.global_transform)
-	metadata.save(path.get_basename() + ".cfg")
-	print("Telemetry recording: ", ProjectSettings.globalize_path(path))
+	var writer := CsvWriter.new()
+	var error := writer.start(ProjectSettings.globalize_path(new_path),header.split(","),metadata.encode_to_text())
+	if error != OK:
+		return error
+	_writer = writer
+	path = new_path
+	elapsed = 0
 	return OK
 
-func stop() -> void:
-	if file != null:
-		file.flush()
-		file.close()
-		file = null
-		print("Telemetry saved: ", ProjectSettings.globalize_path(path))
+func stop(wait_for_save := true) -> void:
+	if _writer != null:
+		_writer.finish()
+		_finishing.append(_writer)
+		_writer = null
+	_join_finished_writers(wait_for_save)
+
+func _join_finished_writers(wait_for_save: bool) -> void:
+	for index in range(_finishing.size()-1,-1,-1):
+		var writer := _finishing[index]
+		if wait_for_save or not writer.is_running():
+			writer.join()
+			_finishing.remove_at(index)
+
+func take_frame_stats() -> Vector3i:
+	return _writer.take_frame_stats() if _writer != null else Vector3i.ZERO
 
 func record(player: Node, delta: float, inputs: Vector3, normal: Vector3, gravity_components: Vector3, grip: float, grounded: bool, actual: Vector3) -> void:
-	if file == null:
+	if not _finishing.is_empty():
+		_join_finished_writers(false)
+	if not is_recording():
 		return
 	elapsed += delta
-	flush_elapsed += delta
 	var sim = player.sim
 	var pos: Vector3 = player.track.to_local(player.global_position)
 	var values := [elapsed, delta, pos.x, pos.y, pos.z, rad_to_deg(player.rotation.y), inputs.x, inputs.y, inputs.z, rad_to_deg(sim.steer), absf(player.speed_mps)*3.6, sim.u, sim.v, rad_to_deg(sim.yaw_rate), sim.rpm(), sim.gear, int(grounded), normal.x, normal.y, normal.z, gravity_components.x, gravity_components.y, gravity_components.z, grip, player.surface_name, int(player.player_state.is_in_pit_speed_zone), rad_to_deg(sim.front_slip_angle),rad_to_deg(sim.rear_slip_angle),sim.front_slip_ratio,sim.rear_slip_ratio,sim.front_usage,sim.rear_usage,sim.front_load,sim.rear_load,sim.downforce_n,sim.drag_n,player.get_slide_collision_count(),actual.x,actual.y,actual.z,int(player.wheel_input.enabled.button_pressed),int(player.wheel_input.panel.is_visible_in_tree()),player.player_state.fuel_gal,player.player_state.fuel_litres(),sim.vehicle_mass_kg]
@@ -130,7 +143,4 @@ func record(player: Node, delta: float, inputs: Vector3, normal: Vector3, gravit
 	values.append_array(player.wheel_input.force_feedback.telemetry_values())
 	values.append_array(Array(player.player_state.tyre_conditions))
 	values.append_array([player.player_state.tyre_warmup_laps,player.player_state.tyre_temperature_fraction(),player.player_state.tyre_temperature_grip_multiplier()])
-	file.store_csv_line(PackedStringArray(values))
-	if flush_elapsed >= 1:
-		file.flush()
-		flush_elapsed = 0
+	_writer.enqueue(values)

@@ -3,29 +3,48 @@ extends Node3D
 ## Surfaces and collisions share exactly the same imported sample geometry.
 ## Build visuals in the 3D editor too; physics is only needed during play.
 var camera_positions: Array = []
+var tv_cameras: RefCounted
 var bank_focus := Vector3.ZERO
 var pit_focus := Vector3.ZERO
 var overview_distance := 1100.0
+
+const RACE_REFERENCE_LAP_SECONDS := 24.18
+const NIGHT_PROGRESS := 0.78
+const LIGHTING_UPDATE_STEP := 0.002
 
 var _road_material: ShaderMaterial
 var _paved_material: ShaderMaterial
 var _wall_material: ShaderMaterial
 var _road_distances := PackedFloat32Array()
 var _corner_weights := PackedFloat32Array()
+var _environment: Environment
+var _sky_material: ProceduralSkyMaterial
+var _sun: DirectionalLight3D
+var _floodlights: Node3D
+var _main_grandstand: Node3D
+var _lighting_session: Node
+var _lap_timing: Node
+var _lighting_duration := 0.0
+var _lighting_progress := 0.0
 
 func _ready() -> void:
+	set_process(false)
 	_configure_environment()
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/tracks/atlanta/geometry.json"))
+	_floodlights = preload("res://content/tracks/atlanta/floodlights.gd").new()
+	_floodlights.prepare_lighting(data)
 	_prepare_materials(data)
 	camera_positions = data.cameras
+	if not Engine.is_editor_hint():
+		tv_cameras = preload("res://content/tracks/atlanta/tv_cameras.gd").new(data)
 	bank_focus = _v(data.bank_focus)
 	pit_focus = _v(data.pit_focus)
 	for strip in data.strips:
 		_build_strip(strip)
-	var stand = preload("res://content/tracks/atlanta/grandstand.gd").new()
-	stand.name = "MainGrandstand"
-	add_child(stand)
-	stand.build(data)
+	_main_grandstand = preload("res://content/tracks/atlanta/grandstand.gd").new()
+	_main_grandstand.name = "MainGrandstand"
+	add_child(_main_grandstand)
+	_main_grandstand.build(data)
 	var turn_three = preload("res://content/tracks/atlanta/turn_three_grandstand.gd").new()
 	turn_three.name = "TurnThreeGrandstand"
 	add_child(turn_three)
@@ -34,10 +53,9 @@ func _ready() -> void:
 	backstretch.name = "BackstretchGrandstand"
 	add_child(backstretch)
 	backstretch.build()
-	var floodlights = preload("res://content/tracks/atlanta/floodlights.gd").new()
-	floodlights.name = "Floodlights"
-	add_child(floodlights)
-	floodlights.build(data,self)
+	_floodlights.name = "Floodlights"
+	add_child(_floodlights)
+	_floodlights.build(data,self)
 	var infield = preload("res://content/tracks/atlanta/infield.gd").new()
 	infield.name = "InfieldSurfaces"
 	add_child(infield)
@@ -64,6 +82,10 @@ func _ready() -> void:
 	grass.set_shader_parameter("secondary_color",Color("85835b"))
 	ground.material_override = grass
 	add_child(ground)
+	var tree_line = preload("res://content/tracks/atlanta/turn_tree_line.gd").new()
+	tree_line.name = "TurnTreeLine"
+	add_child(tree_line)
+	tree_line.build(data, ground.position.y)
 	if not Engine.is_editor_hint():
 		ground.create_trimesh_collision()
 	var session: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/tracks/atlanta/session.json"))
@@ -81,19 +103,71 @@ func _ready() -> void:
 func _configure_environment() -> void:
 	var world := get_parent().get_node_or_null("WorldEnvironment") as WorldEnvironment
 	if world == null or world.environment == null: return
-	world.environment = world.environment.duplicate()
+	_environment = world.environment.duplicate()
+	world.environment = _environment
 	var sky := Sky.new()
-	var material := ProceduralSkyMaterial.new()
-	material.sky_top_color = Color("5786af")
-	material.sky_horizon_color = Color("becbd0")
-	sky.sky_material = material
-	world.environment.sky = sky
-	world.environment.ambient_light_color = Color("e1e5e7")
-	world.environment.ambient_light_energy = .55
-	var sun := get_parent().get_node_or_null("Sun") as DirectionalLight3D
-	if sun != null:
-		sun.light_energy = .85
-		sun.rotation_degrees = Vector3(-40,155,0)
+	sky.radiance_size = Sky.RADIANCE_SIZE_32
+	_sky_material = ProceduralSkyMaterial.new()
+	sky.sky_material = _sky_material
+	_environment.sky = sky
+	_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	_sun = get_parent().get_node_or_null("Sun") as DirectionalLight3D
+	_apply_lighting(0.0)
+
+func configure_session_lighting(session: Node, timing: Node) -> void:
+	if _environment == null or session.session_type not in [session.SessionType.RACE, session.SessionType.PRACTICE]:
+		return
+	_lighting_session = session
+	_lap_timing = timing
+	if session.session_type == session.SessionType.RACE:
+		_lighting_duration = RACE_REFERENCE_LAP_SECONDS * session.race_laps
+	else:
+		_lighting_duration = session.practice_duration_seconds
+	session.finished.connect(_finish_lighting)
+	if _lighting_duration > 0.0 and session.status != session.Status.FINISHED:
+		set_process(true)
+	else:
+		_finish_lighting()
+
+func _process(_delta: float) -> void:
+	if _lighting_session.status != _lighting_session.Status.RUNNING:
+		return
+	var elapsed: float = _lap_timing.clock if _lighting_session.session_type == _lighting_session.SessionType.RACE else (
+		_lighting_session.practice_duration_seconds - _lighting_session.remaining_seconds)
+	var progress := minf(elapsed / _lighting_duration, NIGHT_PROGRESS)
+	if progress >= NIGHT_PROGRESS:
+		_finish_lighting()
+	elif progress >= _lighting_progress + LIGHTING_UPDATE_STEP:
+		_apply_lighting(progress)
+
+func _finish_lighting() -> void:
+	if _lighting_progress < NIGHT_PROGRESS:
+		_apply_lighting(NIGHT_PROGRESS)
+	set_process(false)
+
+func _apply_lighting(progress: float) -> void:
+	_lighting_progress = progress
+	var sunset := smoothstep(0.0, 0.48, progress)
+	var night := smoothstep(0.40, NIGHT_PROGRESS, progress)
+	_sky_material.sky_top_color = Color("5786af").lerp(Color("52668e"), sunset).lerp(Color("080e22"), night)
+	_sky_material.sky_horizon_color = Color("becbd0").lerp(Color("ed9b69"), sunset).lerp(Color("242e46"), night)
+	_sky_material.ground_bottom_color = Color("2c3029").lerp(Color("101523"), night)
+	_sky_material.ground_horizon_color = _sky_material.sky_horizon_color
+	_sky_material.sun_angle_max = lerpf(30.0, 12.0, sunset)
+	_environment.ambient_light_color = Color("e1e5e7").lerp(Color("a5b4db"), night)
+	_environment.ambient_light_energy = lerpf(0.55, 0.16, night)
+	if _sun != null:
+		_sun.rotation_degrees = Vector3(lerpf(-40.0, 2.0, sunset), lerpf(155.0, 180.0, sunset), 0.0)
+		_sun.light_color = Color.WHITE.lerp(Color("ffad70"), sunset)
+		_sun.light_energy = lerpf(0.85, 0.38, sunset) * (1.0 - night)
+		_sun.visible = night < 1.0
+	if _main_grandstand != null:
+		_main_grandstand.set_night_lighting(smoothstep(0.43, 0.69, progress), night)
+	if _floodlights != null:
+		var intensity := smoothstep(0.42, 0.67, progress)
+		_floodlights.set_intensity(intensity)
+		for material in [_road_material, _paved_material, _wall_material]:
+			material.set_shader_parameter("floodlight_intensity", intensity)
 
 func _prepare_materials(data: Dictionary) -> void:
 	_road_material = ShaderMaterial.new()
@@ -126,15 +200,13 @@ func _material(colour: String) -> StandardMaterial3D:
 
 func _build_strip(data: Dictionary) -> void:
 	var rows: Array = data.rows
-	var builder := SurfaceTool.new()
-	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var mat := _material(data.colour)
+	var base_material := _material(data.colour)
 	if data.get("double_sided",false):
-		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	builder.set_material(mat)
-	if data.name == "RacingSurface": builder.set_material(_road_material)
-	if data.name in ["Apron","PitRoad"]: builder.set_material(_paved_material)
-	if data.name in ["OuterWall","InnerWall","InnerPitWall"]: builder.set_material(_wall_material)
+		base_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var mat: Material = base_material
+	if data.name == "RacingSurface": mat = _road_material
+	if data.name in ["Apron","Turn4Apron","FrontstretchApron","PitRoad"]: mat = _paved_material
+	if data.name in ["OuterWall","InnerWall","InnerPitWall"]: mat = _wall_material
 	var wall_distances := PackedFloat32Array([0.0])
 	if data.name in ["InnerWall","InnerPitWall"]:
 		for i in range(1,rows.size()):
@@ -144,8 +216,19 @@ func _build_strip(data: Dictionary) -> void:
 		grass.shader = preload("res://content/tracks/homestead/ground_surface.gdshader")
 		grass.set_shader_parameter("base_color",Color("697648"))
 		grass.set_shader_parameter("secondary_color",Color("85835b"))
-		builder.set_material(grass)
-	for i in range(rows.size()-1):
+		mat = grass
+	var baked_lighting := mat in [_road_material, _paved_material, _wall_material]
+	var light_rows: Array[PackedFloat32Array] = []
+	if baked_lighting:
+		for row in rows:
+			var values := PackedFloat32Array()
+			for point in row:
+				values.append(_floodlights.surface_light(_v(point)))
+			light_rows.append(values)
+	var builder := SurfaceTool.new()
+	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
+	builder.set_material(mat)
+	for i in range(rows.size() - 1):
 		for j in range(rows[i].size()-1):
 			var a := _v(rows[i][j])
 			var b := _v(rows[i+1][j])
@@ -153,9 +236,12 @@ func _build_strip(data: Dictionary) -> void:
 			var d := _v(rows[i][j+1])
 			var vertices := [a,c,b,a,d,c]
 			var row_indices := [i,i+1,i+1,i,i,i+1]
+			var column_indices := [j,j+1,j,j,j+1,j+1]
 			for k in range(6):
 				var p: Vector3 = vertices[k]
 				var row_index: int = row_indices[k]
+				if baked_lighting:
+					builder.set_color(Color(light_rows[row_index][column_indices[k]], 0.0, 0.0))
 				if data.name == "RacingSurface":
 					var inner := _v(rows[row_index][-1])
 					var across := _v(rows[row_index][0])-inner
@@ -173,13 +259,15 @@ func _build_strip(data: Dictionary) -> void:
 	var instance := MeshInstance3D.new()
 	instance.name = data.name
 	instance.mesh = builder.commit()
+	if data.name == "PitRoad":
+		# The pavement still receives shadows from the wall, cars and crew.
+		# Exclude it from the shadow map to avoid bands from self-shadowing.
+		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(instance)
 	if data.collision and not Engine.is_editor_hint():
 		instance.create_trimesh_collision()
 		if data.name == "RacingSurface":
-			# This mesh contains only the road skin; barriers are separate bodies.
-			# Vehicle contact handling can verify spurious lateral triangle-edge
-			# normals against the walkable face before applying a wall impulse.
+			# Vehicle contact handling uses this to verify walkable faces.
 			instance.get_child(0).set_meta("drivable_surface",true)
 		if data.get("double_sided",false):
 			var shape: ConcavePolygonShape3D = instance.get_child(0).get_child(0).shape

@@ -3,6 +3,7 @@ extends Node3D
 ## Surfaces and collisions share exactly the same imported sample geometry.
 ## Build visuals in the 3D editor too; physics is only needed during play.
 var camera_positions: Array = []
+var tv_cameras: RefCounted
 var bank_focus := Vector3.ZERO
 var pit_focus := Vector3.ZERO
 var overview_distance := 800.0
@@ -16,11 +17,14 @@ var _paved_material: ShaderMaterial
 var _wall_material: ShaderMaterial
 var _grass_material: ShaderMaterial
 var _corner_weights := PackedFloat32Array()
+var _multisampled_viewport: Viewport
 
 func _ready() -> void:
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/tracks/pikes_peak/geometry.json"))
 	_prepare_materials(data)
 	camera_positions = data.cameras
+	if not Engine.is_editor_hint():
+		tv_cameras = preload("res://game/camera/configured_track_tv_cameras.gd").new("res://content/tracks/pikes_peak/tv_cameras.json", data)
 	bank_focus = _v(data.bank_focus)
 	pit_focus = _v(data.pit_focus)
 	for strip in data.strips:
@@ -34,10 +38,13 @@ func _ready() -> void:
 	var prairie := ShaderMaterial.new()
 	prairie.shader = preload("res://content/tracks/pikes_peak/prairie.gdshader")
 	prairie.set_shader_parameter("infield_layout", preload("res://content/tracks/pikes_peak/infield_layout.svg"))
+	prairie.set_shader_parameter("backstretch", true)
 	ground.material_override = prairie
 	add_child(ground)
 	if not Engine.is_editor_hint():
 		ground.create_trimesh_collision()
+	# Keep the existing flat ground collider for cars beyond the barrier.
+	ground.mesh = _build_prairie_mesh()
 	var scenery := preload("res://content/tracks/pikes_peak/scenery.gd").new()
 	scenery.name = "Scenery"
 	add_child(scenery)
@@ -55,7 +62,51 @@ func _ready() -> void:
 		label.pixel_size = .045
 		add_child(label)
 
+func _build_prairie_mesh() -> ArrayMesh:
+	# The close-spaced rows resolve the berms outside the backstretch. The rest
+	# of the original 10 km ground only needs a flat border.
+	var columns := PackedFloat32Array([-5000.0])
+	for x in range(-1200, 1201, 16):
+		columns.append(float(x))
+	columns.append(5000.0)
+	var rows := PackedFloat32Array([-5000.0])
+	for z in range(-1050, -197, 8):
+		rows.append(float(z))
+	rows.append(5000.0)
+
+	var terrain := FastNoiseLite.new()
+	terrain.seed = 6117
+	terrain.frequency = 0.0065
+	var points := PackedVector3Array()
+	for z in rows:
+		for x in columns:
+			var envelope := (1.0 - smoothstep(770.0, 1200.0, absf(x))) * +				smoothstep(-1050.0, -850.0, z) * (1.0 - smoothstep(-285.0, -202.0, z))
+			var berm_center := -312.0 + 31.0 * sin(x * 0.014)
+			var berm := exp(-pow((z - berm_center) / 51.0, 2.0)) * (4.8 + 3.2 * sin(x * 0.019 + 1.4))
+			var rise := 19.0 * (1.0 - smoothstep(-690.0, -305.0, z))
+			var relief := maxf(0.0, berm + rise + terrain.get_noise_2d(x, z) * 7.5)
+			points.append(Vector3(x, relief * envelope, z))
+
+	var mesh := SurfaceTool.new()
+	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
+	mesh.set_smooth_group(0)
+	for point in points:
+		mesh.add_vertex(point)
+	for row in range(rows.size() - 1):
+		for column in range(columns.size() - 1):
+			var a := row * columns.size() + column
+			var b := a + columns.size()
+			for index in [a, a + 1, b, a + 1, b + 1, b]:
+				mesh.add_index(index)
+	mesh.generate_normals()
+	return mesh.commit()
+
 func _apply_environment() -> void:
+	if not Engine.is_editor_hint():
+		var viewport := get_viewport()
+		if viewport.msaa_3d == Viewport.MSAA_DISABLED:
+			viewport.msaa_3d = Viewport.MSAA_4X
+			_multisampled_viewport = viewport
 	_environment_host = get_parent().get_node_or_null("WorldEnvironment") as WorldEnvironment
 	if _environment_host != null:
 		_previous_environment = _environment_host.environment
@@ -84,6 +135,8 @@ func _apply_environment() -> void:
 		_sun.light_energy = 0.85
 
 func _exit_tree() -> void:
+	if is_instance_valid(_multisampled_viewport) and _multisampled_viewport.msaa_3d == Viewport.MSAA_4X:
+		_multisampled_viewport.msaa_3d = Viewport.MSAA_DISABLED
 	# Restore the host when changing tracks; never mutate the shared sky resource.
 	if is_instance_valid(_environment_host) and _environment_host.get_parent() != self:
 		if _environment_host.environment == _track_environment:

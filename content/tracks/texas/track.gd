@@ -2,7 +2,12 @@
 extends Node3D
 ## Surfaces and collisions share exactly the same imported sample geometry.
 ## Build visuals in the 3D editor too; physics is only needed during play.
+const HORIZON = preload("res://content/tracks/texas/horizon.gd")
+const PRAIRIE_SKY = preload("res://content/tracks/texas/prairie_sky.gdshader")
+const PRAIRIE_GROUND = preload("res://content/tracks/texas/prairie_ground.gdshader")
+
 var camera_positions: Array = []
+var tv_cameras: RefCounted
 var bank_focus := Vector3.ZERO
 var pit_focus := Vector3.ZERO
 var overview_distance := 1350.0
@@ -10,8 +15,12 @@ var _road_material: ShaderMaterial
 var _paved_material: ShaderMaterial
 var _race_line: Array = []
 var _lap_length := 2414.016
+var _environment_host: WorldEnvironment
+var _previous_environment: Environment
+var _texas_environment: Environment
 
 func _ready() -> void:
+	_apply_environment()
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/tracks/texas/geometry.json"))
 	var reference: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/tracks/texas/ai/reference_paths.json"))
 	var line: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/tracks/texas/ai/race_line.json"))
@@ -25,20 +34,13 @@ func _ready() -> void:
 	_paved_material = _road_material.duplicate()
 	_paved_material.set_shader_parameter("racing_surface",false)
 	camera_positions = data.cameras
+	if not Engine.is_editor_hint():
+		tv_cameras = preload("res://game/camera/configured_track_tv_cameras.gd").new("res://content/tracks/texas/tv_cameras.json", data)
 	bank_focus = _v(data.bank_focus)
 	pit_focus = _v(data.pit_focus)
 	for strip in data.strips:
 		_build_strip(strip)
-	var ground := MeshInstance3D.new()
-	ground.name = "Ground"
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(1500,1100)
-	ground.mesh = plane
-	ground.position.y = -.2
-	ground.material_override = _material("#50643a")
-	add_child(ground)
-	if not Engine.is_editor_hint():
-		ground.create_trimesh_collision()
+	_build_ground()
 	var session: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/tracks/texas/session.json"))
 	for box in session.pit_boxes:
 		var label := Label3D.new()
@@ -47,6 +49,47 @@ func _ready() -> void:
 		label.rotation_degrees = Vector3(-90,float(box.heading_deg),0)
 		label.pixel_size = .045
 		add_child(label)
+
+func _apply_environment() -> void:
+	if Engine.is_editor_hint():
+		return
+	_environment_host = get_parent().get_node_or_null("WorldEnvironment") as WorldEnvironment
+	if _environment_host == null or _environment_host.environment == null:
+		return
+	_previous_environment = _environment_host.environment
+	_texas_environment = _previous_environment.duplicate()
+	var material := ShaderMaterial.new()
+	material.shader = PRAIRIE_SKY
+	var sky := Sky.new()
+	sky.sky_material = material
+	_texas_environment.background_mode = Environment.BG_SKY
+	_texas_environment.sky = sky
+	_environment_host.environment = _texas_environment
+
+func _exit_tree() -> void:
+	if is_instance_valid(_environment_host) and _environment_host.environment == _texas_environment:
+		_environment_host.environment = _previous_environment
+
+func _build_ground() -> void:
+	var material := ShaderMaterial.new()
+	material.shader = PRAIRIE_GROUND
+	var ground := _ground_plane("Ground",Vector2(1500,1100),-.2,material)
+	if not Engine.is_editor_hint():
+		ground.create_trimesh_collision()
+	# Surround the collision footprint with visual terrain that fades to the sky.
+	_ground_plane("Prairie",Vector2(7000,7000),HORIZON.FIELD_Y,material)
+
+func _ground_plane(label: String, size: Vector2, height: float, material: Material) -> MeshInstance3D:
+	var ground := MeshInstance3D.new()
+	ground.name = label
+	var plane := PlaneMesh.new()
+	plane.size = size
+	ground.mesh = plane
+	ground.position.y = height
+	ground.material_override = material
+	ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(ground)
+	return ground
 
 func _material(colour: String) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()

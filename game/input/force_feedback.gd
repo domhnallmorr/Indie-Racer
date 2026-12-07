@@ -12,6 +12,7 @@ var settings := {"enabled": false, "device_guid": "", "gain": .20, "damping": .1
 var device_list: Array = []
 var status_label: Label
 var device_select: OptionButton
+var broadcast_controls := false
 var active := false
 var output := 0.0
 var target := 0.0
@@ -61,10 +62,12 @@ func _initialize_backend() -> void:
 			return
 	backend = ClassDB.instantiate("IndyForceFeedback")
 
-func build_controls(parent: Control) -> void:
-	var heading := Label.new()
-	heading.text = "FORCE FEEDBACK (WINDOWS)"
-	parent.add_child(heading)
+func build_controls(parent: Control, broadcast_style := false) -> void:
+	broadcast_controls = broadcast_style
+	if not broadcast_controls:
+		var heading := Label.new()
+		heading.text = "FORCE FEEDBACK (WINDOWS)"
+		parent.add_child(heading)
 	var toggle := CheckButton.new()
 	toggle.name = "ForceFeedbackEnabled"
 	toggle.text = "Enable force feedback"
@@ -77,8 +80,13 @@ func build_controls(parent: Control) -> void:
 	device_select = OptionButton.new()
 	device_select.name = "ForceFeedbackDevice"
 	device_select.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if broadcast_controls:
+		device_select.fit_to_longest_item = false
+		device_select.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	device_select.item_selected.connect(func(index: int):
 		settings.device_guid = device_select.get_item_metadata(index)
+		if broadcast_controls:
+			device_select.tooltip_text = device_select.get_item_text(index)
 		_save()
 		reset_connection()
 	)
@@ -89,6 +97,11 @@ func build_controls(parent: Control) -> void:
 	refresh.pressed.connect(refresh_devices)
 	row.add_child(refresh)
 	refresh_devices()
+	if broadcast_controls:
+		var response := Label.new()
+		response.theme_type_variation = &"BroadcastSettingsSection"
+		response.text = "STEERING RESPONSE"
+		parent.add_child(response)
 	for field in [["gain","Strength (%)",100.0,5.0],["damping","Damping (%)",100.0,5.0],["smoothing_ms","Smoothing (ms)",100.0,5.0]]:
 		var field_row := HBoxContainer.new()
 		parent.add_child(field_row)
@@ -113,16 +126,25 @@ func build_controls(parent: Control) -> void:
 	var hint := Label.new()
 	hint.text = "Select your steering wheel above. Start at 20% strength.\nIf it pulls further into a turn, change Invert force direction.\nForce releases in menus, setup, pit service and when focus is lost."
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if broadcast_controls:
+		hint.add_theme_font_size_override("font_size", 14)
 	parent.add_child(hint)
 	status_label = Label.new()
 	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	parent.add_child(status_label)
+	if broadcast_controls:
+		var status_plate := PanelContainer.new()
+		status_plate.theme_type_variation = &"BroadcastSettingsReadout"
+		parent.add_child(status_plate)
+		status_label.add_theme_font_size_override("font_size", 14)
+		status_plate.add_child(status_label)
+	else:
+		parent.add_child(status_label)
 
 func refresh_devices() -> void:
 	reset_connection()
 	device_list = backend.devices() if backend != null else []
 	device_select.clear()
-	device_select.add_item("Select force-feedback steering wheel")
+	device_select.add_item("Select wheel" if broadcast_controls else "Select force-feedback steering wheel")
 	device_select.set_item_metadata(0,"")
 	for device in device_list:
 		device_select.add_item(device.name)
@@ -130,6 +152,8 @@ func refresh_devices() -> void:
 		device_select.set_item_metadata(index,device.guid)
 		if device.guid == settings.device_guid:
 			device_select.select(index)
+	if broadcast_controls:
+		device_select.tooltip_text = device_select.get_item_text(device_select.selected)
 	if backend != null:
 		message = backend.status()
 		if device_select.selected == 0 and not String(settings.device_guid).is_empty():
@@ -307,6 +331,9 @@ func _process(_delta: float) -> void:
 	if active and (not can_drive() or Time.get_ticks_usec()-last_sample_usec > 100000):
 		stop()
 	if is_instance_valid(status_label):
+		if broadcast_controls:
+			status_label.text = message
+			return
 		var state := "Driver error — Refresh wheels to retry" if faulted else ("Active" if active else "Released")
 		var clipped_percent := 100.0*clipped_samples/maxi(1,sample_count)
 		status_label.text = "FFB %s — output %+.0f%%\n%d updates sent; peak %.0f%%; clipping %.1f%% of samples\n%s" % [state,output*100,sent_updates,peak_output*100,clipped_percent,message]

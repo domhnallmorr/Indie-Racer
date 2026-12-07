@@ -26,12 +26,10 @@ def badge():
     return np.asarray(im)
 
 logo=harrahs(PEARL);dark_logo=harrahs(PURPLE)
-number=plate('84',INK,PEARL,'Impact')
 # The red rectangular sponsor block is reconstructed from the small reference.
 red_panel=plate('TRW',PEARL,(177,27,20),'Impact')
 side=[(logo,.38,.30,1.18,.25),(dark_logo,.70,.755,.55,.095),
-      (number,.39,.84,.23,.16),(red_panel,.97,.595,.29,.14),
-      (badge(),-1.57,.255,.14,.085),
+      (red_panel,.97,.595,.29,.14),(badge(),-1.57,.255,.14,.085),
       (lettering('BOSCH',PEARL,True),1.38,.25,.20,.035)]
 
 def overlay(c,art,u,v):
@@ -40,7 +38,7 @@ def overlay(c,art,u,v):
     a=rgba[:,3:4]/255
     c[hit]=(rgba[:,:3]*a+c[hit]*(1-a)).astype(np.uint8)
 
-def paint(p,normal,name):
+def paint(p,normal,name,number):
     x,y,z=p.T
     c=np.tile(PURPLE,(len(p),1)).astype(np.uint8)
     if name=='RearWing': c[z<2.29]=PEARL
@@ -55,7 +53,7 @@ def paint(p,normal,name):
     if abs(normal[0])>.65 and 'Wing' not in name:
         if 'RearEndplate' in name: decals=[(logo,2.30,.77,.32,.10)]
         elif 'FrontEndplate' in name: decals=[(logo,-2.035,.16,.26,.07)]
-        else: decals=side
+        else: decals=side[:2]+[(number,.39,.84,.23,.16)]+side[2:]
         for art,cz,cy,w,h in decals:
             overlay(c,art,(z-cz)/w*(-1 if normal[0]>0 else 1)+.5,.5-(y-cy)/h)
     if normal[1]>.45 and name=='Nose':
@@ -63,4 +61,10 @@ def paint(p,normal,name):
         overlay(c,dark_logo,x/.27+.5,(z+1.09)/.33+.5)
     return c
 
-bake(paint,'donnie_beechler_2001.png')
+def build(number_text, filename):
+    number = plate(number_text, INK, PEARL, 'Impact')
+    bake(lambda points, normal, panel: paint(points, normal, panel, number), filename)
+
+
+if __name__ == '__main__':
+    build('84', 'donnie_beechler_2001.png')

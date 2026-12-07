@@ -1,0 +1,1 @@
+{"schema_version":1,"units":"metres","reference_point_count":1211,"regions":[{"id":"turns_1_2","entry_index":185,"exit_index":510,"entry_point":[350.05084,1.52832,151.77459],"exit_point":[180.96842,1.68294,-286.52741]},{"id":"turns_3_4","entry_index":735,"exit_index":1055,"entry_point":[-268.61859,1.33473,-273.20306],"exit_point":[-287.87908,2.4359,194.9592]}]}

@@ -2,6 +2,9 @@
 extends Node3D
 ## Early-2000s Richmond interpretation. See README.md for period evidence.
 ## Seating dimensions are authored; native road and pit data remain untouched.
+const CROWD_SHIRTS := ["9a4239", "48648a", "c0b49a", "b39759", "48635c", "4b4851", "9ea5a8", "a66b42"]
+const STARTER := preload("res://content/tracks/phoenix/textures/track_marshal.png")
+
 var _wall: Array = []
 var _distances := PackedFloat32Array()
 var _length := 0.0
@@ -10,8 +13,9 @@ var _builders: Dictionary = {}
 var _group: Node3D
 var _stand_offset := 12.0
 var _stand_lift := 0.0
+var _crowd_material: ShaderMaterial
 
-func build(data: Dictionary) -> void:
+func build(data: Dictionary, pit_boxes: Array, lighting: Node3D) -> void:
 	var apron: Array = []
 	var pits: Array = []
 	for strip in data.strips:
@@ -28,7 +32,9 @@ func build(data: Dictionary) -> void:
 		["Steel","76817e"],["DarkSteel","4d5958"],["Cream","b7b6a7"],
 		["Roof","8e9b98"],["Glass","344b55"],["White","d6d4c6"],
 		["Blue","365b7b"],["Red","8d4340"],["Rubber","282e30"],
-		["Foliage","354e33"],["Leaves","4c6341"],["Bark","615747"]]:
+		["Foliage","527452"],["Leaves","6c8652"],["Bark","615747"],
+		["PitPaint","a49161"],["DarkBlue","243940"],["GarageInterior","242a2b"],
+		["LitGlass","4e5658"]]:
 		var material := StandardMaterial3D.new()
 		material.albedo_color = Color(pair[1])
 		material.roughness = 1.0
@@ -41,6 +47,11 @@ func build(data: Dictionary) -> void:
 	var wire := ShaderMaterial.new()
 	wire.shader = preload("res://content/tracks/richmond/catch_fence.gdshader")
 	_materials["Wire"] = wire
+	_materials["LitGlass"].emission_enabled = true
+	_materials["LitGlass"].emission = Color("d9b685")
+	_materials["LitGlass"].emission_energy_multiplier = 0.0
+	_materials["LampFaces"] = lighting.lamp_faces
+	_materials["ServicePaving"] = preload("res://content/tracks/richmond/surface_materials.gd").paving(false,0.96)
 	_build_infield(apron,pits,data.get("infield_boundary",[]))
 	_build_paddock()
 	# Distances follow the OUTSIDE wall from the imported finish line.
@@ -60,12 +71,13 @@ func build(data: Dictionary) -> void:
 	_build_suites("CapitalSuites",-110.0,-18.0,42.0,16.0)
 	_build_fence()
 	_build_outer_verge()
-	_build_lights()
+	_build_lights(lighting.sources)
+	_build_flag_stand()
+	_build_signs()
 	_build_scoreboard()
+	_build_pit_equipment(pit_boxes)
+	_build_service_roads()
 	_build_trees()
-	_builders.clear()
-	_wall.clear()
-	_distances.clear()
 
 func _begin_group(title: String) -> void:
 	_group = Node3D.new()
@@ -160,6 +172,67 @@ func _stand_point(s: float, depth: float, height: float) -> Vector3:
 func _row_depth(row: int) -> float:
 	return row*0.82 + (2.2 if row >= 18 else 0.0)
 
+func show_race_crowd() -> void:
+	_crowd_material = ShaderMaterial.new()
+	_crowd_material.shader = preload("res://content/tracks/phoenix/crowd_sprite.gdshader")
+	var sections := {
+		"Capital": 0.58, "Commonwealth": 0.82, "Veranda": 0.60, "DogwoodTurnOne": 0.65,
+		"DogwoodTurnTwo": 0.58, "HenricoBackstretch": 0.29, "OldDominionTurnThree": 0.24,
+		"ColonialTurnFour": 0.37,
+	}
+	for section in sections:
+		_build_crowd(get_node(section), sections[section])
+
+func set_race_light(night: float) -> void:
+	var exposure := 1.0 if RenderingServer.get_current_rendering_method() == "gl_compatibility" else 0.76
+	_crowd_material.set_shader_parameter("light_level", lerpf(0.78, 0.51, night) * exposure)
+	_materials["Seats"].set_shader_parameter("race_light", lerpf(0.22, 0.15, night))
+	_materials["LitGlass"].emission_energy_multiplier = lerpf(0.30, 0.48, night)
+
+func _build_crowd(stand: Node3D, fill: float) -> void:
+	var rng := RandomNumberGenerator.new()
+	var start: float = stand.get_meta("start_distance_m")
+	var end: float = stand.get_meta("end_distance_m")
+	var rows: int = stand.get_meta("rows")
+	rng.seed = 2001 + roundi(start * 191)
+	_stand_offset = 12.0
+	_stand_lift = 0.0
+	var bays := ceili((end - start) / 11.0)
+	var bay_width := (end - start) / bays
+	var seats := floori((bay_width - 1.65) / 0.86)
+	var poses: Array[Transform3D] = []
+	for bay in range(bays):
+		var section_fill := fill * rng.randf_range(0.40, 1.18)
+		for row in range(rows):
+			var row_fill := section_fill * lerpf(1.0, 0.55, float(row) / rows)
+			for seat in range(seats):
+				if rng.randf() > row_fill:
+					continue
+				var station := start + (bay + 0.5) * bay_width + (seat - (seats - 1) * 0.5) * 0.86
+				var out: Vector3 = _frame(station).out
+				var basis := Basis(out.cross(Vector3.UP), Vector3.UP, -out)
+				basis = basis.scaled_local(Vector3(rng.randf_range(0.92, 1.06), rng.randf_range(0.90, 1.10), 1.0))
+				var center := _stand_point(station, _row_depth(row) + 0.25, 1.91 + row * 0.40)
+				poses.append(Transform3D(basis, center))
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.74, 1.38)
+	quad.material = _crowd_material
+	var people := MultiMesh.new()
+	people.transform_format = MultiMesh.TRANSFORM_3D
+	people.use_colors = true
+	people.use_custom_data = true
+	people.mesh = quad
+	people.instance_count = poses.size()
+	for i in range(poses.size()):
+		people.set_instance_transform(i, poses[i])
+		people.set_instance_color(i, Color(CROWD_SHIRTS[rng.randi_range(0, CROWD_SHIRTS.size() - 1)]))
+		people.set_instance_custom_data(i, Color(rng.randf(), rng.randf(), rng.randf(), rng.randf()))
+	var crowd := MultiMeshInstance3D.new()
+	crowd.name = "RaceCrowd"
+	crowd.multimesh = people
+	crowd.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	stand.add_child(crowd)
+
 func _build_stand(title: String, start: float, end: float, rows: int,
 		offset := 12.0, lift := 0.0) -> void:
 	_begin_group(title)
@@ -226,6 +299,9 @@ func _build_suites(title: String, start: float, end: float, offset: float, heigh
 		var center := _stand_point(s,0,height+1.8)
 		_box("Cream",center,Vector3(span+0.1,3.6,7.0),basis)
 		_box("Glass",center-out*3.54+Vector3.UP*0.25,Vector3(span-0.6,1.8,0.08),basis)
+		if bay % 3 != 1:
+			var window: Vector3 = center-out*3.60+basis.x*span*0.15+Vector3.UP*0.37
+			_box("LitGlass",window,Vector3(span*0.23,1.26,0.05),basis)
 		_box("DarkSteel",center+Vector3.UP*1.98,Vector3(span+0.4,0.35,7.6),basis)
 		for d in [-2.4,2.4]:
 			var upper: Vector3 = center+out*d-Vector3.UP*1.8
@@ -237,15 +313,16 @@ func _build_suites(title: String, start: float, end: float, offset: float, heigh
 				center+Vector3.UP*2.9+basis.x*span*0.5-out*3.4,0.035)
 	_commit()
 
-func _label(text: String, position_: Vector3, pixels: float, yaw: float) -> void:
+func _label(text: String, position_: Vector3, pixels: float, yaw: float,
+		tint := Color("eee8cc"), outline := 2) -> void:
 	var label := Label3D.new()
 	label.text = text
 	label.font_size = 64
 	label.pixel_size = pixels
 	label.position = position_
 	label.rotation.y = yaw
-	label.modulate = Color("eee8cc")
-	label.outline_size = 2
+	label.modulate = tint
+	label.outline_size = outline
 	_group.add_child(label)
 
 func _build_fence() -> void:
@@ -265,11 +342,11 @@ func _build_fence() -> void:
 		_quad("Wire",a,b,shoulder_b,shoulder_a,Vector2(distance,0),Vector2(distance+segment,2.7))
 		_quad("Wire",shoulder_a,shoulder_b,top_b,top_a,Vector2(distance,2.7),Vector2(distance+segment,3.78))
 		for pair in [[a,b],[shoulder_a,shoulder_b],[top_a,top_b]]:
-			_beam("Steel",pair[0],pair[1],0.022)
+			_beam("DarkSteel",pair[0],pair[1],0.024)
 		while next_post < distance+segment:
 			var t := (next_post-distance)/segment
-			_beam("Steel",a.lerp(b,t),shoulder_a.lerp(shoulder_b,t),0.055)
-			_beam("Steel",shoulder_a.lerp(shoulder_b,t),top_a.lerp(top_b,t),0.055)
+			_beam("DarkSteel",a.lerp(b,t),shoulder_a.lerp(shoulder_b,t),0.062)
+			_beam("DarkSteel",shoulder_a.lerp(shoulder_b,t),top_a.lerp(top_b,t),0.062)
 			next_post += 4.0
 		distance += segment
 	_group.set_meta("post_spacing_m",4.0)
@@ -318,7 +395,12 @@ func _build_infield(apron: Array, pits: Array, imported_boundary: Array = []) ->
 	_commit("Grass")
 
 func _garage(base: Vector3, width: float, depth: float) -> void:
-	_box("Cream",base+Vector3.UP*2.2,Vector3(width,4.4,depth))
+	var bays := floori(width / 6.0)
+	var span := width / bays
+	_box("Cream",base+Vector3.UP*4.27,Vector3(width,0.42,depth))
+	for side in [-1.0,1.0]:
+		_box("Cream",base+Vector3(side*width*0.5,2.1,0),Vector3(0.27,4.2,depth))
+	_box("GarageInterior",base+Vector3.UP*2.1,Vector3(width-0.25,4.2,0.25))
 	for side in [-1.0,1.0]:
 		var a := base+Vector3(-width*0.5-0.6,4.55,side*(depth*0.5+0.6))
 		var b := base+Vector3(width*0.5+0.6,4.55,side*(depth*0.5+0.6))
@@ -327,9 +409,22 @@ func _garage(base: Vector3, width: float, depth: float) -> void:
 		if side < 0: _quad("Roof",a,d,c,b)
 		else: _quad("Roof",a,b,c,d)
 		_box("DarkSteel",base+Vector3(0,4.2,side*(depth*0.5+0.05)),Vector3(width,0.5,0.16))
-		for i in range(int(width/6)):
-			var x := -width*0.5+3+i*6
-			_box("Glass",base+Vector3(x,1.65,side*(depth*0.5+0.025)),Vector3(4.3,3.3,0.06))
+		for i in range(bays):
+			var x := -width*0.5+(i+0.5)*span
+			var face: float = side*depth*0.5
+			var opened: bool = side < 0 and i % 4 in [0,1]
+			var door_height := 0.62 if opened else 3.65
+			var door_y := 3.65 - door_height * 0.5
+			_box("Cream",base+Vector3(x-span*0.5,2.0,face),Vector3(0.36,4.0,0.38))
+			_box("Steel",base+Vector3(x,door_y,face),Vector3(span-0.34,door_height,0.12))
+			for line in range(1, floori(door_height/0.29)):
+				_box("DarkSteel",base+Vector3(x,3.65-line*0.29,face+side*0.065),
+					Vector3(span-0.39,0.024,0.024))
+			_box("White",base+Vector3(x,3.93,face+side*0.09),Vector3(0.42,0.29,0.07))
+			if opened:
+				_box("Red",base+Vector3(x+1.35,0.63,face+1.45),Vector3(1.0,1.26,0.59))
+				_box("DarkSteel",base+Vector3(x-1.42,0.51,face+1.05),Vector3(1.15,1.02,0.60))
+				_box("LitGlass",base+Vector3(x,3.17,face+1.0),Vector3(2.24,0.07,0.22))
 
 func _build_outer_verge() -> void:
 	_begin_group("OuterVerge")
@@ -365,11 +460,21 @@ func _build_paddock() -> void:
 			_box("Roof",center+Vector3.UP*3.92,Vector3(3.1,0.16,14.1))
 			_box("Cream",center+Vector3(0,1.6,9.5),Vector3(2.8,2.7,4.1))
 			_box("Glass",center+Vector3(0,2.2,11.59),Vector3(2.35,0.85,0.07))
+			_box("DarkSteel",center+Vector3(0,0.57,11.64),Vector3(2.86,0.34,0.20))
+			_box("DarkSteel",center+Vector3(0,1.09,11.61),Vector3(1.14,0.50,0.08))
+			_box("DarkSteel",center+Vector3(0,1.85,-7.03),Vector3(2.55,3.00,0.10))
+			_box("Steel",center+Vector3(0,1.85,-7.11),Vector3(0.10,2.98,0.05))
+			for side in [-1.0,1.0]:
+				_box("DarkBlue",center+Vector3(side*1.52,1.20,0),Vector3(0.08,0.54,13.8))
+				_box("Steel",center+Vector3(side*1.56,0.41,1.0),Vector3(0.13,0.21,6.0))
+				_box("White",center+Vector3(side*1.44,1.12,11.61),Vector3(0.32,0.19,0.08))
 			for z in [-4.7,4.7,9.2]:
 				for side in [-1.0,1.0]:
 					_box("Rubber",center+Vector3(side*1.5,0.55,z),Vector3(0.28,1.0,1.1))
 	# Fuel canopy, small utility tanks, and a modest victory-lane shelter.
 	_box("Blue",Vector3(54,5.0,-51),Vector3(23,0.55,10))
+	for x in [46.0,54.0,62.0]:
+		_box("LitGlass",Vector3(x,4.70,-51),Vector3(2.7,0.09,0.28))
 	for x in [44.0,64.0]:
 		for z in [-54.0,-48.0]:
 			_beam("White",Vector3(x,0.12,z),Vector3(x,4.8,z),0.10)
@@ -377,6 +482,100 @@ func _build_paddock() -> void:
 		_box("White",Vector3(x,1.2,-51),Vector3(1.1,2.1,0.7))
 	_box("Cream",Vector3(-38,1.4,61),Vector3(17,2.6,8))
 	_box("Roof",Vector3(-38,2.9,61),Vector3(18,0.35,9))
+	_commit()
+
+func _build_pit_equipment(boxes: Array) -> void:
+	_begin_group("PitEquipment")
+	var tire := TorusMesh.new()
+	tire.inner_radius = 0.16
+	tire.outer_radius = 0.32
+	tire.rings = 12
+	tire.ring_segments = 8
+	tire.material = _materials["Rubber"]
+	for i in [0,3,7,11,15,19,23,27,31,35]:
+		var box: Dictionary = boxes[i]
+		var basis := Basis(Vector3.UP, deg_to_rad(box.heading_deg))
+		var point := _v(box.position) - basis.x * (8.5 if i == 0 else 6.7)
+		point.y = 0.24
+		var accent: String = ["Blue","Red","DarkBlue"][i % 3]
+		_box("DarkSteel",point+Vector3.UP*0.36,Vector3(0.71,0.32,1.63),basis)
+		_box(accent,point+Vector3.UP*0.81,Vector3(0.77,0.73,1.46),basis)
+		_box("Steel",point+Vector3.UP*1.20,Vector3(0.82,0.15,1.53),basis)
+		for level in [0.61,0.80,0.99]:
+			_box("Steel",point+basis.x*0.40+Vector3.UP*level,Vector3(0.04,0.045,1.26),basis)
+		for side in [-1.0,1.0]:
+			for length in [-0.62,0.62]:
+				var foot: Vector3 = point+basis.x*side*0.31+basis.z*length
+				_box("Rubber",foot+Vector3.UP*0.15,Vector3(0.17,0.29,0.28),basis)
+		for stack in [-1.65,1.65]:
+			for level in range(3 if i == 0 else 2):
+				var wheel := MeshInstance3D.new()
+				wheel.mesh = tire
+				wheel.position = point+basis.z*stack+Vector3.UP*(0.17+level*0.22)
+				_group.add_child(wheel)
+	_commit()
+
+func _build_flag_stand() -> void:
+	_begin_group("StarterStand")
+	var frame := _frame(0.0)
+	var out: Vector3 = frame.out
+	var along := Vector3.UP.cross(out)
+	var basis := Basis(along,Vector3.UP,out)
+	var deck: Vector3 = frame.base+out*2.18+Vector3.UP*3.85
+	for x in [-1.62,1.62]:
+		for z in [-0.91,0.91]:
+			var post: Vector3 = deck+along*x+out*z
+			var foot := Vector3(post.x,-0.13,post.z)
+			_beam("DarkSteel",foot,post+Vector3.UP*2.29,0.11)
+			_box("Concrete",foot+Vector3.UP*0.24,Vector3(0.61,0.48,0.61),basis)
+		_beam("Steel",deck+along*x-out*0.96+Vector3.UP,deck+along*x+out*0.96+Vector3.UP,0.05)
+	_box("DarkSteel",deck-Vector3.UP*0.11,Vector3(3.53,0.22,2.16),basis)
+	_box("Blue",deck-out*1.10+Vector3.UP*0.36,Vector3(3.53,0.74,0.10),basis)
+	_box("Cream",deck+Vector3.UP*2.28,Vector3(4.13,0.18,2.64),basis)
+	_beam("Steel",deck-along*1.62-out*1.06+Vector3.UP,deck+along*1.62-out*1.06+Vector3.UP,0.052)
+	for step in range(ceili(deck.y/0.32)):
+		var rung := deck+out*1.05-Vector3.UP*(step*0.32)
+		_beam("Steel",rung-along*0.34,rung+along*0.34,0.04)
+	for x in [-0.36,0.36]:
+		var rail: Vector3 = deck+out*1.05+along*x
+		_beam("DarkSteel",Vector3(rail.x,-0.13,rail.z),rail+Vector3.UP*0.90,0.06)
+	for i in range(10):
+		for j in range(2):
+			_box("White" if (i+j)%2 == 0 else "DarkBlue",
+				deck-out*1.16+along*(i-4.5)*0.20+Vector3.UP*(0.25+j*0.20),
+				Vector3(0.20,0.20,0.02),basis)
+	var starter := Sprite3D.new()
+	starter.name = "Starter"
+	starter.texture = STARTER
+	starter.pixel_size = 1.78 / STARTER.get_height()
+	starter.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	starter.shaded = true
+	starter.double_sided = false
+	starter.position = deck-out*0.27+Vector3.UP*0.89
+	starter.rotation.y = atan2(-out.x,-out.z)
+	_group.add_child(starter)
+	_commit()
+
+func _build_signs() -> void:
+	_begin_group("TrackSigns")
+	var back := _frame(709.0)
+	var outward: Vector3 = back.out
+	var wall_face: Vector3 = back.base-outward*0.56+Vector3.UP*0.61
+	_label("RICHMOND INTERNATIONAL RACEWAY",wall_face,0.024,
+		atan2(-outward.x,-outward.z),Color("142b45"),0)
+	for sign in [[18.0,"SUNTRUST INDY CHALLENGE",14.2,"Blue"],
+		[299.0,"DOGWOOD",7.5,"DarkBlue"],[947.0,"OLD DOMINION",9.6,"DarkBlue"]]:
+		var frame := _frame(sign[0])
+		var out: Vector3 = frame.out
+		var along := Vector3.UP.cross(out)
+		var basis := Basis(along,Vector3.UP,out)
+		var center: Vector3 = frame.base+out*1.42+Vector3.UP*5.56
+		for side in [-1.0,1.0]:
+			var top: Vector3 = center+along*(sign[2]*0.44*side)
+			_beam("DarkSteel",Vector3(top.x,-0.13,top.z),top,0.09)
+		_box(sign[3],center,Vector3(sign[2],1.22,0.21),basis)
+		_box("White",center-out*0.108-Vector3.UP*0.49,Vector3(sign[2]-0.36,0.06,0.025),basis)
+		_label(sign[1],center-out*0.18+Vector3.UP*0.065,0.016,atan2(-out.x,-out.z))
 	_commit()
 
 func _build_scoreboard() -> void:
@@ -388,31 +587,72 @@ func _build_scoreboard() -> void:
 		var yaw := 0.0 if side > 0 else PI
 		_label("RICHMOND",base+Vector3(0,24.1,side*1.91),0.007,yaw)
 		_label("LAP  001\n\n01  01\n02  04\n03  08\n04  12\n05  21",base+Vector3(0,15.0,side*1.18),0.012,yaw)
-	# Track name on the backstretch wall, facing approaching infield cameras.
-	var frame := _frame(690.0)
-	var wall_point: Vector3 = frame.base-frame.out*0.54+Vector3.UP*0.61
-	_label("RICHMOND INTERNATIONAL RACEWAY",wall_point,0.014,atan2(-frame.out.x,-frame.out.z))
-	_group.get_child(_group.get_child_count()-1).modulate = Color("244c74")
 	_commit()
 
-func _build_lights() -> void:
+func _build_lights(sources: Array[Dictionary]) -> void:
 	_begin_group("TrackLighting")
-	for i in range(24):
-		var frame := _frame(float(i)/24.0*_length)
-		var base: Vector3 = frame.base+frame.out*7.5
-		base.y = -0.1
-		var top := base+Vector3.UP*29
-		_beam("Steel",base,top,0.16)
+	for source in sources:
+		var base: Vector3 = source.base
+		var top: Vector3 = source.head
+		var out: Vector3 = source.outward
+		var pit: bool = source.pit
+		_beam("Steel",base,top,0.10 if pit else 0.16)
 		_box("Concrete",base+Vector3.UP*0.5,Vector3(1.0,1.0,1.0))
-		var out: Vector3 = frame.out
-		var across := Vector3(out.z,0,-out.x)
-		var basis := Basis(across,Vector3.UP,out)
-		for row in range(2):
-			_beam("DarkSteel",top-across*1.6+Vector3.UP*row,top+across*1.6+Vector3.UP*row,0.075)
-			for col in [-1.1,0.0,1.1]:
+		var across := Vector3.UP.cross(out)
+		var beam := (top-Vector3(source.target)).normalized()
+		var lamp_basis := Basis(across,beam.cross(across).normalized(),beam).orthonormalized()
+		var width := 0.82 if pit else 1.67
+		for row in range(1 if pit else 2):
+			_beam("DarkSteel",top-across*width+Vector3.UP*row,top+across*width+Vector3.UP*row,0.075)
+			for col in ([-0.40,0.40] if pit else [-1.1,0.0,1.1]):
 				var lamp: Vector3 = top+across*col+Vector3.UP*row
-				_box("DarkSteel",lamp,Vector3(0.8,0.6,0.65),basis)
-				_box("White",lamp-out*0.34,Vector3(0.65,0.45,0.06),basis)
+				_box("DarkSteel",lamp,Vector3(0.75,0.56,0.59),lamp_basis)
+				_box("LampFaces",lamp-beam*0.315,Vector3(0.63,0.44,0.06),lamp_basis)
+	_commit()
+
+func _service_offset(station: float) -> float:
+	var backstretch := smoothstep(528.0,574.0,station)*(1.0-smoothstep(830.0,887.0,station))
+	return 64.0+15.0*backstretch
+
+func _perimeter_point(station: float, offset: float, height := -0.15) -> Vector3:
+	var frame := _frame(station)
+	var point: Vector3 = frame.base+frame.out*offset
+	point.y = height
+	return point
+
+func _build_service_roads() -> void:
+	_begin_group("PerimeterServiceRoads")
+	var sections := ceili(_length/5.0)
+	for i in range(sections):
+		var s0 := _length*i/sections
+		var s1 := _length*(i+1)/sections
+		var a := _perimeter_point(s0,_service_offset(s0)-3.4)
+		var b := _perimeter_point(s1,_service_offset(s1)-3.4)
+		var c := _perimeter_point(s1,_service_offset(s1)+3.4)
+		var d := _perimeter_point(s0,_service_offset(s0)+3.4)
+		_triangle("ServicePaving",a,b,c)
+		_triangle("ServicePaving",a,c,d)
+	for station in [23.0,454.0,760.0,1185.0]:
+		var offset := _service_offset(station)
+		var a := _perimeter_point(station-3.5,offset)
+		var b := _perimeter_point(station+3.5,offset)
+		var c := _perimeter_point(station+3.5,offset+24.0)
+		var d := _perimeter_point(station-3.5,offset+24.0)
+		_triangle("ServicePaving",a,b,c)
+		_triangle("ServicePaving",a,c,d)
+		var near_left := _perimeter_point(station-24.0,offset+19.5)
+		var near_right := _perimeter_point(station+24.0,offset+19.5)
+		var far_right := _perimeter_point(station+24.0,offset+41.0)
+		var far_left := _perimeter_point(station-24.0,offset+41.0)
+		_triangle("ServicePaving",near_left,near_right,far_right)
+		_triangle("ServicePaving",near_left,far_right,far_left)
+		for slot in range(-7,8):
+			var s: float = station+slot*2.9
+			var frame := _frame(s)
+			var out: Vector3 = frame.out
+			var basis := Basis(Vector3.UP.cross(out),Vector3.UP,out)
+			for depth in [23.5,37.0]:
+				_box("PitPaint",_perimeter_point(s,offset+depth,-0.133),Vector3(0.13,0.015,4.4),basis)
 	_commit()
 
 func _build_trees() -> void:
@@ -422,14 +662,24 @@ func _build_trees() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 2001
 	var poses: Array[Transform3D] = []
-	for i in range(1400):
-		var angle := rng.randf_range(-PI,PI)
-		var spread := rng.randf_range(1.0,1.65)
-		var p := Vector3(cos(angle)*385*spread,-0.15,sin(angle)*310*spread)
-		# Keep a break for the entrance/fairground side of the facility.
-		if p.z < -270 and absf(p.x) < 220: continue
-		var height := rng.randf_range(8.0,17.0)
-		poses.append(Transform3D(Basis.IDENTITY.scaled(Vector3(height*0.45,height,height*0.45)),p))
+	for cluster in range(68):
+		var center := _length*cluster/68.0+rng.randf_range(-12.0,12.0)
+		var offset := rng.randf_range(19.0,126.0)
+		var density := rng.randi_range(17,35)
+		for i in range(density):
+			var station := fposmod(center+rng.randfn(0.0,17.0),_length)
+			var setback := maxf(13.0,offset+rng.randfn(0.0,14.0))
+			var near_access := false
+			for access in [23.0,454.0,760.0,1185.0]:
+				var separation := absf(station-access)
+				near_access = near_access or minf(separation,_length-separation) < 32.0
+			if near_access and setback < 48.0:
+				continue
+			var point := _perimeter_point(station,_service_offset(station)+setback)
+			var height := rng.randf_range(7.5,17.0)
+			var width := rng.randf_range(0.47,0.69)*height
+			var basis := Basis(Vector3.UP,rng.randf_range(-PI,PI))
+			poses.append(Transform3D(basis.scaled_local(Vector3(width,height,width)),point))
 	for layer in range(3):
 		var mesh: PrimitiveMesh
 		if layer == 0:
@@ -447,14 +697,22 @@ func _build_trees() -> void:
 			crown.rings = 3
 			mesh = crown
 		mesh.material = _materials[["Bark","Foliage","Leaves"][layer]]
+		mesh.material.vertex_color_use_as_albedo = layer != 0
 		var multimesh := MultiMesh.new()
 		multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		multimesh.use_colors = layer != 0
 		multimesh.mesh = mesh
 		multimesh.instance_count = poses.size()
 		for i in range(poses.size()):
 			var pose := poses[i]
-			pose.origin += Vector3.UP*pose.basis.y.length()*[0.25,0.57,0.80][layer]
+			var height := pose.basis.y.length()
+			pose.origin += Vector3.UP*height*[0.25,0.58,0.75][layer]
+			if layer == 2:
+				pose.origin += pose.basis.x*0.16
 			multimesh.set_instance_transform(i,pose)
+			if layer != 0:
+				var tone := 0.67+0.29*absf(sin(i*1.873))
+				multimesh.set_instance_color(i,Color(tone,tone,0.91*tone,1.0))
 		var instance := MultiMeshInstance3D.new()
 		instance.multimesh = multimesh
 		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

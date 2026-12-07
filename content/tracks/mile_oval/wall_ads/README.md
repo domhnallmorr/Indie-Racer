@@ -4,7 +4,7 @@ Eight period-oriented brands: Marlboro, Target, FedEx, McDonald's, Sears, Bosch,
 
 Four 112 m outer-wall zones straddle Turn 1 entry, Turn 2 exit, Turn 3 entry and Turn 4 exit, with eight panels per zone. Twenty panels span the racing-facing side of the pit separator along the front straight, from 127 m to 406.75 m along the reference lap. The physical separator starts at 125 m, so the pit-entry opening stays clear. There are no ads on the infield-side wall of the pit lane, inner corners or backstraight. Each 14 m bay contains three repeated logos, for 52 panels and 156 logos overall.
 
-Paint meshes follow the actual imported wall facets and banking profile. They sit 12–21 mm off the track-facing wall surface, within its height (1 m pit separator, 1.15 m outer wall); no collision shapes are added. Resources are shared and mesh geometry is grouped by brand. This node is independent of the existing freestanding hoardings.
+Paint meshes follow the actual imported wall facets and banking profile. They sit 12–21 mm off the track-facing wall surface, within its height (0.50 m pit separator, 1.15 m outer wall); no collision shapes are added. Resources are shared and mesh geometry is grouped by brand. This node is independent of the existing freestanding hoardings.
 
 FedEx, McDonald's, Sears, Bosch, Goodyear and Miller Lite reuse the existing sourced artwork, with the same crop regions: see `../hoardings/README.md` for provenance and era limitations. Marlboro and Target are simplified vector recreations for low wall signage, not downloaded official logo files. `tools/build_wall_wordmarks.py` writes their editable SVGs using outlined system fonts; runtime does not depend on those fonts.
 

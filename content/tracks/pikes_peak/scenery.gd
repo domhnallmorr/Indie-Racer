@@ -3,14 +3,27 @@ extends Node3D
 ## First-pass PPIR scenery, fitted to the imported circuit in metres.
 ## Reference/assumption notes live in README.md. All static meshes are batched
 ## by material; the road, outer collision wall and pit routes are never edited.
+const GARAGE_ENTRY_X := -64.0
+const PADDOCK_SURFACE_Y := 0.12
+const SUPPORT_PICKUP := preload("res://content/vehicles/safety_crew/silverado.glb")
+const RECOVERY_TRUCK := preload("res://content/vehicles/safety_crew/recovery_truck.gd")
+
 var _wall: Array = []
 var _distances := PackedFloat32Array()
 var _length := 0.0
 var _materials: Dictionary = {}
 var _builders: Dictionary = {}
 var _group: Node3D
+var _spectator_quad: QuadMesh
 
 func build(data: Dictionary) -> void:
+	if not Engine.is_editor_hint() and get_tree().root.get_meta("roster_selection", {}).get("session_mode", "practice") == "race":
+		_spectator_quad = QuadMesh.new()
+		_spectator_quad.size = Vector2(0.66, 1.24)
+		var spectator_material := ShaderMaterial.new()
+		spectator_material.shader = preload("res://content/tracks/phoenix/crowd_sprite.gdshader")
+		spectator_material.set_shader_parameter("light_level", 0.88)
+		_spectator_quad.material = spectator_material
 	var apron: Array = []
 	var pits: Array = []
 	for strip in data.strips:
@@ -24,10 +37,11 @@ func build(data: Dictionary) -> void:
 		_length += Vector2(delta.x, delta.z).length()
 		_distances.append(_length)
 	for pair in [["Concrete", "7e8981"], ["Seats", "376257"],
-		["BenchEdge", "6c8a7e"], ["Steel", "687675"], ["DarkSteel", "344c4b"],
+		["BenchEdge", "4d7266"], ["Steel", "687675"], ["DarkSteel", "344c4b"],
 		["Cream", "b0aa91"], ["Roof", "a2ada5"], ["Glass", "304b58"],
 		["Asphalt", "575956"], ["Joint", "454944"], ["Paint", "d0bc77"],
-		["White", "e3dfd1"], ["Blue", "385772"], ["Red", "874a3c"], ["Rubber", "292e2e"]]:
+		["White", "e3dfd1"], ["Blue", "385772"], ["Red", "874a3c"], ["Rubber", "292e2e"],
+		["SafetyYellow", "e0b148"]]:
 		var material := StandardMaterial3D.new()
 		material.albedo_color = Color(pair[1])
 		material.roughness = 0.9
@@ -204,10 +218,66 @@ func _build_stand(title: String, start: float, end: float, rows: int) -> void:
 			_box("DarkSteel",center+Vector3.UP*1.93,Vector3(12.25,0.38,6.7),basis)
 			for x in [-3.7,0.0,3.7]:
 				_box("Cream",center+basis.x*x-outward*3.09+Vector3.UP*0.35,Vector3(0.14,1.7,0.12),basis)
-		_label("PIKES PEAK INTERNATIONAL RACEWAY",_stand_point(0,depth-1.38,top+0.2),0.022,PI)
+		var outward: Vector3 = _frame(0.0).out
+		var basis := Basis(Vector3(outward.z, 0, -outward.x), Vector3.UP, outward)
+		var fascia := _stand_point(0.0, depth - 2.08, top + 0.30)
+		# The flat sign sits ahead of the individual, slightly rotated suites.
+		_box("DarkSteel", fascia, Vector3(25.0, 1.65, 0.24), basis)
+		for offset in [-10.0, 10.0]:
+			_box("Steel", fascia + basis.x * offset + outward * 0.37, Vector3(0.28, 0.25, 0.80), basis)
+		var sign := _label("PIKES PEAK INTERNATIONAL RACEWAY", fascia - outward * 0.14, 0.0205,
+			atan2(-outward.x, -outward.z))
+		var lettering := FontVariation.new()
+		lettering.base_font = ThemeDB.fallback_font
+		lettering.variation_embolden = 1.15
+		sign.font = lettering
 	_commit()
+	if _spectator_quad != null:
+		_build_crowd(start, bay_width, bays, rows)
 
-func _label(text: String, position_: Vector3, pixels: float, yaw: float) -> void:
+func _build_crowd(start: float, bay_width: float, bays: int, rows: int) -> void:
+	const SHIRTS := ["ded6bc", "998c74", "a24e3d", "416284", "3e6965", "c6a258", "595457", "a5b2ae"]
+	const BAYS_PER_BATCH := 3
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20010617 + roundi(start)
+	for first in range(0, bays, BAYS_PER_BATCH):
+		var poses: Array[Transform3D] = []
+		for bay in range(first, mini(first + BAYS_PER_BATCH, bays)):
+			var s0 := start + bay * bay_width + 0.85
+			var seats := floori((bay_width - 1.70) / 0.62)
+			var fill := rng.randf_range(0.40, 0.72) if rows > 30 else rng.randf_range(0.16, 0.50)
+			for seat in range(seats):
+				var s := s0 + (seat + 0.5) * (bay_width - 1.70) / seats
+				var frame := _frame(s)
+				var base: Vector3 = frame.base
+				var outward: Vector3 = frame.out
+				var facing := Basis(Vector3.UP, atan2(-outward.x, -outward.z))
+				for row in range(rows):
+					var occupancy := fill * lerpf(1.25, 0.55, float(row) / (rows - 1))
+					if rng.randf() >= occupancy:
+						continue
+					var position := base + outward * (14.28 + row * 0.88 + rng.randf_range(-0.06, 0.06))
+					position += facing.x * rng.randf_range(-0.09, 0.09)
+					position.y += 2.01 + row * 0.43
+					var height := rng.randf_range(0.91, 1.07)
+					poses.append(Transform3D(facing.scaled_local(Vector3(1.0, height, 1.0)), position))
+		var sprites := MultiMesh.new()
+		sprites.transform_format = MultiMesh.TRANSFORM_3D
+		sprites.use_colors = true
+		sprites.use_custom_data = true
+		sprites.mesh = _spectator_quad
+		sprites.instance_count = poses.size()
+		for i in range(poses.size()):
+			sprites.set_instance_transform(i, poses[i])
+			sprites.set_instance_color(i, Color(SHIRTS[rng.randi_range(0, SHIRTS.size() - 1)]))
+			sprites.set_instance_custom_data(i, Color(rng.randf(), rng.randf(), rng.randf(), rng.randf()))
+		var crowd := MultiMeshInstance3D.new()
+		crowd.name = "RaceCrowd%d" % (first + 1)
+		crowd.multimesh = sprites
+		crowd.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_group.add_child(crowd)
+
+func _label(text: String, position_: Vector3, pixels: float, yaw: float) -> Label3D:
 	var label := Label3D.new()
 	label.text = text
 	label.font_size = 64
@@ -217,6 +287,7 @@ func _label(text: String, position_: Vector3, pixels: float, yaw: float) -> void
 	label.modulate = Color("eee8cc")
 	label.outline_size = 2
 	_group.add_child(label)
+	return label
 
 func _build_fence() -> void:
 	_begin_group("CatchFencing")
@@ -302,7 +373,66 @@ func _build_paddock() -> void:
 		for z in [-22.0,-12.0,-6.0]:
 			for side in [-1.0,1.0]:
 				_box("Rubber",Vector3(x+side*1.5,0.65,z),Vector3(0.28,1.05,1.1))
+	_build_garage_entrance()
+	_park_support_vehicles()
 	_commit()
+
+func _build_garage_entrance() -> void:
+	# The gantry spans the existing gap between the long garage buildings.
+	var center := Vector3(GARAGE_ENTRY_X, PADDOCK_SURFACE_Y, 69.8)
+	for side in [-1.0, 1.0]:
+		var post := center + Vector3(side * 5.42, 0, 0)
+		_box("Concrete", post + Vector3.UP * 0.32, Vector3(1.0, 0.64, 1.1))
+		_box("DarkSteel", post + Vector3.UP * 2.25, Vector3(0.30, 4.5, 0.34))
+		_box("SafetyYellow", post + Vector3.UP * 0.83, Vector3(0.40, 0.36, 0.43))
+		for end in [-1.0, 1.0]:
+			var bollard := post + Vector3(0, 0.55, end * 1.75)
+			_box("SafetyYellow", bollard, Vector3(0.21, 1.10, 0.21))
+			_box("Rubber", bollard + Vector3.UP * 0.22, Vector3(0.22, 0.13, 0.22))
+	_box("DarkSteel", center + Vector3.UP * 4.75, Vector3(11.45, 1.28, 0.53))
+	_box("Blue", center + Vector3(0, 4.75, -0.29), Vector3(11.15, 1.11, 0.08))
+	_box("White", center + Vector3(0, 4.26, -0.34), Vector3(10.98, 0.045, 0.035))
+	for side: float in [-1.0, 1.0]:
+		for cell in range(3):
+			var offset := side * (4.38 + cell * 0.26)
+			_box("White", center + Vector3(offset, 4.65, -0.344), Vector3(0.25, 0.25, 0.03))
+			_box("White", center + Vector3(offset + side * 0.26, 4.91, -0.344), Vector3(0.25, 0.25, 0.03))
+	_label("PIKES PEAK INTERNATIONAL RACEWAY", center + Vector3(0, 5.02, -0.37), 0.0039, PI)
+	_label("GARAGE ENTRY", center + Vector3(0, 4.63, -0.37), 0.0105, PI)
+
+func _park_support_vehicles() -> void:
+	var pickup := SUPPORT_PICKUP.instantiate() as Node3D
+	pickup.name = "ParkedSafetyPickup"
+	pickup.position = Vector3(-44.5, PADDOCK_SURFACE_Y, 58.6)
+	pickup.rotation.y = -0.19
+	_group.add_child(pickup)
+
+	if not Engine.is_editor_hint():
+		var rollback := RECOVERY_TRUCK.new()
+		rollback.name = "ParkedRecoveryTruck"
+		rollback.flatbed = true
+		rollback.position = Vector3(-96.4, PADDOCK_SURFACE_Y, 59.4)
+		rollback.rotation.y = 0.27
+		rollback.process_mode = Node.PROCESS_MODE_DISABLED
+		_group.add_child(rollback)
+
+	# A small covered equipment trailer shares the safety crew's parking pocket.
+	var trailer := Vector3(-35.6, PADDOCK_SURFACE_Y, 58.1)
+	_box("DarkSteel", trailer + Vector3.UP * 0.38, Vector3(1.74, 0.20, 2.85))
+	_box("Blue", trailer + Vector3.UP * 0.98, Vector3(1.60, 1.10, 2.56))
+	_box("White", trailer + Vector3.UP * 1.56, Vector3(1.66, 0.10, 2.61))
+	_box("Steel", trailer + Vector3(0.0, 0.35, -1.60), Vector3(0.10, 0.11, 0.70))
+	_box("Steel", trailer + Vector3(0.0, 0.16, -1.72), Vector3(0.075, 0.33, 0.075))
+	var tyre := CylinderMesh.new()
+	tyre.top_radius = 0.30
+	tyre.bottom_radius = 0.30
+	tyre.height = 0.17
+	tyre.radial_segments = 12
+	var axle := Basis(Vector3.FORWARD, PI * 0.5)
+	for side in [-1.0, 1.0]:
+		_builder("Rubber").append_from(tyre, 0, Transform3D(axle, trailer + Vector3(side * 0.87, 0.30, 0.12)))
+		_box("Steel", trailer + Vector3(side * 0.88, 0.64, 0.12), Vector3(0.25, 0.09, 0.74))
+		_box("White", trailer + Vector3(side * 0.81, 0.76, 0.02), Vector3(0.025, 0.12, 2.24))
 
 func _garage(base: Vector3, width: float, depth: float) -> void:
 	_box("Cream",base+Vector3.UP*2.2,Vector3(width,4.4,depth))

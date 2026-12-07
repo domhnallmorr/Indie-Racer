@@ -6,6 +6,7 @@ var failure_type := Rules.Kind.ENGINE
 var debris_progress := INF
 var motion = preload("res://game/race/incident_motion.gd").new()
 var smoke: CPUParticles3D
+var recovery_visual: Node3D
 
 func configure(scene: Node) -> void:
 	main = scene
@@ -75,4 +76,8 @@ func trigger(kind: int) -> bool:
 		effects._create_smoke(car)
 		smoke = effects.smoke
 	control.call_caution(state.incident_name+": Player")
+	if kind == Rules.Kind.CRASH and control.active():
+		recovery_visual = preload("res://game/race/retirement_recovery_visual.gd").new()
+		recovery_visual.configure(car,control,state.stall_pose)
+		motion.returning_to_box.connect(recovery_visual.handoff, CONNECT_ONE_SHOT)
 	return true

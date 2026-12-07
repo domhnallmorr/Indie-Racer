@@ -1,37 +1,167 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene format=3]
 
 [ext_resource type="Script" path="res://game/main/menu.gd" id="1_menu"]
 [ext_resource type="PackedScene" path="res://game/ui/controls_panel.tscn" id="2_controls"]
+[ext_resource type="PackedScene" path="res://game/main/weekend_preview.tscn" id="3_preview"]
+[ext_resource type="PackedScene" path="res://game/main/weekend_qualifying_table.tscn" id="4_qualifying"]
 
-[sub_resource type="StyleBoxFlat" id="PanelStyle"]
-bg_color = Color(0.035, 0.05, 0.07, 0.94)
+[sub_resource type="Gradient" id="WeekendGradient"]
+offsets = PackedFloat32Array(0, 0.53, 1)
+colors = PackedColorArray(0.018, 0.033, 0.060, 1, 0.076, 0.133, 0.209, 1, 0.013, 0.026, 0.048, 1)
+
+[sub_resource type="GradientTexture2D" id="WeekendTexture"]
+gradient = SubResource("WeekendGradient")
+fill_to = Vector2(0.84, 1)
+
+[sub_resource type="SystemFont" id="WeekendHeadingFont"]
+font_names = PackedStringArray("Bahnschrift", "Arial", "DejaVu Sans")
+font_weight = 700
+
+[sub_resource type="SystemFont" id="OptionsReadoutFont"]
+font_names = PackedStringArray("Consolas", "DejaVu Sans Mono", "Courier New")
+
+[sub_resource type="StyleBoxFlat" id="OptionsHeader"]
+bg_color = Color(0.075, 0.137, 0.22, 1)
+border_width_bottom = 3
+border_color = Color(0.89, 0.25, 0.17, 1)
+content_margin_left = 16.0
+content_margin_right = 16.0
+
+[sub_resource type="StyleBoxFlat" id="OptionsCard"]
+bg_color = Color(0.047, 0.082, 0.132, 1)
+border_width_left = 1
+border_width_top = 3
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.31, 0.47, 0.62, 1)
+content_margin_left = 14.0
+content_margin_top = 12.0
+content_margin_right = 14.0
+content_margin_bottom = 12.0
+shadow_color = Color(0.01, 0.02, 0.035, 0.45)
+shadow_size = 8
+shadow_offset = Vector2(0, 5)
+
+[sub_resource type="StyleBoxFlat" id="OptionsReadout"]
+bg_color = Color(0.031, 0.055, 0.092, 1)
+border_width_bottom = 1
+border_color = Color(0.25, 0.38, 0.51, 1)
+content_margin_left = 8.0
+content_margin_top = 6.0
+content_margin_right = 8.0
+content_margin_bottom = 6.0
+
+[sub_resource type="StyleBoxFlat" id="WeekendPanel"]
+bg_color = Color(0.047, 0.082, 0.132, 1)
+border_width_left = 1
+border_width_top = 3
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.31, 0.47, 0.62, 1)
+shadow_color = Color(0.01, 0.02, 0.035, 0.55)
+shadow_size = 12
+shadow_offset = Vector2(0, 7)
+
+[sub_resource type="StyleBoxFlat" id="WeekendButton"]
+content_margin_left = 11.0
+content_margin_top = 6.0
+content_margin_right = 11.0
+content_margin_bottom = 6.0
+bg_color = Color(0.11, 0.18, 0.27, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.31, 0.43, 0.56, 1)
+
+[sub_resource type="StyleBoxFlat" id="WeekendHover"]
+content_margin_left = 11.0
+content_margin_top = 6.0
+content_margin_right = 11.0
+content_margin_bottom = 6.0
+bg_color = Color(0.16, 0.29, 0.43, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.42, 0.62, 0.78, 1)
+
+[sub_resource type="StyleBoxFlat" id="WeekendFocus"]
+draw_center = false
 border_width_left = 2
 border_width_top = 2
 border_width_right = 2
 border_width_bottom = 2
-border_color = Color(0.85, 0.12, 0.08, 0.9)
-corner_radius_top_left = 6
-corner_radius_top_right = 6
-corner_radius_bottom_right = 6
-corner_radius_bottom_left = 6
+border_color = Color(1, 0.71, 0.38, 1)
 
-[sub_resource type="StyleBoxFlat" id="ButtonNormal"]
-bg_color = Color(0.12, 0.15, 0.19, 1)
-corner_radius_top_left = 4
-corner_radius_top_right = 4
-corner_radius_bottom_right = 4
-corner_radius_bottom_left = 4
-content_margin_top = 12.0
-content_margin_bottom = 12.0
+[sub_resource type="StyleBoxFlat" id="WeekendPrimary"]
+content_margin_left = 11.0
+content_margin_right = 11.0
+content_margin_top = 8.0
+content_margin_bottom = 8.0
+bg_color = Color(0.61, 0.17, 0.12, 1)
+border_width_top = 1
+border_width_bottom = 2
+border_color = Color(0.93, 0.36, 0.25, 1)
 
-[sub_resource type="StyleBoxFlat" id="ButtonFocus"]
-bg_color = Color(0.72, 0.12, 0.06, 1)
-corner_radius_top_left = 4
-corner_radius_top_right = 4
-corner_radius_bottom_right = 4
-corner_radius_bottom_left = 4
-content_margin_top = 12.0
-content_margin_bottom = 12.0
+[sub_resource type="StyleBoxFlat" id="WeekendPrimaryHover"]
+content_margin_left = 11.0
+content_margin_right = 11.0
+content_margin_top = 8.0
+content_margin_bottom = 8.0
+bg_color = Color(0.72, 0.22, 0.16, 1)
+border_width_top = 1
+border_width_bottom = 2
+border_color = Color(1, 0.46, 0.33, 1)
+
+[sub_resource type="StyleBoxFlat" id="SessionUnavailable"]
+content_margin_left = 11.0
+bg_color = Color(0.063, 0.102, 0.158, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.18, 0.27, 0.37, 1)
+
+[sub_resource type="StyleBoxEmpty" id="WeekendCheckbox"]
+content_margin_left = 7.0
+content_margin_top = 4.0
+content_margin_right = 7.0
+content_margin_bottom = 4.0
+
+[sub_resource type="Theme" id="WeekendTheme"]
+BroadcastSettingsCard/base_type = &"PanelContainer"
+BroadcastSettingsCard/styles/panel = SubResource("OptionsCard")
+BroadcastSettingsHeading/base_type = &"Label"
+BroadcastSettingsHeading/colors/font_color = Color(0.95, 0.97, 1, 1)
+BroadcastSettingsHeading/fonts/font = SubResource("WeekendHeadingFont")
+BroadcastSettingsHeading/font_sizes/font_size = 21
+BroadcastSettingsSection/base_type = &"Label"
+BroadcastSettingsSection/colors/font_color = Color(0.65, 0.79, 0.91, 1)
+BroadcastSettingsSection/fonts/font = SubResource("WeekendHeadingFont")
+BroadcastSettingsSection/font_sizes/font_size = 14
+BroadcastSettingsReadout/base_type = &"PanelContainer"
+BroadcastSettingsReadout/styles/panel = SubResource("OptionsReadout")
+BroadcastSettingsValue/base_type = &"Label"
+BroadcastSettingsValue/colors/font_color = Color(1, 0.77, 0.51, 1)
+BroadcastSettingsValue/fonts/font = SubResource("OptionsReadoutFont")
+BroadcastSettingsPrimary/base_type = &"Button"
+BroadcastSettingsPrimary/styles/normal = SubResource("WeekendPrimary")
+BroadcastSettingsPrimary/styles/hover = SubResource("WeekendPrimaryHover")
+Button/styles/normal = SubResource("WeekendButton")
+Button/styles/hover = SubResource("WeekendHover")
+Button/styles/focus = SubResource("WeekendFocus")
+CheckBox/constants/h_separation = 8
+CheckBox/styles/normal = SubResource("WeekendCheckbox")
+CheckBox/styles/hover = SubResource("WeekendCheckbox")
+CheckBox/styles/hover_pressed = SubResource("WeekendCheckbox")
+CheckBox/styles/pressed = SubResource("WeekendCheckbox")
+Label/colors/font_color = Color(0.78, 0.86, 0.94, 1)
+LineEdit/styles/focus = SubResource("WeekendFocus")
+LineEdit/styles/normal = SubResource("WeekendButton")
+OptionButton/styles/normal = SubResource("WeekendButton")
+OptionButton/styles/hover = SubResource("WeekendHover")
+OptionButton/styles/focus = SubResource("WeekendFocus")
 
 [node name="Menu" type="Control"]
 layout_mode = 3
@@ -52,45 +182,35 @@ grow_vertical = 2
 color = Color(0.015, 0.025, 0.04, 1)
 mouse_filter = 2
 
-[node name="Title" type="Label" parent="."]
+[node name="WeekendBackdrop" type="TextureRect" parent="."]
 layout_mode = 1
-anchors_preset = 10
+anchors_preset = 15
 anchor_right = 1.0
-offset_top = 88.0
-offset_bottom = 138.0
+anchor_bottom = 1.0
 grow_horizontal = 2
-theme_override_colors/font_color = Color(0.95, 0.16, 0.08, 1)
-theme_override_font_sizes/font_size = 36
-text = "OVAL RACER"
-horizontal_alignment = 1
-
-[node name="Subtitle" type="Label" parent="."]
-layout_mode = 1
-anchors_preset = 10
-anchor_right = 1.0
-offset_top = 142.0
-offset_bottom = 170.0
-grow_horizontal = 2
-theme_override_colors/font_color = Color(0.64, 0.69, 0.76, 1)
-text = "RACE WEEKEND"
-horizontal_alignment = 1
+grow_vertical = 2
+mouse_filter = 2
+texture = SubResource("WeekendTexture")
+expand_mode = 1
 
 [node name="Center" type="CenterContainer" parent="."]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_top = 48.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="MainMenu" type="MarginContainer" parent="Center"]
+[node name="MainMenu" type="HBoxContainer" parent="Center"]
+custom_minimum_size = Vector2(0, 538)
 layout_mode = 2
+theme_override_constants/separation = 16
 
 [node name="Panel" type="PanelContainer" parent="Center/MainMenu"]
-custom_minimum_size = Vector2(390, 0)
-layout_mode = 0
-theme_override_styles/panel = SubResource("PanelStyle")
+custom_minimum_size = Vector2(470, 0)
+layout_mode = 2
+theme = SubResource("WeekendTheme")
+theme_override_styles/panel = SubResource("WeekendPanel")
 
 [node name="Margin" type="MarginContainer" parent="Center/MainMenu/Panel"]
 layout_mode = 2
@@ -105,44 +225,78 @@ theme_override_constants/separation = 14
 
 [node name="Heading" type="Label" parent="Center/MainMenu/Panel/Margin/Layout"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 22
+theme_override_colors/font_color = Color(0.95, 0.97, 1, 1)
+theme_override_fonts/font = SubResource("WeekendHeadingFont")
+theme_override_font_sizes/font_size = 24
 text = "MAIN MENU"
-horizontal_alignment = 1
+
+[node name="SpaceAboveButtons" type="Control" parent="Center/MainMenu/Panel/Margin/Layout"]
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
 
 [node name="RaceWeekend" type="Button" parent="Center/MainMenu/Panel/Margin/Layout"]
+custom_minimum_size = Vector2(0, 48)
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
-theme_override_styles/normal = SubResource("ButtonNormal")
-theme_override_styles/focus = SubResource("ButtonFocus")
+theme_override_styles/normal = SubResource("WeekendPrimary")
+theme_override_styles/hover = SubResource("WeekendPrimaryHover")
 text = "Race Weekend"
+alignment = 0
+
+[node name="Arrow" type="Label" parent="Center/MainMenu/Panel/Margin/Layout/RaceWeekend"]
+layout_mode = 1
+anchor_left = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -37.0
+offset_right = -12.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 0.91, 0.83, 1)
+theme_override_font_sizes/font_size = 21
+text = "›"
+horizontal_alignment = 2
+vertical_alignment = 1
 
 [node name="Options" type="Button" parent="Center/MainMenu/Panel/Margin/Layout"]
+custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
-theme_override_font_sizes/font_size = 20
-theme_override_styles/normal = SubResource("ButtonNormal")
-theme_override_styles/focus = SubResource("ButtonFocus")
+theme_override_font_sizes/font_size = 18
 text = "Options"
+alignment = 0
 
 [node name="Quit" type="Button" parent="Center/MainMenu/Panel/Margin/Layout"]
+custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
-theme_override_font_sizes/font_size = 20
-theme_override_styles/normal = SubResource("ButtonNormal")
-theme_override_styles/focus = SubResource("ButtonFocus")
+theme_override_font_sizes/font_size = 18
 text = "Quit"
+alignment = 0
+
+[node name="SpaceBelowButtons" type="Control" parent="Center/MainMenu/Panel/Margin/Layout"]
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
 
 [node name="Hint" type="Label" parent="Center/MainMenu/Panel/Margin/Layout"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.58, 0.63, 0.7, 1)
+theme_override_colors/font_color = Color(0.64, 0.75, 0.86, 1)
+theme_override_font_sizes/font_size = 14
 text = "Arrow keys / Enter"
-horizontal_alignment = 1
 
-[node name="WeekendSetup" type="MarginContainer" parent="Center"]
+[node name="WeekendSetup" type="HBoxContainer" parent="Center"]
+visible = false
+custom_minimum_size = Vector2(0, 538)
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="Preview" parent="Center/WeekendSetup" instance=ExtResource("3_preview")]
 layout_mode = 2
 
 [node name="Panel" type="PanelContainer" parent="Center/WeekendSetup"]
 custom_minimum_size = Vector2(470, 0)
 layout_mode = 2
-theme_override_styles/panel = SubResource("PanelStyle")
+theme = SubResource("WeekendTheme")
+theme_override_styles/panel = SubResource("WeekendPanel")
 
 [node name="Margin" type="MarginContainer" parent="Center/WeekendSetup/Panel"]
 layout_mode = 2
@@ -157,9 +311,10 @@ theme_override_constants/separation = 6
 
 [node name="Heading" type="Label" parent="Center/WeekendSetup/Panel/Margin/Layout"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 22
-text = "RACE WEEKEND SETUP"
-horizontal_alignment = 1
+theme_override_colors/font_color = Color(0.95, 0.97, 1, 1)
+theme_override_fonts/font = SubResource("WeekendHeadingFont")
+theme_override_font_sizes/font_size = 24
+text = "RACE SETTINGS"
 
 [node name="TrackLabel" type="Label" parent="Center/WeekendSetup/Panel/Margin/Layout"]
 layout_mode = 2
@@ -168,6 +323,8 @@ text = "SELECT TRACK"
 [node name="TrackSelect" type="OptionButton" parent="Center/WeekendSetup/Panel/Margin/Layout"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
+fit_to_longest_item = false
+text_overrun_behavior = 3
 
 [node name="RosterLabel" type="Label" parent="Center/WeekendSetup/Panel/Margin/Layout"]
 layout_mode = 2
@@ -180,22 +337,36 @@ fit_to_longest_item = false
 text_overrun_behavior = 3
 tooltip_text = "Starting field used for practice, qualifying and the race."
 
-[node name="LapsLabel" type="Label" parent="Center/WeekendSetup/Panel/Margin/Layout"]
+[node name="RaceLimits" type="HBoxContainer" parent="Center/WeekendSetup/Panel/Margin/Layout"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Laps" type="VBoxContainer" parent="Center/WeekendSetup/Panel/Margin/Layout/RaceLimits"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
+
+[node name="LapsLabel" type="Label" parent="Center/WeekendSetup/Panel/Margin/Layout/RaceLimits/Laps"]
 layout_mode = 2
 text = "RACE LENGTH (LAPS)"
 
-[node name="LapsSelect" type="SpinBox" parent="Center/WeekendSetup/Panel/Margin/Layout"]
+[node name="LapsSelect" type="SpinBox" parent="Center/WeekendSetup/Panel/Margin/Layout/RaceLimits/Laps"]
 layout_mode = 2
 min_value = 1.0
 max_value = 1000.0
 step = 1.0
 rounded = true
 
-[node name="FuelLabel" type="Label" parent="Center/WeekendSetup/Panel/Margin/Layout"]
+[node name="Fuel" type="VBoxContainer" parent="Center/WeekendSetup/Panel/Margin/Layout/RaceLimits"]
 layout_mode = 2
-text = "MAX FUEL CAPACITY (US GALLONS)"
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
 
-[node name="FuelSelect" type="SpinBox" parent="Center/WeekendSetup/Panel/Margin/Layout"]
+[node name="FuelLabel" type="Label" parent="Center/WeekendSetup/Panel/Margin/Layout/RaceLimits/Fuel"]
+layout_mode = 2
+text = "FUEL CAPACITY (US GAL)"
+
+[node name="FuelSelect" type="SpinBox" parent="Center/WeekendSetup/Panel/Margin/Layout/RaceLimits/Fuel"]
 layout_mode = 2
 min_value = 2.0
 max_value = 35.0
@@ -252,11 +423,15 @@ text = "WIND"
 [node name="WindMode" type="OptionButton" parent="Center/WeekendSetup/Panel/Margin/Layout/WindRow"]
 layout_mode = 2
 size_flags_horizontal = 3
-tooltip_text = "Choose a fixed wind or draw from the track's wind profile at session start."
+tooltip_text = "Choose a fixed wind or draw a random wind at session start."
+
+[node name="WindFromLabel" type="Label" parent="Center/WeekendSetup/Panel/Margin/Layout/WindRow"]
+layout_mode = 2
+text = "Wind from"
 
 [node name="WindDirection" type="OptionButton" parent="Center/WeekendSetup/Panel/Margin/Layout/WindRow"]
 layout_mode = 2
-tooltip_text = "Compass direction the wind blows toward."
+tooltip_text = "Compass direction the wind comes from."
 
 [node name="WindSpeed" type="SpinBox" parent="Center/WeekendSetup/Panel/Margin/Layout/WindRow"]
 custom_minimum_size = Vector2(104, 0)
@@ -281,21 +456,25 @@ tooltip_text = "Session seed for wind and driver variation. Enter -1 for a fresh
 [node name="Continue" type="Button" parent="Center/WeekendSetup/Panel/Margin/Layout"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
-theme_override_styles/normal = SubResource("ButtonNormal")
-theme_override_styles/focus = SubResource("ButtonFocus")
+theme_override_styles/normal = SubResource("WeekendPrimary")
+theme_override_styles/hover = SubResource("WeekendPrimaryHover")
 text = "Continue"
 
 [node name="Back" type="Button" parent="Center/WeekendSetup/Panel/Margin/Layout"]
 layout_mode = 2
 text = "Back"
 
-[node name="WeekendMenu" type="MarginContainer" parent="Center"]
+[node name="WeekendMenu" type="HBoxContainer" parent="Center"]
+visible = false
+custom_minimum_size = Vector2(0, 538)
 layout_mode = 2
+theme_override_constants/separation = 16
 
 [node name="Panel" type="PanelContainer" parent="Center/WeekendMenu"]
-custom_minimum_size = Vector2(420, 0)
-layout_mode = 0
-theme_override_styles/panel = SubResource("PanelStyle")
+custom_minimum_size = Vector2(470, 0)
+layout_mode = 2
+theme = SubResource("WeekendTheme")
+theme_override_styles/panel = SubResource("WeekendPanel")
 
 [node name="Margin" type="MarginContainer" parent="Center/WeekendMenu/Panel"]
 layout_mode = 2
@@ -306,58 +485,104 @@ theme_override_constants/margin_bottom = 24
 
 [node name="Layout" type="VBoxContainer" parent="Center/WeekendMenu/Panel/Margin"]
 layout_mode = 2
-theme_override_constants/separation = 14
+theme_override_constants/separation = 8
 
 [node name="Heading" type="Label" parent="Center/WeekendMenu/Panel/Margin/Layout"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 22
-text = "RACE WEEKEND"
-horizontal_alignment = 1
-
-[node name="Summary" type="Label" parent="Center/WeekendMenu/Panel/Margin/Layout"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.68, 0.73, 0.8, 1)
-horizontal_alignment = 1
-autowrap_mode = 3
+theme_override_colors/font_color = Color(0.95, 0.97, 1, 1)
+theme_override_fonts/font = SubResource("WeekendHeadingFont")
+theme_override_font_sizes/font_size = 24
+text = "SESSION BOARD"
 
 [node name="PrivateTesting" type="Button" parent="Center/WeekendMenu/Panel/Margin/Layout"]
+custom_minimum_size = Vector2(0, 37)
 layout_mode = 2
-theme_override_font_sizes/font_size = 20
-theme_override_styles/normal = SubResource("ButtonNormal")
-theme_override_styles/focus = SubResource("ButtonFocus")
+theme_override_font_sizes/font_size = 18
+theme_override_styles/disabled = SubResource("SessionUnavailable")
 text = "Private Testing"
+alignment = 0
 tooltip_text = "Practice alone: player car only, with lap timing and pit setup."
 
+[node name="Detail" type="Label" parent="Center/WeekendMenu/Panel/Margin/Layout/PrivateTesting"]
+layout_mode = 1
+anchor_left = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -158.0
+offset_right = -12.0
+mouse_filter = 2
+theme_override_fonts/font = SubResource("WeekendHeadingFont")
+theme_override_font_sizes/font_size = 13
+horizontal_alignment = 2
+vertical_alignment = 1
+
 [node name="Practice" type="Button" parent="Center/WeekendMenu/Panel/Margin/Layout"]
+custom_minimum_size = Vector2(0, 37)
 layout_mode = 2
-theme_override_font_sizes/font_size = 20
-theme_override_styles/normal = SubResource("ButtonNormal")
-theme_override_styles/focus = SubResource("ButtonFocus")
+theme_override_font_sizes/font_size = 18
+theme_override_styles/disabled = SubResource("SessionUnavailable")
 text = "Practice"
+alignment = 0
+
+[node name="Detail" type="Label" parent="Center/WeekendMenu/Panel/Margin/Layout/Practice"]
+layout_mode = 1
+anchor_left = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -158.0
+offset_right = -12.0
+mouse_filter = 2
+theme_override_fonts/font = SubResource("WeekendHeadingFont")
+theme_override_font_sizes/font_size = 13
+horizontal_alignment = 2
+vertical_alignment = 1
 
 [node name="Qualifying" type="Button" parent="Center/WeekendMenu/Panel/Margin/Layout"]
+custom_minimum_size = Vector2(0, 37)
 layout_mode = 2
-theme_override_font_sizes/font_size = 20
-theme_override_styles/normal = SubResource("ButtonNormal")
-theme_override_styles/focus = SubResource("ButtonFocus")
-text = "Qualifying — 10 minutes"
+theme_override_font_sizes/font_size = 18
+theme_override_styles/disabled = SubResource("SessionUnavailable")
+text = "Qualifying"
+alignment = 0
 
-[node name="ResultsScroll" type="ScrollContainer" parent="Center/WeekendMenu/Panel/Margin/Layout"]
-visible = false
-custom_minimum_size = Vector2(0, 120)
-layout_mode = 2
-horizontal_scroll_mode = 0
-
-[node name="Results" type="Label" parent="Center/WeekendMenu/Panel/Margin/Layout/ResultsScroll"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 14
+[node name="Detail" type="Label" parent="Center/WeekendMenu/Panel/Margin/Layout/Qualifying"]
+layout_mode = 1
+anchor_left = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -158.0
+offset_right = -12.0
+mouse_filter = 2
+theme_override_fonts/font = SubResource("WeekendHeadingFont")
+theme_override_font_sizes/font_size = 13
+horizontal_alignment = 2
+vertical_alignment = 1
 
 [node name="Race" type="Button" parent="Center/WeekendMenu/Panel/Margin/Layout"]
+custom_minimum_size = Vector2(0, 37)
 layout_mode = 2
-theme_override_font_sizes/font_size = 20
-theme_override_styles/normal = SubResource("ButtonNormal")
-theme_override_styles/focus = SubResource("ButtonFocus")
-text = "Go to Race"
+theme_override_font_sizes/font_size = 18
+theme_override_styles/normal = SubResource("WeekendPrimary")
+theme_override_styles/hover = SubResource("WeekendPrimaryHover")
+theme_override_styles/disabled = SubResource("SessionUnavailable")
+text = "Race"
+alignment = 0
+
+[node name="Detail" type="Label" parent="Center/WeekendMenu/Panel/Margin/Layout/Race"]
+layout_mode = 1
+anchor_left = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -158.0
+offset_right = -12.0
+mouse_filter = 2
+theme_override_fonts/font = SubResource("WeekendHeadingFont")
+theme_override_font_sizes/font_size = 13
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="QualifyingTable" parent="Center/WeekendMenu/Panel/Margin/Layout" instance=ExtResource("4_qualifying")]
+layout_mode = 2
 
 [node name="Back" type="Button" parent="Center/WeekendMenu/Panel/Margin/Layout"]
 layout_mode = 2
@@ -366,36 +591,55 @@ text = "Back"
 [node name="Options" type="MarginContainer" parent="."]
 visible = false
 layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
+anchor_left = 0.5
+anchor_right = 0.5
 anchor_bottom = 1.0
-offset_left = 32.0
+offset_left = -584.0
 offset_top = 24.0
-offset_right = -32.0
+offset_right = 584.0
 offset_bottom = -24.0
 grow_horizontal = 2
 grow_vertical = 2
+theme = SubResource("WeekendTheme")
 
 [node name="Layout" type="VBoxContainer" parent="Options"]
 layout_mode = 2
 theme_override_constants/separation = 14
 
-[node name="Heading" type="Label" parent="Options/Layout"]
+[node name="Header" type="PanelContainer" parent="Options/Layout"]
+custom_minimum_size = Vector2(0, 50)
 layout_mode = 2
-theme_override_colors/font_color = Color(0.95, 0.16, 0.08, 1)
-theme_override_font_sizes/font_size = 28
-text = "OPTIONS — CONTROLS"
-horizontal_alignment = 1
+theme_override_styles/panel = SubResource("OptionsHeader")
+
+[node name="Masthead" type="HBoxContainer" parent="Options/Layout/Header"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="Brand" type="Label" parent="Options/Layout/Header/Masthead"]
+layout_mode = 2
+theme_type_variation = &"BroadcastSettingsSection"
+text = "OVAL RACER"
+
+[node name="Divider" type="VSeparator" parent="Options/Layout/Header/Masthead"]
+layout_mode = 2
+custom_minimum_size = Vector2(2, 22)
+size_flags_vertical = 4
+
+[node name="Heading" type="Label" parent="Options/Layout/Header/Masthead"]
+layout_mode = 2
+theme_type_variation = &"BroadcastSettingsHeading"
+text = "OPTIONS"
 
 [node name="ControlsPanel" parent="Options/Layout" instance=ExtResource("2_controls")]
 layout_mode = 2
 size_flags_vertical = 3
+broadcast_style = true
 
 [node name="Back" type="Button" parent="Options/Layout"]
+custom_minimum_size = Vector2(175, 40)
 layout_mode = 2
-theme_override_font_sizes/font_size = 20
-theme_override_styles/normal = SubResource("ButtonNormal")
-theme_override_styles/focus = SubResource("ButtonFocus")
+size_flags_horizontal = 8
+theme_override_font_sizes/font_size = 18
 text = "Back"
 
 [connection signal="pressed" from="Options/Layout/Back" to="." method="_on_options_back_pressed"]

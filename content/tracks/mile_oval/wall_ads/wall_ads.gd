@@ -53,11 +53,11 @@ func _zone(label: String, start: float, count: int, inner: bool, first_brand: in
 		var a := start+i*PANEL_LENGTH
 		var b := a+PANEL_LENGTH-0.25
 		panels.append({"zone":label,"start":a,"end":b,"inner":inner,"brand":NAMES[brand]})
-		_strip(paint_builders[brand],a,b,0.06 if inner else 0.09,0.94 if inner else 1.06,inner,0.012)
+		_strip(paint_builders[brand],a,b,0.03 if inner else 0.09,0.47 if inner else 1.06,inner,0.012)
 		for repeat in range(3):
 			var middle := a+2.3+float(repeat)*4.55
-			var width: float = ASPECTS[brand]*(0.70 if inner else 0.73)
-			_strip(logo_builders[brand],middle-width/2,middle+width/2,0.15 if inner else 0.21,0.85 if inner else 0.94,inner,0.021)
+			var width: float = ASPECTS[brand]*(0.35 if inner else 0.73)
+			_strip(logo_builders[brand],middle-width/2,middle+width/2,0.075 if inner else 0.21,0.425 if inner else 0.94,inner,0.021)
 
 func _strip(surface: SurfaceTool, start: float, end: float, low: float, high: float, inner: bool, lift: float) -> void:
 	var samples: Array[float] = [start]

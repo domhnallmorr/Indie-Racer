@@ -19,7 +19,7 @@ func lap(timing: Node, entry: Dictionary, at: float) -> void:
 
 func run() -> void:
 	root.size = Vector2i(1280,720)
-	root.set_meta("roster_selection",{"track_id":"michigan","session_mode":"private_testing","seed":123})
+	root.set_meta("roster_selection",{"track_id":"michigan","session_mode":"private_testing","seed":123,"player_telemetry":false})
 	var main = load("res://game/main/main.tscn").instantiate()
 	root.add_child(main)
 	await process_frame
@@ -55,9 +55,10 @@ func run() -> void:
 	check(timing.gap_to_player(rival,player) == "OUT","Retirement shown")
 	rival.retired = false
 	# Exercise the visible five-row window with a full synthetic timing field.
+	main.race_control.set_physics_process(false)
 	timing.entries.clear()
 	for i in range(12):
-		var entry := player.duplicate(true)
+		var entry := player if i == 6 else player.duplicate(true)
 		entry.order = i
 		entry.name = "Driver %d" % i
 		if i != 6:
@@ -83,10 +84,25 @@ func run() -> void:
 	check(box.displayed_first == 4 and box.follow_player.disabled,"Resume player tracking")
 	check(main.player.driving_enabled,"Scrolling retains driving")
 	for i in range(3): await process_frame
-	check(box.standing_rows[4][3].get_global_rect().end.y <= box.footer.get_global_rect().position.y,"Rows fit above footer")
+	var pit_cell: Label = box.standing_rows[4][4]
+	check(pit_cell.get_global_rect().end.y <= box.footer.get_global_rect().position.y,"Rows fit above footer")
+	check(pit_cell.get_global_rect().end.x <= box.get_global_rect().end.x,"Pit column fits within the panel")
+	check(box.standing_rows[2][4].text == "-","Pit shows a dash before service")
+	main.player_state.start_refuelling(11.5, 10.0, false)
+	box.refresh()
+	check(box.standing_rows[2][4].text == "0","Fuel-only service starts the pit count")
+	check(box.standing_rows[1][4].text == "-","Pit history belongs to the serviced car")
+	main.player_state._physics_process(main.player_state.service_duration_seconds)
+	lap(timing,player,100)
+	box.refresh()
+	check(box.standing_rows[0][4].text == "1","Pit count advances on the car's next scored lap")
+	main.player_state.start_refuelling(11.5)
+	box.refresh()
+	check(box.standing_rows[0][4].text == "0","A later stop resets the pit count")
 	timing.reset_for_race()
 	check(timing.entries[0].line_crossings.is_empty(),"Race restart clears old gaps")
+	check(not player.has("last_pit_lap"),"Race restart clears pit history")
 	main.free()
 	for failure in failures: push_error(failure)
-	if failures.is_empty(): print("STANDINGS GAPS PASSED: measured splits, line-only updates, signed gaps, missing/retired cars, scroll bounds, follow mode and layout.")
+	if failures.is_empty(): print("STANDINGS PASSED: measured gaps, pit history, scroll bounds, follow mode and layout.")
 	quit(0 if failures.is_empty() else 1)

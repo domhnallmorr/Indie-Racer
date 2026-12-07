@@ -4,6 +4,11 @@ extends "res://content/tracks/mile_oval/pit_station/pit_stations.gd"
 const INFIELD_OFFSET := 8.5
 const STACKS_PER_BOX := 2
 const TYRES_PER_STACK := 3
+const APRON_WALL_EDGE := 3.9625
+const APRON_STAND_EDGE := -6.5125
+const TERRACE_END_MARGIN := 2.0
+const WALKWAY_OVERLAP := .75
+const APRON_Y := -.18
 
 func _ready() -> void:
 	var session: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/tracks/indianapolis/session.json"))
@@ -48,3 +53,41 @@ func _ready() -> void:
 	stacks.multimesh = tyres
 	stacks.set_meta("stack_count",boxes.size()*STACKS_PER_BOX)
 	add_child(stacks)
+
+func build_workstation_apron(pit_entry: Vector3,terrace: Node3D,walkway_edge: Vector3) -> void:
+	var first := stations.front() as Node3D
+	var last := stations.back() as Node3D
+	var frame := Transform3D(first.basis,Vector3(first.position.x,APRON_Y,first.position.z))
+	var inverse := frame.affine_inverse()
+	var run := (inverse*last.position).x
+	var south_end := run+run/(stations.size()-1)*.5
+	var entry_end := (inverse*pit_entry).x
+	var terrace_center := (inverse*terrace.position).x
+	var terrace_half_length := (float(terrace.get_meta("end_distance_m"))-float(terrace.get_meta("start_distance_m")))*.5
+	var north_terrace := terrace_center-terrace_half_length-TERRACE_END_MARGIN
+	var south_terrace := terrace_center+terrace_half_length+TERRACE_END_MARGIN
+	var rear := (inverse*walkway_edge).z-WALKWAY_OVERLAP
+	# One surface keeps the concrete joints continuous through both extensions.
+	var outline := PackedVector2Array([
+		Vector2(entry_end,APRON_WALL_EDGE),Vector2(south_end,APRON_WALL_EDGE),
+		Vector2(south_end,APRON_STAND_EDGE),Vector2(south_terrace,APRON_STAND_EDGE),
+		Vector2(south_terrace,rear),Vector2(north_terrace,rear),
+		Vector2(north_terrace,APRON_STAND_EDGE),Vector2(entry_end,APRON_STAND_EDGE),
+	])
+	var concrete := ShaderMaterial.new()
+	concrete.shader = preload("res://content/tracks/indianapolis/asphalt.gdshader")
+	concrete.set_shader_parameter("asphalt_tone",Color("959188"))
+	concrete.set_shader_parameter("concrete_panel_m",5.2)
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	surface.set_material(concrete)
+	for index in Geometry2D.triangulate_polygon(outline):
+		var point := outline[index]
+		surface.set_normal(Vector3.UP)
+		surface.add_vertex(Vector3(point.x,0,point.y))
+	var apron := MeshInstance3D.new()
+	apron.name = "WorkstationApron"
+	apron.mesh = surface.commit()
+	apron.transform = frame
+	apron.set_meta("footprint",outline)
+	add_child(apron)

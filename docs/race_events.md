@@ -45,8 +45,8 @@ radians across two 15-metre tangent samples). The scripted animation rotates the
 car while slowing it toward the outside corridor edge. It is a simplified
 incident, not a physical collision/damage simulation. Retired cars are recovered
 to their assigned boxes after stopping and a 15-second dwell. AI mechanical
-stops retain the existing crew/truck visual recovery; scripted spins and player
-stops currently use direct recovery without that cosmetic crew sequence.
+stops and scripted AI or player crashes receive the trackside recovery crew
+under yellow. Player mechanical stops return directly to the pit box.
 
 Punctures reduce player grip to 65% of its current tyre grip, with braking
 assistance toward 100 km/h. The player keeps steering and drives to its box.
@@ -72,10 +72,10 @@ for 15 simulation seconds, then returns to its assigned pit box. It remains
 retired and non-collidable. New smoke stops at recovery; existing puffs fade out.
 Recovery continues if the race finishes during the sequence.
 
-For engine failures under yellow, a separate visual recovery keeps a copy of
+For attended retirements under yellow, a separate visual recovery keeps a copy of
 the stopped car at the scene after the simulation recovers it. On the second
-pace-car lap after the incident, a white/red safety pickup with flashing amber
-lights parks behind it and two marshals attend. On lap three, a flatbed appears
+pace-car lap after the incident, the Silverado parks behind it facing the
+direction of travel. Five safety crew attend the car and truck. On lap three, a flatbed appears
 ahead, loads the car over ten seconds, then carries it along the apron and
 pit-entry route. The car becomes visible in its assigned box on arrival.
 All recovery vehicles and crew are non-colliding visuals: they do not change
@@ -106,7 +106,7 @@ varied fuel consumption through actual stops with failures disabled for isolatio
 puncture service, terminal pit returns, turn-only spins, recovery and mode toggles.
 Add `-- --live` for a real AI puncture return, service, pit exit and resumed lap
 scoring. Repaired cars restore their original collision layers before departing.
-`tools/validate_restart_failure_grace.gd` now checks deferred debris, the ten-lap
+`tools/validate_restart_failure_grace.gd` now checks deferred debris, the seven-lap
 spacing boundary and overdue mechanical failures surviving a restart.
 `tools/validate_other_retirements.gd` checks normal, slow, pre-entry and post-entry
 returns, both AI implementations, pit limiting, continued green racing, unrelated

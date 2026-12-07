@@ -8,13 +8,15 @@ func run() -> void:
 	Engine.physics_ticks_per_second = 120
 	var human_pole := "--player-pole" in OS.get_cmdline_user_args()
 	var track_id := default_track
+	var roster_path := "res://content/rosters/irl_2001/manifest.json"
 	var report_path := ""
 	var launch_acceleration := -1.0
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--track="): track_id = arg.trim_prefix("--track=")
+		if arg.begins_with("--roster="): roster_path = arg.trim_prefix("--roster=")
 		if arg.begins_with("--report="): report_path = arg.trim_prefix("--report=")
 		if arg.begins_with("--launch-accel="): launch_acceleration = float(arg.trim_prefix("--launch-accel="))
-	var selection := {"track_id":track_id,"file":"res://content/rosters/irl_2001/manifest.json","seed":1180272082,"session_mode":"race","incident_mode":"off","ai_telemetry":false,"player_telemetry":false}
+	var selection := {"track_id":track_id,"file":roster_path,"seed":1180272082,"session_mode":"race","incident_mode":"off","ai_telemetry":false,"player_telemetry":false}
 	if human_pole: selection["qualifying_grid"] = ["player"]
 	root.set_meta("roster_selection",selection)
 	var main = load("res://game/main/main.tscn").instantiate()
@@ -30,7 +32,8 @@ func run() -> void:
 	data.racing_corridor = JSON.parse_string(FileAccess.get_file_as_string("res://content/tracks/"+track_id+"/ai/racing_corridor.json"))
 	pilot.configure(main.player,data,0)
 	pilot.rivals.assign(main.ai_cars)
-	pilot.start_formation(pilot.racecraft.coordinates(pilot,main.player).y,main.track_data.pace_speed_kph,main.player_grid_slot/2)
+	pilot.start_formation(pilot.racecraft.coordinates(pilot,main.player).y,main.track_data.pace_speed_kph,main.track_data.grid_row(main.player_grid_slot))
+	var columns: int = main.track_data.grid_columns
 	var start = main.rolling_start
 	start.formation_alignment_enabled = "--no-formation-alignment" not in OS.get_cmdline_user_args()
 	# Script player-pole position/speed independently of AI driving decisions.
@@ -57,12 +60,13 @@ func run() -> void:
 		await physics_frame
 		if not start.launched and tick > 120 and tick%12 == 0:
 			final_pair_stagger = 0.0
-			for slot in range(0,start.cars.size()-1,2):
+			for slot in range(0,start.cars.size()-columns+1,columns):
 				var inside_at: float = start.circuit.get_closest_offset(main.get_node("MileOval").to_local(start.cars[slot].global_position))
-				var outside_at: float = start.circuit.get_closest_offset(main.get_node("MileOval").to_local(start.cars[slot+1].global_position))
-				var length: float = start.circuit.get_baked_length()
-				var stagger := absf(fposmod(inside_at-outside_at+length*.5,length)-length*.5)
-				final_pair_stagger = maxf(final_pair_stagger,stagger)
+				for lane in range(1,columns):
+					var outside_at: float = start.circuit.get_closest_offset(main.get_node("MileOval").to_local(start.cars[slot+lane].global_position))
+					var length: float = start.circuit.get_baked_length()
+					var stagger := absf(fposmod(inside_at-outside_at+length*.5,length)-length*.5)
+					final_pair_stagger = maxf(final_pair_stagger,stagger)
 			max_pair_stagger = maxf(max_pair_stagger,final_pair_stagger)
 		if tick%2400 == 0: print("START PROGRESS tick=",tick," leader=",main.formation_leader.position," speed=",main.formation_leader.speed_mps," pace_clear=",main.pace_car.clear_of_track)
 		if human_pole:
@@ -108,7 +112,7 @@ func run() -> void:
 	check(main.session.status == main.session.Status.RUNNING,"Race reaches green")
 	check(launched_at >= start.zone_start and launched_at <= start.zone_end+2.0,"Actual launch within track window")
 	for i in range(1,first_release.size()):
-		check(first_release[i] > first_release[0 if i == 1 else i-2],"Reaction follows car ahead: %d" % i)
+		check(first_release[i] > first_release[maxi(0,i-columns)],"Reaction follows car ahead: %d" % i)
 	check(contacts == 0 and walls == 0 and support_losses == 0,"No AI contacts, wall hits or road support losses")
 	if start.formation_alignment_enabled and track_id == "indianapolis":
 		check(max_pair_stagger < 5.0 and final_pair_stagger < 3.0,"Formation partners must stay reasonably aligned throughout the approach")

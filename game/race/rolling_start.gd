@@ -1,6 +1,7 @@
 extends RefCounted
-## Shared leader-controlled rolling launch for two-wide starts and single-file restarts.
+## Shared leader-controlled rolling launch for grid starts and single-file restarts.
 signal green_requested
+const RESTART_ACCELERATION_WAIT_S := 1.0
 var restart := false
 var green_shown := false
 var leader_has_control := false
@@ -11,6 +12,7 @@ var reaction: Array[float] = []
 var observed: Array[float] = []
 var released: Array[bool] = []
 var release_speed: Array[float] = []
+var release_time: Array[float] = []
 var launch_at := 0.0
 var zone_start := 0.0
 var zone_end := 0.0
@@ -52,7 +54,7 @@ func _formation_pace(car, slot: int, leader, leader_at: float, base_kph: float, 
 	var track = main.get_node("MileOval")
 	var own_at := circuit.get_closest_offset(track.to_local(car.global_position))
 	var length := circuit.get_baked_length()
-	var target_at: float = leader_at-float(slot/2)*main.track_data.grid_row_spacing_m
+	var target_at: float = leader_at-main.track_data.grid_row(slot)*main.track_data.grid_row_spacing_m
 	var error := fposmod(target_at-own_at+length*.5,length)-length*.5
 	# Leave a metre of natural stagger, and correct position gently. The
 	# geometric speed ratio does most of the work through the corners.
@@ -80,12 +82,14 @@ func configure(owner_node, order: Array = [], single_file: bool = false, seed_of
 		for id in main.grid_ids:
 			for car in [main.player]+main.ai_cars:
 				if main._car_id(car) == id: cars.append(car)
+	var reaction_scale: float = 1.0 if restart else zone.get("grid_reaction_scale",1.0)
 	for car in cars:
 		formation_targets.append(main.track_data.pace_speed_kph)
-		reaction.append(rng.randf_range(.15,.30))
+		reaction.append(rng.randf_range(.15,.30)*reaction_scale)
 		observed.append(-1.0)
 		released.append(false)
 		release_speed.append(0.0)
+		release_time.append(0.0)
 	if not restart:
 		var entry: Array = zone.pace_pull_away_point
 		main.pace_car.pull_away_distance = main.pace_car.route.get_closest_offset(Vector3(entry[0],entry[1],entry[2]))
@@ -100,7 +104,7 @@ func remove_car(car) -> void:
 	var slot := cars.find(car)
 	if slot < 0: return
 	cars.remove_at(slot)
-	for values in [reaction,observed,released,release_speed,formation_targets]:
+	for values in [reaction,observed,released,release_speed,release_time,formation_targets]:
 		values.remove_at(slot)
 	complete = cars.is_empty() or not released.has(false)
 	if not cars.is_empty() and launched and not released[0]: _release(0)
@@ -152,13 +156,19 @@ func step(delta: float, ready: bool = true) -> void:
 		elif main.session.status == main.session.Status.FORMATION: main.session.show_green()
 	for i in range(1,cars.size()):
 		if released[i]: continue
-		var ahead: int = i-1 if restart else (0 if i == 1 else i-2)
+		var columns: int = 1 if restart else main.track_data.grid_columns
+		var ahead := maxi(0,i-columns)
 		# Observe the car ahead, not a global row timer. Each lane reacts locally.
 		# Formation alignment gives different lanes slightly different speeds.
 		# Detect acceleration from each car's actual release speed, rather than
 		# making a slower lane first climb back above the nominal pace speed.
-		if observed[i] < 0.0 and released[ahead] and cars[ahead].speed_mps > release_speed[ahead]+.3:
-			observed[i] = clock
+		if observed[i] < 0.0 and released[ahead]:
+			var accelerating: bool = cars[ahead].speed_mps > release_speed[ahead]+.3
+			# A car may be released into traffic and have no room to accelerate.
+			# Under green its follower can resume normal racing with the traffic guard.
+			var wait_elapsed := restart and green_shown and clock-release_time[ahead] >= RESTART_ACCELERATION_WAIT_S
+			if accelerating or wait_elapsed:
+				observed[i] = clock
 		if observed[i] >= 0.0 and clock-observed[i] >= reaction[i]:
 			_release(i)
 	complete = not released.has(false)
@@ -166,6 +176,7 @@ func step(delta: float, ready: bool = true) -> void:
 func _release(index: int) -> void:
 	released[index] = true
 	release_speed[index] = cars[index].speed_mps
+	release_time[index] = clock
 	if cars[index] == main.player: return
 	var driver = cars[index].get_node("Driver")
 	driver.release_to_race()

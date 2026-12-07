@@ -1,5 +1,5 @@
 extends SceneTree
-## Player-only fuel regression: pit selection, mass change, consumption and range.
+## Fuel regression: pit selection, consumption, range and final-stop service.
 var failures: Array[String] = []
 
 func _initialize() -> void:
@@ -10,7 +10,7 @@ func check(condition: bool, message: String) -> void:
 		failures.append(message)
 
 func validate() -> void:
-	root.set_meta("roster_selection",{"player_telemetry":false,"ai_telemetry":false})
+	root.set_meta("roster_selection",{"player_telemetry":false,"ai_telemetry":false,"seed":1234})
 	var main = load("res://game/main/main.tscn").instantiate()
 	main.ai_enabled = false
 	root.add_child(main)
@@ -66,6 +66,7 @@ func validate() -> void:
 	state._physics_process(state.service_duration_seconds+.01)
 	check(not state.punctured and state.tyre_set_id == tyre_set+1,"Emergency service repairs puncture")
 	state.pit_stall_state = state.StallState.NONE
+	main.session.race_laps = 100
 	state.race_fuel_target_gal = -1
 	state.adjust_race_fuel(-5)
 	check(state.planned_race_fuel() == 30 and state.fuel_gal == 10,"Next-stop selection does not change live fuel")
@@ -75,8 +76,48 @@ func validate() -> void:
 	check(state.planned_race_fuel() == 29,"F3 minus button reduces next-stop target")
 	box.race_service_controls.get_child(1).pressed.emit()
 	check(state.planned_race_fuel() == 30,"F3 plus button increases next-stop target")
+	main.session.race_laps = 10
+	var entry: Dictionary = main.lap_timing.entries[0]
+	var line: Array = main.lap_timing.gates[0].point
+	entry.merge({"laps":7,"armed":true,"expected":1,"previous":Vector3(line[0],line[1],line[2])},true)
+	state.fuel_gal = 1.0
+	state.fuel_burn_factor = .45
+	var final_target: float = 5.0*state.fuel_per_lap_gal*main.track_data.circuit_length_m/state.fuel_reference_lap_m
+	check(is_equal_approx(state.planned_race_fuel(),final_target),"Final stop budgets three green laps plus two reserve laps under yellow")
+	box.refresh()
+	check(box.race_service_controls.get_child(0).disabled and not box.race_tyres_button.disabled,"F3 shows automatic fuel and keeps tyre controls available")
+	state._physics_process(.36)
+	check(is_equal_approx(state.service_target_fuel,final_target),"Player stall starts service at the automatic target")
+	state._physics_process(state.service_duration_seconds+.01)
+	check(is_equal_approx(state.fuel_gal,final_target),"Player leaves with the target total fuel")
 	main.free()
+	validate_ai_final_stop()
 	for failure in failures:
 		push_error(failure)
 	print("FUEL PASSED" if failures.is_empty() else "FUEL FAILED: "+str(failures))
 	quit(0 if failures.is_empty() else 1)
+
+func validate_ai_final_stop() -> void:
+	root.set_meta("roster_selection",{"session_mode":"race","race_laps":10,"file":"res://content/rosters/icr2_test/manifest.json","seed":1234,"incident_mode":"off","ai_telemetry":false,"player_telemetry":false})
+	var main = load("res://game/main/main.tscn").instantiate()
+	root.add_child(main)
+	main.session.show_green()
+	var car = main.ai_cars[0]
+	var driver = car.get_node("Driver")
+	var state = car.player_state
+	var line: Array = main.lap_timing.gates[0].point
+	main.lap_timing.entries[0].merge({"laps":8,"armed":true,"expected":1,"previous":Vector3(line[0],line[1],line[2])},true)
+	# The AI is lapped. Its fuel budget follows the leader's checkered flag.
+	main.lap_timing.entries[1].laps = 6
+	state.fuel_gal = 1.0
+	driver._begin_pit_entry()
+	car.global_position = car.track.to_global(driver.route[-1])
+	car.reset_dynamics()
+	var lap_length := maxf(main.track_data.circuit_length_m,driver.race_length_m)
+	var final_target: float = 4.0*state.fuel_per_lap_gal*lap_length/state.fuel_reference_lap_m
+	check(driver._update_race_pits(),"AI stall arrival starts service")
+	check(is_equal_approx(state.service_target_fuel,final_target),"Lapped AI takes two green laps plus two reserve laps")
+	driver.elapsed = driver.service_started+driver.service_duration_seconds+.01
+	driver._update_race_service()
+	check(is_equal_approx(state.fuel_gal,final_target),"AI leaves with the target total fuel")
+	main.free()

@@ -1,10 +1,11 @@
 # Saved car setups
 
 While parked in your practice, qualifying or private testing pit box, open the
-pit monitor with **Enter**, then choose **Edit Car Setup → Save / Load Car Setup**.
-Apply any edits on the individual setup pages first, enter a name such as
-**Qualifying** or **Race**, then choose **Save Current Car Setup**. Saving an
-existing name asks before replacing it.
+pit monitor with **Enter**, then choose **Edit Car Setup → Saved Setups**.
+The tab shows a comparison of key settings on the car and in the selected
+snapshot. To save, apply your edits on the relevant tabs, enter a name such as
+**Qualifying** or **Race**, then choose **Save Setup**. Saving an existing name
+asks before replacing it. Loading a setup asks before discarding unapplied edits.
 
 Each snapshot contains the body package, both wing angles, final drive, six gear
 ratios, roll balance, damping scales,

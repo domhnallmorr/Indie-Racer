@@ -303,8 +303,12 @@ def build(source_folder=None):
         infield.append(layout.point(end,edge_at(end)))
         for j,w in enumerate(sec['walls']):
             rows=[]
+            # The continuous 1.22 m source wall separates pit road from the track.
+            h0,h1 = w['heights']
+            if math.isclose(h0,1.22,abs_tol=1e-5) and math.isclose(h1,1.22,abs_tol=1e-5):
+                h0 = h1 = .61
             for s in stations:
-                d=value(w,s);t=(s-start)/sec['length_m'];height=w['heights'][0]+(w['heights'][1]-w['heights'][0])*t
+                d=value(w,s);t=(s-start)/sec['length_m'];height=mix(h0,h1,t)
                 a,b=layout.point(s,d-.15),layout.point(s,d+.15)
                 rows.append([a,[a[0],a[1]+height,a[2]],[b[0],b[1]+height,b[2]],b,a])
             strips.append({'name':f'PitWall_{index:02d}_{j:02d}','rows':rows,'colour':'#c6c5ba',

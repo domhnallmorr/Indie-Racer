@@ -38,10 +38,15 @@ func run() -> void:
 	main.pace_car.caution_distance = main.race_control.length*1.01
 	effect._physics_process(.016)
 	check(effect.stage == effect.Stage.SAFETY and effect.pickup != null,"Safety pickup arrives on lap two")
+	check(effect.pickup.find_child("Silverado", true, false) != null, "Lap two uses the Silverado")
+	check(effect.pickup.beacons.size() == 2, "Both Silverado beacon lenses are connected")
 	var pickup_local: Vector3 = effect.incident_pose.affine_inverse()*effect.pickup.global_position
 	check(pickup_local.z > 7.5 and pickup_local.x < -1.5,"Pickup parks behind car toward infield")
-	check(effect.crew.get_child_count() == 2,"Two marshals attend the car")
-	check(effect.crew.find_children("WorkingFigure","Sprite3D",true,false).size() == 2,"Both marshals use photographic work poses")
+	var figures := {}
+	for person in effect.crew.get_children():
+		var sprite: Sprite3D = person.get_node("WorkingFigure")
+		figures[[sprite.texture, sprite.region_rect]] = true
+	check(effect.crew.get_child_count() == 5 and figures.size() == 5, "Five distinct crew sprites attend the incident")
 	if "--capture" in OS.get_cmdline_user_args():
 		await capture(main,effect,"recovery_safety.png")
 	# A second incident/redeployment must not rewind the cosmetic clock.
@@ -94,6 +99,9 @@ func run() -> void:
 
 func capture(main: Node, effect: Node3D, filename: String) -> void:
 	main.get_node("HUD").hide()
+	var mirror := main.find_child("VirtualMirrorOverlay", true, false) as CanvasLayer
+	if mirror != null:
+		mirror.hide()
 	var camera := Camera3D.new()
 	main.add_child(camera)
 	camera.fov = 55
@@ -108,6 +116,14 @@ func capture(main: Node, effect: Node3D, filename: String) -> void:
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("res://builds/"+filename)
 	if filename == "recovery_safety.png":
+		for view in ["approach", "front"]:
+			var offset := Vector3(4.2, 1.45, 7.4) if view == "approach" else Vector3(-5.2, 2.3, -6.1)
+			camera.global_position = effect.pickup.global_transform * offset
+			camera.look_at(effect.pickup.global_transform * Vector3(0, 1, 0))
+			for person in effect.crew.get_children():
+				person.update_facing()
+			await RenderingServer.frame_post_draw
+			root.get_texture().get_image().save_png("res://builds/silverado_" + view + ".png")
 		camera.global_position = effect.stranded.global_transform * Vector3(-6, 3.0, 5)
 		camera.look_at(effect.stranded.global_position + Vector3(0, .65, 0))
 		for person in effect.crew.get_children():

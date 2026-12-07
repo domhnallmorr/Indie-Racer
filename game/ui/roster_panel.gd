@@ -11,6 +11,7 @@ var record_ai := CheckButton.new()
 var record_player := CheckButton.new()
 var session_choice := OptionButton.new()
 const SESSION_MODES = ["practice", "race", "qualifying", "private_testing"]
+const WeekendPreferences = preload("res://game/main/weekend_preferences.gd")
 
 func _ready() -> void:
 	if not embedded:
@@ -66,11 +67,14 @@ func _ready() -> void:
 	column.add_child(current)
 	record_player.text = "Record player telemetry"
 	record_player.button_pressed = practice.player_telemetry_enabled
-	record_player.tooltip_text = "Applies on restart. F11 toggles player recording while driving."
+	record_player.tooltip_text = "Start or stop recording now. F11 also toggles player recording while driving."
+	record_player.toggled.connect(practice.player.set_telemetry_recording)
+	practice.player.telemetry_recording_changed.connect(record_player.set_pressed_no_signal)
 	column.add_child(record_player)
 	record_ai.text = "Record AI telemetry"
 	record_ai.button_pressed = practice.ai_telemetry_enabled
-	record_ai.tooltip_text = "Applies on restart."
+	record_ai.tooltip_text = "Start or stop recording for the current AI field."
+	record_ai.toggled.connect(practice.set_ai_telemetry_recording)
 	column.add_child(record_ai)
 	_update_start_text()
 	column.add_child(start)
@@ -81,6 +85,12 @@ func _ready() -> void:
 		if selected_file != practice.roster_file or session_choice.selected == 2:
 			selection.erase("qualifying_grid")
 			selection.erase("qualifying_results")
+		var changes := {}
+		if selected_file != practice.roster_file:
+			changes["file"] = selected_file
+		if int(seed_input.value) != practice.roster_seed:
+			changes["seed"] = int(seed_input.value)
+		WeekendPreferences.save_changes(changes)
 		selection.merge({"file":selected_file,"seed":int(seed_input.value),"ai_telemetry":record_ai.button_pressed,"player_telemetry":record_player.button_pressed,"session_mode":SESSION_MODES[session_choice.selected],"race_laps":practice.track_data.race_laps,"max_fuel_capacity_gal":practice.max_fuel_capacity_gal}, true)
 		get_tree().root.set_meta("roster_selection", selection)
 		get_tree().reload_current_scene())
@@ -104,7 +114,7 @@ func _update_start_text() -> void:
 func _preview() -> void:
 	var private_test: bool = session_choice.selected == 3
 	choices.disabled = private_test
-	record_ai.disabled = private_test
+	record_ai.disabled = private_test and practice.ai_cars.is_empty()
 	if private_test:
 		start.disabled = false
 		preview.text = "Player car only. Lap timing, fuel, tyres and pit setup remain available."

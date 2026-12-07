@@ -1,8 +1,8 @@
 # Nashville Superspeedway: NR2003 pit lane
 
-Choose **Nashville Superspeedway (Placeholder)** in Race Weekend setup, then
-**Private Testing**. No AI opponents or pace car are required. Opponent practice,
-qualifying and racing remain disabled until AI driving data is developed.
+Choose **Nashville Superspeedway (Placeholder)** in Race Weekend setup. Practice,
+Qualifying and Race use the shared open-wheel AI. Private Testing is available
+for solo driving.
 
 The supplied `nashvile.dat` contains `nashvile.trk`: a 2,139.391 m circuit with
 27 source sections. Native plan geometry, cubic elevation profiles and banking
@@ -21,10 +21,18 @@ Includes basic concrete-coloured road, apron, outer collision wall, finish
 markings, ordered lap timing, inspection cameras and NR2003 pit access with 43
 stall anchors. The retained road has a constant 18.288 m width.
 `source.json` records provenance and assumptions; `banking.json` records sampled
-edge heights and banking. The original DAT stays outside the project. No source
-textures, scenery or LP opponent profiles are imported. The `ai/` directory holds
-shared session paths and timing gates only; PIT0 supplies pit routing, not an
-opponent driving or speed profile.
+edge heights and banking. The original DAT stays outside the project.
+
+## Opponent AI
+
+The Godot groove and passing limits use the matching `nashvilleSS09`
+`race.lp`, `minrace.lp` and `maxrace.lp` lateral samples. The importer maps
+them to the retained oval using normalized lap distance and the same lateral
+datum as the pit lane. The initial open-wheel pace is estimated from curvature
+and banking.
+
+Run `python tools/build_nashville_ai.py` to rebuild from the cached laterals.
+Pass `--lp-dir <nashvilleSS09 folder>` to refresh them from the original files.
 
 ## NR2003 pit geometry
 

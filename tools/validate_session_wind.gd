@@ -26,28 +26,53 @@ func validate() -> void:
 	wind.configure(random,profile,42,"mile_oval","race",Basis.IDENTITY)
 	check(not wind.world_mps.is_equal_approx(first),"Session types draw independently")
 	wind.configure(random,profile,42,"mile_oval","practice",Basis.IDENTITY)
-	check(wind.world_mps == first and wind.speed_mph >= 5.0 and wind.speed_mph <= 15.0,"Random wind repeats within the configured profile")
+	check(wind.world_mps == first and wind.speed_mph >= 5.0 and wind.speed_mph <= 15.0,"Random wind repeats within the default speed range")
+	var default_speed := wind.speed_mph
+	var sectors := PackedInt32Array()
+	sectors.resize(SessionWind.DIRECTIONS.size())
+	for seed_value in range(4096):
+		wind.configure(random,profile,seed_value,"mile_oval","practice",Basis.IDENTITY)
+		var sector := roundi(wind.source_bearing_deg()/45.0) % sectors.size()
+		sectors[sector] += 1
+	for count in sectors:
+		check(count >= 400 and count <= 625,"Default random wind samples each compass sector evenly")
+	var custom_profile := profile.duplicate()
+	custom_profile.direction_deg = 90.0
+	custom_profile.direction_variation_deg = 0.0
+	wind.configure(random,custom_profile,42,"mile_oval","practice",Basis.IDENTITY)
+	check(wind.source_bearing_deg() == 270.0,"Custom random wind uses the track's prevailing bearing")
+	check(wind.speed_mph == default_speed,"Changing the direction distribution preserves seeded speed")
 
 	root.set_meta("roster_selection",{"file":"res://content/rosters/icr2_test/manifest.json",
+		"track_id":"mile_oval","wind_mode":"constant","wind_direction":2,"wind_speed_mph":12.0,
 		"ai_telemetry":false,"player_telemetry":false})
 	var menu = load("res://game/main/menu.tscn").instantiate()
 	root.add_child(menu)
 	current_scene = menu
 	menu._on_race_weekend_pressed()
+	check(menu.wind_from_label.visible and menu.wind_from_label.text == "Wind from","Constant mode labels the source direction")
+	check(menu.wind_direction.get_item_text(menu.wind_direction.selected) == "W",
+		"Saved eastward wind is displayed as wind from west")
+	menu.wind_direction.select(0)
+	wind.configure(menu._weekend_choices(),profile,0,"mile_oval","practice",Basis.IDENTITY)
+	check(wind.description() == "12.0 mph from N (000°)","Selecting north sets wind from north")
+	menu.wind_direction.select(6)
 	menu.wind_mode.select(1)
 	menu._update_wind_controls(1)
 	menu.wind_seed.value = 42
 	await process_frame
 	var continue_button: Button = menu.get_node("Center/WeekendSetup/Panel/Margin/Layout/Continue")
-	check(menu.wind_seed.visible and not menu.wind_speed.visible,"Random mode shows the seed")
+	check(menu.wind_seed.visible and not menu.wind_speed.visible and not menu.wind_from_label.visible,"Random mode shows the seed")
 	check(root.get_visible_rect().encloses(continue_button.get_global_rect()),"Continue fits inside the setup viewport")
 	menu._on_setup_continue_pressed()
 	menu._on_practice_pressed()
 	await scene_changed
 	var main = current_scene
+	check(main.track_data.wind_profile.direction_deg == null,"A track without a wind profile uses uniform bearings")
 	wind.configure(random,main.track_data.wind_profile,42,"mile_oval","practice",main.get_node("MileOval").global_basis)
 	check(main.active_seed == 42 and main.wind.world_mps == wind.world_mps,"Menu seed reaches the live session")
 	check(main.player.wind_world_mps == wind.world_mps,"Player receives session wind")
+	_validate_pit_weather(main)
 	_validate_player_aero(main.player.sim.p)
 	_validate_crosswind(main.player.sim.p)
 	check(main.ai_cars.size() == 2,"Both reference opponents spawned")
@@ -62,6 +87,33 @@ func validate() -> void:
 	if failures.is_empty():
 		print("SESSION WIND PASSED: menu, seed, shared wind, player aero balance, AI pace and drag.")
 	quit(0 if failures.is_empty() else 1)
+
+func _validate_pit_weather(main: Node) -> void:
+	var monitor = main.get_node("PitMonitor")
+	monitor.open()
+	monitor.weather_button.pressed.emit()
+	var weather = monitor.weather_panel
+	check(monitor.weather_page.is_visible_in_tree() and weather.circuit_bounds.has_area(),"Weather opens with the selected circuit map")
+	check(weather.start_finish.is_equal_approx(Vector2(61.79594,125.0)),"Weather marks the Mile Oval start/finish position")
+	check(weather.speed.text == "%.1f mph" % main.wind.speed_mph,"Weather shows actual session wind speed")
+
+	var test_wind := SessionWind.new()
+	var profile := SessionWind.DEFAULT_PROFILE.duplicate()
+	profile.north_heading_deg = 90.0
+	var basis := Basis(Vector3.UP,deg_to_rad(30.0))
+	test_wind.configure({"wind_direction":2,"wind_speed_mph":12.5},profile,0,"mile_oval","practice",basis)
+	weather.show_wind(test_wind,basis,profile.north_heading_deg)
+	check(weather.source.text == "W (270°)" and weather.airflow.is_equal_approx(Vector2.RIGHT),"Wind from west points east on a north-up map")
+
+	test_wind.configure({},profile,0,"mile_oval","practice",basis)
+	weather.show_wind(test_wind,basis,profile.north_heading_deg)
+	check(weather.source.text == "Calm" and weather.airflow == Vector2.ZERO,"Calm has no direction arrow")
+	var escape := InputEventKey.new()
+	escape.keycode = KEY_ESCAPE
+	escape.pressed = true
+	monitor._input(escape)
+	check(monitor.home.is_visible_in_tree() and monitor.weather_button.has_focus(),"Escape returns from weather to the home button")
+	monitor.close()
 
 func _validate_player_aero(parameters: Dictionary) -> void:
 	var sim := BicycleModel.new()

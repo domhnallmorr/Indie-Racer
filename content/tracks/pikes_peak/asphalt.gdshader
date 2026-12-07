@@ -19,17 +19,20 @@ void fragment() {
   float s=UV.x,lateral=UV.y,aa=max(fwidth(lateral),.012);
   float wander=(noise(vec2(s*.18,3.1))-.5)*.18+(noise(vec2(s*.9,7.2))-.5)*.06;
   float seam_distance=abs(mod(lateral+wander+2.4,4.8)-2.4);
-  float seam=(1.0-smoothstep(.035,.035+aa,seam_distance))*min(1.0,.035/aa);
-  // Branching tar repairs wander independently in each 18 m patch of paving.
+  float seam=(1.0-smoothstep(.020,.020+aa,seam_distance))*min(1.0,.020/aa);
+  float sealant=noise(vec2(s*.075,floor((lateral+wander+2.4)/4.8)));
+  seam*=.25+.75*smoothstep(.28,.65,sealant);
+  // Local repairs appear in short patches with worn edges.
   float cell=floor(s/18.0);
   float crack_at=hash(vec2(cell,4.7))*UV2.y;
   float jagged=(noise(vec2(s*1.3,cell))-.5)*.65;
-  float crack=(1.0-smoothstep(.025,.025+aa,abs(lateral-crack_at-jagged)))*min(1.0,.025/aa);
+  float crack=(1.0-smoothstep(.017,.017+aa,abs(lateral-crack_at-jagged)))*min(1.0,.017/aa);
   crack*=smoothstep(0.0,1.0,mod(s,18.0))*(1.0-smoothstep(15.0,18.0,mod(s,18.0)));
+  crack*=smoothstep(.26,.65,noise(vec2(s*.22,cell)));
   float cross_distance=abs(mod(s+noise(vec2(lateral*.6,cell))*1.1+12.5,25.0)-12.5);
   float cross_crack=(1.0-smoothstep(.012,.012+max(fwidth(s),.01),cross_distance))*.32;
   cross_crack*=smoothstep(.45,.75,noise(vec2(lateral*.35,cell)));
-  asphalt*=1.0-max(seam*.38,max(crack*.36,cross_crack*.6));
+  asphalt*=1.0-max(seam*.16,max(crack*.21,cross_crack*.30));
   float groove=1.0-smoothstep(1.0,3.8,abs(lateral-UV2.y*.43)+(weather-.5)*.5);
   rubber=groove*(.12+.88*smoothstep(.12,.8,UV2.x));
   rubber*=.72+.28*noise(vec2(s*.06,lateral*8.0));

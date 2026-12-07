@@ -82,8 +82,26 @@ func check_scene() -> void:
 	assert(black_box.active_page == 4,"Menu blocks hidden black box navigation")
 	navigation_ui.close_shell()
 	var was_driving: bool = scene.player.driving_enabled
-	scene.player.wheel_input = fake
 	scene.player.driving_enabled = true
+	assert(scene.player.can_adjust_live_bars(),"Wheel test requires a car with live anti-roll bars")
+	var rates = scene.player.sim.suspension.rate_model
+	assert(rates.set_icr2_setup([1,1],rates.shock_settings,rates.camber_deg))
+	var button := InputEventJoypadButton.new()
+	button.device = 0
+	button.button_index = 6
+	var bar_actions := {
+		"front_bar_softer": Vector2(.95,1), "front_bar_stiffer": Vector2(1,1),
+		"rear_bar_stiffer": Vector2(1,1.05), "rear_bar_softer": Vector2(1,1),
+	}
+	for control: String in bar_actions:
+		fake.bindings[control] = {"connected":true,"button":button.button_index}
+		button.pressed = true
+		fake._input(button)
+		button.pressed = false
+		fake._input(button)
+		assert(Vector2(rates.bar_scales[0],rates.bar_scales[1]).is_equal_approx(bar_actions[control]),"A wheel press adjusts only its assigned bar and release does nothing")
+		button.button_index += 1
+	scene.player.wheel_input = fake
 	scene.player._physics_process(1.0/60)
 	assert(scene.player.sim.direct_steering,"Player physics routes calibrated wheel input to direct steering")
 	fake.enabled.button_pressed = false
@@ -98,6 +116,15 @@ func check_scene() -> void:
 	var race_ui = scene.get_node("HUD/RaceUI")
 	race_ui.open_page("controls")
 	assert(wheel.controls() == Vector3(0, 1, 0))
+	for control: String in bar_actions:
+		var found := false
+		for button_control: Button in wheel.panel.find_children("*", "Button", true, false):
+			if button_control.text == control.capitalize():
+				button_control.pressed.emit()
+				found = wheel.capture == control
+				break
+		assert(found,"Each bar control can start wheel button capture from the menu")
+	wheel.capture = ""
 	var controls = race_ui.get_node("Shell/Layout/Content/Pages/ControlsPanel")
 	var speed_help = controls.find_child("steering_assistance",true,false)
 	assert(speed_help != null)
@@ -107,5 +134,5 @@ func check_scene() -> void:
 	assert(is_equal_approx(scene.player.sim.steering_lock_at_speed(100),4.5),"Controls can restore speed-only mapping")
 	race_ui.close_shell()
 	assert(wheel.axis_value("missing") == 0)
-	print("WHEEL VALIDATION PASSED: directions, inverted pedals, centre, setup braking, missing binding, scene startup")
+	print("WHEEL VALIDATION PASSED: directions, inverted pedals, centre, setup braking, missing binding, screen navigation and live bars")
 	quit()

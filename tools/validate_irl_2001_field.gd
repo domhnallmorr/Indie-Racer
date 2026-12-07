@@ -16,7 +16,7 @@ func validate() -> void:
 			assert(main.roster.errors.is_empty(), str(main.roster.errors))
 			assert(main.ai_cars.size() == 32, track_id+" "+mode)
 			assert(main.grid_ids.size() == 33 and main.player_grid_slot >= 0)
-			assert(main.track_data.pit_boxes.size() == 33)
+			assert(main.track_data.pit_boxes.size() == (34 if track_id == "indianapolis" else 33))
 			var boxes := {main.player_state.assigned_pit_box_id:true}
 			var cars: Array = [main.player]
 			cars.append_array(main.ai_cars)

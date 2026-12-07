@@ -3,7 +3,7 @@ render_mode cull_disabled;
 
 uniform vec4 base_color : source_color = vec4(.40,.43,.25,1.0);
 uniform vec4 secondary_color : source_color = vec4(.52,.46,.31,1.0);
-uniform int surface_kind = 0; // 0 rough turf, 1 maintained turf, 2 concrete, 3 asphalt
+uniform int surface_kind = 0; // 0 rough turf, 1 maintained turf, 2 concrete, 3 asphalt, 4 gravel
 
 float hash(vec2 p) { return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
 float noise(vec2 p) {
@@ -21,6 +21,10 @@ void fragment() {
         color=mix(color,secondary_color.rgb,mix_amount);
         color*=.92+.16*noise(p*.7)+(grain-.5)*.09;
         if(surface_kind==1) { color*=1.0+.025*sin(p.x*.6); }
+    } else if (surface_kind==4) {
+        float stones=mix(noise(p*9.0),.5,smoothstep(.08,.6,footprint));
+        color=mix(color,secondary_color.rgb,patches);
+        color*=.93+.12*noise(p*.85)+(stones-.5)*.24;
     } else {
         color*=.94+.12*patches+(grain-.5)*.08;
         if(surface_kind==2) {

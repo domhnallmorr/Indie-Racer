@@ -2,6 +2,7 @@ shader_type spatial;
 // UV: lap metres / metres outward from inner edge. UV2: groove offset / width.
 uniform bool racing_surface = false;
 uniform vec3 asphalt_tone : source_color = vec3(0.35, 0.36, 0.37);
+uniform float concrete_panel_m = 0.0;
 uniform vec4 turn_starts;
 uniform vec4 turn_ends;
 uniform float rubber_strength : hint_range(0.0, 0.8) = 0.46;
@@ -25,6 +26,11 @@ void fragment() {
     float grain = mix(noise(p*12.0),0.5,smoothstep(.04,.3,footprint));
     float weathering = noise(p*.3)*.6+noise(p*1.8)*.4;
     vec3 asphalt = asphalt_tone + vec3((stone-.5)*.10+(grain-.5)*.045+(weathering-.5)*.04);
+    if (concrete_panel_m > 0.0) {
+        vec2 joint = abs(fract(p/concrete_panel_m + 0.5)-0.5)*concrete_panel_m;
+        float coverage = 1.0-smoothstep(.012,.012+max(.012,footprint),min(joint.x,joint.y));
+        asphalt *= 1.0-.33*coverage*(1.0-smoothstep(.03,.24,footprint));
+    }
     float rubber = 0.0;
     if (racing_surface) {
         float s = UV.x, lateral = UV.y;

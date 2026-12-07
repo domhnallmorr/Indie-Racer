@@ -50,14 +50,27 @@ end stays are batched into four scenery meshes. Placement and dimensions are
 authored approximations. `tools/capture_indianapolis_power.gd` captures detail,
 track-level and overview views in `tmp`.
 
-An empty grass viewing bank follows the infield side from 315 m after Turn 2
+A grass viewing bank follows the infield side from 315 m after Turn 2
 exit to the midpoint of the Turn 3–4 short chute (reference 1619.734–2812.839 m).
 Its photo-estimated profile rises 2.4 m above surrounding ground over an 18 m
 slope, has a 4 m crest, and slopes back down over 18 m. The toe starts 24 m
 inside the racing edge, clear of the inner wall and north slow lane. Both ends
-blend to ground over 75 m. It uses the shared turf material, matching collision
-geometry and no spectators. `tools/capture_indianapolis_grass_bank.gd` checks
-surface support and captures the backstraight, Turn 3, end taper and overview.
+blend to ground over 75 m. It uses the shared turf material and matching
+collision geometry. Twenty-four race-day groups with fans, folding chairs and
+striped blankets follow the crest from the approach into Turn 3. A worn footpath
+follows the rear toe, with narrower tracks up the bank toward the groups.
+The paths are part of the turf material and remain visible in practice.
+Two smaller infield viewing hills sit inside Turns 1 and 2, each with seven
+race-day groups. The low First Turn Terrace stands upstream of the Turn 1 hill.
+The Turn 4 infield has a low access fence behind the inner wall, representing
+the closure after the original road course was installed. Footprints and details
+are approximate. [2001 Turn 3 photos](https://indymotorspeedway.com/j2001-05-06.html)
+· [2002 Turn 1 and Turn 2 account](https://indymotorspeedway.com/j2002-05-05.html)
+· [Infield history](https://www.indymotorspeedway.com/500party.html)
+
+`tools/capture_indianapolis_grass_bank.gd` checks surface support.
+`tools/capture_indianapolis_spectators.gd` captures the cockpit and overhead views.
+Pass `-- --turns` for overhead views of all four corners.
 
 A photo-inspired, unlettered water tower stands on the southward extension of
 the backstraight's outer wall. Its corrected lateral placement follows the
@@ -132,16 +145,17 @@ also applies to fuel/tyre-adjusted speed planning and braking previews; pit
 limits and formation speeds retain their existing settings. Equal-fuel,
 fresh-tyre driving feedback is still needed to refine this provisional tuning.
 
-The initial package includes walls, catch fencing, timing gates, a two-wide grid,
-33 pit boxes and a separate pace-car box. Each bay is 14.3 m long and 6 m
+The package includes walls, catch fencing, timing gates, 34 pit boxes and a
+separate pace-car box. The 2001 Indianapolis 500 roster starts three abreast
+and uses the additional pit box for the player. Each bay is 14.3 m long and 6 m
 wide, with stopping targets centred between matching yellow boundaries.
-The 33 race bays occupy 471.9 m; the row extends upstream along the straight
+The 34 race bays occupy 486.2 m; the row extends along the straight
 and the pace-car bay follows the final race bay. The pit-service and 80 km/h
 zones cover the expanded row. `python tools/indianapolis_pit_layout.py` updates
 the existing package without rebuilding racing geometry or AI data; the full
 generator applies the same layout. `tools/validate_indianapolis_pit_layout.gd`
-checks all 33 spawns, service targets, pavement and zone coverage, and saves
-`tmp/indianapolis_33_pit_boxes.png` when run with rendering.
+checks all 34 spawns, service targets, pavement and zone coverage, and saves
+`tmp/indianapolis_34_pit_boxes.png` when run with rendering.
 The authored adjacent pit road follows the
 frontstretch and continues through turns 1/2 to a backstretch merge. The pit
 limit is 80 km/h. Paved access covers the AI's entry and exit blends.
@@ -154,9 +168,9 @@ positions are visual estimates. `python tools/indianapolis_pit_out.py` reapplies
 these surfaces and the rounded apron without rebuilding the racing surface or
 AI paths. The full builder applies the same changes. Run
 `tools/validate_indianapolis_pit_out.gd` for collision probes and rendered views.
-The 17 m pit pavement now sits beside the apron with a 0.55 m concrete divider,
+The 17 m pit pavement now sits beside the apron with a concrete divider,
 removing the frontstretch grass gap. Boxes move 14.5 m toward the straight.
-The pit wall is 1.05 m high, starts 290 m after Turn 4's geometric exit,
+The pit wall is 0.525 m high and 0.55 m thick. It starts 290 m after Turn 4's geometric exit
 and ends 25 m before Turn 1, while the pit route
 continues through Turns 1/2. A continuous inner wall follows the infield edge
 of the apron/pits, with open entry/rejoin routes. After Turn 2 the inner wall
@@ -175,11 +189,12 @@ when run with rendering, saves north-end overview and entry images in `tmp`.
 A roughly 30 m scoring pylon sits on the divider 75 m after start/finish.
 Its two faces show decorative position numbers, not live race standings.
 These placements use the supplied photograph as an approximate visual reference.
-Grandstands now include 16 approximate IMS sections: covered Paddock/A/B/E/C
+Grandstands now include 17 approximate IMS sections: covered Paddock/A/B/E/C
 stands, open H/J stands, the southwest/south/southeast and
-northeast/north/northwest vistas, plus Tower Terrace and Pit Road Terrace.
-They have stepped seating, the project's shared crowd atlas, aisle steps,
-railings, open steel supports and canopy trusses. The east backstretch retains
+northeast/north/northwest vistas, plus Tower Terrace, Pit Road Terrace and First Turn Terrace.
+They have stepped seating, aisle steps, railings, open steel supports and
+canopy trusses. Populated stands use the same race-day spectator sprites as
+Homestead and Phoenix. The east backstretch retains
 the large gap shown on the reference map. Pit Road Terrace sits 43 m inside
 the racing edge; Tower Terrace sits 32.525 m inside, clear of pit road and boxes.
 
@@ -213,17 +228,31 @@ rakers follow the supplied street-view reference; structural details and the
 upper gap widths are visual approximations. The six upper sections are separate
 material-batched nodes. The capture tool verifies length, count and clearances,
 and saves `indianapolis_stands_tower_terrace*.png` in `tmp`.
+The lower tier and all six upper sections use the shared race-day spectator
+sprites. Run `tools/capture_indianapolis_grandstands.gd` with
+`-- --race-crowd --tower-terrace` for cockpit and overhead captures of both tiers.
 
 Tower Terrace's gap to the infield face of the pit wall is now 10.475 m,
 half its original 20.95 m clearance. Its longitudinal layout and Pagoda gap
-are unchanged. Indianapolis `pit_stations.gd` adds 33 shared team workstations
+are unchanged. Indianapolis `pit_stations.gd` adds 34 shared team workstations
 behind the infield wall, one aligned with each race box, with canopies, desks,
-equipment and two three-tyre stacks per station (66 stacks / 198 tyres).
+equipment and two three-tyre stacks per station (68 stacks / 204 tyres).
+One continuous concrete apron follows the inner wall from the pit-entry access
+lane through all 34 workstation bays. It extends beneath Tower Terrace to the
+rear pedestrian walkway.
 Canopy colours follow assigned cars; tyres use a shared MultiMesh. These props
 have no collision bodies. The pit-layout validation checks all workstation
 mesh bounds between wall and terrace and within each 14.3 m bay, as well as
-33 spawns and 297 pavement/service-zone probes. The close preview is
+34 spawns and 306 pavement/service-zone probes. The close preview is
 `tmp/indianapolis_pit_canopies.png`.
+
+The infield behind Tower Terrace has a concrete pedestrian concourse, an asphalt
+service lane and marked reserved parking with grass islands. The lane joins an
+approximation of Pagoda Plaza, with the brick stripe continuing through the
+plaza, small vendor stands and picnic tables. The layout is scenery based on
+opening-day descriptions and the original road-course construction record.
+[2000 opening-day account](https://indymotorspeedway.com/j/00/00prac1.htm)
+· [IMS construction timeline](https://au.motorsport.com/f1/news/us-gp-construction-timeline/1838071/)
 
 Placement and canopy grouping are reference-inspired approximations, not a
 surveyed replica or an exact reconstruction of the 2000 seating configuration.
@@ -235,10 +264,8 @@ References consulted on 29 September 2026:
 - [IMS maps and seating viewer](https://www.indianapolismotorspeedway.com/events/indy500/plan-ahead/maps-hub)
 
 The stands are procedural scenery in `grandstands.gd`, visible both in the
-editor and at runtime. Geometry is grouped by stand/material for batching
-(about 258k triangles). They add no physics collision bodies. The track generator
-does not overwrite this scenery. The shared skyline remains; garages and
-other Indianapolis buildings are not yet modelled.
+editor and at runtime. Their meshes are batched by stand and material and use
+no physics collision bodies. The track generator preserves this scenery.
 
 The photo-inspired Pagoda in `pagoda.gd` is aligned with start/finish behind
 the pit lane, in the gap between the terraces. Five glazed storeys have stepped
@@ -247,6 +274,36 @@ Its proportions are approximate. Material-batched scenery adds no road collision
 The finish marking is now a 0.9144 m Yard of Bricks spanning the racing surface,
 apron and full pit pavement, centred on the existing timing line. Staggered brick
 and mortar detail comes from `bricks.gdshader`; the overlay adds no physical bump.
+
+`gasoline_alley.gd` depicts the 2001-era garage compound on the Turn 1 side of
+the Pagoda. A signed opening passes beneath Pit Road Terrace into the paved
+paddock, with three 32-bay concrete garage blocks, Legends Row, a supplier
+building and a transporter lot. The footprint is approximate and fitted to the
+oval. The compound is scenery and uses the existing infield ground collision.
+`tools/capture_indianapolis_pits.gd` checks the terrace opening and numbered
+bays and renders the pit-side entrance, garage lanes and overhead layout.
+[2001 aerial photograph](https://commons.wikimedia.org/wiki/File:Ims_aerial.jpg)
+· [2001 entrance photo](https://indymotorspeedway.com/j2001-05-06.html)
+· [Garage layout and numbering](https://doctorindy.com/2024/04/22/indy-500-garage-area-assignments/)
+
+`hall_of_fame_museum.gd` depicts the original museum between Turns 1 and 2,
+with its ribbed white façade, Hall of Fame entrance, fountain lawn and parking
+loop. The Gate 2 approach and infield access lanes connect the site to the
+paddock. The tunnel mouth is visual scenery with a recess in the rendered
+ground. The ground collider follows the original oval scene. The footprint
+and painted bays are approximate. [2001 aerial photograph](https://commons.wikimedia.org/wiki/File:Ims_aerial.jpg)
+· [Original façade](https://commons.wikimedia.org/wiki/File:IMS_HOF_Museum.jpg)
+· [Period tunnel account](https://www.rvtowster.com/Travel%20by%20year/2000/indy,_2000.htm)
+
+`usgp_course.gd` depicts the original Formula One infield leg, including
+the north sweep, the southern S-bends and the return toward the South Short
+Chute. Its asphalt, white edge lines, red-and-white kerbs and gravel and paved
+runoff fit inside the oval wall. The shared main straight and banked turn use
+the oval's existing surfaces. The traced alignment and runoff boundaries are
+approximate. The road course is scenery and adds no collision bodies.
+[2001 aerial photograph](https://commons.wikimedia.org/wiki/File:Ims_aerial.jpg)
+· [2003 county aerial survey](https://gis.indy.gov/server/rest/services/Imagery/2003Photography_StatePlane/MapServer)
+· [IMS Formula One history](https://www.indianapolismotorspeedway.com/history/formula-one)
 
 `turn2_suites.gd` adds the Turn 2 VIP Suites centred at the Turn 2 exit,
 with Southeast Vista shortened to clear the building. Its approximate 135 m exterior includes a service

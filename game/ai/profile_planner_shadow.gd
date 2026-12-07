@@ -80,6 +80,8 @@ func active_choice(driver, legacy_choice: float, delta: float) -> float:
 		return _outcome(legacy_choice,legacy_choice,"phase_or_corner_hold")
 	if craft.cooldown_s > 0.0 and craft.opponent == null:
 		return _outcome(legacy_choice,legacy_choice,"recovery_cooldown")
+	if craft.passing_clearance_m > 0.0 and craft.opponent != null and not is_zero_approx(legacy_choice):
+		return _outcome(legacy_choice,legacy_choice,"hold_passing_clearance")
 	control_elapsed += delta
 	if control_elapsed >= .5:
 		control_elapsed = 0.0
@@ -87,6 +89,18 @@ func active_choice(driver, legacy_choice: float, delta: float) -> float:
 	if last_decision.is_empty() or not last_decision.valid or last_decision.reason == "no_eligible_candidate":
 		return _outcome(legacy_choice,legacy_choice,"no_eligible_profile_choice")
 	var choice: float = last_decision.chosen_lane
+	if is_equal_approx(choice,legacy_choice) and (craft.passing_clearance_m <= 0.0 or is_zero_approx(choice)):
+		return _outcome(legacy_choice,legacy_choice,"agrees_with_legacy")
+	var leader: Node3D
+	var gap := INF
+	for other in craft.nearby:
+		if other.gap > 0 and other.gap < gap and absf(other.lateral-craft.own.y) < 5.0:
+			leader = other.car
+			gap = other.gap
+	if craft.passing_clearance_m > 0.0 and not is_zero_approx(choice):
+		if leader == null:
+			return _outcome(legacy_choice,legacy_choice,"no_passing_target")
+		choice = craft.passing_choice(driver,choice,leader,gap)
 	if is_equal_approx(choice,legacy_choice):
 		return _outcome(legacy_choice,legacy_choice,"agrees_with_legacy")
 	# Cached preferences are rechecked against CURRENT traffic every update.
@@ -94,12 +108,6 @@ func active_choice(driver, legacy_choice: float, delta: float) -> float:
 		return _outcome(legacy_choice,legacy_choice,"corner_transition_veto")
 	if not craft.lane_clear(driver,choice):
 		return _outcome(legacy_choice,legacy_choice,"current_clearance_veto")
-	var leader: Node3D
-	var gap := INF
-	for other in craft.nearby:
-		if other.gap > 0 and other.gap < gap and absf(other.lateral-craft.own.y) < 5.0:
-			leader = other.car
-			gap = other.gap
 	var continuing: bool = is_equal_approx(choice,craft.target_lane) and craft.opponent == leader
 	# Static profile scores must not spend a tow before the live closure and
 	# pull-out budget releases it. Keep accepted attacks under their own rules.

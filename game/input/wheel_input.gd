@@ -1,12 +1,22 @@
 extends CanvasLayer
 ## Per-control device bindings allow separate USB pedals. Calibration also handles inverted axes.
 const SAVE_PATH := "user://wheel_controls.cfg"
-const BUTTON_CONTROLS := ["shift_up", "shift_down", "screen_next", "screen_previous", "screen_up", "screen_down"]
+const BroadcastCard = preload("res://game/ui/broadcast_settings_card.tscn")
+const BUTTON_CONTROLS := [
+	"shift_up", "shift_down", "screen_next", "screen_previous", "screen_up", "screen_down",
+	"front_bar_softer", "front_bar_stiffer", "rear_bar_softer", "rear_bar_stiffer",
+]
 const SCREEN_CONTROLS := {
 	"screen_next": "Next screen (F1–F5)",
 	"screen_previous": "Previous screen (F1–F5)",
 	"screen_up": "Screen up (standings)",
 	"screen_down": "Screen down (standings)",
+}
+const BAR_CONTROLS := {
+	"front_bar_softer": Vector2i(0, -1),
+	"front_bar_stiffer": Vector2i(0, 1),
+	"rear_bar_softer": Vector2i(1, -1),
+	"rear_bar_stiffer": Vector2i(1, 1),
 }
 var bindings: Dictionary = {}
 var panel: PanelContainer
@@ -21,6 +31,8 @@ var menu_mode := false
 var steering_from_wheel := false
 var close_callback: Callable
 var force_feedback: Node
+var device_status: Label
+var input_readouts: Array[Label] = []
 
 func _ready() -> void:
 	layer = 20
@@ -34,57 +46,143 @@ func _ready() -> void:
 	panel.position = Vector2(25, 25)
 	panel.custom_minimum_size = Vector2(610, 0)
 	add_child(panel)
+	if menu_mode:
+		_build_broadcast_setup(config)
+	else:
+		_build_driving_setup(config)
+	panel.hide()
+
+func _build_driving_setup(config: ConfigFile) -> void:
 	var box := VBoxContainer.new()
 	panel.add_child(box)
 	var title := Label.new()
 	title.text = "Wheel setup — F10 to close"
-	if menu_mode:
-		title.text = "Wheel & pedal setup"
 	box.add_child(title)
 	var notice := Label.new()
 	notice.text = "CAR HELD ON BRAKES WHILE SETUP IS OPEN\nValues below preview inputs. Enable controls, then close to drive."
-	if menu_mode:
-		notice.text = "Calibrate your controls below. Settings are saved automatically and used in game."
 	notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(notice)
-	enabled = CheckButton.new()
-	enabled.text = "Enable calibrated wheel and pedals"
-	enabled.button_pressed = config.get_value("wheel", "enabled", false)
-	enabled.toggled.connect(func(_value): _save())
-	box.add_child(enabled)
+	_add_enable_switch(box, config, "Enable calibrated wheel and pedals")
 	for control in ["steer", "throttle", "brake", "shift_up", "shift_down"]:
-		var button := Button.new()
-		button.text = "Calibrate " + control.replace("_", " ")
-		button.pressed.connect(_begin.bind(control))
-		box.add_child(button)
+		_add_button(box, "Calibrate " + control.replace("_", " "), _begin.bind(control))
 	var screen_buttons := GridContainer.new()
 	screen_buttons.columns = 2
 	box.add_child(screen_buttons)
 	for control in SCREEN_CONTROLS:
-		var button := Button.new()
-		button.text = "Assign " + SCREEN_CONTROLS[control]
-		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.pressed.connect(_begin.bind(control))
-		screen_buttons.add_child(button)
-	var next := Button.new()
-	next.text = "Capture position / finish calibration"
-	next.pressed.connect(_confirm)
-	box.add_child(next)
-	var clear := Button.new()
-	clear.text = "Clear bindings"
-	clear.pressed.connect(func(): bindings.clear(); capture = ""; _save())
-	box.add_child(clear)
+		_add_button(screen_buttons, "Assign " + SCREEN_CONTROLS[control], _begin.bind(control))
+	_add_bar_controls(box)
+	_add_button(box, "Capture position / finish calibration", _confirm)
+	_add_button(box, "Clear bindings", _clear_bindings)
 	force_feedback.build_controls(box)
-	var close := Button.new()
-	close.text = "Close setup and return to driving (F10)"
-	if menu_mode:
-		close.text = "Back to main menu"
-	close.pressed.connect(_close_setup)
-	box.add_child(close)
+	_add_button(box, "Close setup and return to driving (F10)", _close_setup)
 	status = Label.new()
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(status)
-	panel.hide()
+
+func _build_broadcast_setup(config: ConfigFile) -> void:
+	panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	var layout := HBoxContainer.new()
+	layout.add_theme_constant_override("separation", 14)
+	panel.add_child(layout)
+	var calibration: PanelContainer = BroadcastCard.instantiate()
+	calibration.custom_minimum_size.x = 340
+	layout.add_child(calibration)
+	calibration.get_node("Layout/Heading").text = "WHEEL & PEDALS"
+	var controls: VBoxContainer = calibration.get_node("Layout/Scroll/Content")
+	device_status = Label.new()
+	device_status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	device_status.mouse_filter = Control.MOUSE_FILTER_PASS
+	device_status.add_theme_font_size_override("font_size", 14)
+	controls.add_child(device_status)
+	var readouts := HBoxContainer.new()
+	readouts.add_theme_constant_override("separation", 6)
+	controls.add_child(readouts)
+	for axis in ["STEERING", "THROTTLE", "BRAKE"]:
+		var plate := PanelContainer.new()
+		plate.theme_type_variation = &"BroadcastSettingsReadout"
+		plate.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		readouts.add_child(plate)
+		var readout := VBoxContainer.new()
+		plate.add_child(readout)
+		var caption := _add_section(readout, axis)
+		caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var value := Label.new()
+		value.theme_type_variation = &"BroadcastSettingsValue"
+		value.add_theme_font_size_override("font_size", 22)
+		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		readout.add_child(value)
+		input_readouts.append(value)
+	_add_enable_switch(controls, config, "Enable wheel and pedals")
+	_add_section(controls, "CALIBRATION")
+	var axes := HBoxContainer.new()
+	controls.add_child(axes)
+	_add_button(axes, "Steering", _begin.bind("steer"))
+	_add_button(axes, "Throttle", _begin.bind("throttle"))
+	_add_button(axes, "Brake", _begin.bind("brake"))
+	var shifting := HBoxContainer.new()
+	controls.add_child(shifting)
+	_add_button(shifting, "Shift up", _begin.bind("shift_up"))
+	_add_button(shifting, "Shift down", _begin.bind("shift_down"))
+	_add_section(controls, "COCKPIT SCREENS")
+	var screens := GridContainer.new()
+	screens.columns = 2
+	controls.add_child(screens)
+	for control in SCREEN_CONTROLS:
+		_add_button(screens, SCREEN_CONTROLS[control].get_slice(" (", 0), _begin.bind(control))
+	_add_bar_controls(controls)
+	var status_plate := PanelContainer.new()
+	status_plate.theme_type_variation = &"BroadcastSettingsReadout"
+	controls.add_child(status_plate)
+	status = Label.new()
+	status.custom_minimum_size.y = 57
+	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	status.add_theme_font_size_override("font_size", 14)
+	status_plate.add_child(status)
+	var actions := HBoxContainer.new()
+	controls.add_child(actions)
+	var capture_button := _add_button(actions, "Capture position", _confirm)
+	capture_button.theme_type_variation = &"BroadcastSettingsPrimary"
+	_add_button(actions, "Clear bindings", _clear_bindings)
+	var feedback: PanelContainer = BroadcastCard.instantiate()
+	feedback.custom_minimum_size.x = 340
+	layout.add_child(feedback)
+	feedback.get_node("Layout/Heading").text = "FORCE FEEDBACK"
+	force_feedback.build_controls(feedback.get_node("Layout/Scroll/Content"), true)
+
+func _add_bar_controls(parent: Control) -> void:
+	_add_section(parent, "ANTI-ROLL BARS")
+	var buttons := GridContainer.new()
+	buttons.columns = 2
+	parent.add_child(buttons)
+	for control: String in BAR_CONTROLS:
+		_add_button(buttons, control.capitalize(), _begin.bind(control))
+
+func _add_enable_switch(parent: Control, config: ConfigFile, caption: String) -> void:
+	enabled = CheckButton.new()
+	enabled.text = caption
+	enabled.button_pressed = config.get_value("wheel", "enabled", false)
+	enabled.toggled.connect(func(_value: bool): _save())
+	parent.add_child(enabled)
+
+func _add_section(parent: Control, caption: String) -> Label:
+	var label := Label.new()
+	label.theme_type_variation = &"BroadcastSettingsSection"
+	label.text = caption
+	parent.add_child(label)
+	return label
+
+func _add_button(parent: Control, caption: String, action: Callable) -> Button:
+	var button := Button.new()
+	button.text = caption
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.pressed.connect(action)
+	parent.add_child(button)
+	return button
+
+func _clear_bindings() -> void:
+	bindings.clear()
+	capture = ""
+	_save()
 
 func _close_setup() -> void:
 	capture = ""
@@ -174,6 +272,9 @@ func apply_button(control: String) -> void:
 		var black_box = player.get_parent().get_node_or_null("HUD/BlackBox")
 		if black_box != null and black_box.is_visible_in_tree():
 			black_box.navigate(control)
+	elif control in BAR_CONTROLS:
+		var adjustment: Vector2i = BAR_CONTROLS[control]
+		player.adjust_live_bar(adjustment.x, adjustment.y)
 	elif control in ["shift_up", "shift_down"]:
 		apply_shift(control)
 
@@ -245,18 +346,28 @@ func _process(_delta: float) -> void:
 	var names: Array[String] = []
 	for device in Input.get_connected_joypads():
 		names.append(Input.get_joy_name(device))
+	if menu_mode:
+		device_status.text = "Devices: " + (", ".join(names) if not names.is_empty() else "none detected")
+		device_status.tooltip_text = device_status.text
+		input_readouts[0].text = "%+.2f" % axis_value("steer")
+		input_readouts[1].text = "%.2f" % axis_value("throttle")
+		input_readouts[2].text = "%.2f" % axis_value("brake")
+		if capture.is_empty():
+			var bound := ", ".join(bindings.keys()).replace("_", " ")
+			status.text = ("Bound: " + bound if not bound.is_empty() else "No bindings saved") + "\nCalibrate each axis, then enable. Changes save automatically."
+		else:
+			status.text = _capture_prompt()
+		return
 	status.text = "Devices: " + (", ".join(names) if not names.is_empty() else "none detected — connect wheel/pedals")
 	status.text += "\nSteer %+.2f    Throttle %.2f    Brake %.2f" % [axis_value("steer"), axis_value("throttle"), axis_value("brake")]
 	status.text += "\nBound: " + ", ".join(bindings.keys())
 	if not capture.is_empty():
-		if capture in BUTTON_CONTROLS:
-			status.text += "\nPress the desired paddle/button."
-		else:
-			var steps := ["Turn fully LEFT", "Return to CENTRE", "Turn fully RIGHT"] if capture == "steer" else ["Move pedal to identify it, then RELEASE fully", "PRESS pedal fully"]
-			status.text += "\n" + steps[samples.size()] + ", then click Capture."
-			status.text += "\nSelected: " + str(candidate.get("name", "move the desired axis"))
+		status.text += "\n" + _capture_prompt()
 	else:
-		if menu_mode:
-			status.text += "\nCalibrate each axis, then enable. Settings are saved automatically."
-		else:
-			status.text += "\nCalibrate each axis, then enable. Practice continues while setup is open.\nPlayer throttle is cut and brakes applied during setup."
+		status.text += "\nCalibrate each axis, then enable. Practice continues while setup is open.\nPlayer throttle is cut and brakes applied during setup."
+
+func _capture_prompt() -> String:
+	if capture in BUTTON_CONTROLS:
+		return "Press the desired paddle/button."
+	var steps := ["Turn fully LEFT", "Return to CENTRE", "Turn fully RIGHT"] if capture == "steer" else ["Move pedal to identify it, then RELEASE fully", "PRESS pedal fully"]
+	return steps[samples.size()] + ", then click Capture.\nSelected: " + str(candidate.get("name", "move the desired axis"))

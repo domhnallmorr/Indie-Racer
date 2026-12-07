@@ -12,10 +12,13 @@ var flashing := false
 var clock := 0.0
 
 func _ready() -> void:
-	var sedan := AURORA.instantiate()
-	add_child(sedan)
+	add_model_with_beacons(AURORA)
+
+func add_model_with_beacons(scene: PackedScene) -> void:
+	var model := scene.instantiate()
+	add_child(model)
 	for lens_name in ["BeaconLeft", "BeaconRight"]:
-		var lens := sedan.find_child(lens_name, true, false) as MeshInstance3D
+		var lens := model.find_child(lens_name, true, false) as MeshInstance3D
 		var mat := lens.get_active_material(0).duplicate() as StandardMaterial3D
 		mat.emission = Color("ffac23")
 		mat.emission_energy_multiplier = 3.0

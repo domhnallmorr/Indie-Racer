@@ -75,14 +75,31 @@ func validate() -> void:
 	var panel = main.get_node("HUD/RaceUI/Shell/Layout/Content/Pages/RosterPanel")
 	panel.choices.select(panel.paths.find("res://content/rosters/default/manifest.json"))
 	panel.seed_input.value = 5678
+	var player_log: String = main.player.telemetry.path
+	var ai_log: String = driver.diagnostic.get_path()
+	driver.pending_log_rows.append("final,buffered,row")
 	panel.record_player.button_pressed = false
+	panel.record_ai.button_pressed = false
+	check(not main.player_telemetry_enabled and not main.player.telemetry.is_recording(), "Player toggle stops recording immediately")
+	check(not main.ai_telemetry_enabled and main.ai_cars.all(func(car): return car.get_node("Driver").diagnostic == null), "AI toggle stops every recorder immediately")
+	check(FileAccess.get_file_as_string(ai_log).ends_with("final,buffered,row\n"), "Stopping AI telemetry flushes the final batch")
+	panel.record_player.button_pressed = true
+	panel.record_ai.button_pressed = true
+	check(main.player.telemetry.is_recording() and main.player.telemetry.path != player_log, "Player toggle opens a new recording")
+	check(driver.diagnostic != null and driver.diagnostic.get_path() != ai_log, "AI toggle opens a new recording")
+	check(current_scene == main and main.ai_cars[0].get_node("Driver") == driver, "Recording changes keep the current scene and field")
+	var shortcut := InputEventKey.new()
+	shortcut.keycode = KEY_F11
+	shortcut.pressed = true
+	main.player._input(shortcut)
+	check(not main.player.telemetry.is_recording() and not panel.record_player.button_pressed, "F11 stops recording and updates the checkbox")
 	panel.record_ai.button_pressed = false
 	panel.start.pressed.emit()
 	await process_frame
 	await process_frame
 	check(current_scene != null and current_scene.active_seed == 5678, "Selector restarts with requested seed")
 	check(current_scene.ai_cars[0].name == "AI_Blue", "Selector changes roster on restart")
-	check(not current_scene.player_telemetry_enabled and current_scene.player.telemetry.file == null, "Session selector disables player recording after restart")
+	check(not current_scene.player_telemetry_enabled and not current_scene.player.telemetry.is_recording(), "Session selector disables player recording after restart")
 	check(not current_scene.ai_telemetry_enabled and current_scene.ai_cars[0].get_node("Driver").diagnostic == null, "Session selector disables AI recording after restart")
 	for failure in failures:
 		push_error(failure)

@@ -35,7 +35,43 @@ func run() -> void:
 		other.global_position = car.track.to_global(driver.route[-1])
 		rival.index = driver.route_join_index
 		other.speed_mps = 0
-		check(driver._pit_exit_speed() == 0 and not driver.merge_committed,track_id+": occupied join must block")
+		if track_id != "atlanta":
+			check(driver._pit_exit_speed() == 0 and not driver.merge_committed,track_id+": occupied join must block")
+		if track_id == "atlanta":
+			other.global_position = car.track.to_global(driver.racecraft.outside[rival.index])
+			rival.racecraft.lane = 1.0
+			rival.racecraft.target_lane = 1.0
+			check(driver._merge_clear(),"Atlanta: outside groove does not close the inside merge")
+			rival.racecraft.target_lane = -1.0
+			check(not driver._merge_clear(),"Atlanta: a rival moving toward the inside still blocks")
+			rival.racecraft.lane = 0.0
+			rival.racecraft.target_lane = 0.0
+			rival.mode = rival.Mode.PIT_EXIT
+			other.set_meta("pit_ghost",true)
+			var queue_direction: Vector3 = (driver.route[driver.index+1]-driver.route[driver.index]).normalized()
+			other.global_position = car.global_position+queue_direction*9.0
+			check(not driver._merge_clear(),"Atlanta: follower waits for a yielding car ahead")
+			rival.mode = rival.Mode.RACING
+			other.set_meta("pit_ghost",false)
+			var held_index: int = driver.index
+			var held_position: Vector3 = car.global_position
+			var stopped_at: float = driver.merge_gate_m-5.0
+			while driver.route_distances[driver.index] > stopped_at:
+				driver.index -= 1
+			car.global_position = car.track.to_global(driver._sample_path(driver.route,driver.route_distances,stopped_at))
+			other.speed_mps = 90.0
+			for back in [850.0,790.0]:
+				var arc: float = fposmod(driver.race_distances[driver.route_join_index]-back,driver.race_length_m)
+				var local: Vector3 = driver._sample_path(driver.racecraft.inside,driver.race_distances,arc)
+				other.global_position = car.track.to_global(local)
+				rival.index = driver.route_join_index
+				for i in range(driver.race.size()):
+					if local.distance_squared_to(driver.racecraft.inside[i]) < local.distance_squared_to(driver.racecraft.inside[rival.index]):
+						rival.index = i
+				check(driver._merge_clear() == (back == 850.0),"Atlanta: rear gap from rest at %.0f m" % back)
+			driver.index = held_index
+			car.global_position = held_position
+			other.speed_mps = 0.0
 		# A car ahead of the crossing cannot hold a stopped departure forever.
 		rival.index = (driver.route_join_index+150)%driver.race.size()
 		other.global_position = car.track.to_global(driver.race[rival.index])
@@ -81,6 +117,20 @@ func run() -> void:
 		other.global_position = car.global_position-direction*20
 		driver.merge_committed = false
 		check(driver._merge_clear(),track_id+": trailing merge car cannot create circular wait")
+		if track_id == "atlanta":
+			car.speed_mps = 60.0
+			for attempt in range(4):
+				var gate: float = driver.merge_gate_m
+				other.global_position = car.track.to_global(driver.route[-1])
+				rival.index = driver.route_join_index
+				var pace: float = driver._scaled_reference_speed(driver.reference_speeds[driver.route_join_index])
+				check(is_equal_approx(driver._pit_exit_speed(),pace) and not driver.merge_committed,"Atlanta: accelerate toward racing pace under an occupied groove")
+				check(driver.merge_gate_m > gate+60,"Atlanta: move crossing down the apron")
+				while driver.route_distances[driver.index] < driver.merge_gate_m:
+					driver.index += 1
+				car.global_position = car.track.to_global(driver.route[driver.index])
+			driver.rivals.clear()
+			check(driver._pit_exit_speed() > 0 and driver.merge_committed,"Atlanta: take the first clear crossing")
 		print("MERGE TRACK ",track_id," complete")
 		main.free()
 		await process_frame

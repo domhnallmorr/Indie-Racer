@@ -49,8 +49,9 @@ func build(data: Dictionary, scenery: Node3D) -> void:
 	# This is the racing-facing (+outward) face of the main-straight separator.
 	var station := 1460.0
 	var index := 0
+	var pit_wall_height: float = _scenery.PIT_WALL_HEIGHT
 	while station+12.0 < _lap+178.0:
-		_panel("PitWallTrackFace",station,12.0,.075,.98,true,index%8,3,.04)
+		_panel("PitWallTrackFace",station,12.0,pit_wall_height/14.0,pit_wall_height*14.0/15.0,true,index%8,3,.04)
 		station += 12.5
 		index += 1
 	for i in range(4):

@@ -104,7 +104,11 @@ func validate() -> void:
 			main.session.start_practice()
 			driver.car.player_state.fuel_gal = 0.0
 			var r: float = driver.target_lap_s()
-			var expected: float = driver.base_lap_target_s*entry.icr2_performance.qualifying_offset*scale/(driver.baseline_speed_scale*driver.strength_speed_scale)
+			var common_offset: float = driver.performance.track_offset+driver.performance.weekend
+			var limit := PaceVariation.MAX_TOTAL_OFFSET
+			var qualifying_offset := clampf(common_offset+entry.icr2_performance.qualifying_offset*scale,-limit,limit)
+			var race_offset := clampf(common_offset+driver.performance.stint+driver.performance.race_form,-limit,limit)
+			var expected: float = driver.base_lap_target_s*(qualifying_offset-race_offset)/(driver.baseline_speed_scale*driver.strength_speed_scale)
 			check(absf(q-r-expected) < 0.000001,"Live qualifying/race separation %s/%s: got %.8f expected %.8f" % [track_id,entry.id,q-r,expected])
 		main.free()
 	var output := "res://builds/irl_2001_balance_live.json" if sweep_tracks.is_empty() else "res://builds/irl_2001_balance.json"

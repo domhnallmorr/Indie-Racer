@@ -196,7 +196,7 @@ def build(source):
     write('geometry.json', {'strips': strips, 'cameras': [point(s, 35, 20) for s in range(0, 1600, 200)],
           'bank_focus': point(320), 'pit_focus': box['position'], 'overview_distance': 800})
     write('manifest.json', {'schema_version': 1, 'type': 'track', 'id': 'phoenix',
-          'display_name': 'Phoenix International Raceway (Placeholder)', 'scene': 'scenes/track.tscn',
+          'display_name': 'Phoenix International Raceway', 'scene': 'scenes/track.tscn',
           'description': 'ICR2-derived Phoenix layout. Private Testing only; scenery and AI to follow.',
           'units': 'metres', 'length_m': lap, 'direction': 'counterclockwise',
           'supported_session_modes': ['private_testing'], 'development_status': 'placeholder',

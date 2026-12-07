@@ -238,7 +238,7 @@ def build(source):
     divider_start, divider_end = turns[3][1]+290.0, LAP+turns[0][0]-25.0
     divider_segments = math.ceil((divider_end-divider_start)/2.0)
     barrier('PitWall',[divider_start+(divider_end-divider_start)*i/divider_segments for i in range(divider_segments+1)],
-            lambda s:INNER+apron(s))
+            lambda s:INNER+apron(s),height=.525)
     def inner_wall_d(s):
         u = s if s >= pit_start-120 else s+LAP
         # Keep the Turn 2 infield offset along the whole backstretch. The

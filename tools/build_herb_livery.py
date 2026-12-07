@@ -25,7 +25,6 @@ number = number_panel()
 firestone = lettering('Firestone', WHITE, True, 'Georgia')
 team = lettering('TRI STAR', WHITE, True)
 motorsports = lettering('MOTORSPORTS', WHITE)
-driver = lettering('JON HERB', WHITE, True)
 oldsmobile = lettering('Oldsmobile', WHITE)
 bosch = lettering('BOSCH', WHITE, True)
 
@@ -37,7 +36,7 @@ def overlay(c, art, u, v):
     c[hit] = (rgba[:, :3] * a + c[hit] * (1 - a)).astype(np.uint8)
 
 
-def paint(p, normal, name):
+def paint(p, normal, name, driver):
     x, y, z = p.T
     c = np.tile(NAVY, (len(p), 1)).astype(np.uint8)
     if 'RearEndplate' in name:
@@ -79,5 +78,10 @@ def paint(p, normal, name):
     return c
 
 
+def build(driver_name, filename):
+    driver = lettering(driver_name, WHITE, True)
+    bake(lambda points, normal, panel: paint(points, normal, panel, driver), filename)
+
+
 if __name__ == '__main__':
-    bake(paint, 'jon_herb_2001.png')
+    build('JON HERB', 'jon_herb_2001.png')

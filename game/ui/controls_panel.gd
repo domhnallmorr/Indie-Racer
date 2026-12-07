@@ -1,5 +1,39 @@
 extends PanelContainer
 
+const BroadcastCard = preload("res://game/ui/broadcast_settings_card.tscn")
+const KEYBOARD_GROUPS := {
+	"DRIVING": [
+		["W / S", "Throttle / brake"],
+		["A / D", "Steer"],
+		["Q / E", "Shift down / up"],
+		["M", "Automatic / manual"],
+		["V / N", "Reverse / neutral"],
+		["R", "Reset to pit box or grid"],
+	],
+	"CAMERAS": [
+		["1–4", "Exterior cameras"],
+		["Right / 5", "Cockpit camera"],
+		["Left", "TV trackside camera"],
+		["6 / 7", "Previous / next opponent outside cockpit"],
+		["Page Up", "Cycle T-cam / nose / rear camera"],
+		["Page Down", "Chase selected car (player or AI)"],
+		["Numpad + / −", "Next car ahead / behind, including pits"],
+	],
+	"COCKPIT": [
+		["2 / 4 / 6 / 8", "Seat down / left / right / up (hold to repeat)"],
+		["[ / ]", "Adjust field of view"],
+		["Home", "Reset seat position and field of view"],
+		["F1–F5", "Lap timing / standings / fuel / tyres / loads"],
+		["Wheel buttons", "Assign screen navigation in Wheel & Pedals. Up / Down scroll the standings."],
+	],
+	"RACE TOOLS": [
+		["F8", "Call a test caution during a race"],
+		["F6", "Toggle 8× fast forward during AI qualifying runs. Normal speed resumes for your turn."],
+		["J / K · U / I", "Indy anti-roll bars. Front / rear softer or stiffer, 5% per press (50–150%). Pit setup Apply saves the settings."],
+	],
+}
+
+@export var broadcast_style := false
 var practice: Node
 var shell: Control
 var wheel_host: MarginContainer
@@ -10,6 +44,10 @@ var differential_fields: Array[SpinBox] = []
 func _ready() -> void:
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
+	if broadcast_style:
+		_build_broadcast_layout()
+		call_deferred("_embed_wheel_setup")
+		return
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(.025,.04,.06,.72)
 	style.set_content_margin_all(18)
@@ -48,6 +86,53 @@ func _ready() -> void:
 	wheel_host.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	layout.add_child(wheel_host)
 	call_deferred("_embed_wheel_setup")
+
+func _build_broadcast_layout() -> void:
+	add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	var layout := HBoxContainer.new()
+	layout.add_theme_constant_override("separation", 14)
+	add_child(layout)
+	var keyboard: PanelContainer = BroadcastCard.instantiate()
+	keyboard.custom_minimum_size.x = 340
+	layout.add_child(keyboard)
+	keyboard.get_node("Layout/Heading").text = "KEYBOARD CONTROLS"
+	var guide: VBoxContainer = keyboard.get_node("Layout/Scroll/Content")
+	var scroll: ScrollContainer = guide.get_parent()
+	scroll.focus_mode = Control.FOCUS_ALL
+	scroll.draw_focus_border = true
+	scroll.gui_input.connect(func(event: InputEvent):
+		var direction := int(event.is_action_pressed("ui_page_down")) - int(event.is_action_pressed("ui_page_up"))
+		if scroll.has_focus() and direction != 0:
+			scroll.scroll_vertical += roundi(scroll.size.y) * direction
+			scroll.accept_event()
+	)
+	for group in KEYBOARD_GROUPS:
+		var heading := Label.new()
+		heading.theme_type_variation = &"BroadcastSettingsSection"
+		heading.text = group
+		guide.add_child(heading)
+		for binding in KEYBOARD_GROUPS[group]:
+			var plate := PanelContainer.new()
+			plate.theme_type_variation = &"BroadcastSettingsReadout"
+			guide.add_child(plate)
+			var row := HBoxContainer.new()
+			row.add_theme_constant_override("separation", 12)
+			plate.add_child(row)
+			var key := Label.new()
+			key.theme_type_variation = &"BroadcastSettingsValue"
+			key.custom_minimum_size.x = 100
+			key.text = binding[0]
+			row.add_child(key)
+			var description := Label.new()
+			description.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			description.add_theme_font_size_override("font_size", 14)
+			description.text = binding[1]
+			row.add_child(description)
+	wheel_host = MarginContainer.new()
+	wheel_host.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	wheel_host.size_flags_stretch_ratio = 2.0
+	layout.add_child(wheel_host)
 
 func _add_rear_differential(parent: Control) -> void:
 	var sim = practice.player.sim

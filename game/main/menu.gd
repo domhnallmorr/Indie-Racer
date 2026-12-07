@@ -4,28 +4,34 @@ extends Control
 enum Screen { MAIN, SETUP, WEEKEND, OPTIONS }
 
 const GAME_SCENE := "res://game/main/main.tscn"
-const DEFAULT_LAPS := 10
-const DEFAULT_ROSTER := "res://content/rosters/irl_2001/manifest.json"
+const INCIDENT_MODES := ["off", "ai_only", "everyone"]
 const RosterData = preload("res://game/race/roster_data.gd")
 const SessionWind = preload("res://game/race/session_wind.gd")
+const WeekendPreferences = preload("res://game/main/weekend_preferences.gd")
+const WeekendPreview = preload("res://game/main/weekend_preview.gd")
+const WeekendQualifyingTable = preload("res://game/main/weekend_qualifying_table.gd")
 
 @onready var main_screen: Control = $Center/MainMenu
 @onready var setup_screen: Control = $Center/WeekendSetup
 @onready var weekend_screen: Control = $Center/WeekendMenu
 @onready var track_select: OptionButton = $Center/WeekendSetup/Panel/Margin/Layout/TrackSelect
 @onready var roster_select: OptionButton = $Center/WeekendSetup/Panel/Margin/Layout/RosterSelect
-@onready var laps_select: SpinBox = $Center/WeekendSetup/Panel/Margin/Layout/LapsSelect
-@onready var fuel_select: SpinBox = $Center/WeekendSetup/Panel/Margin/Layout/FuelSelect
+@onready var laps_select: SpinBox = $Center/WeekendSetup/Panel/Margin/Layout/RaceLimits/Laps/LapsSelect
+@onready var fuel_select: SpinBox = $Center/WeekendSetup/Panel/Margin/Layout/RaceLimits/Fuel/FuelSelect
 @onready var incident_select: OptionButton = $Center/WeekendSetup/Panel/Margin/Layout/IncidentRow/IncidentSelect
 @onready var incident_scale: CheckBox = $Center/WeekendSetup/Panel/Margin/Layout/IncidentScale
 @onready var strength_select: HSlider = $Center/WeekendSetup/Panel/Margin/Layout/StrengthRow/StrengthSelect
 @onready var strength_label: Label = $Center/WeekendSetup/Panel/Margin/Layout/StrengthRow/StrengthLabel
 @onready var wind_row: HBoxContainer = $Center/WeekendSetup/Panel/Margin/Layout/WindRow
 @onready var wind_mode: OptionButton = wind_row.get_node("WindMode")
+@onready var wind_from_label: Label = wind_row.get_node("WindFromLabel")
 @onready var wind_direction: OptionButton = wind_row.get_node("WindDirection")
 @onready var wind_speed: SpinBox = wind_row.get_node("WindSpeed")
 @onready var wind_seed: SpinBox = wind_row.get_node("SessionSeed")
-@onready var race_summary: Label = $Center/WeekendMenu/Panel/Margin/Layout/Summary
+@onready var weekend_preview: WeekendPreview = $Center/WeekendSetup/Preview
+@onready var race_summary: RichTextLabel = weekend_preview.summary
+@onready var session_board: VBoxContainer = $Center/WeekendMenu/Panel/Margin/Layout
+@onready var qualifying_table: WeekendQualifyingTable = session_board.get_node("QualifyingTable")
 
 var current_screen := Screen.MAIN
 var selected_track_name := "Mile Oval"
@@ -33,6 +39,7 @@ var options_wheel: CanvasLayer
 var race_setup_dialog: ConfirmationDialog
 var race_setup_select: OptionButton
 var race_setup_status: Label
+var last_weekend_choices: Dictionary
 
 func _create_race_setup_dialog() -> void:
 	race_setup_dialog = ConfirmationDialog.new()
@@ -95,41 +102,53 @@ func _ready() -> void:
 	options_wheel.close_callback = _on_options_back_pressed
 	add_child(options_wheel)
 	$Options/Layout/ControlsPanel.menu_wheel = options_wheel
-	_populate_tracks()
-	laps_select.value = DEFAULT_LAPS
-	var selection: Dictionary = get_tree().root.get_meta("roster_selection", {})
+	var selection := WeekendPreferences.DEFAULTS.duplicate()
+	selection.merge(WeekendPreferences.read(), true)
+	selection.merge(get_tree().root.get_meta("roster_selection", {}), true)
+	_populate_tracks(str(selection.track_id))
+	_populate_rosters(str(selection.file))
+	laps_select.value = selection.race_laps
+	fuel_select.value = selection.max_fuel_capacity_gal
 	incident_select.add_item("Off")
 	incident_select.add_item("AI only")
 	incident_select.add_item("Everyone")
-	incident_select.select(maxi(0,["off","ai_only","everyone"].find(selection.get("incident_mode","everyone"))))
-	incident_scale.button_pressed = bool(selection.get("scale_incidents_with_race_length",false))
+	var incident_index := INCIDENT_MODES.find(selection.incident_mode)
+	incident_select.select(incident_index if incident_index >= 0 else INCIDENT_MODES.find(WeekendPreferences.DEFAULTS.incident_mode))
+	incident_scale.button_pressed = selection.scale_incidents_with_race_length
 	track_select.item_selected.connect(func(_index: int): _update_incident_scale())
 	laps_select.value_changed.connect(func(_value: float): _update_incident_scale())
 	incident_scale.toggled.connect(func(_enabled: bool): _update_incident_scale())
 	_update_incident_scale()
 	strength_select.value_changed.connect(_on_strength_changed)
-	strength_select.value = selection.get("ai_strength", 100)
+	strength_select.value = selection.ai_strength
 	_on_strength_changed(strength_select.value)
 	wind_mode.add_item("Constant")
 	wind_mode.add_item("Random")
-	wind_mode.select(maxi(0,SessionWind.MODES.find(selection.get("wind_mode","constant"))))
-	for compass in SessionWind.DIRECTIONS:
-		wind_direction.add_item(str(compass))
-	wind_direction.select(clampi(int(selection.get("wind_direction",0)),0,SessionWind.DIRECTIONS.size()-1))
-	wind_speed.value = float(selection.get("wind_speed_mph",0.0))
-	wind_seed.value = int(selection.get("seed",-1))
+	wind_mode.select(maxi(0, SessionWind.MODES.find(selection.wind_mode)))
+	var direction_count := SessionWind.DIRECTIONS.size()
+	# Keep saved selections and the simulation's input in the toward convention.
+	for source_index in range(direction_count):
+		var toward_index := (source_index + (direction_count >> 1)) % direction_count
+		wind_direction.add_item(SessionWind.DIRECTIONS[source_index], toward_index)
+	var saved_direction := clampi(selection.wind_direction, 0, direction_count - 1)
+	wind_direction.select(wind_direction.get_item_index(saved_direction))
+	wind_speed.value = selection.wind_speed_mph
+	wind_seed.value = selection.seed
 	wind_mode.item_selected.connect(_update_wind_controls)
 	_update_wind_controls(wind_mode.selected)
-	_populate_rosters(str(selection.get("file", DEFAULT_ROSTER)))
+	last_weekend_choices = _weekend_choices()
+	for option: OptionButton in [track_select, roster_select, incident_select, wind_mode, wind_direction]:
+		option.item_selected.connect(func(_index: int): _on_weekend_choice_changed())
+	for control: Range in [laps_select, fuel_select, strength_select, wind_speed, wind_seed]:
+		control.value_changed.connect(func(_value: float): _on_weekend_choice_changed())
+	incident_scale.toggled.connect(func(_enabled: bool): _on_weekend_choice_changed())
 	if get_tree().root.get_meta("return_to_weekend", false):
 		get_tree().root.set_meta("return_to_weekend", false)
-		laps_select.value = selection.get("race_laps", DEFAULT_LAPS)
-		fuel_select.value = selection.get("max_fuel_capacity_gal", 35.0)
 		_show_screen(Screen.WEEKEND)
 	else:
 		_show_screen(Screen.MAIN)
 
-func _populate_tracks() -> void:
+func _populate_tracks(saved_track: String) -> void:
 	track_select.clear()
 	ContentCatalog.refresh()
 	var track_ids := ContentCatalog.tracks.keys()
@@ -141,11 +160,13 @@ func _populate_tracks() -> void:
 			track_select.set_item_metadata(track_select.item_count-1,track_id)
 	if track_select.item_count == 0:
 		track_select.add_item(selected_track_name)
+		track_select.set_item_metadata(0, WeekendPreferences.DEFAULTS.track_id)
 	track_select.select(0)
-	var saved_track: String = get_tree().root.get_meta("roster_selection",{}).get("track_id","mile_oval")
-	for i in range(track_select.item_count):
-		if track_select.get_item_metadata(i) == saved_track:
-			track_select.select(i)
+	for track_id in [WeekendPreferences.DEFAULTS.track_id, saved_track]:
+		for index in range(track_select.item_count):
+			if track_select.get_item_metadata(index) == track_id:
+				track_select.select(index)
+				break
 	selected_track_name = track_select.get_item_text(track_select.selected)
 
 func _populate_rosters(selected_path: String) -> void:
@@ -156,7 +177,7 @@ func _populate_rosters(selected_path: String) -> void:
 			continue
 		roster_select.add_item(str(data.get("display_name", path.get_base_dir().get_file())))
 		roster_select.set_item_metadata(roster_select.item_count - 1, path)
-	for path in [DEFAULT_ROSTER, selected_path]:
+	for path in [WeekendPreferences.DEFAULTS.file, selected_path]:
 		for index in range(roster_select.item_count):
 			if roster_select.get_item_metadata(index) == path:
 				roster_select.select(index)
@@ -169,10 +190,17 @@ func _show_screen(screen: Screen) -> void:
 	setup_screen.visible = screen == Screen.SETUP
 	weekend_screen.visible = screen == Screen.WEEKEND
 	$Options.visible = screen == Screen.OPTIONS
-	# The weekend card has its own heading and grows when results are present.
-	$Title.visible = screen not in [Screen.OPTIONS, Screen.WEEKEND]
-	$Subtitle.visible = screen not in [Screen.OPTIONS, Screen.WEEKEND]
-	$Center.offset_top = 160.0 if screen == Screen.SETUP else 48.0
+	if screen != Screen.OPTIONS:
+		var destination := main_screen
+		if screen == Screen.SETUP:
+			destination = setup_screen
+		elif screen == Screen.WEEKEND:
+			destination = weekend_screen
+		if weekend_preview.get_parent() != destination:
+			weekend_preview.reparent(destination, false)
+			destination.move_child(weekend_preview, 0)
+		weekend_preview.set_main_menu(screen == Screen.MAIN)
+		_refresh_weekend_preview()
 	options_wheel.capture = ""
 	if screen == Screen.MAIN:
 		$Center/MainMenu/Panel/Margin/Layout/RaceWeekend.grab_focus()
@@ -181,45 +209,65 @@ func _show_screen(screen: Screen) -> void:
 	elif screen == Screen.OPTIONS:
 		$Options/Layout/Back.grab_focus()
 	else:
-		race_summary.text = "%s  •  %d laps  •  %d gal tank" % [selected_track_name, int(laps_select.value),int(fuel_select.value)]
-		var track_id: String = str(track_select.get_item_metadata(track_select.selected))
-		for entry in [["Practice", "practice"], ["Qualifying", "qualifying"], ["Race", "race"]]:
-			var button: Button = weekend_screen.get_node("Panel/Margin/Layout/"+entry[0])
-			button.disabled = not ContentCatalog.supports_session(track_id, entry[1])
-			button.tooltip_text = "This placeholder currently supports Private Testing only." if button.disabled else ""
-		if not ContentCatalog.supports_session(track_id, "practice"):
-			race_summary.text += "\nPlaceholder — Private Testing only"
-		if roster_select.selected >= 0:
-			race_summary.text += "\n" + roster_select.get_item_text(roster_select.selected)
-		var track: Dictionary = ContentCatalog.tracks.get(track_id,{})
-		if track.get("limit_roster_to_pit_boxes",false):
-			race_summary.text += "\nUp to %d opponents (pit stall capacity)" % (int(track.pit_boxes)-1)
-		race_summary.text += "\nAI strength: %d" % int(strength_select.value)
-		race_summary.text += "  •  Incidents: "+incident_select.get_item_text(incident_select.selected)
-		race_summary.text += "\nWind: "
-		if wind_mode.selected == 1:
-			race_summary.text += "Random" if wind_seed.value < 0.0 else "Random (seed %d)" % int(wind_seed.value)
-		else:
-			race_summary.text += "Calm" if wind_speed.value == 0.0 else "%d mph toward %s" % [int(wind_speed.value),wind_direction.get_item_text(wind_direction.selected)]
-		if incident_scale.button_pressed:
-			race_summary.text += "\nIncident scaling: %d%% of full-distance chance" % roundi(_incident_scale_factor()*100.0)
-		var results: Array = get_tree().root.get_meta("roster_selection", {}).get("qualifying_results", [])
-		var result_label: Label = $Center/WeekendMenu/Panel/Margin/Layout/ResultsScroll/Results
-		result_label.text = "QUALIFYING RESULTS\n"
-		for i in range(results.size()):
-			var entry: Dictionary = results[i]
-			var time_text: String = preload("res://game/race/lap_timing.gd").format_lap(entry.get("total", entry.best))
-			if entry.has("total") and entry.total == 0.0:
-				time_text = entry.get("status", "No time")
-			result_label.text += "%d. %s  %s\n" % [i+1, entry.name, time_text]
-		$Center/WeekendMenu/Panel/Margin/Layout/ResultsScroll.visible = not results.is_empty()
-		if results.is_empty():
-			if ContentCatalog.supports_session(track_id, "practice"):
-				$Center/WeekendMenu/Panel/Margin/Layout/Practice.grab_focus()
-			else:
-				$Center/WeekendMenu/Panel/Margin/Layout/PrivateTesting.grab_focus()
-		else:
-			$Center/WeekendMenu/Panel/Margin/Layout/Race.grab_focus()
+		_refresh_session_board()
+
+func _refresh_session_board() -> void:
+	var track_id := str(track_select.get_item_metadata(track_select.selected))
+	var laps := int(laps_select.value)
+	var lap_detail := "%d LAP" % laps if laps == 1 else "%d LAPS" % laps
+	for session in [
+		["PrivateTesting", "private_testing", "SOLO"],
+		["Practice", "practice", "FULL FIELD"],
+		["Qualifying", "qualifying", "10 MIN"],
+		["Race", "race", lap_detail],
+	]:
+		var button: Button = session_board.get_node(session[0])
+		button.disabled = not ContentCatalog.supports_session(track_id, session[1])
+		var detail: Label = button.get_node("Detail")
+		detail.text = "UNAVAILABLE" if button.disabled else session[2] + "   ›"
+		detail.modulate = Color("#99a6b5") if button.disabled else Color.WHITE
+		if session[1] != "private_testing":
+			button.tooltip_text = "This track does not support this session." if button.disabled else ""
+	var results: Array = get_tree().root.get_meta("roster_selection", {}).get("qualifying_results", [])
+	qualifying_table.visible = not session_board.get_node("Qualifying").disabled
+	qualifying_table.show_results(results if qualifying_table.visible else [])
+	if qualifying_table.visible and not results.is_empty() and not session_board.get_node("Race").disabled:
+		session_board.get_node("Race").grab_focus()
+	elif not session_board.get_node("Practice").disabled:
+		session_board.get_node("Practice").grab_focus()
+	else:
+		session_board.get_node("PrivateTesting").grab_focus()
+
+func _on_weekend_choice_changed() -> void:
+	_refresh_weekend_preview()
+	_save_weekend_changes()
+
+func _refresh_weekend_preview() -> void:
+	var track_id := str(track_select.get_item_metadata(track_select.selected))
+	var track: Dictionary = ContentCatalog.tracks.get(track_id, {})
+	selected_track_name = track_select.get_item_text(track_select.selected)
+	weekend_preview.show_track(track, selected_track_name)
+	var metrics := "%d laps   /   %d gal tank   /   AI strength: %d" % [
+		int(laps_select.value), int(fuel_select.value), int(strength_select.value),
+	]
+	var roster := roster_select.get_item_text(roster_select.selected) if roster_select.selected >= 0 else "No roster available"
+	var wind := "Calm"
+	if wind_mode.selected == 1:
+		wind = "Random" if wind_seed.value < 0.0 else "Random (seed %d)" % int(wind_seed.value)
+	elif wind_speed.value > 0.0:
+		wind = "%d mph from %s" % [int(wind_speed.value), wind_direction.get_item_text(wind_direction.selected)]
+	var lines := PackedStringArray([
+		"[font_size=21][color=#ffffff][b]%s[/b][/color][/font_size]" % metrics,
+		roster.replace("[", "[lb]"),
+		"Incidents: %s   /   Wind: %s" % [incident_select.get_item_text(incident_select.selected), wind],
+	])
+	if incident_scale.button_pressed:
+		lines.append("Incident scaling: %d%% of full-distance chance" % roundi(_incident_scale_factor() * 100.0))
+	if not ContentCatalog.supports_session(track_id, "practice"):
+		lines.append("[color=#ffbd70]Private Testing only[/color]")
+	elif track.get("limit_roster_to_pit_boxes", false):
+		lines.append("Up to %d opponents (pit stall capacity)" % (int(track.pit_boxes) - 1))
+	race_summary.text = "\n".join(lines)
 
 func _on_race_weekend_pressed() -> void:
 	_show_screen(Screen.SETUP)
@@ -228,17 +276,37 @@ func _on_strength_changed(value: float) -> void:
 	strength_label.text = "AI STRENGTH: %d" % int(value)
 
 func _update_wind_controls(index: int) -> void:
+	wind_from_label.visible = index == 0
 	wind_direction.visible = index == 0
 	wind_speed.visible = index == 0
 	wind_seed.visible = index == 1
 
-func _wind_selection() -> Dictionary:
-	return {
+func _weekend_choices() -> Dictionary:
+	var choices := {
 		"wind_mode": SessionWind.MODES[wind_mode.selected],
-		"wind_direction": wind_direction.selected,
+		"wind_direction": wind_direction.get_selected_id(),
 		"wind_speed_mph": wind_speed.value,
 		"seed": int(wind_seed.value),
+		"track_id": track_select.get_item_metadata(track_select.selected),
+		"race_laps": int(laps_select.value),
+		"max_fuel_capacity_gal": fuel_select.value,
+		"ai_strength": int(strength_select.value),
+		"incident_mode": INCIDENT_MODES[incident_select.selected],
+		"scale_incidents_with_race_length": incident_scale.button_pressed,
 	}
+	if roster_select.selected >= 0:
+		choices["file"] = roster_select.get_item_metadata(roster_select.selected)
+	return choices
+
+func _save_weekend_changes() -> void:
+	var choices := _weekend_choices()
+	var changes := {}
+	# Returning from a session can show its generated seed. Save only edited fields.
+	for key in choices:
+		if choices[key] != last_weekend_choices.get(key):
+			changes[key] = choices[key]
+	if WeekendPreferences.save_changes(changes) == OK:
+		last_weekend_choices = choices
 
 func _full_distance_laps() -> int:
 	var track_id := str(track_select.get_item_metadata(track_select.selected))
@@ -264,14 +332,8 @@ func _on_options_back_pressed() -> void:
 func _on_setup_continue_pressed() -> void:
 	if roster_select.selected < 0:
 		return
-	var selection := {"file": roster_select.get_item_metadata(roster_select.selected),
-		"track_id":track_select.get_item_metadata(track_select.selected),
-		"incident_mode":["off","ai_only","everyone"][incident_select.selected],
-		"scale_incidents_with_race_length":incident_scale.button_pressed,
-		"ai_strength":int(strength_select.value)}
-	selection.merge(_wind_selection())
-	get_tree().root.set_meta("roster_selection",selection)
-	selected_track_name = track_select.get_item_text(track_select.selected)
+	_save_weekend_changes()
+	get_tree().root.set_meta("roster_selection", _weekend_choices())
 	_show_screen(Screen.WEEKEND)
 
 func _on_back_pressed() -> void:
@@ -283,18 +345,10 @@ func _on_weekend_back_pressed() -> void:
 func _on_start_session(mode: String) -> void:
 	if not ContentCatalog.supports_session(str(track_select.get_item_metadata(track_select.selected)), mode):
 		return
+	_save_weekend_changes()
 	var selection: Dictionary = get_tree().root.get_meta("roster_selection", {}).duplicate(true)
-	selection.merge({
-		"file": roster_select.get_item_metadata(roster_select.selected),
-		"track_id":track_select.get_item_metadata(track_select.selected),
-		"session_mode": mode,
-		"race_laps": int(laps_select.value),
-		"max_fuel_capacity_gal": float(fuel_select.value),
-		"ai_strength": int(strength_select.value),
-		"incident_mode": ["off","ai_only","everyone"][incident_select.selected],
-		"scale_incidents_with_race_length": incident_scale.button_pressed,
-	}, true)
-	selection.merge(_wind_selection(),true)
+	selection.merge(_weekend_choices(), true)
+	selection["session_mode"] = mode
 	if mode == "qualifying":
 		selection.erase("qualifying_grid")
 		selection.erase("qualifying_results")

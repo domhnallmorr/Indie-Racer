@@ -16,6 +16,8 @@ var minimum_reported_fps := 0
 var hitches: Array[Dictionary] = []
 var next_hitch := 0
 var report_context: Dictionary = {}
+var last_pipeline_counts := Vector3i.ZERO
+var peak_csv_stats := Vector3i.ZERO
 
 func _ready() -> void:
 	var resources := preload("res://game/render/resource_diagnostics.gd").new()
@@ -51,6 +53,15 @@ func _record_frame(now_usec: int) -> void:
 		last_frame_usec = 0
 		return
 	var physics_frame := Engine.get_physics_frames()
+	var pipeline_counts := Vector3i(
+		int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_CANVAS)),
+		int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SURFACE)),
+		int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_DRAW))
+	)
+	var new_pipelines := pipeline_counts-last_pipeline_counts
+	last_pipeline_counts = pipeline_counts
+	var csv_stats: Vector3i = practice.player.telemetry.take_frame_stats()
+	peak_csv_stats = peak_csv_stats.max(csv_stats)
 	if last_frame_usec == 0:
 		last_frame_usec = now_usec
 		last_physics_frame = physics_frame
@@ -81,6 +92,10 @@ func _record_frame(now_usec: int) -> void:
 		frames_over_50ms += 1
 	var camera := get_viewport().get_camera_3d()
 	var hitch := {"elapsed_s":measured_ms/1000.0,"frame_ms":frame_ms,"physics_ticks":physics_ticks,"physics_monitor_ms":Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)*1000.0,"draw_calls":Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),"camera":str(camera.get_path()) if camera != null else "none","player_speed_kph":practice.player.speed_mps*3.6,"player_position":str(practice.player.global_position),"window_size":str(DisplayServer.window_get_size()),"window_mode":DisplayServer.window_get_mode()}
+	hitch.pipeline_compilations = {"canvas":new_pipelines.x,"surface":new_pipelines.y,"draw":new_pipelines.z}
+	hitch.player_csv_background_write_max_ms = csv_stats.x/1000.0
+	hitch.player_csv_background_flush_max_ms = csv_stats.y/1000.0
+	hitch.player_csv_queue_max_rows = csv_stats.z
 	if hitches.size() < MAX_HITCHES:
 		hitches.append(hitch)
 	else:
@@ -106,7 +121,10 @@ func _exit_tree() -> void:
 	report.frames_over_33ms = frames_over_33ms
 	report.frames_over_50ms = frames_over_50ms
 	report.recent_hitches = hitches
-	report.monitor_note = "Physics/draw-call monitors are engine snapshots, not isolated timings for each hitch. History retains the latest 128 frames above 33.333 ms; aggregate counts cover the whole running session."
+	report.player_csv_background_write_max_ms = peak_csv_stats.x/1000.0
+	report.player_csv_background_flush_max_ms = peak_csv_stats.y/1000.0
+	report.player_csv_queue_max_rows = peak_csv_stats.z
+	report.monitor_note = "Physics and draw-call monitors are engine snapshots. Pipeline counts are per frame interval. CSV timings describe background work reported since the last frame sample. History retains the latest 128 frames above 33.333 ms."
 	file.store_string(JSON.stringify(report,"  "))
 	file.close()
 	print("Frame diagnostics saved: ",ProjectSettings.globalize_path(diagnostics_path))

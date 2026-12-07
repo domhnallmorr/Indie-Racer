@@ -218,13 +218,10 @@ func configure(vehicle: Node3D, race_data: Dictionary, delay: float, record_tele
 	profile_planner_directory = path
 	if racecraft.enabled: add_to_group("profile_ai_drivers")
 	_configure_profile_planner_option()
-	if record_telemetry:
-		DirAccess.make_dir_recursive_absolute("user://telemetry")
-		diagnostic = FileAccess.open("user://telemetry/icr2_"+str(car.name)+"_"+str(Time.get_ticks_msec())+".csv",FileAccess.WRITE)
-		if diagnostic != null:
-			# Spread disk flushes across the second, as in the bicycle driver.
-			log_flush_elapsed = posmod(hash(str(car.name)),1000)/1000.0
-			diagnostic.store_line("time_s,mode,index,x_m,y_m,z_m,speed_kph,profile_kph,target_kph,line_error_m,reason,racecraft,lane,target_lane,opponent,passes,grounded,vertical_mps,collisions,floor_normal_x,floor_normal_y,floor_normal_z,weekend_offset,aptitude_offset,stint_offset,race_form_offset,race_shape,race_distance_fraction,race_trend_offset,performance_offset")
+	set_telemetry_recording(record_telemetry)
+
+func _start_telemetry() -> void:
+	_open_telemetry("icr2", "time_s,mode,index,x_m,y_m,z_m,speed_kph,profile_kph,target_kph,line_error_m,reason,racecraft,lane,target_lane,opponent,passes,grounded,vertical_mps,collisions,floor_normal_x,floor_normal_y,floor_normal_z,weekend_offset,aptitude_offset,stint_offset,race_form_offset,race_shape,race_distance_fraction,race_trend_offset,performance_offset")
 
 func _configure_profile_planner_option() -> void:
 	var directory := ""
@@ -491,7 +488,7 @@ func passing_lane_viable(candidate: float, leader: Node3D, gap: float) -> bool:
 	return groove_speed.pass_viable(self,candidate,leader,gap)
 
 func tow_run_viable(candidate: float, leader: Node3D, gap: float, hold_s: float) -> bool:
-	if not groove_speed.enabled or not groove_speed.attack_forecast_enabled or not groove_speed.tow_run_enabled:
+	if not groove_speed.forecast_ready or not groove_speed.attack_forecast_enabled or not groove_speed.tow_run_enabled:
 		return false
 	return groove_speed.attack_forecast(self,candidate,leader,gap,hold_s).viable and groove_speed.outside_pass_viable(self,candidate,leader,gap)
 
@@ -584,6 +581,10 @@ func effective_pace_scale() -> float:
 
 func _merge_route_speed(at_index: int, remaining: float) -> float:
 	var join_speed := _scaled_reference_speed(reference_speeds[route_join_index])
+	# Anchor acceleration to the original backstraight, even if traffic
+	# moves the join farther ahead. The car supplies the acceleration limit.
+	if route_distances[-1]-remaining >= atlanta_apron_end_m-float(pit_profile.merge_acceleration_m):
+		return join_speed
 	var request := lerpf(float(pit_profile.cruise_kph)/3.6,join_speed,clampf(1-remaining/float(pit_profile.merge_acceleration_m),0,1))
 	var curve: Array = pit_profile.get("exit_speed_by_remaining_m",[])
 	if not curve.is_empty():

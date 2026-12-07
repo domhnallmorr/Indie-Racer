@@ -26,13 +26,6 @@ def excite():
                 [(312,74),(322,2),(331,0),(325,77)]]: d.polygon(pts,fill=RED)
     return np.asarray(im)
 
-def infiniti(colour):
-    im=Image.new('RGBA',(420,230));d=ImageDraw.Draw(im)
-    d.ellipse((82,8,338,138),outline=colour,width=13)
-    d.line([(142,125),(210,37),(278,125)],fill=colour,width=15)
-    im.alpha_composite(Image.fromarray(lettering('I N F I N I T I',colour)).resize((404,42),Image.Resampling.LANCZOS),(8,173))
-    return np.asarray(im)
-
 def home(colour):
     im=Image.new('RGBA',(700,160))
     im.alpha_composite(Image.fromarray(lettering('@',RED,True)).resize((140,140),Image.Resampling.LANCZOS),(0,5))
@@ -42,7 +35,7 @@ def home(colour):
 raw=Image.fromarray(lettering('51',INK,True,'Impact'))
 num=Image.new('RGBA',(raw.width+18,raw.height+12),(*WHITE,255));num.alpha_composite(raw,(9,6))
 number=np.asarray(num)
-logo=excite();symbol=excitement(INK);brand=infiniti(INK);wing_brand=infiniti(WHITE)
+logo=excite();symbol=excitement(INK);brand=infiniti_logo(INK);wing_brand=infiniti_logo(WHITE)
 home_dark=home(INK);home_light=home(WHITE)
 side=[(logo,.38,.315,1.20,.28),(symbol,.88,.735,.32,.32),
       (brand,.42,.84,.32,.15),(number,.42,.64,.25,.16),

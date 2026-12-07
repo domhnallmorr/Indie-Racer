@@ -65,9 +65,9 @@ func _build_separator_extension() -> void:
 	var wall := MeshInstance3D.new()
 	wall.name = "PitSeparatorExtension"
 	var box := BoxMesh.new()
-	box.size = Vector3(ORIGINAL_WALL_START_X-entry_x,1.0,.5)
+	box.size = Vector3(ORIGINAL_WALL_START_X-entry_x,.5,.5)
 	wall.mesh = box
-	wall.position = Vector3((entry_x+ORIGINAL_WALL_START_X)*.5,.5,WALL_Z)
+	wall.position = Vector3((entry_x+ORIGINAL_WALL_START_X)*.5,box.size.y*.5,WALL_Z)
 	wall.material_override = get_parent().get_node("TrackSurface").wall_materials[0]
 	add_child(wall)
 	wall.create_trimesh_collision()

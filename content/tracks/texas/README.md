@@ -17,11 +17,11 @@ testing taller gearing. This is gameplay calibration, not historical lap data.
 `imported_speed_mps`; rebuilding through `tools/build_texas.py` reapplies the same
 calibration. Geometry, racing grooves and banking are not changed by this step.
 
-Greg Ray's roster value anchors the reference pace. Texas retains 45% of the
-roster-relative lap-time differences, with driver scaling weighted over the
-profile's own corner-to-straight speed range. This avoids treating every sample
-on a nearly flat-out oval as a straight. Other tracks retain legacy weighting
-and their full roster spread. Texas's passing speed multiplier is neutral (1.0).
+Greg Ray's roster value anchors the reference pace. Texas doubles roster-relative
+lap-time differences to match Homestead's 2.0 spread. Driver scaling is weighted
+over the profile's own corner-to-straight speed range. This avoids treating every
+sample on a nearly flat-out oval as a straight. Texas's passing speed multiplier
+is neutral (1.0).
 
 The first 18-car, seed-42 check completed 124 laps in 240 simulated seconds,
 starting every car at 20 gallons. Representative unrestricted laps ending near
@@ -79,8 +79,10 @@ and the game. This photo-inspired approximation spans about 714 m from the turn-
 exit to the turn-1 entry, with 48 stepped seating rows, 30 seating bays, concrete
 aisles, and a continuous three-storey glass-fronted suite building. White fascia,
 blue rooftop accents and speedway lettering follow the supplied reference.
-It reuses the existing crowd atlas and combines geometry into seven material
-meshes. The stand is visual scenery, without additional collision bodies.
+The stand uses aluminium benches with open aisles in every session. Practice
+and qualifying have empty seating. In a race, spectator sprites occupy around
+60% of the seats within the central 70% of the stand. The end sections stay
+empty. The stand is visual scenery without additional collision bodies.
 
 Placement comes from the generated outer road edge, smoothed at section joins
 to keep the deep seating bowl continuous around the dogleg.
@@ -129,12 +131,13 @@ visual scenery without added collision bodies.
 ## Infield surfaces
 
 The `InfieldSurfaces` child provides ground scenery from the supplied map:
-patchy olive turf, pale paddock hardstanding, tan garage aprons, service roads
-and transporter parking paint. The backstraight-side infield road course uses
+patchy olive turf, separate garage aprons and striped transporter yards, an
+asphalt service loop with cross aisles, and compacted-gravel camping lanes.
+The backstraight-side infield road course uses
 darker, maintained asphalt for the early-2000s interpretation, rather than the
 deteriorated appearance in the modern imagery. Its route is an artistic visual
 approximation, not a surveyed or playable circuit layout with its own AI.
-`infield.gd` builds seven surface meshes and `infield_surface.gdshader` provides
+`infield.gd` builds the surface meshes and `infield_surface.gdshader` provides
 metre-scaled procedural grain, colour variation and subtle concrete joints.
 The pit-lane grass uses the maintained-turf variant. The underlying ground
 collision is retained; these decorative surfaces add no physics bodies.
@@ -168,11 +171,13 @@ player/AI tyre support after settling, and the unchanged Mile Oval grid height.
 ## Paddock buildings and camping
 
 `PaddockScenery` adds three tan-roofed garage blocks on the existing service
-pads, 36 coloured team transporters and 42 motorhomes in three broken camping
-rows. Garage bays, end-panel colours, RV windows, roof air conditioners and
+pads, 36 coloured team transporters and 42 motorhomes in three camping
+areas. The pitches vary in angle and spacing around the gravel lanes.
+Garage bays, end-panel colours, RV windows, roof air conditioners and
 selected awnings give the infield a period-inspired race-weekend appearance.
-The layout is photo-inspired rather than surveyed. Access roads remain open;
-the internal garage-pad lanes stop short of the building footprints.
+The layout is photo-inspired rather than surveyed. Both ends of each transporter yard
+connect to the service loop. The east and west camps connect to the main
+service road. The backstretch camp uses the infield course for access.
 
 `paddock.gd` combines the garages into one mesh and uses four MultiMesh batches
 for the existing transporter model and three motorhome variants. It generates

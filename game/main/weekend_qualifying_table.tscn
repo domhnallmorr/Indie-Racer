@@ -1,0 +1,95 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://game/main/weekend_qualifying_table.gd" id="1_table"]
+
+[sub_resource type="SystemFont" id="TitleFont"]
+font_names = PackedStringArray("Bahnschrift", "Arial", "DejaVu Sans")
+font_weight = 700
+
+[sub_resource type="SystemFont" id="TimingFont"]
+font_names = PackedStringArray("Consolas", "DejaVu Sans Mono", "Courier New")
+
+[sub_resource type="StyleBoxFlat" id="HeaderStyle"]
+bg_color = Color(0.13, 0.23, 0.35, 1)
+border_width_top = 1
+border_width_bottom = 1
+border_color = Color(0.30, 0.45, 0.61, 1)
+
+[sub_resource type="StyleBoxFlat" id="BodyStyle"]
+bg_color = Color(0.035, 0.065, 0.108, 1)
+border_width_bottom = 1
+border_color = Color(0.24, 0.36, 0.49, 1)
+
+[sub_resource type="StyleBoxFlat" id="ScrollFocus"]
+content_margin_left = 0.0
+content_margin_top = 0.0
+content_margin_right = 0.0
+content_margin_bottom = 0.0
+draw_center = false
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(1, 0.71, 0.38, 1)
+
+[node name="QualifyingTable" type="VBoxContainer"]
+size_flags_vertical = 3
+theme_override_constants/separation = 0
+script = ExtResource("1_table")
+timing_font = SubResource("TimingFont")
+
+[node name="Title" type="HBoxContainer" parent="."]
+custom_minimum_size = Vector2(0, 27)
+layout_mode = 2
+
+[node name="Heading" type="Label" parent="Title"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.88, 0.94, 1, 1)
+theme_override_fonts/font = SubResource("TitleFont")
+theme_override_font_sizes/font_size = 16
+text = "QUALIFYING RESULTS"
+
+[node name="FieldCount" type="Label" parent="Title"]
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(0.61, 0.74, 0.85, 1)
+theme_override_fonts/font = SubResource("TimingFont")
+theme_override_font_sizes/font_size = 13
+horizontal_alignment = 2
+
+[node name="Header" type="PanelContainer" parent="."]
+custom_minimum_size = Vector2(0, 24)
+layout_mode = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("HeaderStyle")
+
+[node name="Body" type="PanelContainer" parent="."]
+custom_minimum_size = Vector2(0, 126)
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_styles/panel = SubResource("BodyStyle")
+
+[node name="Scroll" type="ScrollContainer" parent="Body"]
+visible = false
+layout_mode = 2
+focus_mode = 2
+tooltip_text = "Scroll for the full field. Use Page Up or Page Down when focused."
+theme_override_styles/focus = SubResource("ScrollFocus")
+draw_focus_border = true
+horizontal_scroll_mode = 0
+vertical_scroll_mode = 4
+
+[node name="Entries" type="VBoxContainer" parent="Body/Scroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+theme_override_constants/separation = 1
+
+[node name="Empty" type="Label" parent="Body"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.65, 0.77, 0.88, 1)
+theme_override_font_sizes/font_size = 15
+text = "No qualifying times yet.\nTwo timed laps set the starting grid."
+horizontal_alignment = 1
+vertical_alignment = 1

@@ -3,10 +3,12 @@ extends Node3D
 ## Surfaces and collisions retain the imported samples and shared edge vertices.
 ## Build visuals in the 3D editor too; physics is only needed during play.
 var camera_positions: Array = []
+var tv_cameras: RefCounted
 var bank_focus := Vector3.ZERO
 var pit_focus := Vector3.ZERO
 var overview_distance := 1750.0
 var _grass_material: ShaderMaterial
+var _spectator_bank_material: ShaderMaterial
 var _road_material: ShaderMaterial
 var _paving_materials: Dictionary = {}
 var _racing_line: Array = []
@@ -17,18 +19,40 @@ var _original_shadow_distance: float
 var _world: WorldEnvironment
 var _original_environment: Environment
 const ASPHALT = preload("res://content/tracks/indianapolis/asphalt.gdshader")
+const SPECTATOR_BANK = preload("res://content/tracks/indianapolis/spectator_bank.gd")
+const SPECTATOR_GROUPS = preload("res://content/tracks/indianapolis/spectator_groups.gd")
 
 func _ready() -> void:
 	if not Engine.is_editor_hint():
 		_apply_afternoon_light()
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/tracks/indianapolis/geometry.json"))
 	camera_positions = data.cameras
+	if not Engine.is_editor_hint():
+		tv_cameras = preload("res://game/camera/configured_track_tv_cameras.gd").new("res://content/tracks/indianapolis/tv_cameras.json", data)
 	bank_focus = _v(data.bank_focus)
 	pit_focus = _v(data.pit_focus)
 	_prepare_surface_materials()
 	for strip in data.strips:
 		_build_strip(strip)
-	_build_strip(preload("res://content/tracks/indianapolis/spectator_bank.gd").build(data))
+		if strip.name == "PitEntryAccess":
+			var walkway: Vector3 = $TerraceInfield.walkway_edge()
+			$PitStations.build_workstation_apron(_v(strip.rows[0][0]),
+				$Grandstands/TowerTerrace,to_local(walkway))
+	var bank := SPECTATOR_BANK.build(data)
+	_build_strip(bank)
+	var mounds := SPECTATOR_BANK.turn_mounds(data)
+	for mound in mounds:
+		_build_strip(mound)
+	if not Engine.is_editor_hint() and str(get_tree().root.get_meta("roster_selection", {}).get("session_mode","practice")) == "race":
+		var spectators := SPECTATOR_GROUPS.new()
+		spectators.name = "InfieldSpectators"
+		spectators.build(bank)
+		add_child(spectators)
+		for mound in mounds:
+			var group := SPECTATOR_GROUPS.new()
+			group.name = str(mound.name)+"Spectators"
+			group.build(mound,mound.spectator_sites)
+			add_child(group)
 	if not Engine.is_editor_hint() and preload("res://game/vehicle/indy_road_lookup.gd").enabled():
 		var lookup = preload("res://game/vehicle/indy_road_lookup.gd").new()
 		lookup.build(get_node("RacingSurface"),self)
@@ -43,6 +67,9 @@ func _ready() -> void:
 	add_child(ground)
 	if not Engine.is_editor_hint():
 		ground.create_trimesh_collision()
+	var museum := get_node_or_null("HallOfFameMuseum")
+	if museum != null:
+		ground.mesh = _ground_with_opening(museum.tunnel_ground_opening(),plane.size*.5)
 	var session: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/tracks/indianapolis/session.json"))
 	for box in session.pit_boxes:
 		var label := Label3D.new()
@@ -51,6 +78,28 @@ func _ready() -> void:
 		label.rotation_degrees = Vector3(-90,float(box.heading_deg),0)
 		label.pixel_size = .045
 		add_child(label)
+
+func _ground_with_opening(opening: Rect2,half_size: Vector2) -> ArrayMesh:
+	# Only the visible ground is cut for the Gate 2 approach. The original
+	# ground collider continues to support the oval and its grass verges.
+	var mesh := SurfaceTool.new()
+	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var x0 := opening.position.x
+	var x1 := opening.end.x
+	var z0 := opening.position.y
+	var z1 := opening.end.y
+	for patch in [Vector4(-half_size.x,-half_size.y,x0,half_size.y),
+			Vector4(x1,-half_size.y,half_size.x,half_size.y),
+			Vector4(x0,-half_size.y,x1,z0),
+			Vector4(x0,z1,x1,half_size.y)]:
+		var a := Vector3(patch.x,0,patch.y)
+		var b := Vector3(patch.z,0,patch.y)
+		var c := Vector3(patch.z,0,patch.w)
+		var d := Vector3(patch.x,0,patch.w)
+		for vertex in [a,b,c,a,c,d]:
+			mesh.set_normal(Vector3.UP)
+			mesh.add_vertex(vertex)
+	return mesh.commit()
 
 func _apply_afternoon_light() -> void:
 	_sun = get_parent().get_node_or_null("Sun") as DirectionalLight3D
@@ -99,9 +148,13 @@ func _prepare_surface_materials() -> void:
 	_grass_material = ShaderMaterial.new()
 	_grass_material.shader = preload("res://content/tracks/indianapolis/grass.gdshader")
 	_grass_material.set_shader_parameter("atlas",preload("res://content/tracks/mile_oval/backstraight/material_atlas.png"))
+	_spectator_bank_material = _grass_material.duplicate()
+	_spectator_bank_material.set_shader_parameter("show_worn_paths",true)
+	_spectator_bank_material.set_shader_parameter("worn_paths",SPECTATOR_BANK.path_mask())
 
 func _surface_material(data: Dictionary) -> Material:
 	if data.name == "RacingSurface": return _road_material
+	if data.name == "InfieldSpectatorBank": return _spectator_bank_material
 	if data.colour == "#50643a": return _grass_material
 	if data.collision and data.colour in ["#4b4c4b", "#555653"]:
 		if not _paving_materials.has(data.colour):
@@ -121,6 +174,7 @@ func _build_strip(data: Dictionary) -> void:
 	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
 	builder.set_material(_surface_material(data))
 	var racing_surface: bool = data.name == "RacingSurface"
+	var spectator_bank: bool = data.name == "InfieldSpectatorBank"
 	var bricks: bool = data.name == "YardOfBricks"
 	if bricks:
 		var brick_material := ShaderMaterial.new()
@@ -149,6 +203,10 @@ func _build_strip(data: Dictionary) -> void:
 					outward /= width
 					builder.set_uv(Vector2(4023.36*row_index/(rows.size()-1),(p-edge).dot(outward)))
 					builder.set_uv2(Vector2((_v(_racing_line[row_index])-edge).dot(outward),width))
+				if spectator_bank:
+					var station := lerpf(data.start_m,data.end_m,float(row_indices[vertex_index])/(rows.size()-1))
+					var depth := j+int(vertex_index in [1,4,5])
+					builder.set_uv2((Vector2(station,depth)-SPECTATOR_BANK.PATH_ORIGIN)/SPECTATOR_BANK.PATH_AREA)
 				if bricks:
 					builder.set_uv(Vector2((p-uv_origin).dot(uv_forward),(p-uv_origin).dot(uv_across)))
 				builder.add_vertex(p)

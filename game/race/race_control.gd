@@ -14,7 +14,7 @@ const FUEL_FACTOR := 0.45
 const QUEUE_GAP := 25.0
 const CATCHUP_KPH := 130.0
 const WAVE_CATCHUP_KPH := 180.0
-const SCRIPTED_INCIDENT_GAP_LAPS := 10.0
+const SCRIPTED_INCIDENT_GAP_LAPS := 7.0
 var scripted_incident_until := -INF
 var phase := Phase.GREEN
 var main: Node
@@ -276,7 +276,7 @@ func _plan_wave_strategy(remaining: float) -> void:
 	# A human's future stop duration is unknown. Do not grant AI foresight.
 	if leader_driver == null:
 		return
-	var leader_exit := _estimated_pit_exit(leader_driver,caution_strategy_leader.player_state.fuel_capacity_gal,true)
+	var leader_exit := _estimated_pit_exit(leader_driver,caution_strategy_leader.player_state.planned_race_fuel(),true)
 	var leader_laps := 0
 	for entry in main.lap_timing.entries:
 		if entry.car == caution_strategy_leader:
@@ -292,8 +292,8 @@ func _plan_wave_strategy(remaining: float) -> void:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = int(driver.ratings.get("variation_seed",0)) ^ (caution_count*104729) ^ 0x5F111
 		var target := minf(state.fuel_capacity_gal,maxf(state.fuel_gal+state.fuel_per_lap_gal,(minf(remaining,8.0)+2.0)*state.fuel_per_lap_gal))
-		var short_exit := _estimated_pit_exit(driver,target,false)
-		var full_exit := _estimated_pit_exit(driver,state.fuel_capacity_gal,true)
+		var short_exit := _estimated_pit_exit(driver,state.planned_race_fuel(target),false)
+		var full_exit := _estimated_pit_exit(driver,state.planned_race_fuel(),true)
 		if short_exit+1.0 < leader_exit and full_exit-short_exit > 1.5 and rng.randf() < .5:
 			caution_service_targets[car] = {"fuel":target,"tyres":false}
 			log_event("short_fill_plan",car,{"target_gal":target,"estimated_margin_s":leader_exit-short_exit})
@@ -307,6 +307,12 @@ func _physics_process(delta: float) -> void:
 	delta = update_clock.advance(delta)
 	if delta <= 0.0: return
 	if phase == Phase.GREEN and restart_launch != null:
+		# The caution queue has cleared, but the restart still tracks driver reactions.
+		# Drop departures from the back so they cannot be promoted while pruning.
+		for i in range(restart_launch.cars.size()-1,-1,-1):
+			var car: Node3D = restart_launch.cars[i]
+			if car.get_meta("retired",false) or car.get_meta("withdrawing",false) or _pit_lane_traffic(car):
+				restart_launch.remove_car(car)
 		restart_launch.step(delta)
 		if restart_launch.complete: restart_launch = null
 	_observe_race()
@@ -677,6 +683,20 @@ func performance_race_fraction() -> float:
 		performance_progress_tick = tick
 		performance_distance_fraction = maxf(performance_distance_fraction,clampf(_race_progress()/maxi(1,main.session.race_laps),0.0,1.0))
 	return performance_distance_fraction
+
+func finish_fuel_target_gal(car: Node3D) -> float:
+	# The checkered flag falls when the leader finishes. Budget green-flag
+	# consumption even under yellow, with two laps for pit exit and variance.
+	var state = car.player_state
+	var lap_length: float = main.track_data.circuit_length_m
+	var driver = car.get_node_or_null("Driver")
+	if driver != null:
+		lap_length = maxf(lap_length,driver.race_length_m)
+	var burn_per_lap: float = lap_length*state.fuel_per_lap_gal/state.fuel_reference_lap_m
+	var laps_to_go := maxf(0.0,main.session.race_laps-_race_progress())
+	if laps_to_go*burn_per_lap > state.fuel_capacity_gal:
+		return INF
+	return minf(state.fuel_capacity_gal,(laps_to_go+2.0)*burn_per_lap)
 
 func _race_progress() -> float:
 	var leading := 0.0

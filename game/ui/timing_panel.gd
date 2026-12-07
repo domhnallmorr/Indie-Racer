@@ -1,6 +1,7 @@
 extends PanelContainer
 var timing: Node
 @export var embedded := false
+var wide_layout := false
 var shell: Control
 var rows: Array[Label] = []
 var refresh_time := 0.0
@@ -25,9 +26,11 @@ func _ready() -> void:
 	var column := VBoxContainer.new()
 	add_child(column)
 	title = Label.new()
+	if wide_layout:
+		title.add_theme_font_size_override("font_size",22)
 	column.add_child(title)
 	subtitle = Label.new()
-	subtitle.add_theme_font_size_override("font_size",12)
+	subtitle.add_theme_font_size_override("font_size",15 if wide_layout else 12)
 	subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(subtitle)
 	var scroll := ScrollContainer.new()
@@ -39,15 +42,20 @@ func _ready() -> void:
 	column_count = 7 if qualifying else 5
 	grid.columns = column_count
 	grid.add_theme_constant_override("h_separation",14)
+	if wide_layout:
+		grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.add_theme_constant_override("v_separation",6)
 	scroll.add_child(grid)
 	for heading in (["POS", "DRIVER", "LAP 1", "LAP 2", "TOTAL", "GAP", "STATUS"] if qualifying else ["POS", "DRIVER", "BEST", "LAST", "LAPS"]):
 		var label := Label.new()
 		label.text = heading
-		label.add_theme_font_size_override("font_size",13)
+		label.add_theme_font_size_override("font_size",15 if wide_layout else 13)
+		if wide_layout and heading != "POS":
+			label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		grid.add_child(label)
 	for i in range(timing.entries.size()*column_count):
 		var label := Label.new()
-		label.add_theme_font_size_override("font_size",14)
+		label.add_theme_font_size_override("font_size",17 if wide_layout else 14)
 		grid.add_child(label)
 		rows.append(label)
 	refresh()
@@ -67,8 +75,10 @@ func _toggle() -> void:
 	refresh()
 
 func _process(delta: float) -> void:
+	if not is_visible_in_tree():
+		return
 	refresh_time += delta
-	if visible and refresh_time >= .2:
+	if refresh_time >= .2:
 		refresh_time = 0
 		refresh()
 

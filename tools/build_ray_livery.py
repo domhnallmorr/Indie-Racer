@@ -29,14 +29,13 @@ number=lettering('2',WHITE,True,'Impact')
 side=[(jm(),.43,.31,1.11,.235),(number,.38,.86,.18,.19),
       (lettering('MENARDS',WHITE,True),.93,.77,.51,.085),
       (lettering('FIRESTONE',WHITE,True),.93,.59,.42,.038),
-      (lettering('GREG RAY',WHITE),-.12,.55,.32,.029),
       (lettering('DURACELL',WHITE,True),-1.14,.255,.38,.055),
       (stanley(),-.65,.29,.30,.10),
       (lettering('BOSCH',WHITE,True),1.34,.27,.16,.035)]
 quaker=lettering('QUAKER STATE',WHITE,True)
 menards=lettering('MENARDS',YELLOW,True)
 
-def paint(p,normal,name):
+def paint(p,normal,name,decals):
     x,y,z=p.T
     c=np.tile(BLUE,(len(p),1)).astype(np.uint8)
     body='Wing' not in name and 'Endplate' not in name
@@ -46,7 +45,7 @@ def paint(p,normal,name):
         c[(y>=edge+.006)&(y<edge+.033)]=ORANGE
         c[(y>=edge+.033)&(y<edge+.059)]=YELLOW
         if abs(normal[0])>.65:
-            for art,cz,cy,w,h in side:
+            for art,cz,cy,w,h in decals:
                 overlay(c,art,(z-cz)/w*(-1 if normal[0]>0 else 1)+.5,.5-(y-cy)/h)
     if normal[1]>.45 and name=='Nose':
         overlay(c,number,x/.22+.5,(z+1.46)/.29+.5)
@@ -61,4 +60,13 @@ def paint(p,normal,name):
     return c
 
 letter_rear=lettering('JM',WHITE,True,'Impact')
-bake(paint,'greg_ray_2001.png')
+
+
+def build(driver_name, filename):
+    driver = (lettering(driver_name, WHITE), -.12, .55, .32, .029)
+    decals = side[:4] + [driver] + side[4:]
+    bake(lambda points, normal, panel: paint(points, normal, panel, decals), filename)
+
+
+if __name__ == '__main__':
+    build('GREG RAY', 'greg_ray_2001.png')

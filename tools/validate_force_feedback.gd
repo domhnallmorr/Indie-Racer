@@ -143,6 +143,18 @@ func check_lifecycle() -> void:
 	feedback.backend.buttons[1] = 1
 	feedback.poll_inputs()
 	assert(black_box.active_page == 2,"Repressing native screen button advances again")
+	var rates = car.sim.suspension.rate_model
+	assert(rates.set_icr2_setup([1,1],rates.shock_settings,rates.camber_deg))
+	fake.bindings.erase("screen_next")
+	fake.bindings.rear_bar_stiffer = {"name":"mock wheel","button":1}
+	feedback.backend.buttons[1] = 0
+	feedback.poll_inputs()
+	feedback.backend.buttons[1] = 1
+	feedback.poll_inputs()
+	assert(is_equal_approx(rates.bar_scales[1],1.05),"Native wheel press stiffens the rear bar")
+	feedback.poll_inputs()
+	fake._input(event)
+	assert(is_equal_approx(rates.bar_scales[1],1.05),"Held native bar button and duplicate Godot event do not repeat the adjustment")
 	feedback.device_list[0] = {"guid":"mock-guid","name":"Logitech G HUB alias","vendor_id":1133,"product_id":49743}
 	assert(feedback.uses_native_input(fake.bindings.steer),"USB IDs match despite SDL/DirectInput name differences")
 	assert(not feedback.uses_native_input({"name":"separate USB pedals"}),"USB IDs do not capture separate pedals")

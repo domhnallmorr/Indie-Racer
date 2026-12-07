@@ -385,7 +385,7 @@ def build(source_folder=None):
     if not (PACKAGE/'ai/race.lp.json').exists():
         manifest['description']='ICR2-derived Chicagoland oval with NR2003-derived pit lane, 43 stalls and early-2000s scenery. Private Testing only; AI to follow.'
     provenance=read('source.json')
-    provenance['changes']='Native TRK plan and elevations including banking transitions and longitudinal undulations. Uniform vertical translation only on the oval. Authored constant-width road, outer wall and timing; NR2003-adapted pit geometry and access, detailed in pit_geometry. No source textures, scenery or opponent speed profiles imported.'
+    provenance['changes']='Native TRK plan and elevations including banking transitions and longitudinal undulations. Uniform vertical translation only on the oval. Authored constant-width road, outer wall and timing; NR2003-adapted pit geometry and access, detailed in pit_geometry. Original textures, scenery and stock-car speed profiles excluded.'
     provenance['pit_geometry']={'source':'pit_source.json','sha256':hashlib.sha256((PACKAGE/'pit_source.json').read_bytes()).hexdigest(),
                                 'changes':'NR2003 PTF pit surface/material boundaries, grass islands and positive-lateral ground walls; PIT0 route and 43 track.ini stalls. Rigid fit plus local reference correction to retained ICR2 oval; 28 m lateral height blend into NR pit heights translated to a +0.25 m floor. NR road datum offset by 5.1844 m to match retained ICR2 road edges. Original art and LP speeds excluded.'}
     for name,data in [('geometry.json',geometry),('ai/reference_paths.json',paths),('session.json',session),('manifest.json',manifest),('source.json',provenance)]:write(name,data)

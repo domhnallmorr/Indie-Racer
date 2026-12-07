@@ -25,6 +25,11 @@ func validate() -> void:
 	root.add_child(main)
 	var timing = main.lap_timing
 	var entry: Dictionary = timing.entries[0]
+	var monitor = main.get_node("PitMonitor")
+	monitor.open()
+	monitor.timing_button.pressed.emit()
+	check(monitor.timing_page.visible and not monitor.tabs.visible,"Timing opens from monitor home")
+	check(monitor.timing_panel.rows[2].text == timing.format_lap(0.0),"Monitor shows a placeholder before the first timed lap")
 	entry.previous = Vector3(60,.1,101)
 	timing.sample(entry,Vector3(64,.1,101),0,1)
 	check(not entry.armed,"Pit lane does not cross race timing gate")
@@ -45,6 +50,14 @@ func validate() -> void:
 	check(not entry.armed and entry.laps == 2 and entry.best == 10,"Reset preserves results and invalidates current lap")
 	check(timing.standings()[0].name == "Player","Practice ranks timed driver first")
 	check(timing.format_lap(119.9999) == "2:00.000","Millisecond rollover formatting")
+	monitor.timing_panel._process(.2)
+	check(monitor.timing_panel.rows[2].text == timing.format_lap(10.0),"Monitor refreshes after a scored lap")
+	var escape := InputEventKey.new()
+	escape.keycode = KEY_ESCAPE
+	escape.pressed = true
+	monitor._input(escape)
+	check(monitor.home.visible and monitor.timing_button.has_focus(),"Escape returns from timing to its home button")
+	monitor.close()
 	# Test lap timing independently of the randomized seven-minute departure window.
 	for i in range(main.ai_cars.size()):
 		main.ai_cars[i].get_node("Driver").release_delay = float(i)*6.0

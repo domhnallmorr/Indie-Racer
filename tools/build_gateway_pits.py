@@ -317,8 +317,12 @@ def build(source_folder=None):
         infield.append(layout.point(end,edge_at(end)))
         for j,w in enumerate(sec['walls']):
             rows=[]
+            h0,h1 = w['heights']
+            # Follow the outer pit divider across start/finish and its entry taper.
+            if j == 0 and index in (48,49,50,51,52,53,54,0,1) and (h0,h1) == (1.0,1.0):
+                h0 = h1 = .55
             for s in stations:
-                d=value(w,s);t=(s-start)/sec['length_m'];height=w['heights'][0]+(w['heights'][1]-w['heights'][0])*t
+                d=value(w,s);t=(s-start)/sec['length_m'];height=h0+(h1-h0)*t
                 a,b=layout.point(s,d-.15),layout.point(s,d+.15)
                 rows.append([a,[a[0],a[1]+height,a[2]],[b[0],b[1]+height,b[2]],b,a])
             strips.append({'name':f'PitWall_{index:02d}_{j:02d}','rows':rows,'colour':'#c6c5ba',
@@ -393,7 +397,7 @@ def build(source_folder=None):
     if not (PACKAGE/'ai/race.lp.json').exists():
         manifest['description']='ICR2-derived Gateway oval with NR2003-derived pit lane, 43 stalls and early-2000s scenery. Private Testing only; AI to follow.'
     provenance=read('source.json')
-    provenance['changes']='Native TRK plan and elevations including banking transitions and longitudinal undulations. Uniform vertical translation only on the oval. Authored constant-width road, outer wall and timing; NR2003-adapted pit geometry and access, detailed in pit_geometry. No source textures, scenery or opponent speed profiles imported.'
+    provenance['changes']='Native TRK plan and elevations including banking transitions and longitudinal undulations. Uniform vertical translation only on the oval. Authored constant-width road, outer wall and timing; NR2003-adapted pit geometry and access, detailed in pit_geometry. Original textures, scenery and stock-car speed profiles excluded.'
     provenance['pit_geometry']={'source':'pit_source.json','sha256':hashlib.sha256((PACKAGE/'pit_source.json').read_bytes()).hexdigest(),
                                 'changes':'NR2003 PTF pit surface boundaries, grass islands and low ground walls; PIT0 lateral route and 43 track.ini stalls, 40 mph limit and merge markers. Source inner road edge welded to retained ICR2 road; plan tangent correction over 6 m and height blend over 12 m to NR heights plus 0.25 m. Placeholder apron replaced by decoded bands. Source longitudinal distances normalized to the retained 2011.662 m lap. Original art and LP speeds excluded.'}
     for name,data in [('geometry.json',geometry),('ai/reference_paths.json',paths),('session.json',session),('manifest.json',manifest),('source.json',provenance)]:write(name,data)

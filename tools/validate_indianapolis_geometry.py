@@ -65,10 +65,10 @@ divider = next(s['rows'] for s in strips if s['name']=='PitDividerBase')
 for lane, base in zip(pit_road, divider):
     assert base[-1] == lane[0], 'Grass gap beside pit lane'
     assert abs(horizontal(lane[0], lane[-1])-17) < .001
-for name in ['PitWall','InnerWall']:
+for name, height in [('PitWall', .525), ('InnerWall', 1.05)]:
     wall = next(s for s in strips if s['name']==name)
     assert wall['collision'] and wall['double_sided']
-    assert abs(wall['rows'][1][2][1]-wall['rows'][1][1][1]-1.05) < .001
+    assert abs(wall['rows'][1][2][1]-wall['rows'][1][1][1]-height) < .001
 inner_wall = next(s['rows'] for s in strips if s['name']=='InnerWall')
 assert inner_wall[1] == inner_wall[-2], 'Inner wall seam'
 pylon = read('geometry.json')['scoring_pylon']
@@ -89,12 +89,12 @@ assert horizontal(line_start,[zone_start[0],0,zone_start[1]]) < .001
 assert next(s for s in strips if s['name']=='PitDividerBase')['colour'] == '#4b4c4b'
 print('Indianapolis pit entry PASS: 17 m marker, 6 m before wall, matching speed-zone boundary, asphalt divider base')
 boxes = session['pit_boxes']
-assert len(boxes) == 33 and read('manifest.json')['pit_boxes'] == 33
-assert len({box['id'] for box in boxes}) == 33
+assert len(boxes) == 34 and read('manifest.json')['pit_boxes'] == 34
+assert len({box['id'] for box in boxes}) == 34
 for a,b in zip(boxes,boxes[1:]+[session['pace_car_box']]):
     assert abs(horizontal(a['position'],b['position'])-14.3) < .001
 marks = [s for s in strips if s['name'] == 'PitBoxMark']
-assert len(marks) == 35, '34 complete bays including the pace car need 35 boundaries'
+assert len(marks) == 36, '35 complete bays including the pace car need 36 boundaries'
 for i,box in enumerate(boxes+[session['pace_car_box']]):
     ends = [[sum(row[j][k] for row in mark['rows'] for j in (0,1))/4 for k in range(3)]
             for mark in marks[i:i+2]]
@@ -102,7 +102,7 @@ for i,box in enumerate(boxes+[session['pace_car_box']]):
     midpoint = [(a+b)/2 for a,b in zip(*ends)]
     assert horizontal(midpoint,box['position']) < .001, 'Paint and stopping target disagree'
     assert abs(horizontal(*marks[i]['rows'][0])-6) < .001
-print('Indianapolis stall layout PASS: 33 race bays plus pace bay, 14.3 m x 6 m, centred stop targets and shared boundaries')
+print('Indianapolis stall layout PASS: 34 race bays plus pace bay, 14.3 m x 6 m, centred stop targets and shared boundaries')
 slow_lane = next(s for s in strips if s['name']=='NorthSlowLane')
 verge = next(s for s in strips if s['name']=='NorthGrassVerge')
 infield = next(s for s in strips if s['name']=='NorthLaneInfield')

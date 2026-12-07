@@ -37,7 +37,7 @@ func _process(delta: float) -> void:
 func sample_readouts() -> Dictionary:
 	var data := {"speed":0,"gear":"N","rpm":0.0,"redline":13800.0,"fuel":0.0,
 		"lap":"OUT","current":"--:--.---","last":"--:--.---","best":"--:--.---",
-		"session":"PRACTICE","servicing":false,"service_remaining":0.0,"limiter":false,"engine":true,
+		"session":"PRACTICE","servicing":false,"service_remaining":0.0,"pit_service_call":"","limiter":false,"engine":true,
 		"bars_active":false,"front_bar":1.0,"rear_bar":1.0,"front_wing_damage":0}
 	if not is_instance_valid(player):
 		return data
@@ -55,6 +55,7 @@ func sample_readouts() -> Dictionary:
 		data.fuel = state.fuel_gal
 		data.servicing = state.pit_stall_state == state.StallState.SERVICING
 		data.service_remaining = state.service_remaining
+		data.pit_service_call = state.pit_service_call
 		data.limiter = state.is_in_pit_speed_zone
 		data.engine = state.engine_running
 		if state.session != null:
@@ -204,6 +205,7 @@ func _draw() -> void:
 		_anti_roll_bar("R ARB",readouts.rear_bar,407)
 	var status := "ENGINE OFF" if not readouts.engine else ("PIT LIMIT" if readouts.limiter else "RUN")
 	if readouts.servicing:
-		status = "REFUELLING  /  %.1f s" % readouts.service_remaining
+		var service_label: String = readouts.pit_service_call if not readouts.pit_service_call.is_empty() else "PIT SERVICE"
+		status = "%s  /  %.1f s" % [service_label,readouts.service_remaining]
 	var status_size := 16 if readouts.bars_active else 21
 	text_at(status,Vector2(920-font.get_string_size(status,HORIZONTAL_ALIGNMENT_LEFT,-1,status_size).x,412),status_size)

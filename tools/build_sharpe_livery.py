@@ -2,27 +2,15 @@
 from livery_baker import *
 import sys
 
-dismore = '--dismore' in sys.argv
-car_number = '28' if dismore else '8'
-surname = 'DISMORE' if dismore else 'SHARPE'
-
-# Dimensions and locations are metres in the existing car's coordinate system.
-decals = [(lettering('DELPHI'), .36, .31, 1.23, .16),
-          (lettering('Futaba', YELLOW, True), .72, .715, .55, .11),
-          (lettering(car_number, WHITE, True), .36, .84, .24 if dismore else .17, .18),
-          (lettering('BOMBARDIER', WHITE, True), -1.64, .27, .47, .062),
-          (lettering('AEROSPACE', WHITE, True), -1.64, .205, .38, .052),
-          (lettering('BRYANT', WHITE, True), .90, .56, .25, .065),
-          (lettering('Firestone', WHITE, True), -.62, .55, .31, .053),
-          (lettering(surname, BLACK, True), 1.39, .27, .25, .05)]
-
-def paint(p, normal, name):
+def paint(p, normal, name, decals, number_art, dismore, rear_wing_colour):
     x,y,z = p.T
     c = np.tile(RED, (len(p),1)).astype(np.uint8)
     c[y < .16] = YELLOW
     if 'Wing' in name:
         c[:] = BLACK
         c[(z > 2.22) | (z < -2.13)] = YELLOW
+        if name == 'RearWing' and rear_wing_colour is not None:
+            c[:] = rear_wing_colour
     elif 'Endplate' in name:
         c[:] = YELLOW
         if 'Rear' in name:
@@ -54,7 +42,7 @@ def paint(p, normal, name):
             c[hit] = (rgba[:,:3]*alpha+c[hit]*(1-alpha)).astype(np.uint8)
     # Number on the nose, facing the front of the car.
     if normal[1] > .45 and name == 'Nose':
-        art = lettering_number
+        art = number_art
         u,v = x/(.24 if dismore else .18)+.5, (z+1.56)/.29+.5
         hit=(u>=0)&(u<1)&(v>=0)&(v<1)
         rgba=art[(v[hit]*art.shape[0]).astype(int),(u[hit]*art.shape[1]).astype(int)]
@@ -62,5 +50,25 @@ def paint(p, normal, name):
         c[hit]=(rgba[:,:3]*alpha+c[hit]*(1-alpha)).astype(np.uint8)
     return c
 
-lettering_number = lettering(car_number, WHITE, True)
-bake(paint, 'mark_dismore_2001.png' if dismore else 'scott_sharpe_2001.png')
+def build(filename, car_number, surname, rear_wing_colour=None):
+    dismore = car_number == '28'
+    number_art = lettering(car_number, WHITE, True)
+    # Dimensions and positions in the car's coordinate system, in metres.
+    decals = [(lettering('DELPHI'), .36, .31, 1.23, .16),
+              (lettering('Futaba', YELLOW, True), .72, .715, .55, .11),
+              (number_art, .36, .84, .24 if dismore else .17, .18),
+              (lettering('BOMBARDIER', WHITE, True), -1.64, .27, .47, .062),
+              (lettering('AEROSPACE', WHITE, True), -1.64, .205, .38, .052),
+              (lettering('BRYANT', WHITE, True), .90, .56, .25, .065),
+              (lettering('Firestone', WHITE, True), -.62, .55, .31, .053),
+              (lettering(surname, BLACK, True), 1.39, .27, .25, .05)]
+    bake(lambda points, normal, panel: paint(
+        points, normal, panel, decals, number_art, dismore, rear_wing_colour
+    ), filename)
+
+
+if __name__ == '__main__':
+    if '--dismore' in sys.argv:
+        build('mark_dismore_2001.png', '28', 'DISMORE')
+    else:
+        build('scott_sharpe_2001.png', '8', 'SHARPE')

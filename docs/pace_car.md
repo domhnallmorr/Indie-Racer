@@ -16,7 +16,7 @@ All ten race-enabled tracks have an authored `launch_zone.json` in their track p
 
 The ovals use the latter part of the final corner through 30 metres beyond its exit. Indianapolis preserves its original Turn 4 apex-to-exit window. Surfers Paradise uses the latter part of its final corner. Shared behaviour does not depend on distance from the finish line.
 
-`game/race/rolling_start.gd` releases the leader at a seeded random position within the zone, once the pace car is clear. Green follows acceleration, or the end of the zone for a hesitant human leader. Following cars observe actual acceleration ahead and react after 0.15-0.30 seconds. Initial starts follow each lane; single-file caution restarts follow the immediate predecessor. Lane holding and acceleration smoothing remain active without a second row delay.
+`game/race/rolling_start.gd` releases the leader at a seeded random position within the zone, once the pace car is clear. Green follows acceleration, or the end of the zone for a hesitant human leader. Following cars observe actual acceleration ahead and react after 0.15–0.30 seconds by default. Homestead sets `grid_reaction_scale` to 0.5 for the initial start, giving each follower 0.075–0.15 seconds to react. Initial starts follow each lane, and single-file caution restarts follow the immediate predecessor. Lane holding and acceleration smoothing remain active without a second row delay.
 
 Race Control owns restart arming, field-gathering checks, cancellation and the return to green. Released cars are exempt from the yellow speed cap and formation resynchronisation. Reactions continue after green until the whole field is released. Pit commitments and retirements remove cars from the pending reaction chain.
 

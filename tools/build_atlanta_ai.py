@@ -122,7 +122,7 @@ def build(telemetry):
     profile = dict(schema_version=1,method='ICR2',units='metres, seconds',reference_points=race,
         speed_mps=speeds,tactical_speed_mps=tactical,
         reference_lap_s=sum(2*d/(speeds[i]+speeds[(i+1)%count]) for i,d in enumerate(distances)),
-        roster_reference_lap_s=21.097133,driver_pace_spread=.45,driver_speed_weighting='profile_range',
+        roster_reference_lap_s=21.097133,driver_pace_spread=2.0,driver_speed_weighting='profile_range',
         source=f'Player telemetry {telemetry.name}; fastest clean ordered lap; measured speeds without lap-time normalization. Lateral trace smoothed over +/-20 m, compressed to the central eight percent for passing clearance, and projected onto current road. Central racing groove with passing paths fitted to the current Atlanta road edges.',
         source_sha256=hashlib.sha256(telemetry.read_bytes()).hexdigest(),
         source_metadata_sha256=hashlib.sha256(cfg.read_bytes()).hexdigest(),
@@ -145,8 +145,11 @@ def build(telemetry):
     write('ai/corner_regions.json',dict(schema_version=1,units='metres',reference_point_count=count,
         notes='Hold the chosen lane through each banked complex and the adjoining frontstretch bend.',regions=regions))
     write('ai/race.lp.json',profile)
-    write('ai/profiles.json',json.loads((ROOT/'content/tracks/mile_oval/ai/profiles.json').read_text()))
-    write('ai/pit_out.lp.json',dict(schema_version=1,departure_kph=30,cruise_kph=150,merge_acceleration_m=240))
+    if not (PACKAGE/'ai/profiles.json').exists():
+        profiles = json.loads((ROOT/'content/tracks/mile_oval/ai/profiles.json').read_text())
+        profiles['classes']['open_wheel']['ai_max_dirty_air_speed_loss'] = .01
+        write('ai/profiles.json',profiles)
+    write('ai/pit_out.lp.json',dict(schema_version=1,departure_kph=30,cruise_kph=175,merge_acceleration_m=320))
     write('ai/racecraft.json',dict(schema_version=1,overrides=dict(passing_speed_factor=1.0,
         lane_blend_distance_m=110,collision_guard_gap_m=20,green_launch_row_delay_s=.3,green_launch_lane_hold_s=8.0)))
     manifest=read('manifest.json')

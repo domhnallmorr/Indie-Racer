@@ -28,7 +28,7 @@ func _ready() -> void:
 	hide()
 
 func _physics_process(delta: float) -> void:
-	if not practice.player.driving_enabled:
+	if not practice.player.driving_enabled or practice.player_state.is_in_pit_lane:
 		spotter.reset()
 		clear_seconds = 0.0
 		hide()

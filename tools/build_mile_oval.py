@@ -171,7 +171,7 @@ def pit_halfwidth(s):
 ribbon('PitLane-col', PIT_START, PIT_END,
        lambda s: pit_center(s)-pit_halfwidth(s), lambda s: pit_center(s)+pit_halfwidth(s), PIT, 0.008)
 ribbon('PitBoxesConcrete-col', 115, STRAIGHT-15, -35.5, -29, CONCRETE)
-wall('PitSeparator', 125, STRAIGHT+ARC+15, -17, WHITE, 1.0)
+wall('PitSeparator', 125, STRAIGHT+ARC+15, -17, WHITE, .5)
 for offset in [-9.9, 9.6]:
     ribbon('TrackEdge', 0, LAP, offset-.075, offset+.075, WHITE, .022)
 ribbon('PitGuide', PIT_START+5, PIT_END-5,

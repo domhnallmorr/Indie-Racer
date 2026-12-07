@@ -20,6 +20,8 @@ BACKSTRAIGHT_END = 1491.0532536
 TURN_FOUR_END = 2168.184386
 INNER_WALL_VERGE = 20.0
 PIT_INNER_WALL = INNER+27.0
+# Infield face of the frontstretch separator, as built by pit_wall.gd.
+PIT_OUTER_WALL = INNER-22.86+30.0+.45
 AI_STRAIGHT_RIGHT_OFFSET = 1.8
 
 
@@ -262,21 +264,46 @@ def build(package=PACKAGE):
         route.append(p)
     reference['pit_path'] = route
     reference['ai_pit_path'] = ai_pit_travel_path(route, entry_seam, exit_seam)
+    # The 30 Nov player pit-in uses a shallow approach from the inside of
+    # the backstretch, then crosses the paved Turn 3 opening in one arc.
+    approach = [(1350, -6.2, .055), (1460, .9, .095),
+                (1491, 3.8, .125), (1550, 12.7, .173),
+                (1585, 18.9, .085)]
+    join_index = bisect.bisect_left(entry_ss, entry_separation+28)
+    join_station = entry_ss[join_index]
+    approach.append((join_station, APRON+VERGE+WIDTH/2-INNER, 0))
+    approach_points = []
+    for (a, offset_a, slope_a), (b, offset_b, slope_b) in zip(approach, approach[1:]):
+        for s in samples(a, b)[:-1]:
+            t = (s-a)/(b-a)
+            offset = ((2*t**3-3*t*t+1)*offset_a+(t**3-2*t*t+t)*(b-a)*slope_a
+                      +(-2*t**3+3*t*t)*offset_b+(t**3-t*t)*(b-a)*slope_b)
+            p = point(s, INNER+offset, .008)
+            if offset < 0:
+                i = min(len(banking)-1, bisect.bisect_left(distances, s))
+                p[1] += round(-offset*math.tan(math.radians(banking[i]['banking_deg'])), 5)
+            approach_points.append(p)
+    reference['ai_pit_entry_approach'] = {'points': approach_points, 'join_index': join_index}
     session = read('session.json')
     session['pit_lane']['half_width_m'] = WIDTH/2
     session['pit_lane']['exclude_racing_surface'] = True
 
     # Number downstream-to-upstream so the player keeps the first assigned bay.
     stall_distances = [lap+150-i*320/26 for i in range(27)]
-    boxes = []
-    for i, s in enumerate(stall_distances):
+    pace_station = lap+178
+
+    def pit_box(box_id, s, lateral):
         a, b = point(s-.25, 0), point(s+.25, 0)
-        boxes.append({'id': 'player_pit_01' if i == 0 else f'pit_{i+1:02d}',
-                      'position': point(s, INNER+20, .025),
-                      'heading_deg': math.degrees(math.atan2(-(b[0]-a[0]), -(b[2]-a[2])))})
+        return {'id': box_id, 'position': point(s, lateral, .025),
+                'heading_deg': math.degrees(math.atan2(-(b[0]-a[0]), -(b[2]-a[2])))}
+
+    boxes = [pit_box('player_pit_01' if i == 0 else f'pit_{i+1:02d}', s, INNER+20)
+             for i, s in enumerate(stall_distances)]
     session['pit_boxes'] = boxes
+    # Reserve a bay on the infield side, downstream of the numbered stalls.
+    session['pace_car_box'] = pit_box('pace_car_pit', pace_station, INNER+22)
     area = [point(s, d) for s, d in [(stall_distances[-1]-5, INNER+15.5),
-            (stall_distances[0]+5, INNER+15.5), (stall_distances[0]+5, INNER+23.5),
+            (pace_station+5, INNER+15.5), (pace_station+5, INNER+23.5),
             (stall_distances[-1]-5, INNER+23.5)]]
     session['pit_lane']['pit_box_area_xz'] = [[p[0], p[2]] for p in area]
     geometry['pit_stalls'] = {'count': 27, 'length_m': 9.0, 'width_m': 4.8,
@@ -285,9 +312,22 @@ def build(package=PACKAGE):
           [PIT_INNER_WALL+.45, INNER+32], '#888a80')
     geometry['pit_focus'] = boxes[0]['position']
 
-    # Draw the two transverse edges of the actual enforcement polygon.
-    polygon = session['pit_speed_zone']['polygon_xz']
+    # Keep the original entry and exit stations, but cover the whole width
+    # between the frontstretch separator and the infield wall.
+    def zone_edge(lateral):
+        offset = lateral-(INNER+17.0)
+        return [[round(x+tz/length*offset, 5), round(z-tx/length*offset, 5)]
+                for x, _, z in source['pit_path'][30:-30]]
+
+    polygon = zone_edge(PIT_OUTER_WALL)+zone_edge(PIT_INNER_WALL)[::-1]
     half = len(polygon)//2
+    # The runtime marker is 10 m wide and its sign is offset to the outside.
+    exit_marker = zone_edge(PIT_OUTER_WALL+5.0)[-1]
+    session['pit_speed_zone'].update(
+        polygon_xz=polygon, exit_line_x=exit_marker[0],
+        exit_pose={'position': [exit_marker[0], .275, exit_marker[1]],
+                   'heading_deg': math.degrees(math.atan2(-tx, -tz))})
+    # Draw the two transverse edges of the actual enforcement polygon.
     for name, a, b in [('PitSpeedStartLine', polygon[0], polygon[-1]),
                        ('PitSpeedEndLine', polygon[half-1], polygon[half])]:
         dx, dz = b[0]-a[0], b[1]-a[1]
@@ -305,6 +345,16 @@ def build(package=PACKAGE):
     write('geometry.json', geometry)
     write('ai/reference_paths.json', reference)
     write('session.json', session)
+    # Race timing spans the paved pit lane and access roads. The narrow
+    # pit-path query does not cover every line a driver can take on that paving.
+    timing = read('ai/timing_gates.json')
+    access_width = math.ceil(APRON + VERGE + WIDTH)
+    race_inner_widths = {'StartFinish': math.ceil(PIT_INNER_WALL),
+                         'Turns12': access_width, 'Turns34': access_width}
+    for gate in timing['gates']:
+        if gate['name'] in race_inner_widths:
+            gate['race_inner_half_width_m'] = race_inner_widths[gate['name']]
+    write('ai/timing_gates.json', timing)
     manifest = read('manifest.json')
     manifest['pit_boxes'] = len(boxes)
     write('manifest.json', manifest)

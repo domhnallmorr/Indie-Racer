@@ -1,4 +1,4 @@
-[gd_scene load_steps=13 format=3]
+[gd_scene load_steps=14 format=3]
 
 [ext_resource type="Script" path="res://content/tracks/texas/track.gd" id="1"]
 [ext_resource type="Script" path="res://content/tracks/texas/grandstand.gd" id="2"]
@@ -15,6 +15,7 @@
 [ext_resource type="Script" path="res://content/tracks/texas/speedway_club.gd" id="11"]
 
 [ext_resource type="Script" path="res://content/tracks/texas/advertising.gd" id="12"]
+[ext_resource type="Script" path="res://content/tracks/texas/horizon.gd" id="13"]
 
 [node name="Texas" type="Node3D"]
 script = ExtResource("1")
@@ -52,3 +53,6 @@ script = ExtResource("11")
 
 [node name="Advertising" type="Node3D" parent="."]
 script = ExtResource("12")
+
+[node name="PrairieHorizon" type="Node3D" parent="."]
+script = ExtResource("13")

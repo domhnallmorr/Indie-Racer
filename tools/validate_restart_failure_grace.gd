@@ -39,11 +39,11 @@ func run() -> void:
 	main.incidents._physics_process(0.0)
 	check(is_finite(main.incidents.debris_progress) and not control.active(),"Debris remains pending during spacing")
 	for entry in main.lap_timing.entries:
-		entry.laps += 9
-	check(not control.scripted_incident_allowed(),"Spacing lasts nine leader laps")
+		entry.laps += 6
+	check(not control.scripted_incident_allowed(),"Scripted incidents are still deferred at six leader laps")
 	for entry in main.lap_timing.entries:
 		entry.laps += 1
-	check(control.scripted_incident_allowed(),"Spacing expires at ten leader laps")
+	check(control.scripted_incident_allowed(),"Spacing expires at seven leader laps")
 	main.incidents._physics_process(0.0)
 	check(control.active() and control.reason == "Debris on track" and not is_finite(main.incidents.debris_progress),"Deferred debris triggers once after expiry")
 	main.session.finish_race()

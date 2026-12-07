@@ -27,7 +27,7 @@ less time. Tyres run concurrently with a six-second minimum when selected.
 These are gameplay timings rather than measured historical crew performance.
 Punctures force tyre replacement. Existing pit collision ghosting is retained.
 
-The default AI stop refills to capacity and replaces tyres. Under caution,
+The default AI stop refills to capacity and replaces tyres before the final fuel window. Under caution,
 lapped AI may select a fuel-only short-fill or stay out to try to earn a
 wave-around; see [cautions](cautions.md). Actual pit-exit order determines success.
 
@@ -46,11 +46,16 @@ The October 24 Indy entry check reduced the final 100 m from about 10.0 to
 19.7 to 14.4 seconds; limiter arrival rose from 66.2 to 80 km/h. These are
 isolated AI measurements, rather than a calibration against a recorded player stop.
 
-The player uses the same fuel delivery and tyre-service model. On the **F3 Fuel**
-panel, use **- 1 GAL / + 1 GAL** to select the next stop's target fuel quantity,
-and **Tyres: YES / NO** to select tyre service. These choices do not alter fuel
+When a tank can cover the remaining race distance, the crew automatically sets
+the target for player and AI using the leader's progress and each car's green-flag
+fuel burn. It adds two laps of reserve where capacity allows. Fuel already in the
+tank counts toward that target.
+
+On the **F3 Fuel** panel, use **- 1 GAL / + 1 GAL** to set the next stop's target
+before the final fuel window. The panel shows **Auto** during that window. Use
+**Tyres: YES / NO** to select tyre service. These choices do not alter fuel
 already in the car and cannot be changed during service. A target below the
-current load never removes fuel. The default is a full tank and fresh tyres.
+current load never removes fuel. Earlier stops default to a full tank and fresh tyres.
 The LCD shows the service countdown; control is released automatically when
 service finishes. A finished session does not release cars from service.
 

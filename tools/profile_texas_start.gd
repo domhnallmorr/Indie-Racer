@@ -274,7 +274,7 @@ func profile() -> void:
 		item.player_speed_kph = main.player.speed_mps*3.6
 	item.drive_player = drive_player
 	item.synchronized_logs = synchronized_logs
-	item.player_telemetry = main.player.telemetry.file != null
+	item.player_telemetry = main.player.telemetry.is_recording()
 	item.ai_telemetry_cars = main.ai_cars.filter(func(car): return car.get_node("Driver").diagnostic != null).size()
 	item.minimum_reported_fps = main.get_node("HUD/FPSCounter").minimum_reported_fps
 	if drive_player and replay_path.is_empty():

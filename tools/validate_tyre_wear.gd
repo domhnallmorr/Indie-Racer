@@ -96,7 +96,6 @@ func validate() -> void:
 		ai.start_refuelling(10.0)
 		driver.service_started = driver.elapsed
 		driver.service_duration_seconds = 10.0
-		driver.service_start_fuel = ai.fuel_gal
 		driver.elapsed += 9.0
 		check(driver._update_race_service() and ai.tyre_condition < 1.0,"AI holds worn tyres during service")
 		driver.elapsed += 1.0

@@ -184,7 +184,7 @@ def build(telemetry, lp_dir):
     profile = dict(schema_version=1,method='ICR2',units='metres, seconds',reference_points=race,
         speed_mps=speeds,tactical_speed_mps=tactical,lane_speed_mps=lane_speeds,
         reference_lap_s=sum(2*d/(speeds[i]+speeds[(i+1)%count]) for i,d in enumerate(distances)),
-        roster_reference_lap_s=21.097133,driver_pace_spread=.45,driver_speed_weighting='profile_range',
+        roster_reference_lap_s=21.097133,driver_pace_spread=2.0,driver_speed_weighting='profile_range',
         source=f'Player telemetry {telemetry.name}; fastest clean ordered lap and measured speed samples without lap-time normalization. Verified Homestead ICR2 RACE.LP groove smoothed and clipped only for road-edge clearance; passing is unavailable where 3.4 m separation does not fit; MINRACE/MAXRACE bound the current-road corridor. LP speeds are not used.',
         icr2_sources=provenance,
         icr2_track_identity=dict(name='Homestead Motorsports Complex',dat_sha256=archive_hash),
@@ -217,8 +217,10 @@ def build(telemetry, lp_dir):
             exit_speed_by_remaining_m=[[120,270],[291,246],[492,219],[640,205],[792,166],[891,96.56064],[1100,96.56064]],
             speed_curve_source='Player Homestead pit departure, practice_2026-11-02T12-59-44_34994.csv, 40.25-53.92 s; rounded spatial speed checkpoints, remaining distance measured to AI racing-line join.'))
     if not (PACKAGE/'ai/racecraft.json').exists():
-        write('ai/racecraft.json',dict(schema_version=1,overrides=dict(passing_speed_factor=1.0,
-            lane_blend_distance_m=110,collision_guard_gap_m=20,green_launch_row_delay_s=.3,green_launch_lane_hold_s=8.0,
+        write('ai/racecraft.json',dict(schema_version=1,overrides=dict(forecast_pass_commitment=True,passing_speed_factor=1.0,
+            passing_pull_out_max_gap_m=15.25,passing_tow_reserve_m=10.5,passing_clearance_m=4.2,
+            lane_blend_distance_m=110,collision_guard_gap_m=12,
+            green_launch_row_delay_s=.3,green_launch_lane_hold_s=8.0,
             green_launch_acceleration_mps2=8.0)))
     manifest=read('manifest.json')
     manifest['supported_session_modes']=['private_testing','practice','qualifying','race']

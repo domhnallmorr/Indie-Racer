@@ -1,8 +1,8 @@
 # Chicagoland Speedway — first scenery pass
 
-Choose **Chicagoland Speedway (Placeholder)** in Race Weekend setup, then
-**Private Testing**. No opponents or pace car are required. Other session modes
-remain disabled until AI paths and race behaviour are developed.
+Choose **Chicagoland Speedway (Placeholder)** in Race Weekend setup. Practice,
+Qualifying and Race use the shared open-wheel AI. Private Testing is available
+for solo driving.
 
 The supplied `Chicagln.dat` contains `Chicagln.trk`: a 2,407.070 m circuit with
 15 source sections. The native layout, including the curved backstretch, cubic
@@ -21,9 +21,18 @@ Includes basic paving, apron, outer collision wall, finish markings, ordered lap
 timing, inspection cameras and an NR2003-adapted pit lane with 43 stalls. The
 constant 16.4592 m racing width and scenery remain provisional. `source.json`
 records source provenance and assumptions; `banking.json` records sampled heights
-and slopes. The original DAT stays outside the project. No original textures,
-scenery or LP opponent speed profiles are imported. The `ai/` directory holds shared
-session paths and timing gates only.
+and slopes. The original DAT stays outside the project.
+
+## Opponent AI
+
+The Godot groove and passing limits use the matching NR2003 Chicagoland
+`race.lp`, `minrace.lp` and `maxrace.lp` lateral samples. The importer maps
+them to the retained oval using normalized lap distance and the same lateral
+datum as the pit lane. Paths follow the retained lateral elevation bands.
+Initial open-wheel pace is estimated from curvature and local banking.
+
+Run `python tools/build_chicagoland_ai.py` to rebuild from the cached laterals.
+Pass `--lp-dir <NR2003 Chicagoland folder>` to refresh them from the original files.
 
 ## Period scenery
 
@@ -120,7 +129,7 @@ python tools/build_chicagoland_pits.py --source 'C:\Papyrus\NASCAR Racing 2003 S
 ```
 
 Godot runtime validation: `--headless --path . --script tools/validate_chicagoland.gd`.
-Checks cover menu restrictions, solo spawning, collision banking for each lateral
+Checks cover available session modes, solo spawning, collision banking for each lateral
 road band, road/pit heights, ordered lap timing, pit departure, reset, scenery
 assembly, grass-bank collision and environment restoration.
 
@@ -132,11 +141,10 @@ height error is approximately 0.002 m.
 `--headless --fixed-fps 120 --path . --script tools/validate_chicagoland_pit_drive.gd`
 drives the real player physics through the full route at low speed. This checks
 physical driveability. The validated traversal completed with zero wall impacts
-and zero unsupported suspension ticks; opponent AI remains future work.
+and zero unsupported suspension ticks.
 
 `tools/capture_chicagoland.gd` captures overview, grandstands, turn one,
 backstretch, camping, infield, pit lane, pit overview, entry, exit and real
 cockpit/mirror views into `tmp/chicagoland_*.png`.
 
-Future work: refined scenery detail and road boundaries, opponent paths and
-pacing, then race validation before enabling additional `supported_session_modes`.
+Future work includes refining scenery, road boundaries and AI pace.

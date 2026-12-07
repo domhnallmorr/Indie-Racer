@@ -84,13 +84,15 @@ def erwin_paint(colours, points, panel):
     colours[(z > -.8) & (abs(y - shoulder) < .013)] = WHITE
 
 
-def bake_car(filename, number, base, digits, panel_colour, wing_colour, body_paint, sponsor, side_decals):
+def bake_car(filename, number, base, digits, panel_colour, wing_colour, body_paint, sponsor, side_decals,
+             *, rear_wing_text="FIREHAWK", rear_wing_faces_back=False, decorate=None):
     number_art = number_panel(number, digits, panel_colour)
-    wing = lettering("FIREHAWK", wing_colour, True)
+    wing = lettering(rear_wing_text, wing_colour, True)
+    wing_facing = 1 if rear_wing_faces_back else -1
     decals = [(lettering(*label), *placement) for label, placement in side_decals]
     decals.append((number_art, .43, .82, .27, .17))
-    main_sponsor = lettering(*sponsor)
-    decals.append((main_sponsor, .42, .333, 1.20, .142))
+    if sponsor is not None:
+        decals.append((lettering(*sponsor), .42, .333, 1.20, .142))
 
     def paint(points, normal, panel):
         x, y, z = points.T
@@ -109,7 +111,9 @@ def bake_car(filename, number, base, digits, panel_colour, wing_colour, body_pai
         if normal[1] > .45 and panel == "Nose":
             overlay(colours, number_art, .5 - x / .24, .5 - (z + 1.61) / .25)
         if normal[1] > .45 and panel == "RearWing":
-            overlay(colours, wing, .5 - x / .87, .5 - (z - 2.30) / .19)
+            overlay(colours, wing, .5 + wing_facing * x / .87, .5 + wing_facing * (z - 2.30) / .19)
+        if decorate is not None:
+            decorate(points, normal, panel, colours)
         return colours
 
     bake(paint, filename)

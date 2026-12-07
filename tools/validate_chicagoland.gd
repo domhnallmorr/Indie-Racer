@@ -17,24 +17,22 @@ func run() -> void:
 	root.add_child(menu)
 	menu._on_setup_continue_pressed()
 	check(menu.selected_track_name.contains("Chicagoland"), "Chicagoland is selectable")
-	for name in ["Practice", "Qualifying", "Race"]:
-		check(menu.weekend_screen.get_node("Panel/Margin/Layout/"+name).disabled, name+" disabled until AI exists")
-	check(not menu.weekend_screen.get_node("Panel/Margin/Layout/PrivateTesting").disabled, "Solo testing available")
+	for name in ["Practice", "Qualifying", "Race", "PrivateTesting"]:
+		check(not menu.session_board.get_node(name).disabled, name+" available in Race Weekend")
 	menu.free()
-	# A stale/externally requested race must also safely become a solo session.
-	root.set_meta("roster_selection", {"track_id":"chicagoland","session_mode":"race","file":"res://missing_roster.json","player_telemetry":false,"ai_telemetry":false})
+	root.set_meta("roster_selection", {"track_id":"chicagoland","session_mode":"private_testing","file":"res://missing_roster.json","player_telemetry":false,"ai_telemetry":false})
 	var main = load("res://game/main/main.tscn").instantiate()
 	var original_environment: Environment = main.get_node("WorldEnvironment").environment
 	var original_sun_energy: float = main.get_node("Sun").light_energy
 	root.add_child(main)
 	for i in range(5): await physics_frame
-	check(main.session_mode == "private_testing" and not main.ai_enabled, "Unsupported session falls back to solo")
+	check(main.session_mode == "private_testing" and not main.ai_enabled, "Private Testing starts solo")
 	check(main.ai_cars.is_empty() and main.pace_car == null, "No opponents or pace car")
 	check(main.player.physics_ready and main.player.driving_enabled, "Player physics ready")
 	check(main.player_state.pit_stall_state == main.player_state.StallState.STOPPED, "Player starts in stall")
 	check(main.track_data.contains_pit_lane(main.track_data.pit_box_transform().origin), "Stall is in pit area")
 	var panel = main.get_node("HUD/RaceUI/Shell/Layout/Content/Pages/RosterPanel")
-	for i in range(3): check(panel.session_choice.is_item_disabled(i), "Restart AI mode disabled")
+	for i in range(3): check(not panel.session_choice.is_item_disabled(i), "Restart AI mode available")
 	check(not panel.start.disabled, "Solo restart works without a roster")
 	var reference: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/tracks/chicagoland/ai/reference_paths.json"))
 	var track: Node3D = main.get_node("MileOval")

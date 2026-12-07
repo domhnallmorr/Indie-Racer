@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled;
 
+uniform float light_level : hint_range(0.0, 1.0) = 1.0;
+
 varying vec4 spectator;
 varying vec3 shirt;
 
@@ -54,5 +56,5 @@ void fragment() {
 		filled = true; colour = vec3(0.075, 0.07, 0.065);
 	}
 	if (!filled) discard;
-	ALBEDO = colour * 0.87;
+	ALBEDO = colour * (0.87 * light_level);
 }

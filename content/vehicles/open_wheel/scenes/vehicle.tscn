@@ -19,8 +19,9 @@ position = Vector3(0, 0.32, 0.06)
 shape = SubResource("BodyShape")
 
 [node name="Visual" parent="." instance=ExtResource("1")]
-metadata/tyre_contacts = PackedVector3Array(-0.715, 0, -1.342882, -0.823, 0, 1.757118, 0.715, 0, -1.342882, 0.823, 0, 1.757118)
+metadata/tyre_contacts = PackedVector3Array(-0.825, 0, -1.342882, -0.823, 0, 1.757118, 0.825, 0, -1.342882, 0.823, 0, 1.757118)
 metadata/cockpit_offset = Vector3(0, -0.13, -0.217)
+metadata/steering_wheel_pivot = Vector3(-0.00554, 0.4655, -0.431)
 
 [node name="EngineAudio" type="Node3D" parent="."]
 script = ExtResource("3_audio")

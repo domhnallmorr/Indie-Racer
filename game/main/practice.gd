@@ -111,6 +111,7 @@ func _ready() -> void:
 	player.track_data = track_data
 	player.track = $MileOval
 	wind.configure(selection,track_data.wind_profile,active_seed,selected_track,session_mode,$MileOval.global_basis)
+	get_tree().call_group("track_wind_visuals","set_track_wind",wind.world_mps)
 	player.wind_world_mps = wind.world_mps
 	player.player_state = player_state
 	player.driving_enabled = true
@@ -121,6 +122,7 @@ func _ready() -> void:
 		return
 	player_state.configure_fuel(player.parameters.values,max_fuel_capacity_gal if session_mode == "race" else 0.0)
 	player_state.configure_tyre_wear(active_seed ^ int("player".hash()))
+	player_state.pit_fault_rng.seed = active_seed ^ int("player pit faults".hash())
 	player.load_aero_setup(track_session_file)
 	player.load_gearing_setup(track_session_file)
 	player.load_roll_setup(track_session_file)
@@ -135,6 +137,7 @@ func _ready() -> void:
 	pit_marker.name = "PlayerPitCrew"
 	pit_marker.configure(track_data.pit_box_transform(),player_state.assigned_pit_box_id)
 	$MileOval.add_child(pit_marker)
+	pit_marker.watch_departure(player_state)
 	$InspectionCamera.focus_player()
 	if session_mode == "race":
 		session.start_race(track_data.race_laps)
@@ -146,6 +149,12 @@ func _ready() -> void:
 		session.start_practice()
 	if ai_enabled:
 		_spawn_ai()
+		set_ai_telemetry_recording(ai_telemetry_enabled)
+	if session_mode in ["race", "practice"]:
+		if roster.data.get("year") == 2001:
+			_add_ai_pit_crews(ai_cars.size())
+		elif selected_track == "indianapolis":
+			_add_ai_pit_crews(mini(2, ai_cars.size()))
 	player_state.configure_stall(player,session,$MileOval.global_transform*track_data.pit_box_transform())
 	for i in range(ai_cars.size()):
 		ai_cars[i].player_state.configure_stall(ai_cars[i],session,$MileOval.global_transform*track_data.pit_box_transform(i+1))
@@ -164,6 +173,8 @@ func _ready() -> void:
 		for car in [player]+ai_cars:
 			if _car_id(car) == grid_ids[0]:
 				formation_leader = car
+	if $MileOval.has_method("configure_session_lighting"):
+		$MileOval.configure_session_lighting(session, lap_timing)
 	if session_mode not in ["private_testing", "qualifying"]:
 		pace_car = preload("res://game/race/pace_car.gd").new()
 		pace_car.name = "PaceCar"
@@ -178,6 +189,8 @@ func _ready() -> void:
 	race_control.configure(self)
 	session.race_control = race_control
 	var clockwise: bool = ContentCatalog.tracks.get(selected_track, {}).get("direction") == "clockwise"
+	player_state.pit_lane_changed.connect($SpotterAudio.set_in_pit_lane)
+	$SpotterAudio.set_in_pit_lane(player_state.is_in_pit_lane)
 	$SpotterAudio.configure(self, clockwise)
 	incidents = preload("res://game/race/session_incidents.gd").new()
 	incidents.name = "Incidents"
@@ -188,6 +201,7 @@ func _ready() -> void:
 		qualifying_control = preload("res://game/race/qualifying_control.gd").new()
 		add_child(qualifying_control)
 		qualifying_control.configure(self)
+	player.telemetry_recording_changed.connect(func(recording: bool): player_telemetry_enabled = recording)
 	_add_race_ui()
 	var pit_monitor := preload("res://game/ui/pit_monitor.gd").new()
 	pit_monitor.name = "PitMonitor"
@@ -197,9 +211,49 @@ func _ready() -> void:
 	# Start after track, saved setup and input bindings have been configured so
 	# the recording metadata describes the actual session. F11 still toggles it.
 	if player_telemetry_enabled:
-		var telemetry_error: Error = player.telemetry.start(player)
-		if telemetry_error != OK:
-			push_error("Could not start player telemetry: "+error_string(telemetry_error))
+		player.set_telemetry_recording(true)
+
+func set_ai_telemetry_recording(enabled: bool) -> void:
+	ai_telemetry_enabled = enabled
+	for vehicle in ai_cars:
+		if not is_instance_valid(vehicle):
+			continue
+		var driver = vehicle.get_node("Driver")
+		if (driver.diagnostic != null) == enabled:
+			continue
+		driver.set_telemetry_recording(enabled)
+		if driver.diagnostic == null:
+			continue
+		var entry: Dictionary = vehicle.get_meta("roster_entry")
+		var metadata := ConfigFile.new()
+		metadata.set_value("roster","file",roster_file)
+		metadata.set_value("roster","seed",active_seed)
+		metadata.set_value("roster","ai_strength",ai_strength)
+		metadata.set_value("run","wind_world_mps",wind.world_mps)
+		metadata.set_value("driver","entry",entry)
+		metadata.set_value("driver","ratings",vehicle.get_meta("sampled_ratings"))
+		metadata.set_value("driver","track_profile",ai_profiles[entry.spec.ai_class])
+		metadata.save(driver.diagnostic.get_path().get_basename()+".cfg")
+
+func _add_ai_pit_crews(count: int) -> void:
+	const AiPitCrew = preload("res://content/vehicles/open_wheel/pit_crew/ai_pit_crew.gd")
+	for i in range(count):
+		var car = ai_cars[i]
+		var entry: Dictionary = car.get_meta("roster_entry")
+		var crew := AiPitCrew.new()
+		crew.name = "AIPitCrew%d" % (i + 1)
+		var box := i + 1
+		var pose: Transform3D = track_data.pit_box_transform(box)
+		# Leave room between neighbouring crews on the shortest pit boxes.
+		for adjacent in [box - 1, box + 1]:
+			if adjacent < track_data.pit_boxes.size():
+				var adjacent_pose: Transform3D = track_data.pit_box_transform(adjacent)
+				if pose.origin.distance_to(adjacent_pose.origin) < 10.0:
+					crew.compact_stall = true
+		crew.configure(pose, car.player_state.assigned_pit_box_id, Color.html(entry.colour))
+		crew.driver = car.get_node("Driver")
+		$MileOval.add_child(crew)
+		crew.watch_departure(car.player_state)
 
 func _car_id(car: Node3D) -> String:
 	return "player" if car == player else str(car.get_meta("roster_entry").id)
@@ -230,6 +284,7 @@ func _build_grid(selection: Dictionary) -> void:
 	fallback.append("player")
 	var track_id := track_session_file.get_base_dir().get_file()
 	var has_historical_grid: bool = roster.data.get("race_grid") is Array and roster.data.get("historical_grid_track") == track_id
+	track_data.grid_columns = 3 if has_historical_grid and roster.data.get("historical_grid_columns") == 3 else 2
 	var qualifying_grid: Array = selection.get("qualifying_grid", [])
 	if session_mode == "race" and qualifying_grid.is_empty() and not has_historical_grid and not roster.entries.is_empty():
 		var reference: Dictionary = {}
@@ -286,6 +341,12 @@ func _add_race_ui() -> void:
 	var race_ui := preload("res://game/ui/race_ui.tscn").instantiate()
 	race_ui.practice = self
 	race_ui.timing = lap_timing
+	var tv_timing := preload("res://game/ui/tv_timing.gd").new()
+	tv_timing.name = "TVTiming"
+	tv_timing.timing = lap_timing
+	tv_timing.camera = $InspectionCamera
+	$HUD.add_child(tv_timing)
+	race_ui.tv_timing = tv_timing
 	var roster_panel = race_ui.get_node("Shell/Layout/Content/Pages/RosterPanel")
 	roster_panel.practice = self
 	roster_panel.shell = race_ui
@@ -328,8 +389,7 @@ func _update_camera_shadows() -> void:
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if cockpit_shadows and track_shadow_mode == DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS else track_shadow_mode
 
 func _update_pit_state() -> void:
-	player_state.set_in_pit_lane(track_data.contains_pit_lane($MileOval.to_local(player.global_position)))
-	player_state.is_in_pit_speed_zone = track_data.contains_speed_limit_zone($MileOval.to_local(player.global_position))
+	player.update_zone_state()
 
 func _update_hud() -> void:
 	var status_text: String
@@ -366,11 +426,7 @@ func _update_hud() -> void:
 	if not player.get_node("Cockpit").active:
 		hud_text += "\n%.0f MPH  •  GEAR %s  •  %.0f RPM" % [absf(player_state.speed_mps)/0.44704,player.gear_text,player.engine_rpm]
 	var followed: int = $InspectionCamera.followed_ai
-	if $InspectionCamera.tv_mode:
-		var subject: Node3D = $InspectionCamera.followed_subject()
-		var driver_name := "Player" if subject == player else str(subject.get_meta("driver_name",subject.name))
-		hud_text += "\nTV CAMERA  •  P%d  •  %s" % [$InspectionCamera.followed_position(),driver_name]
-	elif followed >= 0 and followed < ai_cars.size():
+	if not $InspectionCamera.tv_mode and followed >= 0 and followed < ai_cars.size():
 		var followed_driver = ai_cars[followed].get_node("Driver")
 		var driver_status: String = ["IN BOX","PIT EXIT","RACING","FORMATION","PIT IN"][followed_driver.mode]
 		if followed_driver.race_plan.returning:
@@ -471,14 +527,20 @@ func _spawn_ai() -> void:
 		state.assigned_pit_box_id = track_data.pit_boxes[i+1].id
 		vehicle.update_zone_state()
 		var livery: Texture2D = load(entry.livery) if entry.has("livery") else null
-		preload("res://content/vehicles/open_wheel/liveries/apply_livery.gd").apply(vehicle.get_node("Visual"),livery,Color.html(entry.colour))
+		var visual: Node3D = vehicle.get_node("Visual")
+		preload("res://content/vehicles/open_wheel/liveries/apply_livery.gd").apply(visual,livery,Color.html(entry.colour))
+		var excluded: Array[Node] = []
+		if visual.has_meta("steering_wheel_pivot"):
+			var steering_visual := preload("res://game/vehicle/ai_steering_visual.gd").new()
+			if steering_visual.install(vehicle, visual):
+				excluded.append(steering_visual)
+			else:
+				steering_visual.free()
 		if batch_ai_visuals and vehicle.has_node("WheelVisuals") and not "--no-ai-visual-batches" in OS.get_cmdline_user_args():
-			# Chassis pieces move together. Preserve the original materials and
-			# wheel branches (including their animated tyre lettering).
-			var excluded: Array[Node] = []
+			# Batch chassis pieces, leaving the steering and tyre branches active.
 			for wheel in vehicle.get_node("WheelVisuals").wheels: excluded.append(wheel.node)
 			var batching = preload("res://game/render/static_visual_batches.gd").new()
-			batching.build(vehicle.get_node("Visual"),excluded,0.0,true)
+			batching.build(visual,excluded,0.0,true)
 			vehicle.set_meta("visual_batches",batching)
 		var driver := Node.new()
 		driver.name = "Driver"
@@ -486,9 +548,10 @@ func _spawn_ai() -> void:
 		vehicle.add_child(driver)
 		var sampled: Dictionary = roster.sample(entry,active_seed)
 		state.configure_tyre_wear(int(sampled.variation_seed))
+		state.pit_fault_rng.seed = int(sampled.variation_seed) ^ 0x517FA017
 		driver.configure_performance(sampled,ai_profiles[entry.spec.ai_class])
 		driver.configure_strength(ai_strength)
-		driver.configure(vehicle,data,4.0+6.0*(roster.entries.size()-1-roster_index),ai_telemetry_enabled)
+		driver.configure(vehicle,data,4.0+6.0*(roster.entries.size()-1-roster_index))
 		if not "--no-ai-motion-smoothing" in OS.get_cmdline_user_args():
 			var smoothing = preload("res://game/render/ai_motion_smoothing.gd").new()
 			smoothing.name = "AIMotionSmoothing"
@@ -499,21 +562,10 @@ func _spawn_ai() -> void:
 		driver.traffic_phase = i
 		if session_mode == "race":
 			driver.configure_race_pits(session,$MileOval.global_transform*track_data.pit_box_transform(i+1))
-			var lane: float = -track_data.grid_lane_spacing_m*.5 if grid_slot%2 == 0 else track_data.grid_lane_spacing_m*.5
-			driver.start_formation(lane,track_data.pace_speed_kph,grid_slot/2)
+			driver.start_formation(track_data.grid_lateral_offset(grid_slot), track_data.pace_speed_kph, track_data.grid_row(grid_slot))
 		else:
 			driver.configure_practice(session,int(sampled.variation_seed))
 		vehicle.set_meta("sampled_ratings",sampled)
-		if driver.diagnostic != null:
-			var metadata := ConfigFile.new()
-			metadata.set_value("roster","file",roster_file)
-			metadata.set_value("roster","seed",active_seed)
-			metadata.set_value("roster","ai_strength",ai_strength)
-			metadata.set_value("run","wind_world_mps",wind.world_mps)
-			metadata.set_value("driver","entry",entry)
-			metadata.set_value("driver","ratings",sampled)
-			metadata.set_value("driver","track_profile",ai_profiles[entry.spec.ai_class])
-			metadata.save(driver.diagnostic.get_path().get_basename()+".cfg")
 		ai_cars.append(vehicle)
 	# All drivers above use the same race/corridor data and track transform.
 	# Share exact-position projections so a packed field does not project each

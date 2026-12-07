@@ -35,6 +35,7 @@ var traffic_cooldown := 0.0
 var inside_side := SPOTTER.LEFT
 var last_traffic_event := ""
 var clear_armed := false
+var in_pit_lane := false
 
 func _ready() -> void:
 	if AudioServer.get_bus_index(AUDIO_BUS) < 0:
@@ -75,6 +76,16 @@ func _call_pre_race() -> void:
 	pre_race_called = true
 	event_triggered.emit(PRE_RACE)
 	play_event(PRE_RACE)
+
+func set_in_pit_lane(value: bool) -> void:
+	in_pit_lane = value
+	if in_pit_lane:
+		pending_pacecar_in = false
+		traffic_cooldown = 0.0
+		last_traffic_event = ""
+		clear_armed = false
+		current_event = ""
+		voice.stop()
 
 func reset() -> void:
 	_reset_start_sequence()
@@ -138,7 +149,7 @@ func _load_event(event: String) -> Array[AudioStream]:
 
 func play_event(event: String, interrupt: bool = false) -> bool:
 	# Priority calls replace an older call; ordinary calls skip a busy radio.
-	if not enabled or (voice.playing and not interrupt) or event.is_empty() or event.get_file() != event or event in [".", ".."]:
+	if not enabled or in_pit_lane or (voice.playing and not interrupt) or event.is_empty() or event.get_file() != event or event in [".", ".."]:
 		return false
 	if not banks.has(event):
 		banks[event] = _load_event(event)
@@ -160,7 +171,7 @@ func play_event(event: String, interrupt: bool = false) -> bool:
 	return true
 
 func update_traffic(detected_sides: int, occupied_sides: int, driving_enabled: bool) -> void:
-	if not enabled or not driving_enabled or main == null or main.session.status != main.session.Status.RUNNING:
+	if not enabled or in_pit_lane or not driving_enabled or main == null or main.session.status != main.session.Status.RUNNING:
 		clear_armed = false
 		return
 	# Occupancy includes the detector's clearance delay. Recheck it every tick

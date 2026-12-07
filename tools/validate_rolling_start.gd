@@ -7,6 +7,9 @@ func check(ok: bool, message: String) -> void:
 func _initialize() -> void: call_deferred("run")
 func run() -> void:
 	var tracks := DirAccess.get_directories_at("res://content/tracks")
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--track="):
+			tracks = PackedStringArray([arg.trim_prefix("--track=")])
 	var count := 0
 	for track_id in tracks:
 		var path := "res://content/tracks/"+track_id
@@ -70,9 +73,13 @@ func run() -> void:
 				check(start.released[0] and not start.released[1],label+": leader releases alone")
 				leader.speed_mps += 1.0
 				start.step(.01)
-				start.step(.1)
+				var shortened: bool = track_id == "homestead" and not single_file
+				var minimum_delay := .075 if shortened else .15
+				var maximum_delay := .15 if shortened else .30
+				check(start.reaction[1] >= minimum_delay and start.reaction[1] <= maximum_delay,label+": configured reaction range")
+				start.step(minimum_delay-.01)
 				check(not start.released[1],label+": reaction delay")
-				start.step(.21)
+				start.step(maximum_delay-minimum_delay+.02)
 				check(start.released[1],label+": first follower reacts")
 				check(start.released[2] != single_file,label+": correct lane or single-file predecessor")
 				for i in range(1,order.size()):
@@ -96,6 +103,7 @@ func run() -> void:
 					check(departure.released[1],label+": reaction skips departed predecessor")
 				main.free()
 				count += 1
+	check(count > 0,"At least one race-enabled track was selected")
 	for failure in failures: push_error(failure)
 	print("ROLLING START ",count," scenarios, failures=",failures.size())
 	quit(0 if failures.is_empty() else 1)

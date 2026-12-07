@@ -183,8 +183,10 @@ func capture() -> void:
 	var size := high-low
 	assert(absf(size.z-4.775)<0.015 and absf(size.x-2.0)<0.015)
 	var front = car.find_child("WheelFrontLeft",true,false)
+	var front_right = car.find_child("WheelFrontRight",true,false)
 	var rear = car.find_child("WheelRearLeft",true,false)
-	assert(front != null and rear != null)
+	assert(front != null and front_right != null and rear != null)
+	assert(absf(front_right.global_position.x-front.global_position.x-1.65)<0.001)
 	assert(absf(front.global_position.z-rear.global_position.z+3.1)<0.001)
 	assert(absf(front.global_position.z+1.342882)<0.001)
 	assert(absf(rear.global_position.z-1.757118)<0.001)

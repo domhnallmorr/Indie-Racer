@@ -1,8 +1,8 @@
 # Gateway International Raceway — scenery and NR2003 pits
 
-Choose **Gateway International Raceway (Placeholder)** in Race Weekend setup,
-then **Private Testing**. No AI opponents or pace car are required. Other session
-modes remain disabled until opponent paths and race behaviour are developed.
+Choose **Gateway International Raceway (Placeholder)** in Race Weekend setup.
+Practice, Qualifying and Race use the shared open-wheel AI. Private Testing is
+available for solo driving.
 
 The supplied `Gateway_98.dat` contains `gateway.trk`: a 2,011.662 m circuit with
 29 source sections. Native plan geometry, cubic elevations and banking
@@ -22,9 +22,18 @@ Includes road, outer collision wall, finish markings, ordered lap timing,
 inspection cameras and NR2003-derived pit access with 43 stall anchors. The
 18.1864 m racing width is retained; scenery remains approximate. `source.json`
 records source provenance and assumptions; `banking.json` records sampled road
-heights and banking. The source archive stays outside the project. No original
-textures, scenery or LP opponent speed profiles are imported. The `ai/` directory
-holds shared session paths and timing gates only.
+heights and banking. The source archive stays outside the project.
+
+## Opponent AI
+
+The Godot groove and passing limits use the matching `gateway_js` `race.lp`,
+`minrace.lp` and `maxrace.lp` lateral samples. The importer maps their positions
+by normalized lap distance and uses the same variable inner road edge as the
+pit lane. Paths follow the retained lateral elevation bands. Initial open-wheel
+pace is estimated from curvature and local banking.
+
+Run `python tools/build_gateway_ai.py` to rebuild from the cached laterals.
+Pass `--lp-dir <gateway_js folder>` to refresh them from the original files.
 
 ## NR2003 pit lane
 
@@ -50,8 +59,7 @@ limiter start/end stations are 1,841.68 m and 231.54 m across start/finish; the
 exit stays on the source route through the 643.39 m apron merge marker before
 joining the racing reference at 698.82 m. These are NR2003 source distances.
 The adapted route is approximately 1,474 m long. All 43 stalls have bay marks,
-collision support and pit/limiter coverage. The player keeps the first stall ID;
-additional anchors do not enable AI session modes.
+collision support and pit/limiter coverage. The player uses the first stall.
 
 `pit_source.json` stores numeric descriptors and source hashes for repeatable
 builds without the external game installation:

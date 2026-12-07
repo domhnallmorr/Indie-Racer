@@ -9,6 +9,7 @@ uniform float dash_length_m = 3.0;
 uniform float dash_period_m = 9.0;
 varying vec2 surface_position;
 #include "res://content/tracks/kansas/surface_detail.gdshaderinc"
+#include "res://content/tracks/richmond/floodlight_fill.gdshaderinc"
 
 void vertex() { surface_position=(MODEL_MATRIX*vec4(VERTEX,1.0)).xz; }
 
@@ -45,6 +46,7 @@ void fragment() {
 	}
 	base*=1.0-0.30*rubber;
 	ALBEDO=mix(base,vec3(0.73,0.72,0.66),paint);
+	EMISSION=ALBEDO*richmond_floodlight(COLOR.rg)*0.82;
 	NORMAL=surface_bump(VERTEX,NORMAL,dot(base,vec3(0.333333)),0.016);
 	ROUGHNESS=0.97-0.08*rubber;
 	SPECULAR=0.12;

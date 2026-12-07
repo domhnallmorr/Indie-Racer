@@ -8,7 +8,8 @@ const FLATBED_LAP := 3
 const LOAD_SECONDS := 10.0
 enum Stage { WAITING, SAFETY, LOADING, TOWING, DONE }
 var stage := Stage.WAITING
-var driver
+var car
+var pit_box: Transform3D
 var control
 var pace
 var original: Node3D
@@ -25,26 +26,32 @@ var tow_path := Curve3D.new()
 var tow_progress := 0.0
 var load_start := Transform3D.IDENTITY
 
-func configure(owner_driver) -> void:
-	driver = owner_driver
-	control = driver.practice_session.race_control
+func configure(incident_car, race_control, box: Transform3D) -> void:
+	car = incident_car
+	control = race_control
+	pit_box = box
 	pace = control.main.pace_car
 	last_pace_distance = pace.caution_distance
 	caution_number = control.caution_count
+	car.get_parent().add_child(self)
 
 func handoff() -> void:
 	# Snapshot only the render tree before the simulation recovers the real car.
-	original = driver.car.get_node("Visual")
-	incident_pose = driver.car.global_transform
+	original = car.get_node("Visual")
+	incident_pose = car.global_transform
 	# A nearly stationary pull-over can leave the car pointing sideways. Park
 	# response vehicles along the circuit, not along that final lateral motion.
-	var at := fposmod(driver.race_plan.distance,driver.race_length_m)
-	var point: Vector3 = driver._sample_path(driver.race,driver.race_distances,at)
-	var ahead: Vector3 = driver._sample_path(driver.race,driver.race_distances,fposmod(at+2.0,driver.race_length_m))
-	var forward: Vector3 = driver.car.track.global_basis*(ahead-point)
+	var at: float = control.position_of(car)
+	var point: Vector3 = control.circuit.sample_baked(at)
+	var ahead: Vector3 = control.circuit.sample_baked(fposmod(at+2.0,control.length))
+	var forward: Vector3 = car.track.global_basis*(ahead-point)
 	forward.y = 0.0
 	incident_pose.basis = Basis.looking_at(forward.normalized())
 	stranded = original.duplicate(0) as Node3D
+	if car == control.main.player:
+		# The pit-box cockpit camera masks parts of the player's own exterior.
+		for mesh in stranded.find_children("*", "GeometryInstance3D", true, false):
+			mesh.layers = 1
 	add_child(stranded)
 	stranded.global_transform = original.global_transform
 	original.hide()
@@ -60,7 +67,7 @@ func _physics_process(delta: float) -> void:
 		last_pace_distance = pace.caution_distance
 	else:
 		# Short cautions / the chequered flag must not strand the visual forever.
-		caution_metres += driver.car.track_data.pace_speed_kph/3.6*delta
+		caution_metres += car.track_data.pace_speed_kph/3.6*delta
 	if stranded == null:
 		return
 	var lap := 1+int(caution_metres/maxf(control.length,1.0))
@@ -104,8 +111,8 @@ func _truck(is_flatbed: bool, at: Vector3) -> Node3D:
 
 func _ground(point: Vector3) -> Vector3:
 	var query := PhysicsRayQueryParameters3D.create(point+Vector3.UP*6,point-Vector3.UP*12,1)
-	var excluded: Array[RID] = [driver.car.get_rid()]
-	for rival in driver.rivals:
+	var excluded: Array[RID] = [control.main.player.get_rid()]
+	for rival in control.main.ai_cars:
 		excluded.append(rival.get_rid())
 	query.exclude = excluded
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
@@ -118,42 +125,67 @@ func _add_crew() -> void:
 	add_child(crew)
 	# Follow the stopped car's actual heading, even after a sideways pull-over.
 	var car_pose := Transform3D(stranded.global_basis.orthonormalized(), stranded.global_position)
-	for i in range(2):
-		var z: float = [-.65, .95][i]
-		var person := WORKER.new()
-		person.name = "RecoveryWorker%d" % (i + 1)
-		person.pose_index = i
-		person.work_target = car_pose * Vector3(0, 0, z)
-		crew.add_child(person)
-		person.global_position = _ground(car_pose * Vector3(-1.4, 0, z))
-		person.update_facing()
+	_place_worker(WORKER.Pose.INSPECTOR, car_pose * Vector3(-1.4, 0, -.65), car_pose * Vector3(0, 0, -.65))
+	_place_worker(WORKER.Pose.MECHANIC, car_pose * Vector3(-1.4, 0, .95), car_pose * Vector3(0, 0, .95))
+	_place_worker(WORKER.Pose.EXTINGUISHER, car_pose * Vector3(.65, 0, 3.25), car_pose.origin)
+	var truck_pose := pickup.global_transform
+	_place_worker(WORKER.Pose.RADIO, truck_pose * Vector3(1.65, 0, -2.6), car_pose.origin)
+	_place_worker(WORKER.Pose.EQUIPMENT, truck_pose * Vector3(1.40, 0, 1.6), truck_pose * Vector3(.45, 0, 1.6))
+
+func _place_worker(role: WORKER.Pose, at: Vector3, target: Vector3) -> void:
+	var person := WORKER.new()
+	person.pose = role
+	person.work_target = target
+	crew.add_child(person)
+	person.global_position = _ground(at)
+	person.update_facing()
 
 func _build_tow_path() -> void:
-	var track: Node3D = driver.car.track
+	var track: Node3D = car.track
+	var pit: PackedVector3Array = car.track_data.pit_path
+	var inside := PackedVector3Array()
+	var join: int
+	# The apron and pit approach are shared track geometry. Use the same
+	# authored route for a player tow as for an AI tow.
+	if not control.main.ai_cars.is_empty():
+		var driver = control.main.ai_cars[0].get_node("Driver")
+		for i in range(driver.race.size()):
+			inside.append(driver._inside_return_point(i))
+		join = driver.pit_approach_join_index
+	else:
+		var count := maxi(3, ceili(control.length / 10.0))
+		var step: float = control.length / count
+		for i in range(count):
+			inside.append(control.incident_edge(i * step, false))
+		join = floori(fposmod(control.circuit.get_closest_offset(pit[0]) - 70.0, control.length) / step)
 	var start := track.to_local(flatbed.global_position)
 	var nearest := 0
-	for i in range(driver.race.size()):
-		if start.distance_squared_to(driver._inside_return_point(i)) < start.distance_squared_to(driver._inside_return_point(nearest)):
+	for i in range(inside.size()):
+		if start.distance_squared_to(inside[i]) < start.distance_squared_to(inside[nearest]):
 			nearest = i
 	tow_path.add_point(flatbed.global_position)
-	var cursor: int = (nearest+1)%driver.race.size()
-	while cursor != (driver.pit_approach_join_index+1)%driver.race.size():
-		tow_path.add_point(track.to_global(driver._inside_return_point(cursor)))
-		cursor = (cursor+1)%driver.race.size()
-	var pit: PackedVector3Array = driver.car.track_data.pit_path
+	# A wreck may be at the outside wall. Drive forward while moving onto
+	# the apron instead of turning straight across the track at pickup.
+	var offset := start - inside[nearest]
+	var travelled := 0.0
+	var cursor := nearest
+	while cursor != join:
+		var next := (cursor+1)%inside.size()
+		travelled += inside[cursor].distance_to(inside[next])
+		cursor = next
+		var blend := smoothstep(0.0, maxf(1.0, offset.length()*3.0), travelled)
+		tow_path.add_point(track.to_global(inside[cursor] + offset*(1.0-blend)))
 	var a := tow_path.get_point_position(tow_path.point_count-1)
 	var b := track.to_global(pit[0])
-	var join: int = driver.pit_approach_join_index
-	var tangent: Vector3 = track.global_basis*(driver._inside_return_point((join+1)%driver.race.size())-driver._inside_return_point(join)).normalized()
+	var tangent: Vector3 = track.global_basis*(inside[(join+1)%inside.size()]-inside[join]).normalized()
 	var end_tangent := track.global_basis*(pit[1]-pit[0]).normalized()
 	var span := a.distance_to(b)
 	for i in range(1,51):
 		var t := i/50.0
 		tow_path.add_point((2*t*t*t-3*t*t+1)*a+(t*t*t-2*t*t+t)*tangent*span+(-2*t*t*t+3*t*t)*b+(t*t*t-t*t)*end_tangent*span)
-	var box := track.to_local(driver.pit_box_pose.origin)
-	for point in pit:
-		if point.x > box.x:
-			break
+	var last: int = car.track_data.nearest_pit_index(track.to_local(pit_box.origin))
+	for i in range(last+1):
+		var point := pit[i]
 		if track.to_global(point).distance_to(tow_path.get_point_position(tow_path.point_count-1)) > .1:
 			tow_path.add_point(track.to_global(point))
 

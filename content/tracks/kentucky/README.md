@@ -1,8 +1,8 @@
 # Kentucky Speedway — scenery and NR2003 pit lane
 
-Choose **Kentucky Speedway (Placeholder)** in Race Weekend setup, then **Private
-Testing**. No AI opponents or pace car are needed. Other session modes remain
-disabled until opponent driving data and race behaviour are developed.
+Choose **Kentucky Speedway (Placeholder)** in Race Weekend setup. Practice,
+Qualifying and Race use the shared open-wheel AI. Private Testing is available
+for solo driving.
 
 The supplied `kentucky.dat` contains `kentucky.trk`: a 2,421.870 m circuit with
 28 source sections and five lateral elevation control lines. The native layout,
@@ -26,9 +26,18 @@ Includes basic road, apron, outer collision wall, finish markings, ordered timin
 inspection cameras and an NR2003-derived pit complex with 43 stalls. Constant
 21.336 m road width remains provisional. `source.json` records
 provenance and assumptions; `banking.json` records road-edge and lateral-band
-heights and slopes. The original DAT stays outside the project. No source art or
-LP opponent profiles are imported. The `ai/` directory holds shared session paths
-and timing gates only; no opponent driving profile is enabled.
+heights and slopes. The original DAT stays outside the project.
+
+## Opponent AI
+
+The Godot groove and passing limits use the matching `Kentucky_js`
+`race.lp`, `minrace.lp` and `maxrace.lp` lateral samples. The importer maps
+them to the retained oval using normalized lap distance and the same lateral
+datum as the pit lane. Paths follow the road's lateral elevation bands, and
+the initial open-wheel pace is estimated from curvature and local banking.
+
+Run `python tools/build_kentucky_ai.py` to rebuild from the cached laterals.
+Pass `--lp-dir <Kentucky_js folder>` to refresh them from the original files.
 
 ## Pit lane
 
@@ -53,7 +62,7 @@ local corrections at equal normalized lap stations attach the pit complex to
 the existing oval. The NR inner road datum at lateral 16.768272 m maps to the
 ICR2 inner edge at 10.668 m. The narrower NR apron is adapted to the retained
 7.5 m apron, with an exact mesh seam and a six-metre plan correction fade.
-Road and apron vertices, banking, timing and race settings remain unchanged.
+The pit adaptation retains the road and apron vertices, banking and timing.
 This is an adaptation to the ICR2 oval, not an unchanged NR2003 reproduction.
 
 Source entry starts at 1,370 m and reaches the limiter at 2,087.57 m. The

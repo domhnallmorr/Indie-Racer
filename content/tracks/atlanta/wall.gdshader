@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled;
+uniform float floodlight_intensity = 0.0;
 float hash(vec2 p) { return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
 float noise(vec2 p) {
  vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
@@ -16,6 +17,7 @@ void fragment() {
  // White paint over concrete, with subtle pores, panel joints and lower grime.
  ALBEDO=vec3(.91,.91,.88)*(1.0-dirt*.65-joints*.12-rub*.65);
  ALBEDO*=.97+.035*mottling+(grain-.5)*.035;
+ EMISSION=ALBEDO*vec3(1.0,.95,.84)*COLOR.r*floodlight_intensity*.36;
  ROUGHNESS=.95;
  SPECULAR=.12;
 }

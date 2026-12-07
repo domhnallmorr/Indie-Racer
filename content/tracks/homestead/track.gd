@@ -3,6 +3,7 @@ extends Node3D
 ## Surfaces and collisions share exactly the same imported sample geometry.
 ## Build visuals in the 3D editor too; physics is only needed during play.
 var camera_positions: Array = []
+var tv_cameras: RefCounted
 var bank_focus := Vector3.ZERO
 var pit_focus := Vector3.ZERO
 var overview_distance := 1100.0
@@ -10,6 +11,7 @@ var _road_material: ShaderMaterial
 var _paved_material: ShaderMaterial
 var _apron_material: ShaderMaterial
 var _wall_material: ShaderMaterial
+var _verge_material: ShaderMaterial
 var _road_distances := PackedFloat32Array()
 var _corner_weights := PackedFloat32Array()
 
@@ -18,6 +20,8 @@ func _ready() -> void:
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/tracks/homestead/geometry.json"))
 	_prepare_materials(data)
 	camera_positions = data.cameras
+	if not Engine.is_editor_hint():
+		tv_cameras = preload("res://content/tracks/homestead/tv_cameras.gd").new(data)
 	bank_focus = _v(data.bank_focus)
 	pit_focus = _v(data.pit_focus)
 	for strip in data.strips:
@@ -25,18 +29,14 @@ func _ready() -> void:
 	var pit_wall = preload("res://content/tracks/homestead/pit_wall.gd").new()
 	pit_wall.name = "FrontstretchPitWall"
 	add_child(pit_wall)
-	pit_wall.build(data)
+	pit_wall.build(data, _verge_material)
 	var ground := MeshInstance3D.new()
 	ground.name = "Ground"
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(10000,10000)
 	ground.mesh = plane
 	ground.position.y = -.2
-	var turf := ShaderMaterial.new()
-	turf.shader = preload("res://content/tracks/homestead/ground_surface.gdshader")
-	turf.set_shader_parameter("base_color",Color("70784a"))
-	turf.set_shader_parameter("secondary_color",Color("96916a"))
-	ground.material_override = turf
+	ground.material_override = _turf_material(Color("687e46"),Color("898752"))
 	add_child(ground)
 	if not Engine.is_editor_hint():
 		ground.create_trimesh_collision()
@@ -72,6 +72,10 @@ func _ready() -> void:
 	service_area.name = "BackstretchServiceArea"
 	add_child(service_area)
 	service_area.build(data)
+	var details = preload("res://content/tracks/homestead/trackside_details.gd").new()
+	details.name = "TracksideDetails"
+	add_child(details)
+	details.build(data, victory_lane, infield.PADDOCK_ELEVATION)
 	_wall_lettering(data)
 	var session: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/tracks/homestead/session.json"))
 	var stations = preload("res://content/tracks/homestead/pit_stations.gd").new()
@@ -107,6 +111,7 @@ func _configure_environment() -> void:
 		sun.rotation_degrees = Vector3(-40,155,0)
 
 func _prepare_materials(data: Dictionary) -> void:
+	_verge_material = _turf_material(Color("657c43"),Color("8b8d51"))
 	_road_material = ShaderMaterial.new()
 	_road_material.shader = preload("res://content/tracks/homestead/asphalt.gdshader")
 	_paved_material = _road_material.duplicate()
@@ -163,6 +168,15 @@ func _material(colour: String) -> StandardMaterial3D:
 	mat.roughness = .95
 	return mat
 
+func _turf_material(base: Color, dry: Color) -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = preload("res://content/tracks/homestead/ground_surface.gdshader")
+	material.set_shader_parameter("surface_kind",1)
+	material.set_shader_parameter("turf_detail",preload("res://content/tracks/kansas/textures/grass.png"))
+	material.set_shader_parameter("base_color",base)
+	material.set_shader_parameter("secondary_color",dry)
+	return material
+
 func _build_strip(data: Dictionary) -> void:
 	var rows: Array = data.rows
 	var builder := SurfaceTool.new()
@@ -175,11 +189,7 @@ func _build_strip(data: Dictionary) -> void:
 	if data.name == "Apron": builder.set_material(_apron_material)
 	if data.name in ["PitRoad","PitExitRoad","PitExitConnector","PitExitMerge","PitEntryRoad","PitEntryApproach","PitEntryConnector","PitLaneInnerApron","PitCanopyPad"]: builder.set_material(_paved_material)
 	if data.name in ["GroundPitExitVerge","GroundPitEntryVerge","GroundInnerWallVerge"]:
-		var turf := ShaderMaterial.new()
-		turf.shader = preload("res://content/tracks/homestead/ground_surface.gdshader")
-		turf.set_shader_parameter("base_color",Color("657c43"))
-		turf.set_shader_parameter("secondary_color",Color("8b8d51"))
-		builder.set_material(turf)
+		builder.set_material(_verge_material)
 	if data.name in ["OuterWall","InnerWall","InnerWallCaps"]: builder.set_material(_wall_material)
 	var wall_distance := 0.0
 	for i in range(rows.size()-1):

@@ -11,6 +11,36 @@ func check(ok: bool, message: String) -> void:
 func vec(p: Array) -> Vector3:
 	return Vector3(p[0],p[1],p[2])
 
+func cross_timing_gate(timing, entry: Dictionary, index: int, at: float, inside_m := 0.0) -> void:
+	var gate: Dictionary = timing.gates[index]
+	var normal := vec(gate.normal)
+	var crossing := vec(gate.point) - normal.cross(Vector3.UP) * inside_m
+	entry.previous = crossing - normal
+	timing.sample(entry, crossing + normal, at - .1, at + .1)
+
+func check_pit_scoring(main, timing, entry: Dictionary) -> void:
+	# The reported pit-in crossed the line 20.4 m inside the track centre,
+	# on pavement between the main gate and the pit-path corridor.
+	var gate: Dictionary = timing.gates[0]
+	var crossing := vec(gate.point) - vec(gate.normal).cross(Vector3.UP) * 20.4
+	check(not main.track_data.contains_pit_lane(crossing), "Regression crossing is outside the pit-path corridor")
+	timing.reset_for_race()
+	cross_timing_gate(timing, entry, 0, 1.0, 20.4)
+	check(not entry.armed, "Private testing ignores the pit-side finish crossing")
+	main.session.start_race()
+	timing.reset_for_race()
+	cross_timing_gate(timing, entry, 0, 1.0)
+	cross_timing_gate(timing, entry, 1, 10.0)
+	cross_timing_gate(timing, entry, 2, 20.0)
+	cross_timing_gate(timing, entry, 3, 30.0, 33.6)
+	cross_timing_gate(timing, entry, 0, 45.0, 20.4)
+	check(entry.laps == 1 and entry.line_crossings.has(1), "Pit-in lap counts at the finish line")
+	cross_timing_gate(timing, entry, 1, 65.0, 33.6)
+	cross_timing_gate(timing, entry, 2, 75.0)
+	cross_timing_gate(timing, entry, 3, 85.0)
+	cross_timing_gate(timing, entry, 0, 95.0)
+	check(entry.laps == 2, "Pit-out lap also counts")
+
 func run() -> void:
 	root.set_meta("roster_selection", {"track_id":"homestead","session_mode":"private_testing","player_telemetry":false,"ai_telemetry":false})
 	var menu = load("res://game/main/menu.tscn").instantiate()
@@ -190,7 +220,8 @@ func run() -> void:
 			var center := face+inward*.225+Vector3.RIGHT*.2
 			var query := PhysicsRayQueryParameters3D.create(center+Vector3(0,3,0),center-Vector3(0,1,0),1)
 			var hit := root.world_3d.direct_space_state.intersect_ray(query)
-			check(not hit.is_empty() and hit.position.y > 1.3,"Pit wall has collision")
+			check(not hit.is_empty() and hit.collider.get_parent().name == "ConcretePitWall"
+				and absf(hit.position.y-face.y-.55) < .02,"Pit wall has collision at 0.55 m")
 			for point in reference.pit_path:
 				var p := vec(point)
 				check(Vector2(p.x-face.x,p.z-face.z).length() > 6,"Pit route clears separator wall")
@@ -234,6 +265,7 @@ func run() -> void:
 	event.pressed = true
 	main._unhandled_input(event)
 	check(main.player_state.pit_stall_state == main.player_state.StallState.STOPPED, "Reset returns to stall")
+	check_pit_scoring(main, timing, entry)
 	main.free()
 	for failure in failures: push_error(failure)
 	print("HOMESTEAD VALIDATION: ", "PASS" if failures.is_empty() else failures)

@@ -35,7 +35,7 @@ func run() -> void:
 	main.player.global_transform = main.get_node("MileOval").global_transform*main.track_data.pit_box_transform()
 	main.player.reset_dynamics()
 	var pace = main.pace_car
-	check(main.track_data.pit_boxes.size() == 33,"33 assignable racing boxes")
+	check(main.track_data.pit_boxes.size() == 34,"34 assignable racing boxes")
 	check(main.track_data.pace_car_box.origin.x+2.5 < main.track_data.speed_exit_x,"Pace bay before limiter exit")
 	for box in main.track_data.pit_boxes:
 		var p := Vector3(box.position[0],box.position[1],box.position[2])

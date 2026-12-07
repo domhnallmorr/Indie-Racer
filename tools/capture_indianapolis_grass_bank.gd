@@ -12,16 +12,20 @@ func run() -> void:
 	await physics_frame
 	await physics_frame
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/tracks/indianapolis/geometry.json"))
-	var bank: Dictionary = preload("res://content/tracks/indianapolis/spectator_bank.gd").build(data)
+	const BANK = preload("res://content/tracks/indianapolis/spectator_bank.gd")
+	var banks := [BANK.build(data)]
+	banks.append_array(BANK.turn_mounds(data))
 	var probes := 0
 	var failures := 0
-	for i in range(1,bank.rows.size()-1,17):
-		for j in [4,12,20,28,36]:
-			var at := (v(bank.rows[i][j])+v(bank.rows[i+1][j])+v(bank.rows[i+1][j+1]))/3.0
-			var hit := root.world_3d.direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at+Vector3.UP*4,at-Vector3.UP))
-			probes += 1
-			if hit.is_empty() or absf(hit.position.y-at.y) > .005: failures += 1
-	print("GRASS BANK start=",bank.start_m," end=",bank.end_m," height=",bank.height_m," surface probes=",probes," failures=",failures)
+	for bank: Dictionary in banks:
+		var width: int = bank.rows[0].size()-1
+		for i in range(1,bank.rows.size()-1,17):
+			for j in range(4,width,8):
+				var at := (v(bank.rows[i][j])+v(bank.rows[i+1][j])+v(bank.rows[i+1][j+1]))/3.0
+				var hit := root.world_3d.direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at+Vector3.UP*4,at-Vector3.UP))
+				probes += 1
+				if hit.is_empty() or absf(hit.position.y-at.y) > .005: failures += 1
+	print("GRASS BANKS: ",banks.size()," surfaces, ",probes," probes, ",failures," failures")
 	if DisplayServer.get_name() == "headless":
 		quit(0 if failures == 0 else 1)
 		return

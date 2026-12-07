@@ -27,6 +27,14 @@ their coverage hold the innermost source height. The `ai/` directory contains
 shared reference paths, timing gates, player-derived speed data and authored
 racing/passing corridors.
 
+Press **Left Arrow** once for the TV view. It rotates to a different camera
+set automatically after about half a lap of driving, at the next suitable cut.
+TV1 and TV2 use cut distances from
+`atlan99.scr` (five and four shots), with framing authored for this scene.
+TV3 has nine fixed-zoom cameras mounted on the track side of the outer wall.
+Each TV3 shot holds through the close pass before cutting to the next mount.
+TV3 has a 10% chance per eligible draw and is skipped on consecutive picks.
+
 The pit road now has a straight central service section parallel to the central
 frontstretch, with smooth connections to the apron after Turn 4 and before
 Turn 1. A textured, collidable grass verge fills the gap to the bowed racing
@@ -148,13 +156,18 @@ to 10 m over the first 60 m, then returns to the frontstretch width beyond
 Turn 4. The inner wall continues from the backstraight around the verge
 and along the apron toward pit entry.
 
+The Turn 4 apron carries the inside edge's banking across the seam and
+eases back to the original flat profile before the pit-road entrance.
+The shaped section starts about 250 m before the entrance, giving cars
+room to peel off earlier in Turn 4.
+
 At the Turn 3 approach, grass replaces the narrowing backstraight apron
 so the inner wall follows one smooth inward sweep, avoiding an outward
 dogleg. The combined apron/verge offset grows from 18 m to 30 m at mid-turn.
 
-A 1.2 m high, 0.5 m thick white concrete pit wall runs along the infield
-edge of pit road. It remains straight beside the service lane and blends
-into matching cross-sections of the circuit inner wall at pit entry/exit.
+A 0.6 m high, 0.5 m thick white concrete pit wall runs along the infield
+edge of the straight service lane. It tapers to meet the 1.2 m circuit inner
+wall at pit entry and exit.
 Rendering and collision use the same geometry.
 
 The straight service lane has 28 evenly spaced 10 m long painted stalls,
@@ -208,12 +221,18 @@ Geometry rebuilds retain AI session availability and the current track grip;
 rebuild the AI profile after modifying racing geometry.
 
 Atlanta's AI holds its chosen lane through the banked complexes and adjoining
-frontstretch bends. Pit merges use an early hold point, full-corridor traffic
-checks and acceleration-aware gap prediction. Merging cars join and hold the inside groove through Turn 1 while
-accelerating, leaving the centre groove clear. Stall centres sit 4.8 m infield of
-the pit guide; compact 8 m entry/departure connectors avoid sweeping through neighbouring
-parked cars. Departures use 30 km/h through the short connector, then accelerate
-along pit road. These Atlanta-specific route rules leave other tracks unchanged.
+frontstretch bends. On pit exit, cars follow the paved apron through Turns 1
+and 2 and blend into the inside groove on the backstretch. If traffic blocks the crossing,
+AI cars stay low and keep accelerating toward racing speed. They check
+again about 70 m farther along the apron and join the inside groove
+when the predicted gap is clear. The pit travel lane runs 3.5 m toward
+the track from the pit guide. Compact 8 m stall connectors keep cars clear
+of neighbouring boxes, with a 30 km/h departure target through the short connector.
+
+The AI pit-in route uses the low line and braking trace from
+`practice_2026-12-04T19-05-39_43490.csv`. The recorded car crossed near
+the pit-road mouth. The AI moves onto the rounded Turn 4 apron earlier,
+then follows it into the travel lane and brakes for the painted limiter.
 
 Validated on 1 November 2026: private testing/menu checks; two-car clean-air
 pace, practice and qualifying; 27-opponent practice release (all joined without
@@ -222,6 +241,15 @@ and a complete entry/refuel/departure/rejoin cycle. The full-field race run
 recorded no vehicle contacts and retained at least 1.7 m centre-to-road-edge
 clearance. These are deterministic headless checks at seed 42, not a guarantee
 for every traffic situation or player interaction.
+
+### Race and practice lighting
+
+Race formation and the green flag are in daylight. Sunset follows the race
+clock and scales with the selected lap count. The floodlights brighten through
+dusk and the checkered flag is under full night lighting, even in a one-lap race.
+In a standard one-hour practice, the floodlights start coming on around minute
+25 and the track reaches full night around minute 47. Qualifying and private
+testing use fixed daylight.
 
 ### Low-line pit detection
 

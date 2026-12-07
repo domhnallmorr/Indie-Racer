@@ -19,6 +19,7 @@ func capture() -> void:
 	root.add_child(environment)
 	var camera := Camera3D.new()
 	root.add_child(camera)
+	camera.near = .5
 	camera.far = 5000
 	var pylon: Node3D = track.get_node("ScoringPylon")
 	var forward := -pylon.basis.z
@@ -66,5 +67,37 @@ func capture() -> void:
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("res://tmp/indianapolis_backstretch_trees.png")
 	print("INDIANAPOLIS TREES: 51 trees, 10 shared mesh batches, no collision bodies")
+	var paddock: Node3D = track.get_node("GasolineAlley")
+	assert(paddock.find_children("*","CollisionObject3D",true,false).is_empty())
+	var terrace: Node3D = track.get_node("Grandstands/PitRoadTerrace")
+	for mesh: MeshInstance3D in terrace.find_children("*","MeshInstance3D",false,false):
+		var vertices: PackedVector3Array = mesh.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		for vertex in vertices:
+			var station := paddock.to_local(mesh.to_global(vertex)).z
+			assert(absf(station-paddock.ENTRANCE_STATION) > paddock.ENTRANCE_WIDTH*.5-.07,
+				"Pit Road Terrace geometry crosses the Gasoline Alley opening")
+	var bay_numbers := {}
+	for label: Label3D in paddock.find_children("*","Label3D",false,false):
+		if label.text.length() == 4 and label.text[1] == "-":
+			bay_numbers[label.text] = true
+	assert(bay_numbers.size() == 96,"Missing or duplicate Indianapolis garage bays")
+	assert(paddock.get_node("PaddockTransporters/TeamTransporters").multimesh.instance_count == 4)
+	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 480
+	for view in [
+		["paddock_overview",Vector3(-137,218,58),Vector3(85,0,158),54.0],
+		["gasoline_alley",Vector3(-47,3.8,117),Vector3(16,3.4,122),54.0],
+		["gasoline_alley_rear",Vector3(36,4,108),Vector3(0,4.0,125),63.0],
+		["garage_blocks",Vector3(36,9,119),Vector3(106,2.4,182),64.0],
+		["garage_lane",Vector3(69,2.5,145),Vector3(48,2.3,178),64.0],
+	]:
+		camera.fov = view[3]
+		camera.position = paddock.to_global(view[1])
+		camera.look_at(paddock.to_global(view[2]))
+		for frame in range(4): await process_frame
+		await RenderingServer.frame_post_draw
+		var error := root.get_texture().get_image().save_png("res://tmp/indianapolis_"+str(view[0])+".png")
+		assert(error == OK)
+	print("INDIANAPOLIS PADDOCK: 96 numbered bays, four transporters, no added collision bodies")
 	track.free()
 	quit()

@@ -23,16 +23,22 @@ func _ready() -> void:
 		station.set_meta("painted_box_number",index+1)
 		add_child(station)
 		stations.append(station)
-		# All 27 stall outlines share one paint mesh.
-		for sign in [-1.0,1.0]:
-			_quad(paint,center+inward*sign*2.4,forward*4.5,inward*.07)
-			_quad(paint,center+forward*sign*4.5,inward*2.4,forward*.07)
+		_paint_box(paint,center,forward,inward)
+	var pace_box: Dictionary = session.pace_car_box
+	var pace_forward := -Basis(Vector3.UP,deg_to_rad(float(pace_box.heading_deg))).z
+	var pace_center := Vector3(pace_box.position[0],pace_box.position[1]-.025,pace_box.position[2])
+	_paint_box(paint,pace_center,pace_forward,Vector3.UP.cross(pace_forward).normalized())
 	var markings := MeshInstance3D.new()
 	markings.name = "StallOutlines"
 	markings.mesh = paint.commit()
 	markings.material_override = outline_material
 	markings.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(markings)
+
+func _paint_box(builder: SurfaceTool, center: Vector3, forward: Vector3, inward: Vector3) -> void:
+	for sign in [-1.0,1.0]:
+		_quad(builder,center+inward*sign*2.4,forward*4.5,inward*.07)
+		_quad(builder,center+forward*sign*4.5,inward*2.4,forward*.07)
 
 func _quad(builder: SurfaceTool, center: Vector3, along: Vector3, across: Vector3) -> void:
 	center.y += .022

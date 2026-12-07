@@ -152,6 +152,9 @@ def build(source):
     if (PACKAGE/'pit_source.json').exists():
         from build_nashville_pits import build as build_pits
         build_pits()
+        if (PACKAGE/'ai/nr2003_lines.json').exists():
+            from build_nashville_ai import build as build_ai
+            build_ai()
 
 
 if __name__ == '__main__':

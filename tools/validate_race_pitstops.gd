@@ -11,11 +11,12 @@ func run() -> void:
 	for argument in OS.get_cmdline_user_args():
 		if argument.begins_with("--fuel="):
 			capacity = float(argument.trim_prefix("--fuel="))
-	root.set_meta("roster_selection",{"session_mode":"race","race_laps":10,"max_fuel_capacity_gal":capacity,"file":"res://content/rosters/%s/manifest.json" % roster,"seed":1234})
+	root.set_meta("roster_selection",{"session_mode":"race","race_laps":10,"max_fuel_capacity_gal":capacity,"file":"res://content/rosters/%s/manifest.json" % roster,"seed":1234,"ai_telemetry":false,"player_telemetry":false})
 	var main = load("res://game/main/main.tscn").instantiate()
 	root.add_child(main)
-	main.player.global_transform = main.get_node("MileOval").global_transform*main.track_data.pit_box_transform()
-	main.player.driving_enabled = false
+	# Keep the idle player clear of the AI's approach to the adjacent stalls.
+	main.player.set_physics_process(false)
+	main.player.global_position += Vector3.UP*100.0
 	# Isolate pit operations from overtaking/formation traffic deadlocks.
 	if not "--traffic" in OS.get_cmdline_user_args():
 		for car in main.ai_cars:
@@ -43,11 +44,12 @@ func run() -> void:
 				below_track[car.name] = true
 			min_fuel = minf(min_fuel,car.player_state.fuel_gal)
 			if d.service_started >= 0 and not began.has(car.name):
-				began[car.name] = {"started": d.elapsed, "sampled": d.service_duration_seconds}
+				var state = car.player_state
+				began[car.name] = {"started": d.elapsed, "sampled": d.service_duration_seconds, "fuel": state.service_target_fuel}
 			if began.has(car.name) and d.service_started < 0:
-				durations.append({"actual": d.elapsed-began[car.name].started, "sampled": began[car.name].sampled})
+				durations.append({"actual": d.elapsed-began[car.name].started, "sampled": began[car.name].sampled, "target_gal": began[car.name].fuel})
+				assert(absf(car.player_state.fuel_gal-began[car.name].fuel) < .01,"Refill reached the service target")
 				began.erase(car.name)
-				assert(car.player_state.fuel_gal > capacity-.01,"Refill completed")
 			if car.player_state.is_in_pit_speed_zone:
 				assert(car.speed_mps*3.6 <= car.track_data.speed_limit_kph+.1,"Pit limiter")
 		if main.session.status == main.session.Status.FINISHED:
@@ -59,7 +61,7 @@ func run() -> void:
 	assert(durations.size() >= main.ai_cars.size(),"Field refuels")
 	assert(min_fuel > 0.0,"No car runs dry before its stall")
 	for duration in durations:
-		assert(duration.sampled >= 10.0 and duration.sampled <= 13.0,"Service duration stays in range")
+		assert(duration.sampled >= 2.0,"Service includes setup time")
 		assert(absf(duration.actual-duration.sampled) < .05,"Service lasts its sampled duration")
 	for entry in main.lap_timing.entries.slice(1):
 		assert(entry.car.get_node("Driver").completed_fuel_stops >= 1,"Every AI refuels")

@@ -1,1 +1,1 @@
-{"schema_version":1,"overrides":{"passing_speed_factor":1.0,"lane_blend_distance_m":90}}
+{"schema_version":1,"overrides":{"forecast_pass_commitment":true,"passing_speed_factor":1.0,"lane_blend_distance_m":90}}

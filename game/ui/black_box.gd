@@ -68,15 +68,16 @@ func _ready() -> void:
 		lap_values[key].size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		lap_values[key].horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	var standings_grid := GridContainer.new()
-	standings_grid.columns = 4
+	var headings := ["POS", "DRIVER", "GAP", "LAPS", "Pit"]
+	standings_grid.columns = headings.size()
 	standings_grid.add_theme_constant_override("h_separation", 12)
 	standings_grid.add_theme_constant_override("v_separation", 2)
 	pages[1].add_child(standings_grid)
-	for heading in ["POS", "DRIVER", "GAP", "LAPS"]:
+	for heading in headings:
 		_label(standings_grid, heading, 12, AMBER)
 	for unused in range(5):
 		var row: Array = []
-		for cell in range(4):
+		for cell in range(standings_grid.columns):
 			var label := _label(standings_grid, "", 15)
 			if cell == 1:
 				label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -298,13 +299,14 @@ func refresh() -> void:
 	follow_player.disabled = standings_first < 0
 	for row_index in range(standing_rows.size()):
 		var index := first + row_index
-		var values := ["", "", "", ""]
+		var values := ["", "", "", "", ""]
 		if index < sorted.size():
 			var driver: Dictionary = sorted[index]
-			values = [str(index + 1), str(driver.name), timing.gap_to_player(driver,entry), str(driver.qualifying_laps.size() if practice.qualifying_control != null else driver.laps)]
+			var pit := str(driver.laps - driver.last_pit_lap) if racing and driver.has("last_pit_lap") else "-"
+			values = [str(index + 1), str(driver.name), timing.gap_to_player(driver,entry), str(driver.qualifying_laps.size() if practice.qualifying_control != null else driver.laps), pit]
 			if driver.get("retired",false):
 				values[2] = "OUT"
-		for cell in range(4):
+		for cell in range(values.size()):
 			standing_rows[row_index][cell].text = values[cell]
 			standing_rows[row_index][cell].modulate = AMBER if index == player_index else Color.WHITE
 	var laps_left: float = state.fuel_gal / state.fuel_per_lap_gal if state.fuel_per_lap_gal > 0.0 else -1.0
@@ -327,9 +329,13 @@ func refresh() -> void:
 	fuel_values["Pit service"].text = ("Fuel + tyres: %.1f s" if state.service_change_tyres else "Fuel only: %.1f s") % state.service_remaining if state.pit_stall_state == state.StallState.SERVICING else ("In pit lane" if state.is_in_pit_lane else "On track")
 	race_service_controls.visible = racing
 	race_tyres_button.text = "Tyres: YES" if state.race_change_tyres else "Tyres: NO"
+	var finish_target: float = state.finish_fuel_target_gal() if racing else INF
+	var auto_fuel := is_finite(finish_target)
+	var servicing: bool = state.pit_stall_state == state.StallState.SERVICING
 	for button in race_service_controls.get_children():
-		button.disabled = state.pit_stall_state == state.StallState.SERVICING
-	fuel_values["Next stop"].text = ("To %.1f gal / %s" % [state.planned_race_fuel(),"tyres" if state.race_change_tyres else "fuel only"]) if racing else "Full race service"
+		button.disabled = servicing or (auto_fuel and button != race_tyres_button)
+	var fuel_target: float = finish_target if auto_fuel else state.planned_race_fuel()
+	fuel_values["Next stop"].text = ("%s %.1f gal / %s" % ["Auto" if auto_fuel else "To",fuel_target,"tyres" if state.race_change_tyres else "fuel only"]) if racing else "Full race service"
 	match active_page:
 		0: footer.text = "Player  •  " + ("Timed lap" if entry.armed else "Cross start/finish to begin timing")
 		1: footer.text = "P%d–%d / %d • ↑/↓ scroll • Gap seconds (− ahead)" % [first + 1, mini(first + standing_rows.size(), sorted.size()), sorted.size()]
