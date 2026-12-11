@@ -14,7 +14,10 @@ compatibility/default_parent_skeleton_in_mesh_instance_3d=true
 
 [application]
 
-config/name="Oval Racer"
+config/name="Indie Racer"
+; Keep existing setups, preferences, and telemetry in the original user data directory.
+config/use_custom_user_dir=true
+config/custom_user_dir_name="Godot/app_userdata/Oval Racer"
 run/main_scene="res://game/main/menu.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 

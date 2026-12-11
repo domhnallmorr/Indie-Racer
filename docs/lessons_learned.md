@@ -1,4 +1,4 @@
-# Oval Racer Lessons Learned
+# Indie Racer Lessons Learned
 
 Keep a record of gameplay bugs that could recur in a future version or an
 engine port. For each new entry, capture the symptom, the rule to preserve,

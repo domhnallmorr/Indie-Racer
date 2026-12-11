@@ -21,7 +21,7 @@ func set_main_menu(showing_main_menu: bool) -> void:
 	$Stack/Header/Brand.visible = not showing_main_menu
 	$Stack/Header/Divider.visible = not showing_main_menu
 	var heading: Label = $Stack/Header/Heading
-	heading.text = "OVAL RACER" if showing_main_menu else "RACE WEEKEND"
+	heading.text = "INDIE RACER" if showing_main_menu else "RACE WEEKEND"
 	heading.offset_left = 15.0 if showing_main_menu else 136.0
 	heading.add_theme_font_size_override("font_size", 28 if showing_main_menu else 23)
 

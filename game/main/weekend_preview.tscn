@@ -70,7 +70,7 @@ offset_right = 122.0
 theme_override_colors/font_color = Color(0.69, 0.81, 0.93, 1)
 theme_override_fonts/font = SubResource("BroadcastFont")
 theme_override_font_sizes/font_size = 15
-text = "OVAL RACER"
+text = "INDIE RACER"
 vertical_alignment = 1
 
 [node name="Divider" type="ColorRect" parent="Stack/Header"]
