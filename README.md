@@ -1,6 +1,6 @@
-# Oval Racer
+# Indie Racer
 
-Oval Racer is a single-player open-wheel racing sim with a low-poly look inspired by late-1990s racing games. Drive from the cockpit or watch from onboard and TV cameras at circuits including Indianapolis, Homestead-Miami, and Texas.
+Indie Racer is a single-player open-wheel racing sim with a low-poly look inspired by late-1990s racing games. Drive from the cockpit or watch from onboard and TV cameras at circuits including Indianapolis, Homestead-Miami, and Texas.
 
 Race Weekend offers solo testing, practice, qualifying, and races against AI fields, including event-specific 2001 IRL rosters. Races feature rolling starts, drafting, fuel stops, and full-course cautions with pace-car restarts.
 
