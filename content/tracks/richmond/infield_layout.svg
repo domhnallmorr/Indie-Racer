@@ -1,12 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="2160" height="1280" viewBox="-270 -160 540 320">
-<!-- Original authored schematic. R = asphalt, G = marked hauler bays, B = concrete.
+<!-- Original authored schematic. R = asphalt, G = marked hauler bays, B = concrete,
+     R+G = service markings.
      Track-local metres, fitted inside the source apron and pit boundary. -->
 <rect x="-270" y="-160" width="540" height="320" fill="black"/>
 <path d="M -164 -40 Q -167 -64 -142 -65 L 139 -65 Q 168 -61 179 -30 L 177 54 Q 174 79 147 82 L -145 82 Q -166 77 -167 50 Z" fill="red"/>
 <rect x="-83" y="-43" width="119" height="15" fill="lime"/>
 <rect x="-83" y="-7" width="119" height="15" fill="lime"/>
 <rect x="-72" y="40" width="93" height="15" fill="lime"/>
-<rect x="40" y="-61" width="37" height="22" fill="blue"/>
+<rect x="39" y="-36" width="30" height="16" fill="blue"/>
 <path d="M 76 -64 L 86 -90 L 98 -89 L 90 -64 Z" fill="red"/>
 <path d="M 115 80 L 125 108 L 137 108 L 130 80 Z" fill="red"/>
+<rect x="-110" y="-41" width="25" height="15" fill="blue"/>
+<rect x="74" y="-35" width="25" height="12" fill="blue"/>
+<path d="M -138 -28 Q -129 -44 -109 -46 H 24 Q 35 -46 43 -43 H 128 Q 142 -43 150 -26"
+      fill="none" stroke="yellow" stroke-width=".44" stroke-dasharray="3.3 2.8"/>
+<path d="M 64 -46.1 H 68 M 64 -44.6 H 68 M 64 -43.1 H 68 M 64 -41.6 H 68 M 64 -40.1 H 68"
+      fill="none" stroke="yellow" stroke-width=".44"/>
 </svg>

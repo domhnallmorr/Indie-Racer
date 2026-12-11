@@ -11,7 +11,7 @@ func _ready() -> void:
 		station.team_colour = Color(PALETTE[index%PALETTE.size()])
 		# Stall is 4.8 m infield of the guide; wall is at 7–7.5 m.
 		# Canopy's road-facing edge stays .7 m behind the wall.
-		station.position = Vector3(box.position[0],-.19,float(box.position[2])-5.2)
+		station.position = Vector3(box.position[0],-.14,float(box.position[2])-5.2)
 		station.set_meta("pit_box_id",box.id)
 		station.set_meta("painted_box_number",index+1)
 		add_child(station)

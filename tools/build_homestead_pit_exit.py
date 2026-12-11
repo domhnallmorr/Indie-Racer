@@ -345,12 +345,14 @@ def build(package=PACKAGE):
     write('geometry.json', geometry)
     write('ai/reference_paths.json', reference)
     write('session.json', session)
-    # Race timing spans the paved pit lane and access roads. The narrow
-    # pit-path query does not cover every line a driver can take on that paving.
+    # Cover the full width between the walls, including the grass beyond
+    # the pit access roads.
     timing = read('ai/timing_gates.json')
-    access_width = math.ceil(APRON + VERGE + WIDTH)
+    corner_width = math.ceil(APRON + VERGE + WIDTH + INNER_WALL_VERGE)
     race_inner_widths = {'StartFinish': math.ceil(PIT_INNER_WALL),
-                         'Turns12': access_width, 'Turns34': access_width}
+                         'Turns12': corner_width,
+                         'Backstraight': math.ceil(APRON + INNER_WALL_VERGE),
+                         'Turns34': corner_width}
     for gate in timing['gates']:
         if gate['name'] in race_inner_widths:
             gate['race_inner_half_width_m'] = race_inner_widths[gate['name']]

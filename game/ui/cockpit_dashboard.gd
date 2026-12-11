@@ -1,9 +1,9 @@
 extends Control
 ## Period LCD: driving instruments, lap timing and car condition.
 const SIZE := Vector2(960,440)
-const INK := Color("263127")
-const GHOST := Color("98a28a")
-const BACKGROUND := Color("b1baa2")
+const INK := Color("192119")
+const GHOST := Color("859078")
+const GLASS = preload("res://game/ui/cockpit_lcd_glass.tres")
 const WING_STATUS := ["WING OK", "WING LIGHT", "WING SEVERE", "WING LOST"]
 const WING_STATUS_COLORS := [INK, Color("f5d54a"), Color("f69c47"), Color("bfc3c7")]
 const SEGMENTS := {
@@ -75,7 +75,9 @@ func sample_readouts() -> Dictionary:
 					data.current = "--:--.---"
 				elif entry.armed:
 					data.lap = str(mini(int(entry.laps)+1,state.session.race_laps))
-					if state.session.status == state.session.Status.FINISHED:
+					if entry.has("checkered_time"):
+						data.lap = str(entry.laps)
+					if state.session.status == state.session.Status.FINISHED or state.cooling_down:
 						data.current = timing.format_lap(entry.last)
 			break
 	return data
@@ -164,10 +166,7 @@ func _draw_car_overview(wing_damage: int) -> void:
 func _draw() -> void:
 	if readouts.is_empty():
 		return
-	draw_rect(Rect2(Vector2.ZERO,SIZE),BACKGROUND)
-	# Gentle LCD shading, without a glass reflection obscuring the instruments.
-	for y in range(0,440,4):
-		draw_rect(Rect2(0,y,960,4),Color(0.11,0.16,0.10,.035*float(y)/440))
+	draw_texture_rect(GLASS, Rect2(Vector2.ZERO, SIZE), false)
 	text_at("OVAL 95",Vector2(94,38),23)
 	var mode: String = readouts.session
 	text_at(mode,Vector2(910-font.get_string_size(mode,HORIZONTAL_ALIGNMENT_LEFT,-1,19).x,38),19)
@@ -193,7 +192,7 @@ func _draw() -> void:
 		var value: String = [readouts.current,readouts.last,readouts.best][row]
 		var y := 219.0+row*48
 		text_at(title,Vector2(510,y+25),19)
-		digits(value,Vector2(605,y),38)
+		digits(value,Vector2(605,y),38,INK,not value.begins_with("-"))
 	draw_line(Vector2(817,191),Vector2(817,361),Color("819075"),2)
 	_draw_car_overview(readouts.front_wing_damage)
 	draw_line(Vector2(38,367),Vector2(922,367),Color("819075"),2)

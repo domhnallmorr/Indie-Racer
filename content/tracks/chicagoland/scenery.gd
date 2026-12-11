@@ -2,6 +2,15 @@
 extends Node3D
 ## Early-2000s Chicagoland: blue/yellow stands, glazed central tower and four garages.
 ## Seating dimensions are authored; native road and pit data remain untouched.
+const SurfaceMaterials = preload("res://content/tracks/kansas/surface_materials.gd")
+const SPECTATOR_SHADER = preload("res://content/tracks/phoenix/crowd_sprite.gdshader")
+const CROWD_BAYS_PER_BATCH := 5
+const SHIRT_COLOURS := ["7890a2", "c5bc9f", "a7a8a2", "476c86",
+	"987c62", "8c554b", "576b55", "d3c6af"]
+const BACKSTRETCH_ACCESS := [967.0, 1223.0, 1508.0]
+const ACCESS_HALF_WIDTH := 3.8
+const BANK_OFFSETS := [0.0, 6.0, 12.0, 28.0, 48.0, 62.0, 73.0, 90.0, 115.0, 155.0, 195.0]
+
 var _wall: Array = []
 var _distances := PackedFloat32Array()
 var _length := 0.0
@@ -10,6 +19,8 @@ var _builders: Dictionary = {}
 var _group: Node3D
 var _stand_offset := 12.0
 var _stand_lift := 0.0
+var _crowd_quad: QuadMesh
+var _crowd_random := RandomNumberGenerator.new()
 
 func build(data: Dictionary) -> void:
 	var apron: Array = []
@@ -27,7 +38,7 @@ func build(data: Dictionary) -> void:
 	for pair in [["Concrete","7c817b"],
 		["Steel","76817e"],["DarkSteel","4d5958"],["Cream","bdb9a8"],
 		["Roof","32618a"],["Glass","243843"],["White","d6d4c6"],
-		["Blue","376c97"],["Gold","c6a84c"],["Asphalt","464b48"],
+		["Blue","376c97"],["Gold","c6a84c"],
 		["Water","3c6065"],["Red","8d4340"],["Rubber","282e30"],
 		["Foliage","354e33"],["Leaves","4c6341"],["Bark","615747"]]:
 		var material := StandardMaterial3D.new()
@@ -35,6 +46,7 @@ func build(data: Dictionary) -> void:
 		material.roughness = 1.0
 		material.metallic_specular = 0.05
 		_materials[pair[0]] = material
+	_materials["Asphalt"] = SurfaceMaterials.paving(false, false, 1.06)
 	var bleachers := ShaderMaterial.new()
 	bleachers.shader = preload("res://content/tracks/chicagoland/bleachers.gdshader")
 	bleachers.set_shader_parameter("seat_pattern",preload("res://content/tracks/chicagoland/seat_pattern.svg"))
@@ -48,13 +60,22 @@ func build(data: Dictionary) -> void:
 	_materials["Wire"] = wire
 	_build_infield(apron,pits,data.get("infield_boundary",[]))
 	_build_earth_banks()
+	_build_backstretch_gates()
 	_build_paddock()
+	if not Engine.is_editor_hint() and get_tree().root.get_meta("roster_selection", {}).get("session_mode") == "race":
+		_crowd_random.seed = 20010902
+		var crowd_material := ShaderMaterial.new()
+		crowd_material.shader = SPECTATOR_SHADER
+		_crowd_quad = QuadMesh.new()
+		_crowd_quad.size = Vector2(0.66, 1.24)
+		_crowd_quad.material = crowd_material
 	# The original long frontstretch stand has shallow end sections at T1/T4.
 	_build_stand("MainFrontstretch",-295.0,295.0,66,14.0)
 	_build_stand("TurnOneWing",302.0,395.0,32,14.0)
 	_build_stand("TurnFourWing",-395.0,-302.0,32,14.0)
 	_build_press_box()
 	_build_fence()
+	_build_start_finish()
 	_build_grandstand_fixtures()
 	_build_scoreboard()
 	_build_camping()
@@ -89,7 +110,7 @@ func _commit(collision_key := "") -> void:
 		instance.mesh = surface.commit()
 		instance.material_override = _materials[key]
 		_group.add_child(instance)
-		if key in ["Wire", "Grass"]:
+		if key in ["Wire", "Grass", "Asphalt"]:
 			instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if key == collision_key and not Engine.is_editor_hint():
 			instance.create_trimesh_collision()
@@ -148,7 +169,7 @@ func _frame(distance: float) -> Dictionary:
 	var outward := base - inside
 	outward.y = 0.0
 	outward = outward.normalized()
-	return {"base": base, "out": outward}
+	return {"base": base, "out": outward, "face": inside}
 
 func _stand_point(s: float, depth: float, height: float) -> Vector3:
 	var frame := _frame(s)
@@ -208,6 +229,83 @@ func _build_stand(title: String, start: float, end: float, rows: int,
 	for s in [start,end]:
 		_beam("Steel",_stand_point(s,0,2.25),_stand_point(s,depth,top+1.05),0.04)
 	_commit()
+	if _crowd_quad != null:
+		for first_bay in range(0, bays, CROWD_BAYS_PER_BATCH):
+			_build_crowd_batch(start, bay_width, first_bay, mini(first_bay + CROWD_BAYS_PER_BATCH, bays),
+				29 if rows == 66 else 20)
+
+func _build_crowd_batch(start: float, bay_width: float, first_bay: int, end_bay: int, rows: int) -> void:
+	var people: Array[Transform3D] = []
+	var gap := 0.68
+	var seats := floori((bay_width - 1.4) / gap)
+	for bay in range(first_bay, end_bay):
+		var occupancy := _crowd_random.randf_range(0.31, 0.76)
+		for seat in range(seats):
+			var station := start + (bay + 0.5) * bay_width + (seat - (seats - 1) * 0.5) * gap
+			var frame := _frame(station)
+			var outward: Vector3 = frame.out
+			var basis := Basis(Vector3.UP.cross(outward), Vector3.UP, outward)
+			var base: Vector3 = frame.base + outward * _stand_offset + Vector3.UP * _stand_lift
+			for row in range(rows):
+				var upper_rows := smoothstep(rows - 8.0, rows - 1.0, row)
+				if _crowd_random.randf() > occupancy * (1.0 - upper_rows):
+					continue
+				var position := base + outward * (_row_depth(row) + 0.46)
+				position += Vector3.UP * (1.2 + row * 0.42 + 0.75)
+				position += basis.x * _crowd_random.randf_range(-0.09, 0.09)
+				var size := _crowd_random.randf_range(0.92, 1.06)
+				people.append(Transform3D(basis.scaled(Vector3.ONE * size), position))
+	var sprites := MultiMesh.new()
+	sprites.transform_format = MultiMesh.TRANSFORM_3D
+	sprites.use_colors = true
+	sprites.use_custom_data = true
+	sprites.mesh = _crowd_quad
+	sprites.instance_count = people.size()
+	for i in range(people.size()):
+		sprites.set_instance_transform(i, people[i])
+		sprites.set_instance_color(i, Color(SHIRT_COLOURS[_crowd_random.randi_range(0, SHIRT_COLOURS.size() - 1)]))
+		sprites.set_instance_custom_data(i, Color(_crowd_random.randf(), _crowd_random.randf(),
+			_crowd_random.randf(), _crowd_random.randf()))
+	var crowd := MultiMeshInstance3D.new()
+	crowd.name = "RaceCrowd%d" % (first_bay + 1)
+	crowd.multimesh = sprites
+	crowd.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_group.add_child(crowd)
+
+func _build_start_finish() -> void:
+	_begin_group("StartFinish")
+	var flagstand := preload("res://content/tracks/kansas/frontstretch.gd").new()
+	flagstand.name = "Flagstand"
+	_group.add_child(flagstand)
+	flagstand.build(_v(_wall[0][3]), _frame(0.0).out, _bank_point(0.0, 2.0).y)
+
+	# Individual glyphs follow the curved outer wall across the lap seam.
+	const TEXT := "CHICAGOLAND SPEEDWAY"
+	const FONT_SIZE := 64
+	const PIXEL_SIZE := 0.013
+	var font := FontVariation.new()
+	font.base_font = ThemeDB.fallback_font
+	font.variation_embolden = 1.0
+	var cursor := font.get_string_size(TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x * PIXEL_SIZE * 0.5
+	for character in TEXT:
+		var advance := font.get_string_size(character, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x * PIXEL_SIZE
+		var station := cursor - advance * 0.5
+		cursor -= advance
+		if character == " ":
+			continue
+		var frame := _frame(station)
+		var out: Vector3 = frame.out
+		var label := Label3D.new()
+		label.text = character
+		label.font = font
+		label.font_size = FONT_SIZE
+		label.pixel_size = PIXEL_SIZE
+		label.outline_size = 0
+		label.shaded = true
+		label.modulate = Color("eee9d9")
+		label.position = frame.face + Vector3.UP * 0.66 - out * 0.035
+		label.rotation.y = atan2(-out.x, -out.z)
+		_group.add_child(label)
 
 func _label(text: String, position_: Vector3, pixels: float, yaw: float) -> void:
 	var label := Label3D.new()
@@ -222,6 +320,7 @@ func _label(text: String, position_: Vector3, pixels: float, yaw: float) -> void
 
 func _build_fence() -> void:
 	_begin_group("CatchFencing")
+	var caution_lights := preload("res://content/tracks/caution_lights.gd").new()
 	var distance := 0.0
 	var next_post := 0.0
 	for i in range(_wall.size()-1):
@@ -242,10 +341,12 @@ func _build_fence() -> void:
 			var t := (next_post-distance)/segment
 			_beam("Steel",a.lerp(b,t),shoulder_a.lerp(shoulder_b,t),0.055)
 			_beam("Steel",shoulder_a.lerp(shoulder_b,t),top_a.lerp(top_b,t),0.055)
+			caution_lights.mount_at_post(next_post, a.lerp(b, t) + Vector3.UP * 2.4, inward_a.lerp(inward_b, t))
 			next_post += 4.0
 		distance += segment
 	_group.set_meta("post_spacing_m",4.0)
 	_commit()
+	caution_lights.build(_group)
 
 func _nearest_row(rows: Array, point: Vector3) -> int:
 	var best := 0
@@ -312,33 +413,72 @@ func _bank_point(s: float, offset: float) -> Vector3:
 	var wrapped := fposmod(s,_length)
 	var ridge := smoothstep(560.0,840.0,wrapped)*(1.0-smoothstep(1630.0,1890.0,wrapped))
 	var crest := base+ridge*8.0
-	var distances := [0.0,6.0,12.0,28.0,48.0,62.0,73.0,90.0,115.0,155.0,195.0]
 	var heights := [base,base,base+0.1,lerpf(base*0.5,base+3.5,ridge),lerpf(0.1,crest,ridge),lerpf(0.1,crest,ridge),lerpf(0.1,crest,ridge),lerpf(0.0,crest-0.3,ridge),lerpf(-0.1,crest-1.0,ridge),ridge*3.0,-0.18]
 	p.y = heights[-1]
-	for i in range(distances.size()-1):
-		if offset <= distances[i+1]:
-			var t := clampf((offset-distances[i])/(distances[i+1]-distances[i]),0,1)
+	for i in range(BANK_OFFSETS.size()-1):
+		if offset <= BANK_OFFSETS[i+1]:
+			var t := clampf((offset-BANK_OFFSETS[i])/(BANK_OFFSETS[i+1]-BANK_OFFSETS[i]),0,1)
 			p.y = lerpf(heights[i],heights[i+1],t)
 			break
 	return p
 
 func _build_earth_banks() -> void:
 	_begin_group("GrassBanks")
-	var offsets := [0.0,6.0,12.0,28.0,48.0,62.0,73.0,90.0,115.0,155.0,195.0]
 	var segments := ceili(_length/8.0)
-	for i in range(segments):
-		var a := float(i)/segments*_length
-		var b := float(i+1)/segments*_length
-		for j in range(offsets.size()-1):
-			var material := "Asphalt" if j in [1,5] else "Grass"
-			_triangle(material,_bank_point(a,offsets[j]),_bank_point(b,offsets[j]),_bank_point(b,offsets[j+1]))
-			_triangle(material,_bank_point(a,offsets[j]),_bank_point(b,offsets[j+1]),_bank_point(a,offsets[j+1]))
+	var stations := PackedFloat64Array()
+	for i in range(segments + 1):
+		stations.append(float(i) / segments * _length)
+	for access in BACKSTRETCH_ACCESS:
+		stations.append(access - ACCESS_HALF_WIDTH)
+		stations.append(access + ACCESS_HALF_WIDTH)
+	stations.sort()
+	for i in range(stations.size() - 1):
+		var a := stations[i]
+		var b := stations[i + 1]
+		var access_lane := false
+		for access in BACKSTRETCH_ACCESS:
+			access_lane = access_lane or absf((a + b) * 0.5 - access) < ACCESS_HALF_WIDTH
+		for j in range(BANK_OFFSETS.size() - 1):
+			var paved := j in [1, 5] or (access_lane and j >= 2 and j <= 4)
+			var material := "Asphalt" if paved else "Grass"
+			var near_a := _bank_point(a, BANK_OFFSETS[j])
+			var near_b := _bank_point(b, BANK_OFFSETS[j])
+			var far_a := _bank_point(a, BANK_OFFSETS[j + 1])
+			var far_b := _bank_point(b, BANK_OFFSETS[j + 1])
+			_triangle(material, near_a, near_b, far_b)
+			_triangle(material, near_a, far_b, far_a)
 	var profiles: Array = []
 	for s in [1000.0,1250.0,1500.0]:
 		profiles.append([_bank_point(s,16),_bank_point(s,82),_bank_point(s,195)])
 	_group.set_meta("validation_profiles",profiles)
 	_commit("Grass")
 	if not Engine.is_editor_hint(): _group.get_node("Asphalt").create_trimesh_collision()
+
+func _build_backstretch_gates() -> void:
+	_begin_group("BackstretchAccess")
+	var signs := ["CAMPGROUND A", "SPEEDWAY SERVICE", "CAMPGROUND B"]
+	for i in range(BACKSTRETCH_ACCESS.size()):
+		var station: float = BACKSTRETCH_ACCESS[i]
+		var frame := _frame(station)
+		var outward: Vector3 = frame.out
+		var basis := Basis(Vector3.UP.cross(outward), Vector3.UP, outward)
+		var left := _bank_point(station - ACCESS_HALF_WIDTH, 12.8)
+		var right := _bank_point(station + ACCESS_HALF_WIDTH, 12.8)
+		for post in [left, right]:
+			_box("Concrete", post + Vector3.UP * 0.19, Vector3(0.70, 0.42, 0.70), basis)
+			_beam("DarkSteel", post, post + Vector3.UP * 2.2, 0.10)
+		for height in [0.45, 1.35]:
+			_beam("Steel", left + Vector3.UP * height, right + Vector3.UP * height, 0.05)
+		_beam("Steel", left + Vector3.UP * 0.45, right + Vector3.UP * 1.35, 0.041)
+		var sign_base := _bank_point(station + 8.0, 31.0)
+		for x in [-4.6, 4.6]:
+			var foot: Vector3 = sign_base + basis.x * x
+			_beam("DarkSteel", foot, foot + Vector3.UP * 3.8, 0.09)
+		var sign_center := sign_base + Vector3.UP * 3.65
+		_box("Blue", sign_center, Vector3(11.0, 1.75, 0.22), basis)
+		_box("Gold", sign_center - outward * 0.12 - Vector3.UP * 0.69, Vector3(10.8, 0.12, 0.03), basis)
+		_label(signs[i], sign_center - outward * 0.14, 0.021, atan2(-outward.x, -outward.z))
+	_commit()
 
 func _build_press_box() -> void:
 	_begin_group("CentralPressBox")
@@ -423,11 +563,13 @@ func _camper(center: Vector3, basis: Basis, index: int) -> void:
 
 func _build_camping() -> void:
 	_begin_group("Camping")
-	for i in range(33):
-		var s := 930.0+i*19.0
-		var frame := _frame(s)
-		var out: Vector3 = frame.out
-		_camper(_bank_point(s,82),Basis(Vector3(out.z,0,-out.x),Vector3.UP,out),i)
+	var sites := [[924.0, 4], [1029.0, 7], [1160.0, 3], [1281.0, 8], [1422.0, 5], [1542.0, 6]]
+	for site in sites:
+		for i in range(site[1]):
+			var s: float = site[0] + i * 7.3
+			var outward: Vector3 = _frame(s).out
+			var basis := Basis(Vector3.UP.cross(outward), Vector3.UP, outward)
+			_camper(_bank_point(s, 80.0 + (i % 3) * 2.2), basis, i + int(site[0]))
 	# Sparse period motorhomes along the long infield camping lanes.
 	for row in range(2):
 		for i in range(24):
@@ -448,13 +590,6 @@ func _build_scoreboard() -> void:
 		var yaw := 0.0 if side > 0 else PI
 		_label("CHICAGOLAND",base+Vector3(0,43,side*3.06),0.014,yaw)
 		_label("LAP\n001\n\n01  01\n02  04\n03  08\n04  12\n05  21",base+Vector3(0,27,side*1.75),0.020,yaw)
-	for s in range(940,1550,95):
-		var frame := _frame(s)
-		var out: Vector3 = frame.out
-		var basis := Basis(Vector3(out.z,0,-out.x),Vector3.UP,out)
-		var center := _bank_point(s,49)+Vector3.UP*2
-		_box("Blue",center,Vector3(27,3.0,0.25),basis)
-		_label("CHICAGOLAND",center-out*0.16,0.019,atan2(-out.x,-out.z))
 	_commit()
 
 func _build_grandstand_fixtures() -> void:

@@ -56,10 +56,28 @@ func run() -> void:
 	main.player.set_physics_process(false)
 	# Use the actual gate sampler to drive all crossings, including the warm-up.
 	var player_result: Dictionary = main.lap_timing.entries[0]
+	var timing = main.lap_timing
+	var race_ui = main.get_node("HUD/RaceUI")
+	var graphics = main.get_node("HUD/TVTiming")
+	var pole := {"qualifying_total": 39.0, "qualifying_splits": {0: [3.0], 1: [5.0]}}
 	cross_gate(main, player_result, 0, 1.0)
 	for lap in range(3):
 		for gate in range(1, main.lap_timing.gates.size()):
 			cross_gate(main, player_result, gate, 1.0+lap*20.0+gate*4.0)
+			if gate == 1:
+				timing.clock = 6.0 + lap*20.0
+				var live: Dictionary = timing.live_lap(player_result, pole)
+				check(live.elapsed == 5.0, "Qualifying clocks each running lap from start/finish")
+				if lap == 0:
+					check(live.split == 0 and not is_finite(live.leader_delta), "Warm-up has a clock without a qualifying comparison")
+				else:
+					check(live.leader_delta == (1.0 if lap == 1 else -1.0), "Qualifying compares the matching lap of the pole run")
+					var incomplete := {"qualifying_total": 0.0, "qualifying_splits": pole.qualifying_splits}
+					check(not is_finite(timing.live_lap(player_result, incomplete).leader_delta), "An incomplete run is no pole reference")
+					check(live.best_delta == 0.0 if lap == 2 else not is_finite(live.best_delta), "Only the previous timed lap is a personal reference")
+					race_ui._update_driving_panels()
+					graphics._refresh()
+					check(graphics.show_live_lap and graphics.lap_phase == "TIMED LAP %d / 2" % lap, "Qualifying graphics show the official lap number")
 		cross_gate(main, player_result, 0, 21.0+lap*20.0)
 		if lap == 0:
 			check(player_result.qualifying_laps.is_empty(), "Complete warm-up excluded from qualifying")
@@ -81,7 +99,6 @@ func run() -> void:
 	check(expected[0] == "player", "Combined time ranks player on pole")
 	check(expected[-1] == main._car_id(main.ai_cars[1]), "Incomplete run below all completed runs")
 	check(expected[1] == main._car_id(control.queue.filter(func(result): return result.car != main.player and result.car != main.ai_cars[1])[0].car), "Equal totals retain drawn order")
-	var race_ui = main.get_node("HUD/RaceUI")
 	race_ui.open_page("timing")
 	var panel = race_ui.get_node("Shell/Layout/Content/Pages/TimingPanel")
 	panel.refresh()
@@ -102,6 +119,9 @@ func run() -> void:
 	for frame in range(5):
 		await process_frame
 	main = current_scene
+	var pit_monitor = main.get_node("PitMonitor")
+	check(main.session.is_pre_race() and pit_monitor.focused, "Race opens in the pit stall after qualifying")
+	pit_monitor.depart.pressed.emit()
 	main.set_physics_process(false)
 	for car in [main.player] + main.ai_cars:
 		car.set_physics_process(false)
@@ -113,15 +133,23 @@ func run() -> void:
 		check(entry.order == expected.find(main._car_id(entry.car)), "Initial race standings use grid")
 		var slot: int = expected.find(main._car_id(entry.car))
 		check(entry.car.global_position.distance_to(main.get_node("MileOval").to_global(main.track_data.grid_transform(slot).origin)) < 4, "Cars spawn in earned slots")
-	main.player.global_position = main.get_node("MileOval").to_global(Vector3(main.track_data.green_point.x + 1, 0, 125))
+	var rolling_start = main.rolling_start
+	var launch_position := Vector3(main.track_data.green_point.x + 1, 0, 125)
+	if rolling_start != null:
+		launch_position = rolling_start.circuit.sample_baked((rolling_start.zone_start + rolling_start.zone_end) * 0.5)
+		main.player.speed_mps = main.track_data.pace_speed_kph / 3.6 + 2.0
+	main.player.global_position = main.get_node("MileOval").to_global(launch_position)
 	main.pace_car.clear_of_track = false
 	main._physics_process(0.1)
 	check(main.session.status == main.session.Status.FORMATION, "Player leader waits for pace car to clear")
 	main.pace_car.clear_of_track = true
 	main._physics_process(0.1)
 	check(main.session.status == main.session.Status.RUNNING, "Player leader triggers green")
-	for car in main.ai_cars:
-		check(car.get_node("Driver").mode == 2, "Green releases AI")
+	if rolling_start != null:
+		check(rolling_start.has_released(main.player), "Rolling start releases the pole player")
+	else:
+		for car in main.ai_cars:
+			check(car.get_node("Driver").mode == 2, "Green releases AI")
 	for failure in failures:
 		push_error(failure)
 	if failures.is_empty():

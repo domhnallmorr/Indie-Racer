@@ -3,7 +3,7 @@ shader_type spatial;
 uniform bool racing_surface = true;
 uniform vec4 turn_limits = vec4(327.558,1004.833,1409.868,2084.773);
 uniform float lap_length = 2414.016;
-uniform float rubber_strength : hint_range(0.0,0.8) = 0.42;
+uniform float rubber_strength : hint_range(0.0,0.8) = 0.62;
 uniform float dash_length = 3.0;
 uniform float dash_period = 12.0;
 uniform float line_width = 0.15;
@@ -20,7 +20,9 @@ void fragment() {
  float footprint=max(length(dFdx(p)),length(dFdy(p)));
  float aggregate=mix(noise(p*85.0),0.5,smoothstep(.006,.055,footprint));
  float mottling=noise(p*.25)*.6+noise(p*1.8)*.4;
- vec3 asphalt=vec3(.37,.375,.38)+vec3((mottling-.5)*.045+(aggregate-.5)*.10);
+ // The oval is darker than the faded pavement shared by the apron and pit road.
+ vec3 base_color=racing_surface ? vec3(.225,.216,.204) : vec3(.36,.343,.315);
+ vec3 asphalt=base_color+vec3((mottling-.5)*.045+(aggregate-.5)*.10);
  float rubber=0.0;
  float paint=0.0;
  if (racing_surface) {
@@ -32,10 +34,13 @@ void fragment() {
   asphalt*=1.0-.16*seam;
   float across=lateral-UV2.x;
   float feather=(noise(vec2(s*.09,lateral*1.2))-.5)*.4;
-  float groove=1.0-smoothstep(.6,3.1,abs(across)+feather);
   float turn=max(smoothstep(turn_limits.x,turn_limits.x+70.0,s)*(1.0-smoothstep(turn_limits.y-70.0,turn_limits.y,s)),smoothstep(turn_limits.z,turn_limits.z+70.0,s)*(1.0-smoothstep(turn_limits.w-70.0,turn_limits.w,s)));
-  float streak=mix(noise(vec2(p.x*.09+p.y*.07,across*9.0)),.5,smoothstep(.03,.25,footprint));
-  rubber=groove*(.40+.60*turn)*(.72+.28*streak);
+  // Keep the straights lightly worn and widen the feathered deposit through the banking.
+  float distance_to_groove=abs(across)+feather;
+  float groove=1.0-smoothstep(.55,mix(3.1,4.2,turn),distance_to_groove);
+  float core=1.0-smoothstep(.15,1.9,distance_to_groove);
+  float streak=mix(noise(vec2(s*.12,across*9.0)),.5,smoothstep(.03,.25,footprint));
+  rubber=mix(groove,core,.34*turn)*mix(.26,1.0,turn)*mix(.66,1.0,streak);
   rubber*=smoothstep(.2,1.0,lateral)*(1.0-smoothstep(UV2.y-1.0,UV2.y-.2,lateral));
   // Two parallel separators on the front tri-oval and backstraight only.
   float straight=1.0;

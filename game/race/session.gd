@@ -2,8 +2,9 @@ extends Node
 ## Practice clock and lap-limited rolling-start race state.
 signal finished
 signal green_flag
+signal checkered_flag
 enum SessionType { PRACTICE, QUALIFYING, RACE, PRIVATE_TESTING }
-enum Status { NOT_STARTED, FORMATION, RUNNING, FINISHED }
+enum Status { NOT_STARTED, FORMATION, RUNNING, FINISHED, COOLDOWN }
 @export var practice_duration_seconds := 3600.0
 @export var race_laps := 10
 var session_type: SessionType = SessionType.PRACTICE
@@ -14,6 +15,7 @@ var incident_mode := "everyone"
 var scale_incidents_with_race_length := false
 var full_distance_laps := 200
 var qualifying_control: Node
+var checkered_time := INF
 
 func incident_chance_scale() -> float:
 	return preload("res://game/race/incident_rules.gd").distance_scale(race_laps,full_distance_laps,scale_incidents_with_race_length)
@@ -38,10 +40,18 @@ func start_private_testing() -> void:
 func display_name() -> String:
 	return ["Practice", "Qualifying", "Race", "Private Testing"][session_type]
 
-func start_race(laps: int = 10) -> void:
+func prepare_race(laps: int) -> void:
 	session_type = SessionType.RACE
 	race_laps = maxi(1,laps)
 	remaining_seconds = 0.0
+	checkered_time = INF
+	status = Status.NOT_STARTED
+
+func is_pre_race() -> bool:
+	return session_type == SessionType.RACE and status == Status.NOT_STARTED
+
+func start_race(laps: int = 10) -> void:
+	prepare_race(laps)
 	status = Status.FORMATION
 
 func show_green() -> void:
@@ -49,6 +59,16 @@ func show_green() -> void:
 		return
 	status = Status.RUNNING
 	green_flag.emit()
+
+func show_checkered(at: float) -> void:
+	if session_type != SessionType.RACE or status != Status.RUNNING:
+		return
+	checkered_time = at
+	status = Status.COOLDOWN
+	checkered_flag.emit()
+
+func is_cooldown() -> bool:
+	return status == Status.COOLDOWN
 
 func finish_race() -> void:
 	if session_type == SessionType.RACE and status != Status.FINISHED:

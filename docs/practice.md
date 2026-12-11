@@ -118,9 +118,11 @@ lane membership and transitions, ground collision and mirror repositioning.
 
 ## Rolling-start race
 
-A race places the player and roster in a two-wide grid on the back straight. The
-field starts one formation lap at 80 km/h, with 8 m between car centres in each
-lane and 5 m between lanes. AI cars hold their formation groove until the lead AI
+A race loads with the player in the pit stall and the pit monitor open. Use the
+monitor to edit the car or load a saved setup, then choose **Start Race** to join
+the grid for the pace lap. At Mile Oval the field starts in a two-wide grid on
+the back straight and runs one formation lap at 80 km/h, with 8 m between car
+centres in each lane and 5 m between lanes. AI cars hold their formation groove until the lead AI
 passes the configured release point after Turn 4, then normal pace and racecraft
 take over. The player is never speed-limited or position-controlled by the start
 procedure.

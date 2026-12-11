@@ -384,6 +384,7 @@
     },
     {
       "id": "Sharpe",
+      "chassis": "dallara",
       "driver_name": "Scott Sharpe",
       "number": "8",
       "team": "Delphi",

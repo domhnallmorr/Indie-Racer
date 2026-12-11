@@ -36,6 +36,19 @@ tracking error immediately before impact. Both recorded no car contact. These
 laps are excluded from clean-pace comparisons; this calibration does not fix
 the surface-contact issue or establish incident-free full-field racing.
 
+## TV cameras
+
+Press **Left Arrow** once for TV view. Texas uses the Atlanta broadcast format:
+five tighter TV1 shots, four elevated TV2 shots and nine fixed-zoom TV3
+wall mounts. The follow controller switches sets automatically after roughly
+half a lap at a suitable cut. TV3 has a 10% chance per eligible draw and holds
+each camera through the close pass.
+
+The cuts and mounts in `tv_cameras.json` are authored for the Texas layout.
+The elevated backstretch shot looks across the bleachers into the infield,
+and TV1 has a dedicated start/finish angle. Run `tools/validate_tv_camera.gd`
+to check camera activation, shot handoffs, wall passes and set rotation.
+
 ## Viewing in the Godot editor
 
 Open `content/tracks/texas/scenes/track.tscn` from the FileSystem panel and
@@ -76,22 +89,24 @@ colours use the existing station assignment hook; the pace-car station is gold.
 
 `grandstand.gd` builds the `FrontstretchGrandstand` scene child in both the editor
 and the game. This photo-inspired approximation spans about 714 m from the turn-4
-exit to the turn-1 entry, with 48 stepped seating rows, 30 seating bays, concrete
-aisles, and a continuous three-storey glass-fronted suite building. White fascia,
-blue rooftop accents and speedway lettering follow the supplied reference.
+exit to the turn-1 entry, with 48 stepped seating rows, 30 seating bays,
+railings, recessed stair entrances and an open cross-aisle. Two recessed
+glazed suite levels sit behind projecting fascia bands. The Turn 4 end models
+the Victory Lane Club with its own signage and trim. Behind the bowl, 17
+stair and elevator towers connect to the elevated concourse, with exposed
+columns and concession fronts below.
+
 The stand uses aluminium benches with open aisles in every session. Practice
 and qualifying have empty seating. In a race, spectator sprites occupy around
 60% of the seats within the central 70% of the stand. The end sections stay
 empty. The stand is visual scenery without additional collision bodies.
 
-Placement comes from the generated outer road edge, smoothed at section joins
-to keep the deep seating bowl continuous around the dogleg.
-Seating and suites follow the smoothed outer-road elevation, maintaining their
-height above the banked ends; foundation feet remain at ground level.
-Solid front cladding and stepped end walls close the seating underside, with
-foundation feet sunk slightly below the ground plane to prevent visible gaps.
-Adjust `START`, `END`, `BAYS` and `ROWS` in the script for future scenery work. Dimensions are
-an artistic approximation, not a surveyed reconstruction.
+Placement comes from the smoothed outer road edge to keep the bowl continuous
+around the dogleg. Seating and suites follow the outer road elevation, while
+the rear concourse paving and foundation feet are set relative to ground level.
+Tower spacing, suite details and club frontage are artistic approximations
+informed by [the architect's 1997 account](https://www.usmodernist.org/AIANC/1997-spring.pdf#page=9)
+and the [speedway's account of the 2001 Victory Lane Club](https://www.texasmotorspeedway.com/documents/tms-2021-all-star-media-guide-public-052621.pdf#page=15).
 
 ## Backstretch grandstand
 
@@ -146,9 +161,10 @@ collision is retained; these decorative surfaces add no physics bodies.
 
 `asphalt.gdshader` supplies metre-scaled aggregate, broad weathering, longitudinal
 paving seams and a feathered rubber groove following `ai/race_line.json`.
-Rubber is heavier through the turns and lighter along the straights. Fine grain
-fades with screen footprint to reduce distant shimmer. The apron and pit paving
-share the base asphalt without racing rubber or white lane separators.
+Rubber is darker and spreads wider through the turns, with lighter wear along
+the straights. Fine grain fades with screen footprint to reduce distant shimmer.
+The apron and pit paving share a lighter, warmer asphalt base without racing
+rubber or white lane separators.
 
 Two dashed white separators sit at one-third and two-thirds of the racing
 surface width, through the front tri-oval and backstraight only. Turn limits

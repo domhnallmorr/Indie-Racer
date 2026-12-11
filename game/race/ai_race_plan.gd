@@ -125,6 +125,8 @@ func fail(driver, kind: int = FailureType.ENGINE) -> void:
 	failure_progress = INF
 	driver.car.player_state.incident_name = failure_name()
 	if Rules.returns_to_pits(kind):
+		if control != null:
+			control.record_incident("On-track incident", failure_name() + " — headed to pits", driver.car)
 		driver.car.player_state.punctured = kind == FailureType.PUNCTURE
 		_begin_return(driver)
 		return
@@ -222,12 +224,15 @@ func _update_return(driver, delta: float) -> void:
 		driver.mode = driver.Mode.WAITING
 		returning = false
 		if failure_type == FailureType.PUNCTURE:
+			if driver.practice_session.is_cooldown():
+				car.player_state.park_after_race()
+				return
 			# Retirement returns disable all contacts. A repaired car needs the
 			# road again; normal pit ghosting still excludes nearby cars.
 			car.collision_layer = return_collision_layer
 			car.collision_mask = return_collision_mask
 			driver._update_car_collisions()
-			car.player_state.start_refuelling(driver.cycle_rng.randf_range(10.0,13.0),car.player_state.planned_race_fuel(),true,true)
+			car.player_state.start_race_service(driver.cycle_rng.randf_range(10.0,13.0))
 			driver.service_duration_seconds = car.player_state.service_duration_seconds
 			driver.service_started = driver.elapsed
 			return

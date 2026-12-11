@@ -21,6 +21,7 @@ func _build_fence(start: float, end: float, closed: bool = false) -> void:
 	var mesh := SurfaceTool.new()
 	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
 	mesh.set_material(wire)
+	var caution_lights := preload("res://content/tracks/caution_lights.gd").new()
 	var bays := ceili((end - start) / 4.0)
 	for i in range(bays + 1):
 		# The closing bay already meets the first post on a complete circuit.
@@ -29,6 +30,7 @@ func _build_fence(start: float, end: float, closed: bool = false) -> void:
 		var s := lerpf(start, end, float(i) / bays)
 		_beam(frame, _point(s, 0), _point(s, 2.8), 0.065)
 		_beam(frame, _point(s, 2.8), _point(s, 4.0), 0.065)
+		caution_lights.mount_at_post(s - start, _point(s, 2.4), _point(s, 4.0) - _point(s, 2.8))
 		if i == bays:
 			continue
 		var next := lerpf(start, end, float(i + 1) / bays)
@@ -51,6 +53,7 @@ func _build_fence(start: float, end: float, closed: bool = false) -> void:
 		instance.mesh = item.commit()
 		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(instance)
+	caution_lights.build(self)
 
 func _point(s: float, height: float) -> Vector3:
 	var outward := Vector3(0, 0, 1)

@@ -10,6 +10,7 @@ signal pit_stall_changed
 signal pit_service_started
 signal fuel_changed
 enum StallState { NONE, STOPPED, SERVICING, RELEASING }
+var cooling_down := false
 var pit_stall_state: StallState = StallState.NONE
 var engine_running := true
 var punctured := false
@@ -35,6 +36,7 @@ var service_initial_fuel := 0.0
 var service_duration_seconds := 10.0
 var service_target_fuel := 35.0
 var service_change_tyres := true
+var service_fuel_only := false
 var pit_service_call := ""
 var service_fault := PitFault.NONE
 var service_fault_seconds := 0.0
@@ -118,6 +120,8 @@ func tyre_wear_active() -> bool:
 func consume_tyre_distance(distance_m: float, wheel_distances: PackedFloat64Array = PackedFloat64Array()) -> void:
 	if not tyre_wear_active() or session.status != session.Status.RUNNING:
 		return
+	if session.session_type == session.SessionType.RACE and session.race_control != null and session.race_control.active():
+		return
 	if not is_finite(distance_m) or distance_m < 0.0 or not engine_running or is_in_pit_lane:
 		return
 	if pit_stall_state in [StallState.STOPPED,StallState.SERVICING]:
@@ -178,7 +182,8 @@ func set_selected_fuel(delta_gal: float) -> void:
 
 func consume_distance(distance_m: float, wheel_distances: PackedFloat64Array = PackedFloat64Array()) -> void:
 	consume_tyre_distance(distance_m,wheel_distances)
-	if not engine_running or distance_m <= 0.0 or fuel_gal <= 0.0:
+	# A car can use its remaining race fuel to reach the flag and still get back to its stall.
+	if cooling_down or not engine_running or distance_m <= 0.0 or fuel_gal <= 0.0:
 		return
 	var burn_per_m := fuel_per_lap_gal/fuel_reference_lap_m*fuel_burn_factor
 	var previous := fuel_gal
@@ -199,8 +204,11 @@ func configure_stall(vehicle: Node3D, session_node: Node, pose: Transform3D) -> 
 	car = vehicle
 	session = session_node
 	stall_pose = pose
-	if session.session_type != session.SessionType.RACE:
+	if session.session_type != session.SessionType.RACE or (car.human_controlled and session.is_pre_race()):
 		park_in_stall()
+
+func can_access_pit_setup() -> bool:
+	return session != null and pit_stall_state == StallState.STOPPED and (session.session_type != session.SessionType.RACE or session.is_pre_race())
 
 func finish_fuel_target_gal() -> float:
 	if session == null or session.session_type != session.SessionType.RACE or session.status != session.Status.RUNNING or session.race_control == null:
@@ -232,10 +240,19 @@ func _fuel_service_seconds(target: float, full_tank_seconds: float) -> float:
 	var added := maxf(0.0,minf(target,fuel_capacity_gal)-fuel_gal)
 	return SERVICE_SETUP_SECONDS+added/35.0*(full_tank_seconds-SERVICE_SETUP_SECONDS)
 
-func start_refuelling(full_tank_seconds: float = -1.0, target_fuel: float = -1.0, tyres: bool = true, race_stop := false) -> void:
+func start_race_service(full_tank_seconds: float = -1.0, requested_fuel: float = -1.0, tyres: bool = true) -> void:
+	var control = session.race_control
+	var splash_target: float = control.begin_emergency_splash(car) if control != null else -1.0
+	if splash_target >= 0.0:
+		start_refuelling(full_tank_seconds,splash_target,false,true,true)
+	else:
+		start_refuelling(full_tank_seconds,planned_race_fuel(requested_fuel),tyres,true)
+
+func start_refuelling(full_tank_seconds: float = -1.0, target_fuel: float = -1.0, tyres: bool = true, race_stop := false, fuel_only := false) -> void:
 	var sampled := full_tank_seconds if full_tank_seconds >= REFUEL_MIN_SECONDS and full_tank_seconds <= REFUEL_MAX_SECONDS else refuel_rng.randf_range(REFUEL_MIN_SECONDS,REFUEL_MAX_SECONDS)
 	service_target_fuel = clampf(fuel_capacity_gal if target_fuel < 0.0 else target_fuel,fuel_gal,fuel_capacity_gal)
-	service_change_tyres = tyres or punctured
+	service_fuel_only = fuel_only
+	service_change_tyres = not fuel_only and (tyres or punctured)
 	service_initial_fuel = fuel_gal
 	service_fuel_seconds = _fuel_service_seconds(service_target_fuel,sampled)
 	service_fault = PitFault.NONE
@@ -315,7 +332,7 @@ func update_pit_service(elapsed_seconds: float, duration_seconds: float) -> bool
 		service_work_complete = true
 		if service_change_tyres:
 			replace_tyres()
-		if car.human_controlled:
+		if not service_fuel_only and car.has_method("repair_front_wing"):
 			car.repair_front_wing()
 		selected_fuel_gal = service_target_fuel
 	return service_remaining == 0.0
@@ -323,6 +340,10 @@ func update_pit_service(elapsed_seconds: float, duration_seconds: float) -> bool
 func inside_stall() -> bool:
 	var offset := stall_pose.affine_inverse()*car.global_position
 	return absf(offset.x) <= 1.2 and absf(offset.z) <= 2.0 and absf(offset.y) <= .6
+
+func is_pit_lane_traffic() -> bool:
+	# A player can wait in the stall after service before applying throttle.
+	return is_in_pit_lane and pit_stall_state in [StallState.NONE,StallState.RELEASING] and (absf(car.speed_mps) > .1 or not inside_stall())
 
 func _physics_process(delta: float) -> void:
 	if car == null or session == null:
@@ -342,9 +363,11 @@ func _physics_process(delta: float) -> void:
 		if not inside_stall():
 			pit_stall_state = StallState.NONE
 			pit_stall_changed.emit()
+		elif car.human_controlled and session.is_cooldown() and absf(speed_mps) < 1.0 / 3.6:
+			park_after_race()
 		return
 	# AI arrival is confirmed by its route driver; player arrival uses geometry.
-	if not car.human_controlled or pit_stall_state != StallState.NONE or session.status != session.Status.RUNNING:
+	if not car.human_controlled or pit_stall_state != StallState.NONE or (session.status != session.Status.RUNNING and not session.is_cooldown()):
 		return
 	var aligned := car.global_basis.z.normalized().dot(stall_pose.basis.z.normalized()) >= cos(deg_to_rad(15))
 	if inside_stall() and aligned and absf(car.speed_mps) < 1.0/3.6:
@@ -353,7 +376,9 @@ func _physics_process(delta: float) -> void:
 			return
 		stopped_seconds += delta
 		if stopped_seconds >= .35:
-			if session.session_type == session.SessionType.RACE:
+			if session.is_cooldown():
+				park_after_race()
+			elif session.session_type == session.SessionType.RACE:
 				car.reset_dynamics()
 				set_engine_running(false)
 				if terminal_failure:
@@ -363,7 +388,7 @@ func _physics_process(delta: float) -> void:
 					car.get_parent().lap_timing.retire(car,incident_name)
 					pit_stall_changed.emit()
 					return
-				start_refuelling(-1.0,planned_race_fuel(),race_change_tyres,true)
+				start_race_service(-1.0,-1.0,race_change_tyres)
 				stopped_seconds = 0.0
 				pit_stall_changed.emit()
 			else:
@@ -371,8 +396,19 @@ func _physics_process(delta: float) -> void:
 	else:
 		stopped_seconds = 0.0
 
+func park_after_race() -> void:
+	cooling_down = true
+	car.reset_dynamics()
+	speed_mps = 0.0
+	pit_stall_state = StallState.STOPPED
+	stopped_seconds = 0.0
+	service_remaining = 0.0
+	pit_service_call = ""
+	set_engine_running(false)
+	pit_stall_changed.emit()
+
 func park_in_stall() -> void:
-	if session == null or session.session_type == session.SessionType.RACE:
+	if session == null or (session.session_type == session.SessionType.RACE and not session.is_pre_race()):
 		return
 	car.reset_dynamics()
 	if car.human_controlled:
@@ -384,6 +420,11 @@ func park_in_stall() -> void:
 	# Restore the setup load on each practice/qualifying arrival.
 	set_selected_fuel(0.0)
 	replace_tyres()
+	pit_stall_changed.emit()
+
+func leave_stall_for_grid() -> void:
+	pit_stall_state = StallState.NONE
+	set_engine_running(true)
 	pit_stall_changed.emit()
 
 func set_engine_running(value: bool) -> void:

@@ -42,10 +42,11 @@ func prepare(rows: Array, pit_boxes: Array) -> void:
 		var outward := ((wall - edge) * Vector3(1, 0, 1)).normalized()
 		var base := wall + outward * 7.5
 		base.y = -0.10
-		var target := edge - outward * 15.0
+		var target := edge - outward * 12.0
 		target.y -= 2.0
 		_add_source(base, outward, target, OVAL_POLE_HEIGHT, false)
-	for i in range(2, pit_boxes.size(), 4):
+	# The roster-sized bays are roughly twice as far apart as the source stalls.
+	for i in range(1, pit_boxes.size(), 2):
 		var box: Dictionary = pit_boxes[i]
 		var outward := Basis(Vector3.UP, deg_to_rad(box.heading_deg)).x
 		var target := _point(box.position) + outward * 2.0
@@ -66,7 +67,7 @@ func prepare(rows: Array, pit_boxes: Array) -> void:
 		_halos.append(glow)
 	if not Engine.is_editor_hint():
 		for position_ in [Vector3(-162,4,-43),Vector3(-132,3.8,18),Vector3(83,3.8,10),
-			Vector3(110,3.8,10),Vector3(134,3.8,10),Vector3(54,4.7,-51)]:
+			Vector3(110,3.8,10),Vector3(134,3.8,10),Vector3(54,4.7,-28)]:
 			var light := OmniLight3D.new()
 			light.position = position_
 			light.light_color = Color("ffe6bb")
@@ -85,9 +86,9 @@ func _add_source(base: Vector3, outward: Vector3, target: Vector3, height: float
 		return
 	var light := SpotLight3D.new()
 	light.position = head
-	light.light_color = Color("ffe6be") if pit else Color("f5eddb")
+	light.light_color = Color("ffe6be") if pit else Color("e6efff")
 	light.spot_range = 36.0 if pit else 66.0
-	light.spot_angle = 59.0 if pit else 55.0
+	light.spot_angle = 59.0 if pit else 51.0
 	light.spot_attenuation = 0.8
 	light.spot_angle_attenuation = 0.65
 	light.visible = false
@@ -99,7 +100,7 @@ func set_intensity(intensity: float) -> void:
 	lamp_faces.emission_energy_multiplier = 1.65 * intensity
 	for i in range(_lights.size()):
 		_lights[i].visible = intensity > 0.0
-		_lights[i].light_energy = (2.4 if sources[i].pit else 3.2) * intensity
+		_lights[i].light_energy = (2.4 if sources[i].pit else 4.4) * intensity
 	for light in _garage_lights:
 		light.visible = intensity > 0.0
 		light.light_energy = 1.55 * intensity
@@ -113,14 +114,17 @@ func coverage(point: Vector3) -> Color:
 	for source in sources:
 		var offset: Vector3 = (point - source.target) * Vector3(1, 0, 1)
 		var distance_squared := offset.length_squared()
-		if distance_squared >= (676.0 if source.pit else 1936.0):
+		var along_radius := 26.0 if source.pit else 37.5
+		if distance_squared >= along_radius * along_radius:
 			continue
 		var depth: float = offset.dot(source.outward)
 		var along_squared := maxf(0.0, distance_squared - depth * depth)
+		var across_radius := 21.0 if source.pit else 34.0
+		var radius := sqrt(along_squared / (along_radius * along_radius)
+			+ depth * depth / (across_radius * across_radius))
 		if source.pit:
-			var radius := sqrt(along_squared / (26.0 * 26.0) + depth * depth / (21.0 * 21.0))
 			pit += 1.0 - smoothstep(0.10, 1.0, radius)
 		else:
-			var radius := sqrt(along_squared / (44.0 * 44.0) + depth * depth / (41.0 * 41.0))
-			oval += 1.0 - smoothstep(0.18, 1.0, radius)
-	return Color(minf(oval, 1.0), minf(pit, 1.0), 0.0)
+			oval += 1.65 * (1.0 - smoothstep(0.08, 1.0, radius))
+	# Keep peaks above 1.0 through the mesh's normalized vertex color channels.
+	return Color(minf(oval, 1.0), minf(pit, 1.0), clampf(oval - 1.0, 0.0, 0.65))

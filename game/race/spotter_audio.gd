@@ -57,6 +57,7 @@ func configure(scene: Node, clockwise: bool = false) -> void:
 	# Prepare connected calls before driving, avoiding loads at the triggers.
 	reload_clips()
 	main.session.finished.connect(reset)
+	main.session.checkered_flag.connect(reset)
 	main.session.green_flag.connect(_on_race_flag.bind(GREEN_FLAG))
 	main.race_control.green_flag.connect(_on_race_flag.bind(GREEN_FLAG))
 	main.race_control.yellow_out.connect(_on_race_flag.bind(YELLOW_OUT))

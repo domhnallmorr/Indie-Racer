@@ -15,15 +15,27 @@ func build() -> void:
 		["DELPHI", "29507a"], ["HARRAH'S", "582b62"], ["HOLLYWOOD", "3e6883"], ["WALKER RACING", "44654c"]]
 	add_child(transporters)
 
+	# Cart-length pockets between garage pads and the ends of the painted bays.
+	var teal: Array[Transform3D] = []
+	var gold: Array[Transform3D] = []
+	for slot in [Vector3(-166, 90, 78.4), Vector3(-160, 90, 78.8), Vector3(167, -90, 78.7),
+			Vector3(-130, -90, 123.6), Vector3(147, 90, 123.2), Vector3(154, 90, 124.0)]:
+		var poses := teal if slot.y > 0 else gold
+		poses.append(Transform3D(Basis(Vector3.UP, deg_to_rad(slot.y)), Vector3(slot.x, 0, slot.z)))
+	build_utility_carts(teal, gold)
+
+
+func build_utility_carts(teal: Array[Transform3D], gold: Array[Transform3D]) -> void:
 	for entry in [["cart_teal", "4d8487"], ["cart_gold", "b49648"], ["cart_roof", "e0ded0"],
 			["cart_frame", "455158"], ["cart_tyres", "292d2e"], ["cart_hubs", "b0b4ae"],
 			["cart_seats", "444a48"], ["cart_cargo", "737e7e"], ["cart_lamps", "d5c9a4"]]:
 		_material(entry[0], entry[1])
-	# Cart-length pockets between garage pads and the ends of the painted bays.
-	for slot in [Vector3(-166, 90, 78.4), Vector3(-160, 90, 78.8), Vector3(167, -90, 78.7),
-			Vector3(-130, -90, 123.6), Vector3(147, 90, 123.2), Vector3(154, 90, 124.0)]:
-		_placement = Transform3D(Basis(Vector3.UP, deg_to_rad(slot.y)), Vector3(slot.x, 0, slot.z))
-		_cart("cart_teal" if slot.y > 0 else "cart_gold")
+	for pose in teal:
+		_placement = pose
+		_cart("cart_teal")
+	for pose in gold:
+		_placement = pose
+		_cart("cart_gold")
 	_finish()
 
 

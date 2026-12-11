@@ -16,11 +16,11 @@ Names belong to the current track and persist after closing the game. Loading a
 snapshot in the pits applies the complete setup and updates the usual track
 autosaves. Further setup edits do not change the named snapshot until saved again.
 
-**Go to Race** opens a setup picker before loading the circuit. Choose a named
-setup and press **Start Race** to apply it before formation begins. Fuel is
-limited to the race tank capacity. **Current track setup** retains the existing
-behavior: latest applied track settings and a full race tank. The pre-race choice
-does not overwrite the track autosaves or allow setup changes during the race.
+**Go to Race** loads the circuit with the car in its pit stall and the pit
+monitor open. The car starts with the latest applied track settings and a full
+race tank. Use **Edit Car Setup** to make changes or load a named setup. Fuel
+is limited to the race tank capacity. Choose **Start Race** from the monitor to
+move to your assigned grid slot and begin the pace lap.
 
 Snapshots are stored in `user://saved_car_setups.cfg`, keyed by track session
 path. Malformed or incompatible snapshots are rejected before changing the car.

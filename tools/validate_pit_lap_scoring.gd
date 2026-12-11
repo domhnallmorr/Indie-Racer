@@ -5,18 +5,31 @@ const Timing = preload("res://game/race/lap_timing.gd")
 const Session = preload("res://game/race/session.gd")
 const TrackData = preload("res://game/race/track_session_data.gd")
 const TICK := 1.0 / 120.0
-const PAVEMENT_CROSSINGS := {
-	"atlanta": {"StartFinish": -55.0},
-	"chicagoland": {"StartFinish": -123.0},
-	"gateway": {"StartFinish": -27.0, "Turns12": -27.0, "Turns34": -27.0},
-	"kansas": {"StartFinish": -120.0},
-	"kentucky": {"StartFinish": -135.0, "Turns12": -25.0, "Turns34": -29.0},
-	"michigan": {"Turns12": -29.0, "Backstraight": -24.0},
-	"nashville": {"StartFinish": -104.0, "Turns12": -32.0, "Turns34": -21.0},
-	"phoenix": {"StartFinish": -23.25},
-	"richmond": {"StartFinish": -65.0, "Turns12": -25.0, "Turns34": -25.0},
+## Positions near a wall or the edge of physically separate pit pavement.
+const OFF_CENTRE_CROSSINGS := {
+	"atlanta": {"StartFinish": -58.0, "Turns12": -37.0, "Backstraight": -27.0, "Turns34": -38.2},
+	"chicagoland": {"StartFinish": -123.0, "Turns12": -55.0, "Backstraight": -47.5, "Turns34": -47.9},
+	"gateway": {"StartFinish": -27.0, "Turns12": -34.5, "Backstraight": -23.5, "Turns34": -34.0},
+	"homestead": {"StartFinish": -36.7, "Turns12": -53.7, "Backstraight": -34.7, "Turns34": -53.7},
+	"indianapolis": {"StartFinish": -29.0, "Turn1": -30.4, "Turn2": -30.4, "Backstraight": -29.0,
+		"Turn3": -30.4, "Turn4": -30.4},
+	"kansas": {"StartFinish": -120.0, "Turns12": -58.0, "Backstraight": -51.6, "Turns34": -56.5},
+	"kentucky": {"StartFinish": -135.0, "Turns12": -33.5, "Backstraight": -52.0, "Turns34": -32.8},
+	"michigan": {"StartFinish": -42.5, "Turns12": -29.0, "Backstraight": -27.5},
+	"mile_oval": {"StartFinish": -37.5, "Turns12": -37.5, "Backstraight": -37.5, "Turns34": -37.5},
+	"nashville": {"StartFinish": -104.0, "Turns12": -45.0, "Turns34": -31.3},
+	"phoenix": {"StartFinish": -30.3, "Turns12": -26.0, "Dogleg": -26.0, "Turns34": -25.8},
+	"pikes_peak": {"StartFinish": -49.5, "Turns12": -38.9, "Backstraight": -14.4, "Turns34": -40.0},
+	"richmond": {"StartFinish": -65.0, "Turns12": -26.6, "Backstraight": -22.0, "Turns34": -27.5},
 	"surfers_paradise": {"StartFinish": -27.0},
-	"texas": {"StartFinish": -54.0, "Turns12": -30.0, "Backstraight": -30.0},
+	"texas": {"StartFinish": -59.5, "Turns12": -42.8, "Backstraight": -42.8, "Turns34": -42.8},
+}
+## A frontstretch grass recovery point and a point in the gap before pit road.
+const SEPARATE_FINISH_CROSSINGS := {
+	"chicagoland": Vector2(-47.5, -80.0),
+	"kansas": Vector2(-51.5, -80.0),
+	"kentucky": Vector2(-45.5, -80.0),
+	"nashville": Vector2(-35.5, -60.0),
 }
 
 class Car extends Node3D:
@@ -80,22 +93,32 @@ func replay_pit_route(timing: Timing, entry: Dictionary, circuit: PackedVector3A
 			pit_times.y = timing.clock
 	return pit_times
 
-func cross(timing: Timing, entry: Dictionary, index: int, lateral: float, at: float) -> void:
+func cross(timing: Timing, entry: Dictionary, index: int, lateral: float, at: float, forward := true) -> void:
 	var gate: Dictionary = timing.gates[index]
 	var normal := vec(gate.normal)
 	var point := vec(gate.point) + normal.cross(Vector3.UP) * lateral
-	entry.previous = point - normal
-	timing.sample(entry, point + normal, at - .1, at + .1)
+	var direction := normal if forward else -normal
+	entry.previous = point - direction
+	timing.sample(entry, point + direction, at - .1, at + .1)
 
-func check_pavement(timing: Timing, entry: Dictionary, track_id: String) -> void:
-	var crossings: Dictionary = PAVEMENT_CROSSINGS[track_id]
+func check_recovery(timing: Timing, entry: Dictionary, track_id: String) -> void:
+	var crossings: Dictionary = OFF_CENTRE_CROSSINGS.get(track_id, {})
 	timing.reset_for_race()
-	cross(timing, entry, 0, 0.0, 1.0)
-	for i in range(1, timing.gates.size()):
-		cross(timing, entry, i, crossings.get(timing.gates[i].name, 0.0), 5.0 * i)
-	cross(timing, entry, 0, crossings.get("StartFinish", 0.0), 25.0)
-	check(entry.laps == 1 and entry.line_crossings.has(1), track_id + " credits a lap using the off-centre pavement")
-	cross(timing, entry, 0, crossings.get("StartFinish", 0.0), 30.0)
+	for i in range(timing.gates.size()):
+		var lateral: float = crossings.get(timing.gates[i].name, 0.0)
+		cross(timing, entry, i, lateral, i * 5.0 + 1.0)
+		cross(timing, entry, i, lateral, i * 5.0 + 2.0, false)
+		check(entry.armed and entry.expected == maxi(1, i),
+			track_id + " retains earlier checkpoints after reversing across " + timing.gates[i].name)
+		cross(timing, entry, i, lateral, i * 5.0 + 3.0)
+	var finish := timing.gates.size() * 5.0 + 1.0
+	var finish_lateral: float = crossings.get("StartFinish", 0.0)
+	cross(timing, entry, 0, finish_lateral, finish)
+	cross(timing, entry, 0, finish_lateral, finish + 1.0, false)
+	cross(timing, entry, 0, finish_lateral, finish + 2.0)
+	check(entry.laps == 1 and entry.line_crossings.has(1) and is_equal_approx(entry.started, finish),
+		track_id + " scores the recovered lap once")
+	cross(timing, entry, 0, finish_lateral, finish + 3.0)
 	check(entry.laps == 1, track_id + " still requires ordered checkpoints")
 
 func run() -> void:
@@ -111,7 +134,12 @@ func run() -> void:
 	ai.name = "AI_Test"
 	ai.human_controlled = false
 	track.add_child(ai)
-	for track_id in PAVEMENT_CROSSINGS:
+	var catalog := root.get_node("ContentCatalog")
+	var track_count := 0
+	for track_id in catalog.tracks:
+		if not catalog.tracks[track_id].available or not catalog.supports_session(track_id, "race"):
+			continue
+		track_count += 1
 		var path := "res://content/tracks/%s/" % track_id
 		var data := TrackData.new()
 		if data.load_config(path + "session.json") != OK:
@@ -134,12 +162,18 @@ func run() -> void:
 			check(entry.laps == 2 and pit_split > pit_times.x and pit_split < pit_times.y
 				and splits.get(2, -1.0) > pit_times.y,
 				"%s %s scores start/finish in pit lane and again after rejoining" % [track_id, entry.name])
-			check_pavement(timing, entry, track_id)
+			check_recovery(timing, entry, track_id)
+		if track_id in SEPARATE_FINISH_CROSSINGS:
+			var entry := timing.entries[0]
+			var crossings: Vector2 = SEPARATE_FINISH_CROSSINGS[track_id]
+			timing.reset_for_race()
+			cross(timing, entry, 0, crossings.y, 1.0)
+			check(not entry.armed, track_id + " keeps the distant infield gap outside timing")
+			cross(timing, entry, 0, crossings.x, 2.0)
+			check(entry.armed, track_id + " accepts a frontstretch grass recovery")
 		if track_id == "chicagoland":
 			var entry := timing.entries[0]
 			timing.reset_for_race()
-			cross(timing, entry, 0, -80.0, 1.0)
-			check(not entry.armed, "Infield between the main gate and distant pit lane stays outside timing")
 			session.start_qualifying()
 			cross(timing, entry, 0, -123.0, 2.0)
 			check(not entry.armed, "Qualifying remains unarmed at the pit-side finish crossing")
@@ -148,6 +182,6 @@ func run() -> void:
 		timing.free()
 	track.free()
 	session.free()
-	print("PIT LAP SCORING: %d tracks, player and AI routes and off-centre crossings, %d failures" %
-		[PAVEMENT_CROSSINGS.size(), failures.size()])
+	print("RACE LAP SCORING: %d tracks, player and AI pit routes, off-centre crossings and spin recovery, %d failures" %
+		[track_count, failures.size()])
 	quit(0 if failures.is_empty() else 1)

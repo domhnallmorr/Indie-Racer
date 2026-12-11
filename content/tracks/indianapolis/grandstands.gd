@@ -28,6 +28,7 @@ const FLAG_COLORS := ["168342","f1f0e9","1556a5","eeeeee","c32a32","272830","eeb
 const FLAG_WIDTH := 1.65
 const FLAG_POLE_HEIGHT := 2.65
 const FLAG_SPACING := 14.0
+const ASPHALT = preload("res://content/tracks/indianapolis/asphalt.gdshader")
 const GasolineAlley = preload("res://content/tracks/indianapolis/gasoline_alley.gd")
 # Name, start/end distance, rows, canopy, infield side. Unwrapped frontstretch
 # intervals cross start/finish; the long east backstretch intentionally stays open.
@@ -52,6 +53,8 @@ const STANDS := [
 	["First Turn Terrace",421.0,518.0,8,false,true],
 ]
 var _road: Array = []
+var _outer_wall: Array = []
+var _paving_material: ShaderMaterial
 var _builders: Dictionary = {}
 var _frames: Dictionary = {}
 var _materials: Dictionary = {}
@@ -71,8 +74,14 @@ func _ready() -> void:
 	for strip in data.strips:
 		if strip.name == "RacingSurface":
 			_road = strip.rows
+		elif strip.name == "OuterWall":
+			_outer_wall = strip.rows
 	if _road.is_empty():
 		return
+	_paving_material = ShaderMaterial.new()
+	_paving_material.shader = ASPHALT
+	_paving_material.set_shader_parameter("asphalt_tone",Color("8b8981"))
+	_paving_material.set_shader_parameter("concrete_panel_m",8.0)
 	for pair in [["Concrete","969b98"],["Benches","c9cfce"],["Steel","566564"],
 			["Roof","cbd1ce"],["Fascia","eeeae0"],["Underside","4e5b59"]]:
 		_materials[pair[0]] = _material(pair[1])
@@ -160,6 +169,7 @@ func _build_stand(spec: Array) -> void:
 	var base := 3.0 if roofed else 1.8
 	var rear := front+rows*tread
 	var top := base+(rows-1)*rise
+	_build_paving(sections,front-2.0,rear+8.0)
 	var crowd_seats := PackedVector3Array()
 	for bay in range(bay_bounds.size()):
 		var a := bay_bounds[bay].x
@@ -237,6 +247,7 @@ func _build_north_vista(first: float,end: float,rows: int,layout: Array) -> void
 	var bays := int(layout[1])
 	var first_deck_bay := int(layout[2])
 	var rear := front+rows*VISTA_TREAD
+	_build_paving([Vector2(first,end)],front-2.0,rear+7.0)
 	var top := VISTA_BASE+(rows-1)*VISTA_RISE
 	var bay_length := (end-first)/bays
 	var crowd_seats := PackedVector3Array()
@@ -532,6 +543,7 @@ func _build_tower_terrace(first: float,end: float) -> void:
 	terrace.set_meta("front_offset_m",43.0-TERRACE_SHIFT)
 	terrace.set_meta("pit_wall_clearance_m",43.0-TERRACE_SHIFT-22.05)
 	# Broad continuous lower seating, safely behind the pit road.
+	_build_paving([Vector2(first,end)],41.0,43.0+32*.82+2.0)
 	_begin_batches(["Concrete","Benches","Steel"])
 	var crowd_seats := PackedVector3Array()
 	var lower_bays := 18
@@ -583,6 +595,7 @@ func _build_tower_terrace(first: float,end: float) -> void:
 	_builders.clear()
 
 func _build_first_turn_terrace(first: float,end: float,rows: int) -> void:
+	_build_paving([Vector2(first,end)],29.5,31.5+rows*.82+3.0)
 	_begin_batches(["Concrete","Benches","Steel"])
 	var bays := 6
 	var seats := PackedVector3Array()
@@ -603,6 +616,7 @@ func _build_double_tier(first: float,end: float,enclosed: bool = false) -> void:
 	_container.set_meta("enclosed_upper_rear",enclosed)
 	_container.set_meta("upper_rows",10 if enclosed else 20)
 	_container.set_meta("seating_canopy",not enclosed)
+	_build_paving([Vector2(first,end)],6.0,34.0 if enclosed else 42.0)
 	var bays := maxi(1,ceili((end-first)/22.0))
 	var length := (end-first)/bays
 	var crowd_seats := PackedVector3Array()
@@ -716,6 +730,45 @@ func _build_canopy_flags(first: float,end: float) -> void:
 		# Mount just behind the front fascia on the sloped canopy.
 		positions.append(_flag_pole(s,18.0,25.1))
 	_add_flags(positions,first_flag)
+
+func _build_paving(sections: Array,front: float,rear: float) -> void:
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	surface.set_material(_paving_material)
+	for section: Vector2 in sections:
+		var steps := ceili((section.y-section.x)/(LAP/(_road.size()-1)))
+		var previous := _paving_row(section.x,front,rear)
+		for step in range(1,steps+1):
+			var station := lerpf(section.x,section.y,float(step)/steps)
+			var next := _paving_row(station,front,rear)
+			for i in range(next.size()-1):
+				var face := PackedVector3Array([previous[i],next[i],next[i+1],previous[i+1]])
+				if _inside:
+					face.reverse()
+				surface.add_triangle_fan(face)
+			previous = next
+	surface.generate_normals()
+	var paving := MeshInstance3D.new()
+	paving.name = "ConcoursePaving"
+	paving.mesh = surface.commit()
+	# Use common track coordinates for the concrete joints across adjoining stands.
+	paving.position = -_origin
+	paving.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_container.add_child(paving)
+
+func _paving_row(s: float,front: float,rear: float) -> PackedVector3Array:
+	var toe := _point(s,front,0)
+	var edge := _point(s,rear,0)
+	# Keep the infield surface under the adjoining parking and garage paving.
+	toe.y = -.18 if _inside else -.14
+	edge.y = toe.y
+	if _inside:
+		return PackedVector3Array([toe,edge])
+	# Carry the apron down from the banked outside wall to the level concourse.
+	var at := fposmod(s,LAP)/LAP*(_outer_wall.size()-1)
+	var i := int(at)
+	var wall_base := _v(_outer_wall[i][0]).lerp(_v(_outer_wall[i+1][0]),at-i)
+	return PackedVector3Array([wall_base,toe,edge])
 
 func _point(s: float, distance: float, height: float) -> Vector3:
 	if not _frames.has(s):

@@ -1,0 +1,11 @@
+[gd_resource type="GradientTexture2D" format=3]
+
+[sub_resource type="Gradient" id="Polarizer"]
+offsets = PackedFloat32Array(0, 0.045, 0.22, 0.82, 1)
+colors = PackedColorArray(0.465, 0.508, 0.431, 1, 0.552, 0.596, 0.51, 1, 0.579, 0.624, 0.533, 1, 0.565, 0.61, 0.519, 1, 0.525, 0.567, 0.483, 1)
+
+[resource]
+gradient = SubResource("Polarizer")
+width = 4
+height = 192
+fill_to = Vector2(0, 1)

@@ -38,8 +38,24 @@ func _ready() -> void:
 		tv_cameras = preload("res://game/camera/configured_track_tv_cameras.gd").new("res://content/tracks/texas/tv_cameras.json", data)
 	bank_focus = _v(data.bank_focus)
 	pit_focus = _v(data.pit_focus)
+	var road_rows: Array
 	for strip in data.strips:
 		_build_strip(strip)
+		if strip.name == "RacingSurface":
+			road_rows = strip.rows
+		elif strip.name == "OuterWall":
+			var start_finish := preload("res://content/tracks/texas/start_finish.gd").new()
+			start_finish.name = "StartFinish"
+			add_child(start_finish)
+			start_finish.build(strip.rows, _lap_length)
+			var backstretch_access := preload("res://content/tracks/texas/backstretch_access.gd").new()
+			backstretch_access.name = "BackstretchAccess"
+			add_child(backstretch_access)
+			backstretch_access.build(road_rows, strip.rows, _lap_length)
+			var paving := preload("res://content/tracks/texas/grandstand_paving.gd").new()
+			paving.name = "GrandstandPaving"
+			add_child(paving)
+			paving.build(strip.rows, _lap_length, $FrontstretchGrandstand, $BackstretchGrandstand, backstretch_access)
 	_build_ground()
 	var session: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/tracks/texas/session.json"))
 	for box in session.pit_boxes:
@@ -109,6 +125,12 @@ func _build_strip(data: Dictionary) -> void:
 		builder.set_material(_road_material)
 	elif data.name in ["Apron","PitLane"]:
 		builder.set_material(_paved_material)
+	elif data.name == "OuterWall":
+		var wall := ShaderMaterial.new()
+		wall.shader = preload("res://content/tracks/texas/outer_wall.gdshader")
+		wall.set_shader_parameter("concrete", Color(data.colour))
+		wall.set_shader_parameter("lap_length", _lap_length)
+		builder.set_material(wall)
 	if data.name == "PitSeparationGrass":
 		var turf := ShaderMaterial.new()
 		turf.shader = preload("res://content/tracks/texas/infield_surface.gdshader")
@@ -135,6 +157,10 @@ func _build_strip(data: Dictionary) -> void:
 					across /= width
 					builder.set_uv(Vector2(_lap_length*row_index/(rows.size()-1),(p-inner).dot(across)))
 					builder.set_uv2(Vector2((_v(_race_line[row_index])-inner).dot(across),width))
+				elif data.name == "OuterWall":
+					var row_index: int = row_indices[vertex_index]
+					var height := p.y - float(rows[row_index][1][1]) if j == 1 else -1.0
+					builder.set_uv(Vector2(_lap_length * row_index / (rows.size() - 1), height))
 				else:
 					builder.set_uv(Vector2(p.x,p.z))
 				builder.add_vertex(p)

@@ -337,6 +337,7 @@ func _build_pit_wall(apron: Array) -> void:
 	_finish(surface,"PitWall",_white_concrete(),true)
 
 func _build_fence(rows: Array) -> void:
+	var caution_lights := preload("res://content/tracks/caution_lights.gd").new()
 	var mesh := SurfaceTool.new()
 	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var steel := SurfaceTool.new()
@@ -363,6 +364,7 @@ func _build_fence(rows: Array) -> void:
 			var shoulder := shoulder_a.lerp(shoulder_b, t)
 			_beam(steel, base, shoulder, 0.065)
 			_beam(steel, shoulder, top_a.lerp(top_b, t), 0.065)
+			caution_lights.mount_at_post(next_post, base + Vector3.UP * 2.4, inward_a.lerp(inward_b, t))
 			next_post += 4.0
 		distance += segment
 	var wire := ShaderMaterial.new()
@@ -370,6 +372,7 @@ func _build_fence(rows: Array) -> void:
 	wire.set_shader_parameter("outer_fence", true)
 	_finish(mesh, "OutsideCatchFence", wire)
 	_finish(steel, "FencePostsAndRails", _material(Color("727b80")))
+	caution_lights.build(self)
 
 func _beam(surface: SurfaceTool, a: Vector3, b: Vector3, radius: float) -> void:
 	var direction := (b - a).normalized()

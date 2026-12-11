@@ -16,7 +16,7 @@ func capture() -> void:
 	var selection := {"track_id":"richmond","session_mode":"private_testing","player_telemetry":false}
 	if race:
 		selection.merge({
-			"session_mode":"race","file":"res://content/rosters/irl_2001/manifest.json",
+			"session_mode":"race","file":"res://content/rosters/irl_2001_richmond/manifest.json",
 			"seed":42,"incident_mode":"off","ai_telemetry":false
 		}, true)
 	root.set_meta("roster_selection", selection)

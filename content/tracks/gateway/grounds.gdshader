@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode cull_disabled;
 
 uniform sampler2D infield_layout : filter_linear_mipmap_anisotropic, repeat_disable;
+uniform bool use_infield_layout = true;
 varying vec3 local_position;
 
 float hash(vec2 p) { return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
@@ -20,7 +21,7 @@ void fragment() {
 	float mowing=sin((p.x+sin(p.y*0.035)*5.0)*0.22);
 	grass*=mix(0.98+0.025*mowing,0.91+0.13*mowing,front_lawn);
 	vec2 uv=(p+vec2(800.0,750.0))/vec2(2400.0,1400.0);
-	vec3 layout=texture(infield_layout,uv).rgb;
+	vec3 layout=use_infield_layout ? texture(infield_layout,uv).rgb : vec3(0.0);
 	layout*=step(0.0,uv.x)*step(uv.x,1.0)*step(0.0,uv.y)*step(uv.y,1.0);
 	float paved=clamp(layout.r+layout.g+layout.b,0.0,1.0);
 	vec3 asphalt=vec3(0.115,0.12,0.115)+grain*0.008;

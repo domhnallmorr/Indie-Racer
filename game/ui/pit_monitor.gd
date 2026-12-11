@@ -166,7 +166,7 @@ func _ready() -> void:
 	row.add_child(fuel)
 	_button(row,"+ 5 GAL",_fuel.bind(5.0))
 	var fuel_help := Label.new()
-	fuel_help.text = "Fuel load changes take effect immediately. Returning to your pit stall restores the selected load."
+	fuel_help.text = "Select the fuel load for the start of the race." if practice.session.is_pre_race() else "Fuel load changes take effect immediately. Returning to your pit stall restores the selected load."
 	fuel_help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	fuel_page.add_child(fuel_help)
 	wings_page = _page(layout)
@@ -286,7 +286,7 @@ func _button(parent: Control, title: String, action: Callable) -> Button:
 
 func available() -> bool:
 	var state = player.player_state
-	return state != null and state.session != null and state.session.session_type in [state.session.SessionType.PRACTICE,state.session.SessionType.QUALIFYING,state.session.SessionType.PRIVATE_TESTING] and state.pit_stall_state == state.StallState.STOPPED
+	return state != null and state.can_access_pit_setup()
 
 func _process(_delta: float) -> void:
 	var usable: bool = available() and cockpit.active and player.driving_enabled
@@ -315,9 +315,10 @@ func _process(_delta: float) -> void:
 	roll_button.text = "Suspension *" if suspension_pending else "Suspension"
 	footer_status.text = "UNAPPLIED SETUP EDITS" if pending else ("ESC: BACK" if focused else "ENTER: USE MONITOR")
 	footer_status.add_theme_color_override("font_color", AMBER if pending else INK)
-	var session_complete: bool = state.session.status != state.session.Status.RUNNING
+	var pre_race: bool = state.session.is_pre_race()
+	var session_complete: bool = not pre_race and state.session.status != state.session.Status.RUNNING
 	depart.disabled = session_complete or pending
-	depart.text = "SESSION COMPLETE" if session_complete else "Go to Track  »"
+	depart.text = "Start Race  »" if pre_race else ("SESSION COMPLETE" if session_complete else "Go to Track  »")
 
 func open() -> void:
 	if not available() or not cockpit.active or not player.driving_enabled:
@@ -411,7 +412,10 @@ func _depart() -> void:
 	# Remove the monitor before releasing the stationary car.
 	close()
 	hardware.hide()
-	player.player_state.request_departure()
+	if practice.session.is_pre_race():
+		practice.start_race_from_pits()
+	else:
+		player.player_state.request_departure()
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and hardware.visible:

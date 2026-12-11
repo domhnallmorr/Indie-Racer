@@ -39,8 +39,14 @@ func _ready() -> void:
 		tv_cameras = preload("res://content/tracks/atlanta/tv_cameras.gd").new(data)
 	bank_focus = _v(data.bank_focus)
 	pit_focus = _v(data.pit_focus)
+	var pit_wall_back_z := 0.0
 	for strip in data.strips:
 		_build_strip(strip)
+		if strip.name == "OuterWall":
+			_build_grandstand_paving(strip.rows)
+			_build_flag_stand(strip.rows[0])
+		elif strip.name == "InnerPitWall":
+			pit_wall_back_z = float(strip.rows[strip.rows.size()/2][1][2])
 	_main_grandstand = preload("res://content/tracks/atlanta/grandstand.gd").new()
 	_main_grandstand.name = "MainGrandstand"
 	add_child(_main_grandstand)
@@ -52,13 +58,10 @@ func _ready() -> void:
 	var backstretch = preload("res://content/tracks/atlanta/backstretch_grandstand.gd").new()
 	backstretch.name = "BackstretchGrandstand"
 	add_child(backstretch)
-	backstretch.build()
+	backstretch.build(_paved_material)
 	_floodlights.name = "Floodlights"
 	add_child(_floodlights)
 	_floodlights.build(data,self)
-	var infield = preload("res://content/tracks/atlanta/infield.gd").new()
-	infield.name = "InfieldSurfaces"
-	add_child(infield)
 	var buildings = preload("res://content/tracks/atlanta/infield_buildings.gd").new()
 	buildings.name = "InfieldBuildings"
 	add_child(buildings)
@@ -92,6 +95,14 @@ func _ready() -> void:
 	var pit_stations = preload("res://content/tracks/atlanta/pit_stations.gd").new()
 	pit_stations.name = "PitStations"
 	add_child(pit_stations)
+	var infield = preload("res://content/tracks/atlanta/infield.gd").new()
+	infield.name = "InfieldSurfaces"
+	add_child(infield)
+	infield.build(pit_stations.stations, pit_wall_back_z)
+	var apron_details = preload("res://content/tracks/atlanta/pit_apron_details.gd").new()
+	apron_details.name = "PitApronDetails"
+	add_child(apron_details)
+	apron_details.build(pit_stations.stations)
 	for box in session.pit_boxes:
 		var label := Label3D.new()
 		label.text = str(session.pit_boxes.find(box)+1)
@@ -198,12 +209,61 @@ func _material(colour: String) -> StandardMaterial3D:
 	mat.roughness = .95
 	return mat
 
-func _build_strip(data: Dictionary) -> void:
+func _build_flag_stand(finish_wall: Array) -> void:
+	# The imported wall starts at lap distance zero, centered on the finish stripe.
+	var inner_top := _v(finish_wall[2])
+	var outer_top := _v(finish_wall[3])
+	var outward := ((outer_top-inner_top)*Vector3(1,0,1)).normalized()
+	var stand = preload("res://content/tracks/atlanta/flag_stand.gd").new()
+	stand.name = "FlagStand"
+	add_child(stand)
+	stand.build(outer_top, outward)
+
+func _build_grandstand_paving(wall: Array) -> void:
+	var frontstretch: Array = []
+	var turn_three: Array = []
+	var backstretch: Array = []
+	for i in range(wall.size()-1):
+		var row: Array = wall[i]
+		var outer := _v(row[0])
+		var inner := _v(row[1])
+		var outward := ((outer-inner)*Vector3(1,0,1)).normalized()
+		if outer.z > 50.0 and inner.x >= -464.0 and inner.x <= 253.0:
+			# Allow for the wider, straight Turn 4 suite block behind the curved seats.
+			var depth := lerpf(62.0, 56.0, smoothstep(-365.0, -343.0, inner.x))
+			var rear := outer+outward*depth
+			var toe := outer+outward*16.0
+			var front := outer+outward*7.0
+			frontstretch.append([[rear.x, -.14, rear.z], [toe.x, -.14, toe.z],
+				[front.x, maxf(-.14, outer.y-1.6), front.z], row[0]])
+		elif outer.x < -258.0 and outer.z < 10.0:
+			var rear := outer+outward*64.0
+			var toe := outer+outward*10.0
+			turn_three.append([[rear.x, -.14, rear.z], [toe.x, -.14, toe.z], row[0]])
+		elif outer.z < -250.0 and absf(outer.x) < 241.0:
+			# Terminate inside the paved bank slope so the two surfaces meet.
+			backstretch.append([[outer.x, -.14, -269.0], row[0]])
+	# The frontstretch straddles the start/finish seam in the imported samples.
+	frontstretch.sort_custom(func(a: Array, b: Array) -> bool: return a[-1][0] < b[-1][0])
+	_build_paving_strip("FrontstretchPaving", frontstretch)
+	_build_paving_strip("TurnThreePaving", turn_three)
+	_build_paving_strip("BackstretchPaving", backstretch)
+
+func _build_paving_strip(label: String, rows: Array) -> void:
+	# Close the ends of the sloped apron down to the surrounding ground.
+	var ground_row := func(row: Array) -> Array:
+		return row.map(func(point: Array) -> Array: return [point[0], -.2, point[2]])
+	rows.push_front(ground_row.call(rows[0]))
+	rows.append(ground_row.call(rows[-1]))
+	_build_strip({"name":label, "rows":rows, "collision":false}, _paved_material)
+
+func _build_strip(data: Dictionary, mat: Material = null) -> void:
 	var rows: Array = data.rows
-	var base_material := _material(data.colour)
-	if data.get("double_sided",false):
-		base_material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var mat: Material = base_material
+	if mat == null:
+		var base_material := _material(data.colour)
+		if data.get("double_sided",false):
+			base_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+		mat = base_material
 	if data.name == "RacingSurface": mat = _road_material
 	if data.name in ["Apron","Turn4Apron","FrontstretchApron","PitRoad"]: mat = _paved_material
 	if data.name in ["OuterWall","InnerWall","InnerPitWall"]: mat = _wall_material

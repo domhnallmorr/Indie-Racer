@@ -60,7 +60,7 @@ func _position(s: float, setback: float) -> Vector3:
 		center = Vector3(-STRAIGHT/2.0,0,0)
 	return center+outward*(125.0+setback)+Vector3(0,-0.1,0)
 
-func make_tree(index: int) -> ArrayMesh:
+func make_tree(index: int, distant := false) -> ArrayMesh:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 2700+index*173
 	var height: float = HEIGHTS[index]
@@ -71,12 +71,14 @@ func make_tree(index: int) -> ArrayMesh:
 	var wood := SurfaceTool.new()
 	wood.begin(Mesh.PRIMITIVE_TRIANGLES)
 	wood.set_material(bark)
+	var branch_rings := 0 if distant else 4
 	var fork := Vector3(width*.025,height*.34,-width*.018)
-	_branch(wood,Vector3.ZERO,fork,height*.021,height*.013)
-	_branch(wood,fork,Vector3(-width*.035,height*.78,width*.025),height*.013,.045)
+	_branch(wood,Vector3.ZERO,fork,height*.021,height*.013,branch_rings)
+	_branch(wood,fork,Vector3(-width*.035,height*.78,width*.025),height*.013,.045,branch_rings)
 	for root in range(5):
 		var angle := root * TAU / 5.0
-		_branch(wood,Vector3(cos(angle)*height*.04,.08,sin(angle)*height*.04),Vector3(0,height*.1,0),.04,height*.015)
+		_branch(wood,Vector3(cos(angle)*height*.04,.08,sin(angle)*height*.04),
+			Vector3(0,height*.1,0),.04,height*.015,branch_rings)
 	var leaves := SurfaceTool.new()
 	leaves.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var foliage := StandardMaterial3D.new()
@@ -101,23 +103,24 @@ func make_tree(index: int) -> ArrayMesh:
 			center.x *= 0.65
 			center.z *= 0.65
 		var elbow := fork.lerp(center,.6) + Vector3(0,-height*.06,0)
-		_branch(wood,fork,elbow,height*.009,height*.004)
-		_branch(wood,elbow,center,height*.004,.018)
-		for twig in range(5):
+		_branch(wood,fork,elbow,height*.009,height*.004,branch_rings)
+		_branch(wood,elbow,center,height*.004,.018,branch_rings)
+		for twig in range(0 if distant else 5):
 			var tip := center + Vector3(rng.randf_range(-.7,.7),rng.randf_range(-.2,.6),rng.randf_range(-.7,.7))*size
 			_branch(wood,elbow,tip,.035,.008)
 		var tint := Color.WHITE.lerp(COLORS[index],.22).srgb_to_linear()
-		_crown(leaves,center,size,tint,rng)
+		_crown(leaves,center,size,tint,rng,55 if distant else 100)
 	var mesh := wood.commit()
 	leaves.commit(mesh)
 	return mesh
 
-func _branch(surface: SurfaceTool, a: Vector3, b: Vector3, bottom: float, top: float) -> void:
+func _branch(surface: SurfaceTool, a: Vector3, b: Vector3, bottom: float, top: float, rings := 4) -> void:
 	var cylinder := CylinderMesh.new()
 	cylinder.bottom_radius = bottom
 	cylinder.top_radius = top
 	cylinder.height = a.distance_to(b)
 	cylinder.radial_segments = 7
+	cylinder.rings = rings
 	var axis := (b-a).normalized()
 	var side := Vector3.FORWARD.cross(axis).normalized()
 	var basis := Basis(side,axis,side.cross(axis))
@@ -125,13 +128,16 @@ func _branch(surface: SurfaceTool, a: Vector3, b: Vector3, bottom: float, top: f
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,cylinder.surface_get_arrays(0))
 	surface.append_from(mesh,0,Transform3D(basis,(a+b)*0.5))
 
-func _crown(surface: SurfaceTool, center: Vector3, size: Vector3, color: Color, rng: RandomNumberGenerator) -> void:
-	for spray in range(100):
+func _crown(surface: SurfaceTool, center: Vector3, size: Vector3, color: Color,
+		rng: RandomNumberGenerator, spray_count: int) -> void:
+	# Keep canopy coverage at trackside distances with fewer, larger sprays.
+	var coverage_scale := sqrt(100.0/spray_count)
+	for spray in range(spray_count):
 		var direction := Vector3(rng.randf_range(-1,1),rng.randf_range(-1,1),rng.randf_range(-1,1)).normalized()
 		var offset := direction * pow(rng.randf(), .3333) * size
 		var pos := center + offset
 		var basis := Basis.from_euler(Vector3(rng.randf_range(-PI,PI),rng.randf_range(-PI,PI),rng.randf_range(-PI,PI)))
-		var scale_factor := rng.randf_range(.85,1.55) * clampf(size.x/2.5,.65,1.2)
+		var scale_factor := rng.randf_range(.85,1.55) * clampf(size.x/2.5,.65,1.2) * coverage_scale
 		var right := basis.x * scale_factor * .5
 		var up := basis.y * scale_factor * .5
 		var tone := rng.randf_range(.8,1.13) * lerpf(.8,1.0,clampf(offset.y/size.y*.5+.5,0,1))

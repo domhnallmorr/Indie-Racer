@@ -226,6 +226,7 @@ func _label(text: String, position_: Vector3, pixels: float, yaw: float) -> void
 
 func _build_fence() -> void:
 	_begin_group("CatchFencing")
+	var caution_lights := preload("res://content/tracks/caution_lights.gd").new()
 	var distance := 0.0
 	var next_post := 0.0
 	for i in range(_wall.size()-1):
@@ -246,10 +247,12 @@ func _build_fence() -> void:
 			var t := (next_post-distance)/segment
 			_beam("Steel",a.lerp(b,t),shoulder_a.lerp(shoulder_b,t),0.055)
 			_beam("Steel",shoulder_a.lerp(shoulder_b,t),top_a.lerp(top_b,t),0.055)
+			caution_lights.mount_at_post(next_post, a.lerp(b, t) + Vector3.UP * 2.4, inward_a.lerp(inward_b, t))
 			next_post += 4.0
 		distance += segment
 	_group.set_meta("post_spacing_m",4.0)
 	_commit()
+	caution_lights.build(_group)
 
 func _nearest_row(rows: Array, point: Vector3) -> int:
 	var best := 0

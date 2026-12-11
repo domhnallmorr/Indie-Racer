@@ -51,6 +51,10 @@ checks to carry into future versions or engine ports.
 
 ## Open the project
 
+Open **Race Weekend** from the main menu to use the updated cockpit in Practice,
+Qualifying, Race, or Private Testing. See [cockpit controls](docs/cockpit.md)
+for driving and camera shortcuts.
+
 Run `./tools/build_rust_ai.ps1` first (Rust MSVC toolchain and Windows linker
 required), then import `project.godot` in Godot 4.7.2 and press F6 on the main
 scene or F5. Rust supplies AI speed preview and slipstream calculations; the

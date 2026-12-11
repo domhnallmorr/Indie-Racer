@@ -1,0 +1,14 @@
+{
+  "atlanta": {"StartFinish": 59, "Turns12": 38, "Backstraight": 28, "Turns34": 39},
+  "chicagoland": {"StartFinish": 48, "Turns12": 56, "Backstraight": 48, "Turns34": 49},
+  "gateway": {"StartFinish": 34, "Turns12": 38, "Backstraight": 24, "Turns34": 38},
+  "kansas": {"StartFinish": 52, "Turns12": 59, "Backstraight": 52, "Turns34": 57},
+  "kentucky": {"StartFinish": 46, "Turns12": 37, "Backstraight": 53, "Turns34": 36},
+  "michigan": {"StartFinish": 26},
+  "mile_oval": {"StartFinish": 38, "Turns12": 38, "Backstraight": 38, "Turns34": 38},
+  "nashville": {"StartFinish": 36, "Turns12": 46, "Turns34": 35},
+  "phoenix": {"StartFinish": 31, "Turns12": 27, "Dogleg": 27, "Turns34": 26},
+  "pikes_peak": {"StartFinish": 50, "Turns12": 40, "Backstraight": 15, "Turns34": 41},
+  "richmond": {"StartFinish": 55, "Turns12": 28, "Backstraight": 23, "Turns34": 28},
+  "texas": {"StartFinish": 60, "Turns12": 44, "Backstraight": 44, "Turns34": 44}
+}

@@ -8,7 +8,8 @@ func _init(config_file: String, geometry: Dictionary) -> void:
 		var shots: Array = []
 		for shot in view:
 			var eye: Array = shot[1]
-			shots.append([float(shot[0])/TRACK_UNIT_M, Vector3(eye[0], eye[1], eye[2]), shot[2]])
+			var framing_lift := float(shot[3]) if shot.size() > 3 else 0.0
+			shots.append([float(shot[0])/TRACK_UNIT_M, Vector3(eye[0], eye[1], eye[2]), shot[2], framing_lift])
 		camera_sets.append(shots)
 	var banking_file := config_file.get_base_dir().path_join("banking.json")
 	var road_rows: Array = []

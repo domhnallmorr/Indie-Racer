@@ -18,7 +18,7 @@ void fragment() {
 	vec3 pores = texture(concrete_texture, UV * vec2(0.22, 0.55)).rgb;
 	ALBEDO = mix(vec3(0.59, 0.57, 0.52), pores, 0.24);
 	ALBEDO *= 0.96 + 0.08 * panel - 0.21 * joint - 0.20 * dirt - 0.24 * scuff;
-	EMISSION = ALBEDO * richmond_floodlight(COLOR.rg) * 0.60;
+	EMISSION = ALBEDO * richmond_floodlight(COLOR.rgb) * 0.60;
 	ROUGHNESS = 0.96;
 	SPECULAR = 0.09;
 }

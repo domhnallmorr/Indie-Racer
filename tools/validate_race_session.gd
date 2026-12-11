@@ -19,13 +19,14 @@ func validate() -> void:
 	check(session.status == session.Status.FORMATION,"Race begins under formation")
 	check(session.race_laps == 10,"Race is ten laps")
 	check(main.ai_cars.size() == 15,"Full field loaded")
-	check(main.ai_cars[0].get_meta("driver_name") == "Harper Fox" and main.ai_cars[5].get_meta("driver_name") == "Casey Grant" and main.ai_cars[-1].get_meta("driver_name") == "Alex Shaw","Race uses the roster's fixed mixed grid")
 	var cars: Array = main.ai_cars.duplicate()
 	cars.append(main.player)
-	for i in range(cars.size()):
-		var expected: Transform3D = main.track_data.grid_transform(i)
-		var actual: Transform3D = main.get_node("MileOval").global_transform.affine_inverse()*cars[i].global_transform
-		check(actual.origin.distance_to(expected.origin) < .01,"Grid slot %d position" % i)
+	for car in cars:
+		var slot: int = main.grid_ids.find(main._car_id(car))
+		check(slot >= 0,"Every entrant has a grid slot")
+		var expected: Transform3D = main.track_data.grid_transform(slot)
+		var actual: Transform3D = main.get_node("MileOval").global_transform.affine_inverse()*car.global_transform
+		check(actual.origin.distance_to(expected.origin) < .01,"Grid slot %d position" % slot)
 	if main.ai_cars.size() >= 2:
 		check(main.ai_cars[0].get_node("Driver").mode == 3,"AI uses formation mode")
 		check(is_equal_approx(main.ai_cars[0].get_node("Driver").formation_speed_kph,80.0),"AI formation speed")
@@ -43,10 +44,17 @@ func validate() -> void:
 		check(main.player.driving_enabled,"Player remains fully controlled")
 	var timing = main.lap_timing
 	timing.entries[1].laps = 10
-	main._physics_process(0.0)
-	check(session.status == session.Status.FINISHED,"First finisher ends race")
+	timing._check_for_checkered()
+	check(session.is_cooldown(),"First finisher starts the cooldown")
+	check(timing.entries[1].car.player_state.cooling_down,"Winner takes the checkered flag")
+	main._finish_when_parked()
+	check(session.is_cooldown(),"Race waits for the field to park")
+	for car in cars:
+		car.player_state.park_after_race()
+	main._finish_when_parked()
+	check(session.status == session.Status.FINISHED,"Parking completes the race")
 	for failure in failures:
 		push_error(failure)
 	if failures.is_empty():
-		print("RACE SESSION CHECK PASSED: grid, formation, green, player control and finish.")
+		print("RACE SESSION CHECK PASSED: grid, formation, green, player control, checkered and pit return.")
 	quit(0 if failures.is_empty() else 1)

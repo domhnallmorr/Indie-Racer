@@ -10,7 +10,7 @@ const END_X := 195.0
 var track_faces: Array[Vector3] = []
 var outer_points: Array[Vector3] = []
 
-func build(data: Dictionary, verge_material: Material) -> void:
+func build(data: Dictionary, verge_material: Material, turf_blades: Node3D) -> void:
 	var rows: Array = []
 	for strip in data.strips:
 		if strip.name != "OuterWall": continue
@@ -51,6 +51,7 @@ func build(data: Dictionary, verge_material: Material) -> void:
 		for j in range(4):
 			_quad(wall,sections[i][j],sections[i+1][j],sections[i+1][(j+1)%4],sections[i][(j+1)%4],false)
 		_quad(grass,verge[i][0],verge[i+1][0],verge[i+1][1],verge[i][1],true)
+		turf_blades.add_verge(verge[i][0], verge[i+1][0], verge[i+1][1], verge[i][1])
 	for index in [0,sections.size()-1]:
 		var ring: Array = sections[index]
 		_quad(wall,ring[0],ring[1],ring[2],ring[3],false)

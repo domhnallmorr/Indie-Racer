@@ -39,9 +39,7 @@ func install(car: CharacterBody3D, visual: Node3D) -> bool:
 			builder.append_from(part.mesh, 0, global_transform.affine_inverse() * part.global_transform)
 		wheel_mesh = builder.commit()
 	_add_mesh(&"SteeringWheel", wheel_mesh)
-	if glove_mesh == null:
-		glove_mesh = _build_gloves()
-	_add_mesh(&"DriverGloves", glove_mesh)
+	_add_mesh(&"DriverGloves", shared_glove_mesh())
 	for part: MeshInstance3D in parts:
 		if part.name != FIXED_COWL:
 			part.free()
@@ -73,7 +71,12 @@ func _install_sleeves(baked_arms: Array[MeshInstance3D]) -> void:
 func _pose_sleeves() -> void:
 	arm_rig.pose(CUFFS, transform.affine_inverse())
 
-func _build_gloves() -> ArrayMesh:
+static func shared_glove_mesh() -> ArrayMesh:
+	if glove_mesh == null:
+		glove_mesh = _build_gloves()
+	return glove_mesh
+
+static func _build_gloves() -> ArrayMesh:
 	var fabric := StandardMaterial3D.new()
 	fabric.albedo_color = Color(0.74, 0.75, 0.72)
 	fabric.roughness = 0.9
@@ -102,7 +105,7 @@ func _build_gloves() -> ArrayMesh:
 				Vector3(0.048 - finger * 0.003, 0.017, 0.033), Vector3(0.0, side * -0.62, 0.0))
 	return builder.commit(mesh)
 
-func _glove_piece(builder: SurfaceTool, shape: SphereMesh, center: Vector3,
+static func _glove_piece(builder: SurfaceTool, shape: SphereMesh, center: Vector3,
 		size: Vector3, angles: Vector3) -> void:
 	var transform := Transform3D(Basis.from_euler(angles) * Basis.from_scale(size), center)
 	builder.append_from(shape, 0, transform)

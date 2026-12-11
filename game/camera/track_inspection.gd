@@ -1,6 +1,7 @@
 extends Camera3D
 ## Exterior/TV/onboard cameras. PgUp: mounts; PgDn: chase; Left: TV.
 const TrackTvCameras = preload("res://game/camera/track_tv_cameras.gd")
+const OnboardInstruments = preload("res://game/camera/player_onboard_instruments.gd")
 const TV_CAMERA_POSITIONS := [
 	# Straightaway shots look out from the infield across the racing surface.
 	Vector3(65, 11, 85),
@@ -34,12 +35,16 @@ var _tv_set_distance := 0.0
 var _tv_random := RandomNumberGenerator.new()
 var onboard_mode := false
 var onboard_index := -1
+var _onboard_instruments: OnboardInstruments
 # Car-local mounts: roll hoop, nose, rear crash structure (car forward is -Z).
 const ONBOARD_MOUNTS := [Vector3(0,1.15,.55),Vector3(0,.4,-2.4),Vector3(0,.4,2.65)]
 const TCAM_FOV := 55.0
 const TCAM_PITCH := -22.0
+const EXTERIOR_MASK := 19
+const PLAYER_TCAM_MOUNT := Vector3(.12, 1.15, .34)
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_update_instrument_visibility(delta)
 	if not current:
 		return
 	if onboard_mode:
@@ -52,7 +57,8 @@ func _process(_delta: float) -> void:
 func _ready() -> void:
 	near = .5
 	doppler_tracking = Camera3D.DOPPLER_TRACKING_IDLE_STEP
-	cull_mask = 19
+	_onboard_instruments = OnboardInstruments.new()
+	_onboard_instruments.install(get_parent().get_node("DisplayCar"))
 	_update_camera()
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -155,6 +161,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	_update_camera()
 
 func _update_camera() -> void:
+	_update_instrument_visibility()
 	if onboard_mode:
 		_update_onboard_camera()
 		return
@@ -177,13 +184,24 @@ func _update_onboard_camera() -> void:
 	var subject := followed_subject()
 	var pose := _subject_render_pose(subject)
 	var visual := subject.get_node("Visual") as Node3D
+	var player_tcam := _player_tcam_active()
 	var mount := Transform3D(Basis.IDENTITY,ONBOARD_MOUNTS[onboard_index])
 	if onboard_index == 0:
 		mount.basis = Basis(Vector3.RIGHT,deg_to_rad(TCAM_PITCH))
+		if player_tcam:
+			mount.origin = PLAYER_TCAM_MOUNT
 	elif onboard_index == 2:
 		mount.basis = Basis(Vector3.UP,PI)
 	global_transform = pose * visual.transform * mount
 	_reset_doppler_after_cut(previous_position)
+
+func _player_tcam_active() -> bool:
+	return current and onboard_mode and onboard_index == 0 and followed_ai < 0
+
+func _update_instrument_visibility(delta := 0.0) -> void:
+	var player_tcam := _player_tcam_active()
+	cull_mask = EXTERIOR_MASK | (OnboardInstruments.INSTRUMENT_LAYER if player_tcam else OnboardInstruments.EXTERIOR_DASH_LAYER)
+	_onboard_instruments.update_view(player_tcam, delta)
 
 func _reset_doppler_after_cut(previous_position: Vector3) -> void:
 	# A view cut is not listener motion; discard its impossible velocity.
@@ -268,9 +286,13 @@ func _update_tv_camera(force_switch := false) -> void:
 	var broadcast := track.get("tv_cameras") as TrackTvCameras
 	var eye: Vector3
 	var lead_seconds := .12
+	var framing_lift := 0.0
 	if broadcast != null:
 		eye = _broadcast_eye(broadcast, subject, local_subject, force_switch)
 		lead_seconds = 0.0 if tv_set_index == broadcast.wall_set_index else .06
+		var shot: Array = broadcast.sets[tv_set_index][tv_camera_index]
+		if shot.size() > 3:
+			framing_lift = shot[3]
 	else:
 		eye = _nearest_tv_eye(track, local_subject, force_switch)
 	var previous_position := global_position
@@ -278,7 +300,7 @@ func _update_tv_camera(force_switch := false) -> void:
 	var speed: float = absf(float(subject.get("speed_mps"))) if subject.get("speed_mps") != null else 0.0
 	var lead := -subject_pose.basis.z * clampf(speed*lead_seconds,0.0,12.0)
 	target = subject_pose.origin + lead + Vector3.UP*.7
-	look_at(target)
+	look_at(target + Vector3.UP*framing_lift)
 	_reset_doppler_after_cut(previous_position)
 
 func _pick_tv_set(broadcast: TrackTvCameras, previous_set := -1) -> int:

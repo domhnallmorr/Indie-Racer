@@ -11,12 +11,13 @@ func check(ok: bool, message: String) -> void:
 func vec(p: Array) -> Vector3:
 	return Vector3(p[0],p[1],p[2])
 
-func cross_timing_gate(timing, entry: Dictionary, index: int, at: float, inside_m := 0.0) -> void:
+func cross_timing_gate(timing, entry: Dictionary, index: int, at: float, inside_m := 0.0, forward := true) -> void:
 	var gate: Dictionary = timing.gates[index]
 	var normal := vec(gate.normal)
 	var crossing := vec(gate.point) - normal.cross(Vector3.UP) * inside_m
-	entry.previous = crossing - normal
-	timing.sample(entry, crossing + normal, at - .1, at + .1)
+	var direction := normal if forward else -normal
+	entry.previous = crossing - direction
+	timing.sample(entry, crossing + direction, at - .1, at + .1)
 
 func check_pit_scoring(main, timing, entry: Dictionary) -> void:
 	# The reported pit-in crossed the line 20.4 m inside the track centre,
@@ -28,18 +29,74 @@ func check_pit_scoring(main, timing, entry: Dictionary) -> void:
 	cross_timing_gate(timing, entry, 0, 1.0, 20.4)
 	check(not entry.armed, "Private testing ignores the pit-side finish crossing")
 	main.session.start_race()
+	# Both recorded player stops crossed the backstraight gate on the
+	# apron side. The second just clipped the grass next to the apron.
+	for backstraight_offset in [14.179, 16.727]:
+		timing.reset_for_race()
+		cross_timing_gate(timing, entry, 0, 1.0)
+		cross_timing_gate(timing, entry, 1, 10.0)
+		cross_timing_gate(timing, entry, 2, 20.0, backstraight_offset)
+		cross_timing_gate(timing, entry, 3, 30.0, 33.6)
+		cross_timing_gate(timing, entry, 0, 45.0, 20.4)
+		check(entry.laps == 1 and entry.line_crossings.has(1),
+			"Pit-in lap counts after a %.3f m inside backstraight crossing" % backstraight_offset)
+		cross_timing_gate(timing, entry, 1, 65.0, 33.6)
+		cross_timing_gate(timing, entry, 2, 75.0)
+		cross_timing_gate(timing, entry, 3, 85.0)
+		cross_timing_gate(timing, entry, 0, 95.0)
+		check(entry.laps == 2, "Pit-out lap also counts")
+	timing.reset_for_race()
+	cross_timing_gate(timing, entry, 0, 1.0)
+	cross_timing_gate(timing, entry, 1, 10.0)
+	cross_timing_gate(timing, entry, 2, 20.0, 36.0)
+	check(entry.expected == 2, "Backstraight timing excludes crossings beyond the inner wall")
+	cross_timing_gate(timing, entry, 2, 21.0, 34.7)
+	cross_timing_gate(timing, entry, 3, 30.0)
+	cross_timing_gate(timing, entry, 0, 45.0)
+	check(entry.laps == 1, "A forward crossing next to the inner wall counts after returning to the track")
+
+func check_gate_recovery(timing, entry: Dictionary) -> void:
+	# Offsets just before the inner wall on each of the four timing planes.
+	var inside_wall := [36.7, 53.7, 34.7, 53.7]
+	for recovered_gate in range(timing.gates.size()):
+		timing.reset_for_race()
+		cross_timing_gate(timing, entry, 0, .5, inside_wall[0] + 1.0)
+		check(not entry.armed, "Crossings beyond the frontstraight inner wall are ignored")
+		cross_timing_gate(timing, entry, 0, 1.0, inside_wall[0])
+		if recovered_gate == 0:
+			cross_timing_gate(timing, entry, 0, 2.0, inside_wall[0], false)
+			cross_timing_gate(timing, entry, 0, 3.0, inside_wall[0])
+			check(entry.laps == 0 and is_equal_approx(entry.started, 1.0),
+				"Recrossing start/finish preserves the start time and gives no extra lap")
+		for i in range(1, timing.gates.size()):
+			cross_timing_gate(timing, entry, i, 10.0 * i - .5, inside_wall[i] + 1.0)
+			check(entry.expected == i, "Crossings beyond the inner wall are ignored at " + timing.gates[i].name)
+			cross_timing_gate(timing, entry, i, 10.0 * i, inside_wall[i])
+			if i == recovered_gate:
+				cross_timing_gate(timing, entry, i, 10.0 * i + 1.0, inside_wall[i], false)
+				check(entry.armed and entry.expected == i, "Reverse crossing requires the gate again")
+				cross_timing_gate(timing, entry, i, 10.0 * i + 2.0, inside_wall[i])
+		cross_timing_gate(timing, entry, 0, 45.0, inside_wall[0])
+		check(entry.laps == 1, "Recovery preserves lap scoring at " + timing.gates[recovered_gate].name)
+
 	timing.reset_for_race()
 	cross_timing_gate(timing, entry, 0, 1.0)
 	cross_timing_gate(timing, entry, 1, 10.0)
 	cross_timing_gate(timing, entry, 2, 20.0)
-	cross_timing_gate(timing, entry, 3, 30.0, 33.6)
-	cross_timing_gate(timing, entry, 0, 45.0, 20.4)
-	check(entry.laps == 1 and entry.line_crossings.has(1), "Pit-in lap counts at the finish line")
-	cross_timing_gate(timing, entry, 1, 65.0, 33.6)
-	cross_timing_gate(timing, entry, 2, 75.0)
-	cross_timing_gate(timing, entry, 3, 85.0)
-	cross_timing_gate(timing, entry, 0, 95.0)
-	check(entry.laps == 2, "Pit-out lap also counts")
+	cross_timing_gate(timing, entry, 3, 30.0)
+	cross_timing_gate(timing, entry, 3, 31.0, 0.0, false)
+	cross_timing_gate(timing, entry, 0, 45.0)
+	check(entry.laps == 0, "Finishing after reversal still requires the missing forward checkpoint")
+
+	timing.reset_for_race()
+	cross_timing_gate(timing, entry, 0, 1.0, -13.0)
+	for i in range(1, timing.gates.size()):
+		cross_timing_gate(timing, entry, i, 10.0 * i, -13.0)
+	cross_timing_gate(timing, entry, 0, 45.0, -13.0)
+	cross_timing_gate(timing, entry, 0, 46.0, -13.0, false)
+	cross_timing_gate(timing, entry, 0, 47.0, -13.0)
+	check(entry.laps == 1 and is_equal_approx(entry.started, 45.0),
+		"All outer-wall crossings count, with no duplicate lap after a finish-line recovery")
 
 func run() -> void:
 	root.set_meta("roster_selection", {"track_id":"homestead","session_mode":"private_testing","player_telemetry":false,"ai_telemetry":false})
@@ -266,6 +323,7 @@ func run() -> void:
 	main._unhandled_input(event)
 	check(main.player_state.pit_stall_state == main.player_state.StallState.STOPPED, "Reset returns to stall")
 	check_pit_scoring(main, timing, entry)
+	check_gate_recovery(timing, entry)
 	main.free()
 	for failure in failures: push_error(failure)
 	print("HOMESTEAD VALIDATION: ", "PASS" if failures.is_empty() else failures)

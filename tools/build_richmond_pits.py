@@ -43,6 +43,42 @@ def write(name, data):
     (PACKAGE/name).write_text(json.dumps(data, separators=(',', ':'))+'\n', encoding='utf-8')
 
 
+def roster_stalls(layout):
+    roster = json.loads((PACKAGE.parents[1]/'rosters/irl_2001_richmond/manifest.json').read_text(encoding='utf-8'))
+    count = len(roster['entries'])+1
+    anchors = [list(stall) for stall in layout.source['stalls']]
+    for i in range(1,len(anchors)):
+        if anchors[i][0] > anchors[i-1][0]:
+            anchors[i][0] -= layout.nr_length
+    points = [layout.point(s,d) for s,d,_ in anchors]
+    distances = [0.0]
+    for a,b in zip(points,points[1:]):
+        distances.append(distances[-1]+math.hypot(b[0]-a[0],b[2]-a[2]))
+    for index in range(count):
+        distance = distances[-1]*index/max(1,count-1)
+        i = min(len(anchors)-2,bisect.bisect_right(distances,distance)-1)
+        fraction = (distance-distances[i])/(distances[i+1]-distances[i])
+        yield mix(anchors[i],anchors[i+1],fraction)
+
+
+def paddock_height(point, boundary):
+    # Match the two triangles across each beveled edge of Scenery/Infield.
+    plateau = [[x*.89,.12,z*.89] for x,_,z in boundary]
+    for i,a in enumerate(boundary):
+        j = (i+1)%len(boundary)
+        for b,c in [(boundary[j],plateau[j]),(plateau[j],plateau[i])]:
+            ux,uz = b[0]-a[0],b[2]-a[2]
+            vx,vz = c[0]-a[0],c[2]-a[2]
+            px,pz = point[0]-a[0],point[2]-a[2]
+            det = ux*vz-uz*vx
+            if abs(det) < 1e-8:
+                continue
+            u,v = (px*vz-pz*vx)/det,(ux*pz-uz*px)/det
+            if min(u,v,1-u-v) >= -1e-6:
+                return a[1]+u*(b[1]-a[1])+v*(c[1]-a[1])
+    return .12
+
+
 def import_source(folder):
     track, ptf_hash = read_ptf(folder/'richmond_night.dat', 'richmond_night.ptf')
     segments, distance = [], 0.0
@@ -308,7 +344,7 @@ def build(source_folder=None):
             if math.isclose(h0,1.22,abs_tol=1e-5) and math.isclose(h1,1.22,abs_tol=1e-5):
                 h0 = h1 = .61
             for s in stations:
-                d=value(w,s);t=(s-start)/sec['length_m'];height=mix(h0,h1,t)
+                d=value(w,s);t=(s-start)/sec['length_m'];height=h0+(h1-h0)*t
                 a,b=layout.point(s,d-.15),layout.point(s,d+.15)
                 rows.append([a,[a[0],a[1]+height,a[2]],[b[0],b[1]+height,b[2]],b,a])
             strips.append({'name':f'PitWall_{index:02d}_{j:02d}','rows':rows,'colour':'#c6c5ba',
@@ -331,17 +367,30 @@ def build(source_folder=None):
     paths['pit_source_distance_m']=stations
     paths['pit_source']='NR2003 PIT0 lateral path, local reference alignment; smooth hand-offs to ICR2 road. Heights follow adapted surface.'
 
+    boundary=[]
+    for p in infield:
+        if not boundary or math.hypot(p[0]-boundary[-1][0],p[2]-boundary[-1][2])>.01:boundary.append(p)
+    if math.hypot(boundary[-1][0]-boundary[0][0],boundary[-1][2]-boundary[0][2])<.01:boundary.pop()
+    geometry['infield_boundary']=boundary
+
     boxes=[]
-    for i,(s,d,h) in enumerate(source['stalls']):
+    for i,(s,d,h) in enumerate(roster_stalls(layout)):
         box=dict(id='player_pit_01' if i==0 else f'pit_{i+1:02d}',**layout.pose(s,d,h))
+        def wall_point(station):
+            return layout.point(station,layout.pit_edges(station)[1]+.16)
+        before,after = wall_point(s-.5),wall_point(s+.5)
+        canopy = layout.point(s,layout.pit_edges(s)[1]+3.3)
+        canopy[1] = round(paddock_height(canopy,boundary),5)
+        box['canopy_position'] = canopy
+        box['canopy_heading_deg'] = math.degrees(math.atan2(before[2]-after[2],after[0]-before[0]))
         boxes.append(box)
         angle=math.radians(box['heading_deg']);forward=[-math.sin(angle),-math.cos(angle)];right=[math.cos(angle),-math.sin(angle)]
-        # Newly authored bay outlines follow the decoded stall poses.
+        # Follow the re-spaced stall poses and leave room between the outlines.
         def corner(along,across):
             p=box['position'];x=round(p[0]+forward[0]*along+right[0]*across,5);z=round(p[2]+forward[1]*along+right[1]*across,5)
             return [x,round(layout.surface_height(x,z,s,d)+.018,5),z]
         for side in [-1,1]:
-            rows=[[corner(a,side*2.25-.055),corner(a,side*2.25+.055)] for a in [-4.2,4.2]]
+            rows=[[corner(a,side*2.25-.055),corner(a,side*2.25+.055)] for a in [-5.7,5.7]]
             strips.append({'name':f'PitBox_{i+1:02d}_{side}','rows':rows,'colour':'#d8bd60','collision':False,'nr2003_pits':True})
     session['pit_boxes']=boxes
     session['pace_car_box']=dict(id='pace_car_pit',**layout.pose(*source['pace_stall']))
@@ -368,11 +417,6 @@ def build(source_folder=None):
         lateral=[lambda s,f=i/count:lo(s)+(hi(s)-lo(s))*f for i in range(count+1)]
         strip(name,[s-.15,s,s+.15],lateral,'#eee6cd',False,.026)
     geometry['pit_focus']=boxes[0]['position']
-    boundary=[]
-    for p in infield:
-        if not boundary or math.hypot(p[0]-boundary[-1][0],p[2]-boundary[-1][2])>.01:boundary.append(p)
-    if math.hypot(boundary[-1][0]-boundary[0][0],boundary[-1][2]-boundary[0][2])<.01:boundary.pop()
-    geometry['infield_boundary']=boundary
     geometry['nr2003_pits']={'source_file':'pit_source.json','source_length_m':lap,
                             'rigid_fit_rms_m':layout.fit_rms,'rigid_fit_max_m':layout.fit_max,
                             'registration_rotation_deg':math.degrees(layout.angle),
@@ -384,10 +428,13 @@ def build(source_folder=None):
     manifest=read('manifest.json');manifest['pit_boxes']=len(boxes)
     if not (PACKAGE/'ai/race.lp.json').exists():
         manifest['description']='ICR2-derived Richmond oval with NR2003-derived pit lane/access roads and early-2000s scenery. Private Testing only; AI to follow.'
+    else:
+        manifest['description']=f'ICR2 Richmond oval with NR2003-derived racing lines and pits, shared profile AI and {len(boxes)} stalls.'
+        manifest['description']+=' Richmond player-telemetry pace.' if read('ai/pace_source.json')['method']=='player_telemetry' else ' Initial AI pace is provisional.'
     provenance=read('source.json')
     provenance['changes']='Native TRK plan and elevations including banking transitions and longitudinal undulations. Uniform vertical translation only on the oval. Authored constant-width road, outer wall and timing; NR2003-adapted pit geometry and access, detailed in pit_geometry. No source textures, scenery or opponent speed profiles imported.'
     provenance['pit_geometry']={'source':'pit_source.json','sha256':hashlib.sha256((PACKAGE/'pit_source.json').read_bytes()).hexdigest(),
-                                'changes':'NR2003 PTF pit surface/material boundaries, grass islands and positive-lateral ground walls; PIT0 route and 40 track.ini stalls. Rigid fit plus local reference correction to retained ICR2 oval; 28 m lateral height blend into NR pit heights at +0.25 m datum. Original art and LP speeds excluded.'}
+                                'changes':f'NR2003 PTF pit surface/material boundaries, grass islands and positive-lateral ground walls; PIT0 route and {len(boxes)} stalls spaced along the 40 source track.ini anchors. Rigid fit plus local reference correction to retained ICR2 oval; 28 m lateral height blend into NR pit heights at +0.25 m datum. Original art and LP speeds excluded.'}
     for name,data in [('geometry.json',geometry),('ai/reference_paths.json',paths),('session.json',session),('manifest.json',manifest),('source.json',provenance)]:write(name,data)
     print(f'Richmond NR2003 pits: {len(boxes)} stalls; {len(paths["pit_path"])} route samples; rigid fit RMS {layout.fit_rms:.3f} m; retained ICR2 road/apron.')
 

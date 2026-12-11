@@ -5,7 +5,7 @@ func _initialize() -> void:
 
 func capture() -> void:
 	root.size=Vector2i(1280,720)
-	root.set_meta("roster_selection",{"track_id":"richmond","session_mode":"race","file":"res://content/rosters/irl_2001/manifest.json","seed":42,"incident_mode":"off","player_telemetry":false,"ai_telemetry":false})
+	root.set_meta("roster_selection",{"track_id":"richmond","session_mode":"race","file":"res://content/rosters/irl_2001_richmond/manifest.json","seed":42,"incident_mode":"off","player_telemetry":false,"ai_telemetry":false})
 	var main=load("res://game/main/main.tscn").instantiate()
 	root.add_child(main)
 	main.process_mode=Node.PROCESS_MODE_DISABLED

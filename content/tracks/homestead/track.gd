@@ -2,6 +2,8 @@
 extends Node3D
 ## Surfaces and collisions share exactly the same imported sample geometry.
 ## Build visuals in the 3D editor too; physics is only needed during play.
+const TurfBlades := preload("res://content/tracks/homestead/turf_blades.gd")
+
 var camera_positions: Array = []
 var tv_cameras: RefCounted
 var bank_focus := Vector3.ZERO
@@ -12,6 +14,7 @@ var _paved_material: ShaderMaterial
 var _apron_material: ShaderMaterial
 var _wall_material: ShaderMaterial
 var _verge_material: ShaderMaterial
+var _turf_blades: TurfBlades
 var _road_distances := PackedFloat32Array()
 var _corner_weights := PackedFloat32Array()
 
@@ -24,26 +27,31 @@ func _ready() -> void:
 		tv_cameras = preload("res://content/tracks/homestead/tv_cameras.gd").new(data)
 	bank_focus = _v(data.bank_focus)
 	pit_focus = _v(data.pit_focus)
+	_turf_blades = TurfBlades.new()
+	_turf_blades.name = "TurfBlades"
+	add_child(_turf_blades)
 	for strip in data.strips:
 		_build_strip(strip)
 	var pit_wall = preload("res://content/tracks/homestead/pit_wall.gd").new()
 	pit_wall.name = "FrontstretchPitWall"
 	add_child(pit_wall)
-	pit_wall.build(data, _verge_material)
+	pit_wall.build(data, _verge_material, _turf_blades)
 	var ground := MeshInstance3D.new()
 	ground.name = "Ground"
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(10000,10000)
 	ground.mesh = plane
 	ground.position.y = -.2
-	ground.material_override = _turf_material(Color("687e46"),Color("898752"))
+	var ground_material := _turf_material(Color("657b43"), Color("7c7f48"))
+	ground.material_override = ground_material
 	add_child(ground)
 	if not Engine.is_editor_hint():
 		ground.create_trimesh_collision()
 	var infield = preload("res://content/tracks/homestead/infield.gd").new()
 	infield.name = "HomesteadInfield"
 	add_child(infield)
-	infield.build()
+	infield.build(_turf_blades, ground.position.y)
+	_turf_blades.build(ground_material, _verge_material)
 	var victory_lane = preload("res://content/tracks/homestead/victory_lane.gd").new()
 	victory_lane.name = "VictoryLane"
 	add_child(victory_lane)
@@ -111,7 +119,7 @@ func _configure_environment() -> void:
 		sun.rotation_degrees = Vector3(-40,155,0)
 
 func _prepare_materials(data: Dictionary) -> void:
-	_verge_material = _turf_material(Color("657c43"),Color("8b8d51"))
+	_verge_material = _turf_material(Color("647d41"), Color("7e8547"))
 	_road_material = ShaderMaterial.new()
 	_road_material.shader = preload("res://content/tracks/homestead/asphalt.gdshader")
 	_paved_material = _road_material.duplicate()
@@ -188,7 +196,8 @@ func _build_strip(data: Dictionary) -> void:
 	if data.name == "RacingSurface": builder.set_material(_road_material)
 	if data.name == "Apron": builder.set_material(_apron_material)
 	if data.name in ["PitRoad","PitExitRoad","PitExitConnector","PitExitMerge","PitEntryRoad","PitEntryApproach","PitEntryConnector","PitLaneInnerApron","PitCanopyPad"]: builder.set_material(_paved_material)
-	if data.name in ["GroundPitExitVerge","GroundPitEntryVerge","GroundInnerWallVerge"]:
+	var is_verge: bool = data.name in ["GroundPitExitVerge","GroundPitEntryVerge","GroundInnerWallVerge"]
+	if is_verge:
 		builder.set_material(_verge_material)
 	if data.name in ["OuterWall","InnerWall","InnerWallCaps"]: builder.set_material(_wall_material)
 	var wall_distance := 0.0
@@ -199,6 +208,8 @@ func _build_strip(data: Dictionary) -> void:
 			var b := _v(rows[i+1][j])
 			var c := _v(rows[i+1][j+1])
 			var d := _v(rows[i][j+1])
+			if is_verge:
+				_turf_blades.add_verge(a, b, c, d)
 			var vertices := [a,c,b,a,d,c]
 			var row_indices := [i,i+1,i+1,i,i,i+1]
 			for k in range(6):

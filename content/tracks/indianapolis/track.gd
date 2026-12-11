@@ -19,6 +19,7 @@ var _original_shadow_distance: float
 var _world: WorldEnvironment
 var _original_environment: Environment
 const ASPHALT = preload("res://content/tracks/indianapolis/asphalt.gdshader")
+const SPEEDWAY_SKY = preload("res://content/tracks/indianapolis/speedway_sky.gdshader")
 const SPECTATOR_BANK = preload("res://content/tracks/indianapolis/spectator_bank.gd")
 const SPECTATOR_GROUPS = preload("res://content/tracks/indianapolis/spectator_groups.gd")
 
@@ -63,7 +64,9 @@ func _ready() -> void:
 	plane.size = Vector2(10000,10000)
 	ground.mesh = plane
 	ground.position.y = -.2
-	ground.material_override = _grass_material
+	var distant_grass := _grass_material.duplicate() as ShaderMaterial
+	distant_grass.set_shader_parameter("horizon_fade_m", Vector2(620.0, 2850.0))
+	ground.material_override = distant_grass
 	add_child(ground)
 	if not Engine.is_editor_hint():
 		ground.create_trimesh_collision()
@@ -115,6 +118,11 @@ func _apply_afternoon_light() -> void:
 		_original_environment = _world.environment
 		var afternoon := _original_environment.duplicate() as Environment
 		afternoon.ambient_light_energy = 0.57
+		var sky_material := ShaderMaterial.new()
+		sky_material.shader = SPEEDWAY_SKY
+		var sky := Sky.new()
+		sky.sky_material = sky_material
+		afternoon.sky = sky
 		_world.environment = afternoon
 
 func _exit_tree() -> void:

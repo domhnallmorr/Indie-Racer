@@ -2,6 +2,7 @@
 extends "res://content/tracks/mile_oval/trees/trees.gd"
 ## Golf-course planting outside the backstretch, using the shared tree meshes.
 ## Avoid the Turn 2 suites and the Northeast Vista at either end.
+const EAST_COURSE = preload("res://content/tracks/indianapolis/brickyard_crossing_east.gd")
 var road: Array = []
 
 func _ready() -> void:
@@ -26,8 +27,18 @@ func _ready() -> void:
 			var variant := (site+member*3)%10
 			var scale_factor := rng.randf_range(.9,1.2)
 			var transform := Transform3D(Basis(Vector3.UP,rng.randf_range(0,TAU)).scaled(Vector3.ONE*scale_factor),_position(distance,setback))
+			# Leave the near shore of No. 11 open from the speedway.
+			if transform.origin.x > 40.0 and transform.origin.x < 185.0:
+				continue
 			groups[variant].append(transform)
 			placements.append(transform)
+	for i in range(EAST_COURSE.TREES.size()):
+		var point: Vector2 = EAST_COURSE.TREES[i]
+		var scale_factor := rng.randf_range(.63, .99)
+		var basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * scale_factor)
+		var transform := Transform3D(basis, Vector3(point.x, -.19, point.y))
+		groups[i % TREE_NAMES.size()].append(transform)
+		placements.append(transform)
 	for i in range(10):
 		var batch := MultiMeshInstance3D.new()
 		batch.name = TREE_NAMES[i]

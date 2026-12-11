@@ -3,8 +3,8 @@
 Choose **Richmond International Raceway (Placeholder)** in Race Weekend setup,
 then **Private Testing**, **Practice**, **Qualifying** or **Race**. Opponents use
 the shared controller and active lane planner used at Pikes Peak and Homestead.
-The 40 stalls allow up to 39 AI plus the player; the current 2001 IRL roster
-supplies 32 AI. Richmond pace uses the clean player recording from 6 November 2026.
+The 21 stalls accommodate the 20 starters in the 2001 Richmond roster plus the
+player. Richmond pace uses the clean player recording from 6 November 2026.
 
 The supplied `nrichmon.dat` contains `nrichmon.trk`: a 1,207.546 m circuit with
 18 source sections. Its plan, cubic elevation profiles, banking transitions and
@@ -21,7 +21,7 @@ The 6.5 m apron explicitly includes the source cross-slope break at lateral
 blend from the apron into the separate NR2003 pit elevation data.
 
 Includes road, apron, outer collision wall, finish markings, ordered lap timing,
-inspection cameras and a pit lane with 40 stall anchors and full entry/exit.
+inspection cameras and a pit lane with 21 stall anchors and full entry/exit.
 Constant 24.2824 m racing-road width and scenery dimensions remain provisional.
 `source.json` records the source hash and import assumptions; `banking.json`
 records sampled edge heights and banking. The original archive stays outside
@@ -63,13 +63,14 @@ blend joins them to the ICR2 apron; this is an authored transition between the
 two simulations, not an independently surveyed elevation reconstruction.
 Collision and render vertices share the same resulting surface. The infield
 terrain boundary follows the new paving, keeping terrain out of the pit route.
-All 40 source stall anchors are available, with the existing solo player assigned
-the first bay. Their source heading offsets are retained. Pit and speed-zone
-polygons include the complete stall footprint; the existing 60 mph limit remains.
+Twenty-one stalls are spaced along the full row of 40 source anchors, with
+inherited lateral offsets and headings. The player starts in bay 1 near pit
+exit. A numbered team canopy sits behind the paddock wall for each bay. Pit and
+speed-zone polygons include the complete stall footprint and the limit is 60 mph.
 Opponent sessions use the shared open-wheel controller; NASCAR speeds are excluded.
 
 The pit-entry limiter begins at source station 1,000 m, before the first
-encountered stall at 1,040 m (bay 40, not the player's bay 1 near pit exit).
+encountered stall at 1,040 m (bay 21).
 The painted entry/exit lines and speed-zone polygon span the full paved road,
 bounded by the apron edge and decoded pit walls, including the service bays.
 This fixes the former narrow PIT0-centred trigger: an inside approach at source
@@ -248,7 +249,7 @@ numeric source from the original NR2003 folder, run
 `python tools/build_richmond_pits.py --source 'C:\path\to\richmond_night'`.
 
 Godot runtime validation: `--headless --path . --script tools/validate_richmond.gd`.
-Checks cover session availability, solo spawning, all 40 grid footprints, road/pit collision heights,
+Checks cover session availability, solo spawning, all 21 grid footprints, road/pit collision heights,
 collision banking, ordered lap timing, pit departure, reset, period scenery
 construction and environment restoration. `tools/capture_richmond.gd` captures
 daylight views into `tmp/richmond_*.png` using the normal game scene and static
@@ -258,7 +259,7 @@ full-night lighting. Race images go into `tmp/richmond_twilight` or
 of cockpit and mirror frames sampled along the racing line.
 Additional pit validation: `--headless --path . --script tools/validate_richmond_pits.gd`.
 It checks every route centre and tyre-width footprint against real paved
-collision, vehicle-size barrier clearance, all 40 stall footprints, pit/speed-zone
+collision, vehicle-size barrier clearance, all 21 stall footprints and canopies, pit/speed-zone
 coverage and exclusion of the racing reference from pit classification.
 `--headless --fixed-fps 120 --path . --script tools/validate_richmond_pit_drive.gd`
 drives the real player physics over the complete route with a modest-speed test

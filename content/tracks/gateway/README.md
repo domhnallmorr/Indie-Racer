@@ -88,7 +88,19 @@ garage, smaller utility buildings, transporters, a victory-lane canopy, static
 scoring pylon and motorhomes inside the broad turns-three/four loop. Catch fencing
 and floodlights follow the imported oval wall. The adjacent drag strip has staging
 paving, barriers, independent bleachers and a small control tower. A divided road,
-low warehouses and sparse trees provide the flat industrial setting.
+low warehouses and sparse trees provide the flat industrial setting. The
+backstretch service gates and loading docks provide additional landmarks.
+
+The paved surfaces reuse the project's asphalt and concrete textures. Gateway's
+road material follows the imported racing line for the rubbered-in groove, with
+paving seams, tar repairs and separate concrete wall joints. A starter's stand
+and Gateway wall lettering mark the timing stripe, with a dedicated TV1 shot.
+Occupied pit stalls have team-colour timing shelters and numbered boards on the
+service apron. Grandstand spectators appear during races.
+
+Races start in daylight and progress through dusk to floodlights based on race
+length. The existing oval poles and low pit-apron fixtures light the circuit and
+service lane. Practice, qualifying and private testing use daylight.
 
 References inspected 23 October 2026:
 

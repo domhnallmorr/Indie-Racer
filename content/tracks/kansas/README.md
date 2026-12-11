@@ -24,6 +24,14 @@ constant 16.764 m racing width and scenery remain provisional.
 sampled road-edge heights and banking. The original archive stays outside the
 project. No source textures, scenery or LP speeds are imported.
 
+## TV cameras
+
+Press **Left Arrow** for the TV view. TV1 uses five trackside shots and TV2
+uses four elevated shots. Their cut stations follow Atlanta's timing scaled
+to the Kansas lap, with mounts and framing tuned for Kansas. TV3 uses nine
+fixed-zoom outer-wall cameras that hold through each close pass. The game
+rotates sets automatically at a suitable cut.
+
 ## Opponent AI
 
 The Godot groove and passing limits use the NR2003 Kansas `race.lp`,

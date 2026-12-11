@@ -1,5 +1,5 @@
 extends SceneTree
-## Reproduce the first five cars missing the opening, on both reported tracks.
+## Exercise pit opening windows and a pit return during a spread-out caution.
 var failures: Array[String] = []
 
 func _initialize() -> void:
@@ -31,6 +31,7 @@ func place(main, lead_at: float) -> void:
 	main.pace_car.caution_picked_up = true
 
 func run() -> void:
+	check_homestead_blend()
 	for track_id in ["mile_oval","texas"]:
 		root.set_meta("roster_selection",{"track_id":track_id,"session_mode":"race","race_laps":80,"file":"res://content/rosters/icr2_full/manifest.json","seed":42})
 		var main = load("res://game/main/main.tscn").instantiate()
@@ -87,3 +88,41 @@ func run() -> void:
 		main.free()
 	print("CAUTION PIT OPENING ","PASSED" if failures.is_empty() else failures)
 	quit(0 if failures.is_empty() else 1)
+
+func check_homestead_blend() -> void:
+	root.set_meta("roster_selection",{"track_id":"homestead","session_mode":"race","race_laps":200,"file":"res://content/rosters/irl_2001_homestead/manifest.json","seed":42,"incident_mode":"off","ai_telemetry":false,"player_telemetry":false})
+	var main = load("res://game/main/main.tscn").instantiate()
+	root.add_child(main)
+	main.process_mode = Node.PROCESS_MODE_DISABLED
+	main.session.show_green()
+	var control = main.race_control
+	var leader: Node3D = main.ai_cars[0]
+	var tail: Node3D = main.ai_cars[1]
+	var returning: Node3D = main.ai_cars[2]
+	var driver = returning.get_node("Driver")
+	control.phase = control.Phase.CLOSED
+	control.queue.assign([leader,tail])
+	var lead_at: float = control.blend_at+control.length*.70
+	var tail_at: float = control.blend_at-50.0
+	for car in [leader,tail]:
+		var at: float = lead_at if car == leader else tail_at
+		car.global_position = car.track.to_global(control.circuit.sample_baked(fposmod(at,control.length)))
+		control.last_position[car] = control.position_of(car)
+		control.progress[car] = at
+	driver.mode = driver.Mode.PIT_EXIT
+	returning.global_position = returning.track.to_global(control.blend_point+control.blend_heading)
+	control.blend_previous[returning] = control.blend_point-control.blend_heading
+	control._observe_race()
+	check(control.queue == [leader,returning,tail],"Homestead: a returning car joins its gap in a train spanning more than half a lap")
+	check(absf(control.progress[returning]-control.blend_at) < 5.0,"Homestead: pit return has the same lap-relative progress as its queue neighbors")
+	check(control.merging.has(returning) and not control.pit_pending.has(returning),"Homestead: blend crossing consumes the pit return once")
+	# A return can legitimately cross ahead of the lead car, while the pace car
+	# is already alongside it. The on-track stop command must wait for the merge.
+	control.queue.assign([returning,leader,tail])
+	main.pace_car.global_position = returning.global_position
+	main.pace_car.speed_mps = 0.0
+	main.pace_car.caution_picked_up = true
+	check(control.target_speed(returning) > 0.0,"Homestead: a pit exit can finish the merge before taking its on-track speed command")
+	driver.mode = driver.Mode.FORMATION
+	check(is_zero_approx(control.target_speed(returning)),"Homestead: the on-track leader yields to the pace car")
+	main.free()

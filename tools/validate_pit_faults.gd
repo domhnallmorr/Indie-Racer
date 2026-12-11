@@ -39,7 +39,8 @@ func validate() -> void:
 		check(absf(counts[band]-expected) <= tolerance,"Sampled frequency matches incident band %d" % band)
 	sample.free()
 
-	root.set_meta("roster_selection",{"session_mode":"race","race_laps":10,"file":"res://content/rosters/icr2_test/manifest.json","seed":1234,"player_telemetry":false,"ai_telemetry":false})
+	# Keep the finish-fuel calculation from shortening the player's full-tank stop.
+	root.set_meta("roster_selection",{"session_mode":"race","race_laps":80,"file":"res://content/rosters/icr2_test/manifest.json","seed":1234,"player_telemetry":false,"ai_telemetry":false})
 	var main = load("res://game/main/main.tscn").instantiate()
 	main.get_node("SpotterAudio").enabled = false
 	root.add_child(main)

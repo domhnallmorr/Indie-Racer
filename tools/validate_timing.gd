@@ -20,7 +20,7 @@ func cross_gate(timing: Node, entry: Dictionary, gate_index: int, at: float, rev
 func validate() -> void:
 	Engine.physics_ticks_per_second = 240
 	Engine.time_scale = 8
-	root.set_meta("roster_selection",{"file":"res://content/rosters/icr2_test/manifest.json","seed":42,"session_mode":"practice"})
+	root.set_meta("roster_selection",{"file":"res://content/rosters/icr2_test/manifest.json","seed":42,"session_mode":"practice","player_telemetry":false,"ai_telemetry":false})
 	var main = load("res://game/main/main.tscn").instantiate()
 	root.add_child(main)
 	var timing = main.lap_timing
@@ -52,6 +52,25 @@ func validate() -> void:
 	check(timing.format_lap(119.9999) == "2:00.000","Millisecond rollover formatting")
 	monitor.timing_panel._process(.2)
 	check(monitor.timing_panel.rows[2].text == timing.format_lap(10.0),"Monitor refreshes after a scored lap")
+	var leader: Dictionary = timing.entries[1]
+	var leader_crossings := [50.0, 53.0, 56.0, 58.0, 59.0]
+	for i in range(leader_crossings.size()):
+		cross_gate(timing, leader, i % timing.gates.size(), leader_crossings[i])
+	check(timing.standings()[0] == leader, "Practice comparison uses the session leader's best lap")
+	cross_gate(timing,entry,0,60.0)
+	cross_gate(timing,entry,1,62.5)
+	timing.clock = 63.0
+	var race_ui = main.get_node("HUD/RaceUI")
+	var graphics = main.get_node("HUD/TVTiming")
+	race_ui._update_driving_panels()
+	graphics._refresh()
+	var lap: Dictionary = graphics.live_lap
+	check(graphics.show_live_lap and graphics.lap_phase == "LAP 3", "Practice shows the current lap in the driving HUD")
+	check(lap.split == 1 and lap.elapsed == 3.0, "Lap clock keeps running past the latest checkpoint")
+	check(is_equal_approx(lap.best_delta, 0.5) and is_equal_approx(lap.leader_delta, -0.5), "Checkpoint compares the same split against own best and leader")
+	timing.invalidate(main.player)
+	graphics._refresh()
+	check(not is_finite(graphics.live_lap.elapsed) and not is_finite(graphics.live_lap.best_delta), "Invalidation clears live timing")
 	var escape := InputEventKey.new()
 	escape.keycode = KEY_ESCAPE
 	escape.pressed = true
@@ -62,10 +81,7 @@ func validate() -> void:
 	for i in range(main.ai_cars.size()):
 		main.ai_cars[i].get_node("Driver").release_delay = float(i)*6.0
 	# Restore player results before live simulation and render.
-	entry.laps = 0
-	entry.last = 0.0
-	entry.best = 0.0
-	var race_ui = main.get_node("HUD/RaceUI")
+	timing.reset_for_race()
 	var panel = race_ui.get_node("Shell/Layout/Content/Pages/TimingPanel")
 	race_ui.toggle_page("timing")
 	check(race_ui.visible and panel.visible,"9 opens timing screen")

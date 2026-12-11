@@ -1,6 +1,7 @@
 extends Node3D
 ## Visual cockpit only. Mirror cameras share the main world; no vehicle physics.
 const DASH = preload("res://game/ui/cockpit_dashboard.gd")
+const MIRROR_GLASS = preload("res://game/camera/mirror_glass.gdshader")
 const DEFAULT_EYE_HEIGHT := .80
 const MIN_EYE_HEIGHT := .73
 const MAX_EYE_HEIGHT := .94
@@ -30,13 +31,16 @@ func _ready() -> void:
 		mesh.layers = 4
 		if mesh.name.begins_with("Mirror"):
 			mesh.hide()
-		if exterior_nose != null:
-			for surface in range(mesh.mesh.get_surface_count()):
-				var original = mesh.get_active_material(surface)
-				if original != null and original.resource_name == "CockpitRed":
-					var paint = original.duplicate()
-					paint.albedo_color = exterior_nose.get_active_material(0).albedo_color
-					mesh.set_surface_override_material(surface,paint)
+		for surface in range(mesh.mesh.get_surface_count()):
+			var original := mesh.get_active_material(surface) as StandardMaterial3D
+			if original == null:
+				continue
+			# Preserve the weave at shallow viewing angles along the sidewalls and visor.
+			original.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			if exterior_nose != null and original.resource_name == "CockpitRed":
+				var paint = original.duplicate()
+				paint.albedo_color = exterior_nose.get_active_material(0).albedo_color
+				mesh.set_surface_override_material(surface,paint)
 	gear_lever = interior.find_child("GearLeverPivot", true, false)
 	# Hide the exterior driver and small placeholder cockpit parts only from this camera.
 	for mesh in get_parent().get_node("Visual").find_children("*", "MeshInstance3D", true, false):
@@ -105,9 +109,12 @@ func _add_virtual_mirror(view: SubViewport) -> void:
 	virtual_mirror.offset_bottom = 120
 	virtual_mirror.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var frame := StyleBoxFlat.new()
-	frame.bg_color = Color(0.015, 0.015, 0.018)
-	frame.set_corner_radius_all(10)
-	frame.set_content_margin_all(6)
+	frame.bg_color = Color("15181a")
+	frame.border_color = Color("363d40")
+	frame.set_border_width_all(1)
+	frame.set_corner_radius_all(15)
+	const BEZEL_WIDTH := 6.0
+	frame.set_content_margin_all(BEZEL_WIDTH)
 	virtual_mirror.add_theme_stylebox_override("panel", frame)
 	var image := TextureRect.new()
 	image.texture = view.get_texture()
@@ -115,7 +122,25 @@ func _add_virtual_mirror(view: SubViewport) -> void:
 	image.stretch_mode = TextureRect.STRETCH_SCALE
 	image.flip_h = true
 	image.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var glass := ShaderMaterial.new()
+	glass.shader = MIRROR_GLASS
+	var frame_size := Vector2(
+		virtual_mirror.offset_right - virtual_mirror.offset_left,
+		virtual_mirror.offset_bottom - virtual_mirror.offset_top,
+	)
+	glass.set_shader_parameter("glass_size", frame_size - Vector2.ONE * (2.0 * BEZEL_WIDTH))
+	image.material = glass
 	virtual_mirror.add_child(image)
+	var stem := Polygon2D.new()
+	stem.name = "MirrorStem"
+	stem.color = Color("1b1f22")
+	stem.z_index = -1
+	stem.position.x = frame_size.x * .5
+	var stem_top := -virtual_mirror.offset_top
+	stem.polygon = PackedVector2Array([
+		Vector2(-24, stem_top), Vector2(24, stem_top), Vector2(20, 2), Vector2(-20, 2),
+	])
+	virtual_mirror.add_child(stem)
 
 func _process(delta: float) -> void:
 	# SubViewport cameras do not inherit the car transform. Follow spawn/repositioning.
@@ -137,12 +162,16 @@ func _process(delta: float) -> void:
 func _surface(label: String, pos: Vector3, dimensions: Vector2, viewport: SubViewport, flip: bool) -> void:
 	var panel := MeshInstance3D.new()
 	panel.name = label
-	# Match the six-sided housing rather than covering its chamfers with a quad.
+	# Match the 4 mm tool radius in the instrument seal.
 	var half := dimensions * .5
-	var c := .027
-	var outline := PackedVector2Array([Vector2(-half.x,-half.y),Vector2(half.x,-half.y),
-		Vector2(half.x,half.y-c),Vector2(half.x-c,half.y),
-		Vector2(-half.x+c,half.y),Vector2(-half.x,half.y-c)])
+	const RADIUS := .004
+	var outline := PackedVector2Array()
+	var corners := [Vector2(1,1), Vector2(-1,1), Vector2(-1,-1), Vector2(1,-1)]
+	for corner in range(4):
+		var center: Vector2 = corners[corner] * (half - Vector2.ONE * RADIUS)
+		for step in range(5):
+			var angle := (float(corner) + float(step) / 4.0) * PI * .5
+			outline.append(center + Vector2.from_angle(angle) * RADIUS)
 	var vertices := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var uvs := PackedVector2Array()
@@ -155,7 +184,10 @@ func _surface(label: String, pos: Vector3, dimensions: Vector2, viewport: SubVie
 	arrays[Mesh.ARRAY_VERTEX] = vertices
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_TEX_UV] = uvs
-	arrays[Mesh.ARRAY_INDEX] = PackedInt32Array([0,2,1,0,3,2,0,4,3,0,5,4])
+	var indices := PackedInt32Array()
+	for i in range(1, outline.size() - 1):
+		indices.append_array(PackedInt32Array([0, i + 1, i]))
+	arrays[Mesh.ARRAY_INDEX] = indices
 	var screen_mesh := ArrayMesh.new()
 	screen_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	panel.mesh = screen_mesh

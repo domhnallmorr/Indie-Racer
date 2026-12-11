@@ -424,9 +424,13 @@ func validate_live_start(track_id: String) -> void:
 	root.add_child(scene)
 	check(radio.main == scene, "Live race configures the radio controller")
 	check(entry_events == ["pre_race"], track_id+": live race entry triggers the pep talk once")
-	# The headless player must not obstruct the AI formation.
+	# Keep the headless player out of the formation and outside the pit mute zone.
 	scene.player.global_transform = scene.get_node("MileOval").global_transform*scene.track_data.pit_box_transform()
 	scene.player.reset_dynamics()
+	scene.player.set_physics_process(false)
+	scene.player.global_position += Vector3.UP * 100.0
+	scene._update_pit_state()
+	check(not scene.player_state.is_in_pit_lane, track_id+": live radio fixture is outside pit lane")
 	radio.banks["coming_to_green"] = [tone("live_start")]
 	radio.banks["green_flag"] = [tone("live_green")]
 	radio.banks["yellow_out"] = [tone("live_yellow")]

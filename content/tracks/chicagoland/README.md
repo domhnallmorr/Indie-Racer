@@ -1,4 +1,4 @@
-# Chicagoland Speedway — first scenery pass
+# Chicagoland Speedway
 
 Choose **Chicagoland Speedway (Placeholder)** in Race Weekend setup. Practice,
 Qualifying and Race use the shared open-wheel AI. Private Testing is available
@@ -17,7 +17,7 @@ keeps paving above the placeholder ground without changing slopes. The apron
 includes the last source control line at lateral 15.24 m. The racing surface
 and apron retain their ICR2 geometry; separate pit surfaces blend into them.
 
-Includes basic paving, apron, outer collision wall, finish markings, ordered lap
+Includes textured paving, apron, outer collision wall, finish markings, ordered lap
 timing, inspection cameras and an NR2003-adapted pit lane with 43 stalls. The
 constant 16.4592 m racing width and scenery remain provisional. `source.json`
 records source provenance and assumptions; `banking.json` records sampled heights
@@ -51,6 +51,15 @@ ends. Catch fencing follows the imported outer wall. Raised grass camping banks
 along the curved backstretch, perimeter roads, open grass parking, retention
 ponds and sparse distant trees complete the setting.
 
+The racing surface has paved seams, fine tar repairs and a rubber groove that
+follows the authored racing line and strengthens on the high banking. Paving
+receives shadows from cars, the wall and trackside structures. A starter's
+stand and wall lettering mark the timing stripe, with a dedicated TV1 shot.
+Spectators fill sections of the lower stands in races, leaving the chequered
+seat graphics legible. Three signed, gated service roads and clusters of
+motorhomes frame the backstretch. Their placement is authored for this
+early-2000s layout.
+
 References inspected 23 October 2026:
 
 - [Heidi Walczak's 2002 Tropicana 400 grandstand photograph](https://www.carsandracingstuff.com/library/c/chicagolandspeedway02.jpg),
@@ -74,12 +83,11 @@ References inspected 23 October 2026:
   This model retains the modest grandstand fixtures visible in the 2002 photo
   and omits the later perimeter floodlight system.
 
-All meshes, shaders and SVG material masks are authored locally; reference
-photographs are not bundled or used as textures. Stand dimensions, building
-positions, seating graphics, terrain profiles and outer grounds are approximate.
-This is a recognisable first pass, not a surveyed reconstruction of a specific
-race weekend. Pylon numbers are decorative. The pit lane now uses the separate
-NR2003 data described below; the original oval and its banking are retained.
+The track reuses the project's asphalt and concrete textures and timing
+canopies. Stand dimensions, building positions, seating graphics, terrain
+profiles and outer grounds are approximate. Pylon numbers are decorative.
+The pit lane uses the NR2003 data described below. The original oval and its
+banking are retained.
 
 `scenery.gd` groups meshes by material and uses MultiMesh for distant trees.
 Seat and fence shaders filter fine patterns at distance. Infield ground and
@@ -110,8 +118,10 @@ The 2,034-point route is approximately 1,915 m long, including approach and exit
 It stays on the apron through the 1,025 m source merge marker, then joins the
 racing reference over 60 m. Speed enforcement ends at the source pit-lane end,
 with transverse markings at both limiter boundaries. All 43 stalls have locally
-authored bay markings and are covered by the pit and speed zones. The infield
-mesh stops behind the imported service fringe so grass cannot cover the lane.
+authored markings and are covered by the pit and speed zones. Each stall has
+a timing canopy, desk, crew and equipment behind the wall, with team colours
+assigned from the active roster. The infield mesh stops behind the imported
+service fringe.
 
 Rebuild and validate with Python's standard library:
 

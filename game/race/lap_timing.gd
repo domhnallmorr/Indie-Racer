@@ -2,6 +2,7 @@ extends Node
 signal lap_completed(entry: Dictionary, seconds: float)
 signal lap_invalidated(car: Node3D)
 ## Ordered track gates; first start/finish crossing begins a timed lap.
+const RACE_TIMING_WIDTHS := "res://content/tracks/race_timing_widths.json"
 var entries: Array[Dictionary] = []
 var player_entries: Array[Dictionary] = []
 var ai_entries: Array[Dictionary] = []
@@ -20,6 +21,14 @@ func configure(track_node: Node3D, session_node: Node, vehicles: Array, gates_fi
 	session = session_node
 	var data = JSON.parse_string(FileAccess.get_file_as_string(gates_file))
 	gates = data.gates
+	# Keep measured race-only extensions independent of imported gate data.
+	var widths = JSON.parse_string(FileAccess.get_file_as_string(RACE_TIMING_WIDTHS))
+	if widths is Dictionary:
+		var track_id := gates_file.get_base_dir().get_base_dir().get_file()
+		var track_widths: Dictionary = widths.get(track_id, {})
+		for gate in gates:
+			if track_widths.has(gate.name):
+				gate["race_inner_half_width_m"] = track_widths[gate.name]
 	_race_pit_windows.clear()
 	var windows_file := gates_file.get_base_dir().path_join("pit_timing_windows.json")
 	if FileAccess.file_exists(windows_file):
@@ -46,9 +55,11 @@ func configure(track_node: Node3D, session_node: Node, vehicles: Array, gates_fi
 func _record_pit_stop(entry: Dictionary) -> void:
 	if session.session_type == session.SessionType.RACE and session.status == session.Status.RUNNING:
 		entry["last_pit_lap"] = entry.laps
+		if session.race_control != null:
+			session.race_control.record_pit_error(entry.car)
 
 func _physics_process(delta: float) -> void:
-	if session == null or session.status != session.Status.RUNNING:
+	if session == null or (session.status != session.Status.RUNNING and not session.is_cooldown()):
 		return
 	var previous_time := clock
 	clock += delta
@@ -58,12 +69,36 @@ func _physics_process(delta: float) -> void:
 		for entry in ai_entries:
 			sample(entry,track.to_local(entry.car.global_position),ai_sample_time,clock)
 		ai_sample_time = clock
+	if session.session_type == session.SessionType.RACE and session.status == session.Status.RUNNING:
+		_check_for_checkered()
+
+func _check_for_checkered() -> void:
+	var at := INF
+	for entry in entries:
+		if entry.laps >= session.race_laps:
+			at = minf(at, entry.get("line_crossings", {}).get(session.race_laps, clock))
+	if not is_finite(at):
+		return
+	# Sorting by crossing time accounts for player and AI samples arriving out of order.
+	session.show_checkered(at)
+	for entry in entries:
+		if not entry.get("retired", false) and (entry.laps >= session.race_laps or (entry.armed and entry.started >= at)):
+			_take_checkered(entry, maxf(entry.started, entry.get("line_crossings", {}).get(entry.laps, 0.0)))
+
+func _take_checkered(entry: Dictionary, at: float) -> void:
+	entry["checkered_time"] = at
+	if entry.car.player_state != null:
+		entry.car.player_state.cooling_down = true
 
 func sample(entry: Dictionary, position: Vector3, from_time: float, to_time: float) -> void:
 	if session != null and session.qualifying_control != null and not session.qualifying_control.is_active(entry.car):
 		entry.previous = position
 		return
 	if entry.get("retired",false):
+		return
+	if entry.has("checkered_time"):
+		return
+	if session != null and session.is_cooldown() and entry.car.player_state != null and entry.car.player_state.cooling_down:
 		return
 	var previous: Vector3 = entry.previous
 	entry.previous = position
@@ -75,7 +110,9 @@ func sample(entry: Dictionary, position: Vector3, from_time: float, to_time: flo
 		var before := (previous-center).dot(normal)
 		var after := (position-center).dot(normal)
 		var forward := before < 0 and after >= 0
-		var backward := before > 0 and after <= 0
+		# Use the same side for points on the plane in either direction when
+		# recovering a crossing, including when a car stops on the plane.
+		var backward := before >= 0 and after < 0 if race else before > 0 and after <= 0
 		if not forward and not backward:
 			continue
 		var fraction := before/(before-after)
@@ -100,12 +137,26 @@ func sample(entry: Dictionary, position: Vector3, from_time: float, to_time: flo
 		if ((lateral < -inner_width or lateral > gate.half_width_m) and not (race_pit_crossing or in_pit_window)) or crossing.y < gate.get("min_height_m",-1) or crossing.y > gate.get("max_height_m",6):
 			continue
 		if backward:
+			if race and entry.armed:
+				if i == 0 and entry.expected == 1:
+					# Preserve the lap start while the car recovers across the line.
+					entry["recross_start"] = true
+					continue
+				if i != 0:
+					# Retrace the most recent checkpoint before counting it again.
+					if entry.expected == (i+1)%gates.size():
+						entry.expected = i
+					continue
 			entry.armed = false
 			entry.expected = 0
+			entry.erase("recross_start")
+			entry.erase("lap_splits")
 			lap_invalidated.emit(entry.car)
 			continue
 		var at := lerpf(from_time,to_time,fraction)
 		if i == 0:
+			if entry.erase("recross_start"):
+				continue
 			# The first crossing on a set completes its partial outlap. Repeated
 			# crossings cannot repeat the credit, and pit-lane crossings give none.
 			if entry.car.player_state != null and not in_pit_lane and not in_pit_window:
@@ -121,27 +172,88 @@ func sample(entry: Dictionary, position: Vector3, from_time: float, to_time: flo
 					if entry.car.player_state != null:
 						entry.car.player_state.complete_tyre_lap(entry.get("tyre_set_id",-1))
 					entry.last = lap
+					if entry.has("lap_splits"):
+						_save_lap_splits(entry, lap)
 					if entry.best == 0 or lap < entry.best:
 						entry.best = lap
 					lap_completed.emit(entry, lap)
 			entry.armed = true
 			entry.expected = 1
 			entry.started = at
+			if has_live_lap_timing():
+				entry["lap_splits"] = []
+			else:
+				entry.erase("lap_splits")
 			# Keep one timestamp per scored start/finish crossing. Invalid laps
 			# and repeated rearming must not overwrite an existing split.
 			if not entry.has("line_crossings"): entry["line_crossings"] = {}
 			if not entry.line_crossings.has(entry.laps): entry.line_crossings[entry.laps] = at
 			if entry.car.player_state != null:
 				entry["tyre_set_id"] = entry.car.player_state.tyre_set_id
+			if race and session.is_cooldown() and at >= session.checkered_time:
+				_take_checkered(entry, at)
+				return
 		elif entry.armed and i == entry.expected:
+			entry.erase("recross_start")
 			entry.expected = (i+1)%gates.size()
+			if entry.has("lap_splits"):
+				entry.lap_splits.append(at - float(entry.started))
+
+func has_live_lap_timing() -> bool:
+	return session != null and session.session_type in [session.SessionType.PRACTICE, session.SessionType.QUALIFYING]
+
+func _save_lap_splits(entry: Dictionary, seconds: float) -> void:
+	if session.session_type == session.SessionType.QUALIFYING:
+		# Lap one is the warm-up. Keep the two timed laps separate for the pole comparison.
+		if entry.laps > 1:
+			if not entry.has("qualifying_splits"):
+				entry["qualifying_splits"] = {}
+			entry.qualifying_splits[entry.laps - 2] = entry.lap_splits
+	elif entry.best == 0.0 or seconds < entry.best:
+		entry["best_splits"] = entry.lap_splits
+
+func live_lap(entry: Dictionary, leader: Dictionary) -> Dictionary:
+	var result := {"elapsed": NAN, "split": 0, "best_delta": NAN, "leader_delta": NAN}
+	if not has_live_lap_timing() or entry.is_empty() or not entry.armed or entry.get("retired", false):
+		return result
+	if session.status != session.Status.RUNNING:
+		return result
+	var control: Node = session.qualifying_control
+	if control != null and not control.is_active(entry.car):
+		return result
+
+	result.elapsed = maxf(0.0, clock - float(entry.started))
+	var qualifying: bool = session.session_type == session.SessionType.QUALIFYING
+	var timed_lap := int(entry.laps) - 1
+	if qualifying and timed_lap < 0:
+		return result
+	var splits: Array = entry.get("lap_splits", [])
+	if splits.is_empty():
+		return result
+	var split := splits.size() - 1
+	result.split = split + 1
+	var best: Array = entry.get("best_splits", [])
+	var leading: Array = leader.get("best_splits", [])
+	if qualifying:
+		var personal_splits: Dictionary = entry.get("qualifying_splits", {})
+		var leading_splits: Dictionary = leader.get("qualifying_splits", {})
+		best = personal_splits.get(0, []) if timed_lap == 1 else []
+		leading = leading_splits.get(timed_lap, []) if float(leader.get("qualifying_total", 0.0)) > 0.0 else []
+	if split < best.size():
+		result.best_delta = splits[split] - best[split]
+	if split < leading.size():
+		result.leader_delta = splits[split] - leading[split]
+	return result
 
 func retire(car: Node3D, reason: String) -> void:
 	for entry in entries:
 		if entry.car == car:
+			if not entry.get("retired", false) and session != null and session.race_control != null:
+				session.race_control.record_incident("Retirement", reason, car)
 			entry["retired"] = true
 			entry["retirement_reason"] = reason
 			entry["retirement_time"] = clock
+			return
 
 func invalidate(car: Node3D) -> void:
 	lap_invalidated.emit(car)
@@ -149,6 +261,8 @@ func invalidate(car: Node3D) -> void:
 		if entry.car == car:
 			entry.armed = false
 			entry.expected = 0
+			entry.erase("recross_start")
+			entry.erase("lap_splits")
 			entry.previous = track.to_local(car.global_position)
 
 func reset_for_race() -> void:
@@ -166,7 +280,14 @@ func reset_for_race() -> void:
 		entry.best = 0.0
 		entry.last = 0.0
 		entry["line_crossings"] = {}
+		entry.erase("checkered_time")
+		if entry.car.player_state != null:
+			entry.car.player_state.cooling_down = false
+		entry.erase("recross_start")
 		entry.erase("last_pit_lap")
+		entry.erase("lap_splits")
+		entry.erase("best_splits")
+		entry.erase("qualifying_splits")
 
 func gap_to_player(entry: Dictionary, player: Dictionary) -> String:
 	if entry.car == player.car: return "PLAYER"
@@ -210,6 +331,17 @@ func standings() -> Array[Dictionary]:
 		sorted.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 			if a.laps != b.laps:
 				return a.laps > b.laps
+			var a_checkered: float = a.get("checkered_time", INF)
+			var b_checkered: float = b.get("checkered_time", INF)
+			if a_checkered != b_checkered:
+				return a_checkered < b_checkered
+			if is_finite(a_checkered):
+				return a.order < b.order
+			if session.status == session.Status.FINISHED and a.laps >= session.race_laps:
+				var a_finish: float = a.get("line_crossings", {}).get(session.race_laps, INF)
+				var b_finish: float = b.get("line_crossings", {}).get(session.race_laps, INF)
+				if a_finish != b_finish:
+					return a_finish < b_finish
 			if a.get("retired",false) != b.get("retired",false):
 				return not a.get("retired",false)
 			# A bunched caution train often shares one timing sector. Resolve its

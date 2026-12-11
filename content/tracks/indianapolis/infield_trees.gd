@@ -2,6 +2,17 @@
 extends "res://content/tracks/indianapolis/backstretch_trees.gd"
 ## Loose planting behind the backstraight spectator bank, on the infield side.
 const BANK = preload("res://content/tracks/indianapolis/spectator_bank.gd")
+# Plantings between the eighth and tenth holes and along the course's east edge.
+const GOLF_TREES := [
+	Vector2(-319,-170), Vector2(-291,-184), Vector2(-268,-199), Vector2(-244,-211),
+	Vector2(-217,-221), Vector2(-185,-232), Vector2(-158,-230), Vector2(-131,-235),
+	Vector2(-109,-235), Vector2(-82,-245), Vector2(-59,-248), Vector2(-42,-243),
+	Vector2(31,-204), Vector2(32,-178), Vector2(44,-169), Vector2(53,-186),
+	Vector2(60,-155), Vector2(73,-165), Vector2(83,-174), Vector2(94,-160),
+	Vector2(103,-176), Vector2(118,-168), Vector2(124,-151),
+	Vector2(145,-275), Vector2(165,-278), Vector2(188,-287), Vector2(226,-273),
+	Vector2(245,-257), Vector2(254,-269), Vector2(269,-272),
+]
 var start_m := 0.0
 var end_m := 0.0
 
@@ -27,8 +38,17 @@ func _ready() -> void:
 			var variant := (site+member*3)%10
 			var scale_factor := rng.randf_range(.9,1.2)
 			var transform := Transform3D(Basis(Vector3.UP,rng.randf_range(0,TAU)).scaled(Vector3.ONE*scale_factor),_position(distance,setback))
+			if transform.origin.x > -350.0 and transform.origin.x < 320.0:
+				continue
 			groups[variant].append(transform)
 			placements.append(transform)
+	for i in range(GOLF_TREES.size()):
+		var point: Vector2 = GOLF_TREES[i]
+		var scale_factor := rng.randf_range(0.52, 0.88)
+		var basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * scale_factor)
+		var transform := Transform3D(basis, Vector3(point.x, -.19, point.y))
+		groups[i % groups.size()].append(transform)
+		placements.append(transform)
 	# Reuse the ten meshes already built by the outside planting when present.
 	var outside := get_parent().get_node_or_null("BackstretchTrees")
 	for i in range(10):

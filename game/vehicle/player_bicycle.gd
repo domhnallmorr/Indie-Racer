@@ -380,7 +380,7 @@ func load_aero_setup(track_key: String) -> void:
 	preload("res://game/vehicle/aero_model.gd").apply(sim.p,package,front,rear)
 
 func can_adjust_aero() -> bool:
-	return physics_ready and player_state != null and player_state.session != null and player_state.session.session_type in [player_state.session.SessionType.PRACTICE,player_state.session.SessionType.QUALIFYING,player_state.session.SessionType.PRIVATE_TESTING] and player_state.pit_stall_state == player_state.StallState.STOPPED and Vector2(sim.u,sim.v).length() < 0.5
+	return physics_ready and player_state != null and player_state.can_access_pit_setup() and Vector2(sim.u,sim.v).length() < 0.5
 
 func save_aero_setup(package: String, front: float, rear: float) -> Error:
 	if not can_adjust_aero() or aero_setup_key.is_empty():
@@ -506,13 +506,17 @@ func drive_step(delta: float, throttle_input: float, brake_input: float, steerin
 			if speed_mps > pit_target:
 				throttle_input = 0.0
 				brake_input = maxf(brake_input,clampf((speed_mps-pit_target)*.15,0,1))
+		var target: float = control.cooldown_speed(self) if player_state.session.is_cooldown() else INF
+		var yellow_pedals := Vector2.INF
 		if control.active() and (not player_state.is_in_pit_lane or control.merging.has(self)):
-			# Gentle longitudinal assistance enforces the yellow target while the
-			# player retains steering and may brake harder at any time.
-			var target: float = control.target_speed(self)
-			if speed_mps > target:
-				throttle_input = 0.0
-				brake_input = maxf(brake_input,clampf((speed_mps-target)*.15,0,1))
+			target = minf(target, control.target_speed(self))
+			yellow_pedals = control.yellow_slowdown_pedals(self,target)
+		if yellow_pedals.is_finite():
+			throttle_input = minf(throttle_input,yellow_pedals.x)
+			brake_input = maxf(brake_input,yellow_pedals.y)
+		elif speed_mps > target:
+			throttle_input = 0.0
+			brake_input = maxf(brake_input,clampf((speed_mps-target)*.15,0,1))
 	if player_state.pit_stall_state in [player_state.StallState.STOPPED,player_state.StallState.SERVICING]:
 		throttle_input = 0.0
 		brake_input = 1.0

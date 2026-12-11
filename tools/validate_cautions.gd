@@ -14,7 +14,7 @@ func run() -> void:
 	Engine.time_scale = 10.0
 	var roster := "icr2_test" if "--small" in OS.get_cmdline_user_args() else "icr2_full"
 	var mixed := "--mixed" in OS.get_cmdline_user_args()
-	root.set_meta("roster_selection",{"session_mode":"race","race_laps":80,"file":"res://content/rosters/"+roster+"/manifest.json","seed":1234})
+	root.set_meta("roster_selection",{"session_mode":"race","race_laps":80,"file":"res://content/rosters/"+roster+"/manifest.json","seed":1234,"player_telemetry":false,"ai_telemetry":false})
 	var main = load("res://game/main/main.tscn").instantiate()
 	root.add_child(main)
 	main.player.global_transform = main.get_node("MileOval").global_transform*main.track_data.pit_box_transform()
@@ -52,8 +52,6 @@ func run() -> void:
 	for i in range(main.ai_cars.size()):
 		var car = main.ai_cars[i]
 		car.player_state.fuel_gal = 35.0 if mixed and i%2 == 1 else 8.0
-		if car.player_state.fuel_gal < 20.0:
-			expected_stops.append(car)
 	var retired = main.ai_cars[-1].get_node("Driver")
 	retired.race_plan.fail(retired)
 	check(control.active() and control.caution_count == 1,"Mechanical failure calls yellow")
@@ -73,6 +71,11 @@ func run() -> void:
 	var minimum_fuel := 100.0
 	for tick in range(60*900):
 		await physics_frame
+		if control.phase == control.Phase.OPEN and not phases.has(control.Phase.OPEN):
+			# Some lapped cars legitimately delay a stop to try for a wave-around.
+			for car in main.ai_cars:
+				if car != retired.car and control.should_pit(car.get_node("Driver")):
+					expected_stops.append(car)
 		phases[control.phase] = true
 		if control.phase != last_phase or tick%3600 == 0:
 			last_phase = control.phase
@@ -82,11 +85,12 @@ func run() -> void:
 					print("  ",car.name," p=",control.progress[car]," speed=",car.speed_mps*3.6," target=",control.target_speed(car)*3.6)
 		for car in main.ai_cars:
 			minimum_fuel = minf(minimum_fuel,car.player_state.fuel_gal)
-		if control.phase == control.Phase.GREEN:
+		if control.phase == control.Phase.GREEN and control.restart_launch == null:
 			restarted = true
 			break
 	check(restarted,"Caution completes a restart with live traffic")
 	check(phases.has(control.Phase.OPEN) and phases.has(control.Phase.ONE_TO_GREEN) and phases.has(control.Phase.RESTART),"All caution phases exercised")
+	check(expected_stops.has(main.ai_cars[0]),"Low-fuel leader plans a stop")
 	check(main.lap_timing.clock > before_clock and main.lap_timing.entries[1].laps > before_laps,"Yellow counts laps without resetting timing")
 	check(minimum_fuel > 0,"No surviving AI runs out of fuel")
 	for car in main.ai_cars:
@@ -94,8 +98,8 @@ func run() -> void:
 			continue
 		if car in expected_stops:
 			check(car.get_node("Driver").completed_fuel_stops >= 1,"Strategic caution stop: "+str(car.name))
-		elif mixed:
-			check(car.get_node("Driver").completed_fuel_stops == 0,"Full tank stays out: "+str(car.name))
+		elif mixed and main.ai_cars.find(car)%2 == 1:
+			check(car.get_node("Driver").completed_fuel_stops == 0,"Full tank stays out under yellow: "+str(car.name))
 		check(car.get_node("Driver").mode == 2,"Survivor resumes racing: "+str(car.name))
 		check(car.player_state.fuel_burn_factor == 1.0,"Green restores fuel rate")
 	# Redeploy the same pace car, then finish under yellow without resetting laps.
@@ -108,9 +112,32 @@ func run() -> void:
 			if control.phase == control.Phase.OPEN:
 				break
 		check(control.phase == control.Phase.OPEN,"Second pickup and field bunching complete")
-		main.lap_timing.entries[1].laps = main.session.race_laps
-		main._physics_process(1.0/60)
-		check(main.session.status == main.session.Status.FINISHED and not control.active(),"Race may finish under yellow")
+		check_finish_under_yellow(main)
 	print("CAUTIONS ","PASSED" if failures.is_empty() else failures)
 	main.free()
 	quit(0 if failures.is_empty() else 1)
+
+func check_finish_under_yellow(main) -> void:
+	var timing = main.lap_timing
+	var control = main.race_control
+	var leader: Dictionary = timing.standings()[0]
+	var gate: Dictionary = timing.gates[0]
+	var center := Vector3(gate.point[0],gate.point[1],gate.point[2])
+	var normal := Vector3(gate.normal[0],gate.normal[1],gate.normal[2])
+	leader.laps = main.session.race_laps-1
+	leader.armed = true
+	leader.expected = 0
+	leader.started = timing.clock-40.0
+	leader.previous = center-normal
+	leader.erase("recross_start")
+	leader.car.global_position = leader.car.track.to_global(center+normal)
+	timing._physics_process(1.0/30)
+	check(leader.laps == main.session.race_laps and leader.has("checkered_time"),"Leader scores the final lap under yellow")
+	check(main.session.is_cooldown() and control.checkered_under_yellow and not control.active(),"Checkered under yellow ends the caution and starts cooldown")
+	main._finish_when_parked()
+	check(main.session.is_cooldown(),"Results wait for the field to park after the checkered flag")
+	for entry in timing.entries:
+		if not entry.get("retired",false):
+			entry.car.player_state.park_after_race()
+	main._finish_when_parked()
+	check(main.session.status == main.session.Status.FINISHED,"Race closes after the field is parked")

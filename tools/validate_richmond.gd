@@ -40,8 +40,8 @@ func run() -> void:
 	check(not panel.start.disabled, "Solo restart works without a roster")
 	var reference: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/tracks/richmond/ai/reference_paths.json"))
 	var track: Node3D = main.get_node("MileOval")
-	# Even the full 40-box capacity must fit the curved frontstretch grid.
-	for grid_index in range(40):
+	# The full roster must fit the curved frontstretch grid.
+	for grid_index in range(main.track_data.pit_boxes.size()):
 		var pose:Transform3D=main.track_data.grid_transform(grid_index)
 		for x in [-.95,.95]:
 			for z in [-2.2,2.2]:

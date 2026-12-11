@@ -58,6 +58,69 @@ func check_stalled_reaction(main: Node, cars: Array) -> void:
 	launch.step(.31)
 	check(launch.complete and launch.released == [true, true, true], "A non-accelerating car cannot stall the restart indefinitely")
 
+func arm_restart(main: Node, leader: Node3D, follower: Node3D) -> RollingStart:
+	var control = main.race_control
+	control.phase = control.Phase.RESTART
+	control.queue.assign([leader])
+	control.pit_pending.clear()
+	control.merging.clear()
+	for entry in main.lap_timing.entries:
+		entry.retired = entry.car != leader and entry.car != follower
+	var launch := RollingStart.new()
+	launch.configure(main, [leader], true)
+	launch.launch_at = launch.zone_start
+	launch.green_requested.connect(control._restart.bind(false))
+	control.restart_launch = launch
+	main.pace_car.clear_of_track = true
+	var at := (launch.zone_start+launch.zone_end)*.5
+	for car in [leader, follower]:
+		if car == null: continue
+		var offset := at if car == leader else at-25.0
+		car.global_position = car.track.to_global(launch.circuit.sample_baked(fposmod(offset,launch.circuit.get_baked_length())))
+		car.speed_mps = PACE_SPEED_KPH/3.6
+		car.get_node("Driver").start_formation(0.0, PACE_SPEED_KPH)
+		control.last_position[car] = control.position_of(car)
+		control.progress[car] = control.position_of(leader) if car == leader else control.progress[leader]-25.0
+	return launch
+
+func check_restart_membership(main: Node, leader: Node3D, returning: Node3D) -> void:
+	var control = main.race_control
+	var lead_driver = leader.get_node("Driver")
+	var return_driver = returning.get_node("Driver")
+	var launch := arm_restart(main, leader, null)
+	control._update_caution(.03)
+	check(launch.launched and not launch.complete and control.active(), "A lone car at pace speed still waits for green")
+	leader.speed_mps += 2.0
+	control._update_caution(.03)
+	check(launch.complete and control.phase == control.Phase.GREEN, "The lone survivor takes green after accelerating")
+
+	launch = arm_restart(main, leader, returning)
+	return_driver.mode = return_driver.Mode.PIT_EXIT
+	control._update_caution(.03)
+	check(launch.launched and launch.cars == [leader], "The car still on pit exit is outside the release order")
+	return_driver.mode = return_driver.Mode.RACING
+	control._update_caution(.03)
+	check(launch.cars == [leader, returning], "A car rejoining after the leader launches joins the release order")
+	leader.speed_mps += 2.0
+	control._update_caution(.03)
+	check(control.phase == control.Phase.GREEN and return_driver.mode == return_driver.Mode.FORMATION, "The late arrival waits for its reaction under green")
+	control._physics_process(.32)
+	check(launch.complete and return_driver.mode == return_driver.Mode.RACING, "The late arrival leaves formation after its reaction")
+
+	launch = arm_restart(main, leader, returning)
+	control._update_caution(.03)
+	# The original leader launches, but has yet to accelerate enough for green.
+	check(launch.launched and control.active(), "The original leader launches before showing green")
+	lead_driver.mode = lead_driver.Mode.PIT_ENTRY
+	var outside := launch.zone_start-30.0
+	returning.global_position = returning.track.to_global(launch.circuit.sample_baked(fposmod(outside,launch.circuit.get_baked_length())))
+	control._update_caution(.03)
+	check(launch.cars == [returning] and not launch.launched and control.active(), "A replacement leader outside the launch zone holds yellow")
+	returning.global_position = returning.track.to_global(launch.circuit.sample_baked((launch.zone_start+launch.zone_end)*.5))
+	returning.speed_mps += 2.0
+	control._update_caution(.03)
+	check(control.phase == control.Phase.GREEN and lead_driver.mode == lead_driver.Mode.PIT_ENTRY, "The replacement leader takes green while the original leader stays in pit entry")
+
 func run() -> void:
 	root.set_meta("roster_selection", {
 		"track_id":"homestead", "session_mode":"race", "race_laps":200, "seed":1095296650,
@@ -122,6 +185,7 @@ func run() -> void:
 	print("ERWIN RESTART: McGehee %.1f km/h, Buhl %.1f km/h, Hornish minimum %.1f km/h" %
 		[mcgehee.speed_mps*3.6, buhl.speed_mps*3.6, hornish_min_kph])
 	check_stalled_reaction(main, [fisher, mcgehee, buhl])
+	check_restart_membership(main, fisher, mcgehee)
 	main.free()
 	print("RESTART WITHDRAWAL: ", "PASS" if failures.is_empty() else failures)
 	quit(0 if failures.is_empty() else 1)

@@ -1,6 +1,7 @@
 extends Node3D
 const TrackSessionData = preload("res://game/race/track_session_data.gd")
 const Roster = preload("res://game/race/roster_data.gd")
+const SessionResults = preload("res://game/race/session_results.gd")
 const COCKPIT_SHADOW_DISTANCE_M := 320.0
 @export_file("*.json") var roster_file := "res://content/rosters/icr2_full/manifest.json"
 @export var roster_seed := -1
@@ -106,7 +107,9 @@ func _ready() -> void:
 		set_physics_process(false)
 		return
 	_build_grid(selection)
-	player.global_transform = $MileOval.global_transform * (track_data.grid_transform(player_grid_slot) if session_mode == "race" else track_data.pit_box_transform())
+	# Direct scene launches used by race diagnostics still begin on the grid.
+	var pit_start: bool = session_mode == "race" and selection.get("race_pit_start", false)
+	player.global_transform = $MileOval.global_transform * (track_data.grid_transform(player_grid_slot) if session_mode == "race" and not pit_start else track_data.pit_box_transform())
 	player_state.assigned_pit_box_id = track_data.pit_boxes[0].id
 	player.track_data = track_data
 	player.track = $MileOval
@@ -139,7 +142,9 @@ func _ready() -> void:
 	$MileOval.add_child(pit_marker)
 	pit_marker.watch_departure(player_state)
 	$InspectionCamera.focus_player()
-	if session_mode == "race":
+	if pit_start:
+		session.prepare_race(track_data.race_laps)
+	elif session_mode == "race":
 		session.start_race(track_data.race_laps)
 	elif session_mode == "qualifying":
 		session.start_qualifying()
@@ -168,6 +173,7 @@ func _ready() -> void:
 	if session_mode == "race":
 		lap_timing.reset_for_race()
 		session.green_flag.connect(_on_green_flag)
+		session.checkered_flag.connect(_on_checkered_flag)
 		for entry in lap_timing.entries:
 			entry.order = grid_ids.find(_car_id(entry.car))
 		for car in [player]+ai_cars:
@@ -179,15 +185,16 @@ func _ready() -> void:
 		pace_car = preload("res://game/race/pace_car.gd").new()
 		pace_car.name = "PaceCar"
 		add_child(pace_car)
-		pace_car.configure($MileOval,track_data,formation_leader,session_mode == "race")
-	if session_mode == "race" and not track_data.launch_zone.is_empty():
-		rolling_start = preload("res://game/race/rolling_start.gd").new()
-		rolling_start.configure(self)
+		pace_car.configure($MileOval,track_data,formation_leader,session_mode == "race" and not pit_start)
+	if session_mode == "race" and not pit_start:
+		_configure_rolling_start()
 	race_control = preload("res://game/race/race_control.gd").new()
 	race_control.name = "RaceControl"
 	add_child(race_control)
 	race_control.configure(self)
 	session.race_control = race_control
+	for lights in $MileOval.find_children("TrackCautionLights", "Node3D", true, false):
+		lights.configure(session, race_control)
 	var clockwise: bool = ContentCatalog.tracks.get(selected_track, {}).get("direction") == "clockwise"
 	player_state.pit_lane_changed.connect($SpotterAudio.set_in_pit_lane)
 	$SpotterAudio.set_in_pit_lane(player_state.is_in_pit_lane)
@@ -207,11 +214,39 @@ func _ready() -> void:
 	pit_monitor.name = "PitMonitor"
 	pit_monitor.practice = self
 	add_child(pit_monitor)
+	if pit_start:
+		player.get_node("Cockpit").activate()
+		pit_monitor.open()
 	_update_hud()
 	# Start after track, saved setup and input bindings have been configured so
 	# the recording metadata describes the actual session. F11 still toggles it.
+	if player_telemetry_enabled and not pit_start:
+		player.set_telemetry_recording(true)
+
+func start_race_from_pits() -> void:
+	if not session.is_pre_race() or not player_state.can_access_pit_setup():
+		return
+	player.global_transform = $MileOval.global_transform * track_data.grid_transform(player_grid_slot)
+	player.reset_dynamics()
+	player.get_node("Visual").basis = Basis.IDENTITY
+	player.get_node("Cockpit").basis = Basis.IDENTITY
+	player.reset_physics_interpolation()
+	player_state.leave_stall_for_grid()
+	_update_pit_state()
+	lap_timing.reset_for_race()
+	pace_car.start_formation()
+	_configure_rolling_start()
+	session.start_race(track_data.race_laps)
+	for vehicle in ai_cars:
+		vehicle.get_node("Driver").set_physics_process(true)
 	if player_telemetry_enabled:
 		player.set_telemetry_recording(true)
+	_update_hud()
+
+func _configure_rolling_start() -> void:
+	if not track_data.launch_zone.is_empty():
+		rolling_start = preload("res://game/race/rolling_start.gd").new()
+		rolling_start.configure(self)
 
 func set_ai_telemetry_recording(enabled: bool) -> void:
 	ai_telemetry_enabled = enabled
@@ -301,11 +336,22 @@ func _build_grid(selection: Dictionary) -> void:
 	player_grid_slot = grid_ids.find("player")
 
 func _on_session_finished() -> void:
-	if session_mode != "qualifying":
+	if get_tree().current_scene != self or session_mode not in ["qualifying", "race"]:
 		return
-	_return_to_weekend(true)
+	var qualifying := session_mode == "qualifying"
+	var selection := _save_weekend_selection(qualifying)
+	var results := {"rows": selection.get("qualifying_results", [])} if qualifying else SessionResults.race(lap_timing, session.race_laps)
+	results["mode"] = session_mode
+	var track_id := str(selection.get("track_id", "mile_oval"))
+	results["track_id"] = track_id
+	results["track_name"] = ContentCatalog.tracks.get(track_id, {}).get("display_name", track_id.capitalize())
+	if not qualifying:
+		results["incidents"] = race_control.incident_log.duplicate(true)
+		results["race_laps"] = session.race_laps
+	get_tree().root.set_meta("session_results", results)
+	get_tree().change_scene_to_file.call_deferred("res://game/ui/session_results.tscn")
 
-func _return_to_weekend(save_qualifying: bool = false) -> void:
+func _save_weekend_selection(save_qualifying: bool) -> Dictionary:
 	var selection: Dictionary = get_tree().root.get_meta("roster_selection", {}).duplicate(true)
 	selection.merge({"file": roster_file, "seed": active_seed, "race_laps": track_data.race_laps,
 		"max_fuel_capacity_gal": max_fuel_capacity_gal}, true)
@@ -321,6 +367,10 @@ func _return_to_weekend(save_qualifying: bool = false) -> void:
 		selection["qualifying_grid"] = order
 		selection["qualifying_results"] = results
 	get_tree().root.set_meta("roster_selection", selection)
+	return selection
+
+func _return_to_weekend(save_qualifying: bool = false) -> void:
+	_save_weekend_selection(save_qualifying)
 	get_tree().root.set_meta("return_to_weekend", true)
 	get_tree().change_scene_to_file.call_deferred("res://game/main/menu.tscn")
 
@@ -345,6 +395,7 @@ func _add_race_ui() -> void:
 	tv_timing.name = "TVTiming"
 	tv_timing.timing = lap_timing
 	tv_timing.camera = $InspectionCamera
+	tv_timing.player = player
 	$HUD.add_child(tv_timing)
 	race_ui.tv_timing = tv_timing
 	var roster_panel = race_ui.get_node("Shell/Layout/Content/Pages/RosterPanel")
@@ -370,11 +421,21 @@ func _physics_process(_delta: float) -> void:
 		var leader_position: Vector3 = $MileOval.to_local(formation_leader.global_position)
 		if rolling_start == null and pace_car.clear_of_track and track_data.in_green_zone(leader_position):
 			session.show_green()
-	elif session.session_type == session.SessionType.RACE and session.status == session.Status.RUNNING and lap_timing != null:
-		for entry in lap_timing.entries:
-			if entry.laps >= session.race_laps:
-				session.finish_race()
-				break
+	elif session.is_cooldown():
+		_finish_when_parked()
+
+func _on_checkered_flag() -> void:
+	for entry in lap_timing.entries:
+		var state = entry.car.player_state
+		if state.pit_stall_state in [state.StallState.STOPPED, state.StallState.SERVICING]:
+			state.park_after_race()
+
+func _finish_when_parked() -> void:
+	for entry in lap_timing.entries:
+		var state = entry.car.player_state
+		if not entry.get("retired", false) and state.pit_stall_state != state.StallState.STOPPED:
+			return
+	session.finish_race()
 
 func _process(delta: float) -> void:
 	_update_camera_shadows()
@@ -392,14 +453,26 @@ func _update_pit_state() -> void:
 	player.update_zone_state()
 
 func _update_hud() -> void:
+	$HUD/CooldownPrompt.visible = session.is_cooldown()
+	if session.is_cooldown():
+		var prompt := "Leader finished. Take the checkered flag"
+		if player_state.pit_stall_state == player_state.StallState.STOPPED or player.get_meta("retired", false):
+			prompt = "Waiting for the field to return"
+		elif player_state.cooling_down:
+			prompt = "Cool-down lap. Return to your pit stall"
+		$HUD/CooldownPrompt/Label.text = prompt + "   •   Esc: results"
 	var status_text: String
 	if session.session_type == session.SessionType.RACE:
-		if session.status == session.Status.FORMATION:
+		if session.is_pre_race():
+			status_text = "PRE-RACE SETUP"
+		elif session.status == session.Status.FORMATION:
 			status_text = "FORMATION LAP — HOLD %.0f MPH" % (track_data.pace_speed_kph/1.609344)
 			if pace_car != null and pace_car.phase != pace_car.Phase.LEADING:
 				status_text = rolling_start.instruction() if rolling_start != null else "PACE CAR IN — HOLD FORMATION UNTIL GREEN"
 		elif session.status == session.Status.FINISHED:
 			status_text = "RACE COMPLETE"
+		elif session.is_cooldown():
+			status_text = "CHECKERED FLAG"
 		elif race_control != null and race_control.active():
 			status_text = race_control.player_instruction()
 		else:
@@ -421,7 +494,7 @@ func _update_hud() -> void:
 		elif player_state.terminal_failure:
 			advice = player_state.incident_name.to_upper()+" — RETURN TO PITS TO RETIRE"
 		hud_text += "\n"+advice
-	if session_mode != "race" and player_state.pit_stall_state == player_state.StallState.STOPPED:
+	if player_state.can_access_pit_setup():
 		hud_text += "\nENTER: pit monitor" if player.get_node("Cockpit").active else "\n5: cockpit pit monitor"
 	if not player.get_node("Cockpit").active:
 		hud_text += "\n%.0f MPH  •  GEAR %s  •  %.0f RPM" % [absf(player_state.speed_mps)/0.44704,player.gear_text,player.engine_rpm]
@@ -512,6 +585,10 @@ func _spawn_ai() -> void:
 		vehicle.physics_components = entry.spec.components.duplicate(true)
 		vehicle.set_meta("driver_name",entry.driver_name)
 		vehicle.set_meta("roster_entry",entry)
+		var visual: Node3D = vehicle.get_node("Visual")
+		const ChassisBodywork = preload("res://content/vehicles/open_wheel/models/chassis_bodywork.gd")
+		if visual is ChassisBodywork:
+			visual.chassis = entry.get("chassis", "dallara")
 		var state := Node.new()
 		state.name = "PlayerState"
 		state.set_script(load("res://game/vehicle/player_state.gd"))
@@ -527,7 +604,6 @@ func _spawn_ai() -> void:
 		state.assigned_pit_box_id = track_data.pit_boxes[i+1].id
 		vehicle.update_zone_state()
 		var livery: Texture2D = load(entry.livery) if entry.has("livery") else null
-		var visual: Node3D = vehicle.get_node("Visual")
 		preload("res://content/vehicles/open_wheel/liveries/apply_livery.gd").apply(visual,livery,Color.html(entry.colour))
 		var excluded: Array[Node] = []
 		if visual.has_meta("steering_wheel_pivot"):
@@ -563,6 +639,8 @@ func _spawn_ai() -> void:
 		if session_mode == "race":
 			driver.configure_race_pits(session,$MileOval.global_transform*track_data.pit_box_transform(i+1))
 			driver.start_formation(track_data.grid_lateral_offset(grid_slot), track_data.pace_speed_kph, track_data.grid_row(grid_slot))
+			if session.is_pre_race():
+				driver.set_physics_process(false)
 		else:
 			driver.configure_practice(session,int(sampled.variation_seed))
 		vehicle.set_meta("sampled_ratings",sampled)
@@ -593,12 +671,19 @@ func _on_green_flag() -> void:
 	for vehicle in ai_cars:
 		vehicle.get_node("Driver").release_to_race()
 
+func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE and session.is_cooldown():
+		get_viewport().set_input_as_handled()
+		session.finish_race()
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F8:
 		if race_control != null:
 			race_control.call_caution("Manual caution")
 		get_viewport().set_input_as_handled()
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_R and player.driving_enabled:
+		if session.is_pre_race():
+			return
 		if qualifying_control != null:
 			qualifying_control.end_attempt("Reset to garage")
 			get_viewport().set_input_as_handled()

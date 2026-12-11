@@ -235,6 +235,7 @@ func validate() -> void:
 	check(sim.wheel_wear_distances[0] > 0 and sim.wheel_wear_distances[3] > 0,"Grounded simulation integrates wear through actual wheel contacts")
 	panel.refresh()
 	check(panel.tyre_rows.size() == 4 and panel.tyre_rows[0][1].text == "100.0%","F4 exposes individual tyre conditions")
+	check_caution_wear(main,lap)
 	main.free()
 	root.set_meta("roster_selection", {"session_mode":"practice", "file":"res://content/rosters/icr2_test/manifest.json", "seed":1234,"player_telemetry":false,"ai_telemetry":false})
 	var practice = load("res://game/main/main.tscn").instantiate()
@@ -247,3 +248,29 @@ func validate() -> void:
 		push_error(failure)
 	print("TYRE WEAR PASSED" if failures.is_empty() else "TYRE WEAR FAILED: "+str(failures))
 	quit(0 if failures.is_empty() else 1)
+
+func check_caution_wear(main, lap: float) -> void:
+	var control = main.race_control
+	var player = main.player_state
+	var ai = main.ai_cars[0].player_state
+	for state in [player,ai]:
+		state.set_engine_running(true)
+		state.is_in_pit_lane = false
+		state.pit_stall_state = state.StallState.NONE
+		state.tyre_condition = .5
+		state.fuel_gal = 10.0
+	var grip: float = player.tyre_grip_multiplier()
+	var pace_penalty: float = ai.tyre_pace_penalty_s()
+	check(control.call_caution("Tyre wear test"),"Race control calls a caution")
+	var wheel_distances := PackedFloat64Array([lap,lap*2.0,lap,lap*2.0])
+	for phase in [control.Phase.CLOSED,control.Phase.OPEN,control.Phase.WAVE_AROUND,control.Phase.ONE_TO_GREEN,control.Phase.RESTART]:
+		control.phase = phase
+		player.consume_distance(lap,wheel_distances)
+		ai.consume_distance(lap)
+	check(player.tyre_condition == .5 and ai.tyre_condition == .5,"Player and AI tyre wear pauses for every caution phase")
+	check(player.tyre_grip_multiplier() == grip and ai.tyre_pace_penalty_s() == pace_penalty,"Worn tyre grip and AI pace penalties still apply under yellow")
+	check(player.fuel_gal < 10.0 and ai.fuel_gal < 10.0,"Fuel is still consumed under yellow")
+	control._restart()
+	player.consume_distance(lap,wheel_distances)
+	ai.consume_distance(lap)
+	check(player.tyre_conditions[1] < player.tyre_conditions[0] and player.tyre_conditions[0] < .5 and ai.tyre_condition < .5,"Green resumes player per-wheel wear and AI wear from the saved condition")

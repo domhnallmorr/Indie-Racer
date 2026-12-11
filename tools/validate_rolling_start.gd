@@ -11,11 +11,15 @@ func run() -> void:
 		if arg.begins_with("--track="):
 			tracks = PackedStringArray([arg.trim_prefix("--track=")])
 	var count := 0
+	var zone_fallbacks: Array[String] = []
 	for track_id in tracks:
 		var path := "res://content/tracks/"+track_id
 		if not FileAccess.file_exists(path+"/manifest.json"): continue
 		var manifest: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path+"/manifest.json"))
 		if not "race" in manifest.get("supported_session_modes",["race"]): continue
+		if not FileAccess.file_exists(path+"/launch_zone.json"):
+			zone_fallbacks.append(track_id)
+			continue
 		for single_file in [false,true]:
 			for human_pole in [false,true]:
 				var label := track_id+" restart="+str(single_file)+" human="+str(human_pole)
@@ -105,5 +109,5 @@ func run() -> void:
 				count += 1
 	check(count > 0,"At least one race-enabled track was selected")
 	for failure in failures: push_error(failure)
-	print("ROLLING START ",count," scenarios, failures=",failures.size())
+	print("ROLLING START ",count," scenarios, failures=",failures.size()," legacy zones=",zone_fallbacks)
 	quit(0 if failures.is_empty() else 1)

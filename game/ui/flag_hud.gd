@@ -20,7 +20,10 @@ func _ready() -> void:
 
 func configure(session: Node, race_control: Node) -> void:
 	session.green_flag.connect(fly.bind(Flag.GREEN))
-	session.finished.connect(fly.bind(Flag.CHEQUERED))
+	session.checkered_flag.connect(fly.bind(Flag.CHEQUERED))
+	session.finished.connect(func():
+		if session.session_type != session.SessionType.RACE or not is_finite(session.checkered_time):
+			fly(Flag.CHEQUERED))
 	race_control.green_flag.connect(fly.bind(Flag.GREEN))
 	race_control.yellow_out.connect(fly.bind(Flag.YELLOW))
 	race_control.yellow_out_debris.connect(fly.bind(Flag.YELLOW))

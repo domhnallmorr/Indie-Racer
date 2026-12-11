@@ -1,10 +1,11 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="PackedScene" path="res://content/vehicles/open_wheel/models/open_wheel.glb" id="1"]
 [ext_resource type="Script" path="res://game/vehicle/basic_car.gd" id="2"]
 
 [ext_resource type="Script" path="res://game/vehicle/engine_audio.gd" id="3_audio"]
 [ext_resource type="Script" path="res://game/vehicle/wheel_visuals.gd" id="4_wheels"]
+[ext_resource type="Script" path="res://content/vehicles/open_wheel/models/chassis_bodywork.gd" id="5_bodywork"]
 
 [sub_resource type="BoxShape3D" id="BodyShape"]
 size = Vector3(1.85, 0.64, 4.35)
@@ -19,6 +20,7 @@ position = Vector3(0, 0.32, 0.06)
 shape = SubResource("BodyShape")
 
 [node name="Visual" parent="." instance=ExtResource("1")]
+script = ExtResource("5_bodywork")
 metadata/tyre_contacts = PackedVector3Array(-0.825, 0, -1.342882, -0.823, 0, 1.757118, 0.825, 0, -1.342882, 0.823, 0, 1.757118)
 metadata/cockpit_offset = Vector3(0, -0.13, -0.217)
 metadata/steering_wheel_pivot = Vector3(-0.00554, 0.4655, -0.431)

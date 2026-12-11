@@ -18,8 +18,8 @@ var _apron_material: ShaderMaterial
 var _pit_material: ShaderMaterial
 var _concrete_material: ShaderMaterial
 var _grass_material: ShaderMaterial
+var _wall_material: ShaderMaterial
 var _road_distances := PackedFloat32Array()
-var _corner_weights := PackedFloat32Array()
 
 func _ready() -> void:
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/tracks/kansas/geometry.json"))
@@ -47,6 +47,10 @@ func _ready() -> void:
 	scenery.build(data)
 	_apply_environment()
 	var session: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/tracks/kansas/session.json"))
+	var pit_stations := preload("res://content/tracks/kansas/pit_stations.gd").new()
+	pit_stations.name = "PitStations"
+	add_child(pit_stations)
+	pit_stations.build(session.pit_boxes, data.strips)
 	for box in session.pit_boxes:
 		var label := Label3D.new()
 		label.text = str(session.pit_boxes.find(box)+1)
@@ -104,7 +108,6 @@ func _prepare_materials(data: Dictionary) -> void:
 	_concrete_material = SurfaceMaterials.paving(false,true)
 	_grass_material = SurfaceMaterials.grounds(false)
 	_road_distances.clear()
-	_corner_weights.clear()
 	var centers: Array[Vector3] = []
 	for strip in data.strips:
 		if strip.name == "RacingSurface":
@@ -112,18 +115,19 @@ func _prepare_materials(data: Dictionary) -> void:
 	_road_distances.append(0)
 	for i in range(1,centers.size()):
 		_road_distances.append(_road_distances[-1]+centers[i].distance_to(centers[i-1]))
-	var count := centers.size()-1
-	for i in range(centers.size()):
-		var a := centers[i]-centers[posmod(i-8,count)]
-		var b := centers[(i+8)%count]-centers[i]
-		var curvature := absf(Vector2(a.x,a.z).angle_to(Vector2(b.x,b.z)))/maxf((a.length()+b.length())*.5,.01)
-		_corner_weights.append(clampf(curvature*195,0,1))
+	_road_material.set_shader_parameter("lap_length", _road_distances[-1])
+	_wall_material = ShaderMaterial.new()
+	_wall_material.shader = preload("res://content/tracks/kansas/outer_wall.gdshader")
+	_wall_material.set_shader_parameter("lap_length", _road_distances[-1])
 
 func _build_strip(data: Dictionary) -> void:
 	var rows: Array = data.rows
 	var builder := SurfaceTool.new()
 	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var mat: Material = _material(data.colour)
+	if data.name == "OuterWall":
+		_wall_material.set_shader_parameter("concrete", Color(data.colour))
+		mat = _wall_material
 	if data.name == "RacingSurface": mat = _road_material
 	if data.name == "Apron": mat = _apron_material
 	if data.name == "PitRoad": mat = _pit_material
@@ -132,7 +136,7 @@ func _build_strip(data: Dictionary) -> void:
 		if data.colour == "#a3a398": mat = _concrete_material
 	if data.get("nr2003_pits",false) and data.colour == "#647b43":
 		mat = _grass_material
-	if data.get("double_sided",false):
+	if data.get("double_sided",false) and mat is StandardMaterial3D:
 		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	builder.set_material(mat)
 	for i in range(rows.size()-1):
@@ -151,7 +155,11 @@ func _build_strip(data: Dictionary) -> void:
 					var across := _v(rows[row_index][0])-inner
 					across.y = 0
 					builder.set_uv(Vector2(_road_distances[row_index],(p-inner).dot(across.normalized())))
-					builder.set_uv2(Vector2(_corner_weights[row_index],across.length()))
+					builder.set_uv2(Vector2(across.length(), 0.0))
+				elif data.name == "OuterWall":
+					# Only column pair 1–2 is the track-facing wall face.
+					var height := p.y - float(rows[row_index][1][1]) if j == 1 else -1.0
+					builder.set_uv(Vector2(_road_distances[row_index], height))
 				else:
 					builder.set_uv(Vector2(p.x,p.z))
 				builder.add_vertex(p)

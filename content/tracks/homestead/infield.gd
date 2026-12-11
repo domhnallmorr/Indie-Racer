@@ -4,11 +4,15 @@ extends "res://content/tracks/texas/infield.gd"
 ## +Z is the frontstretch; the two ponds lie in the backstretch half.
 ## Reuse the ground ribbon/triangulation helpers, but no Texas layout.
 const PADDOCK_ELEVATION := -.13
+var _turf_blades: Node3D
+var _ground_y: float
 
 func _ready() -> void:
 	pass
 
-func build() -> void:
+func build(turf_blades: Node3D, ground_y: float) -> void:
+	_turf_blades = turf_blades
+	_ground_y = ground_y
 	_add_surface("PaddockConcrete","95988f","95988f",2)
 	_add_surface("GaragePads","a3a59b","a3a59b",2)
 	_add_surface("ServiceRoads","777b75","777b75",3)
@@ -113,6 +117,7 @@ func _path(key: String, points: PackedVector2Array, width: float, height: float)
 		right.append(points[i]-offset)
 	if key == "RoadEdges" and width > 1.0:
 		# Narrow, non-overlapping edge ribbons avoid coplanar full-width overlays.
+		_turf_blades.add_roadside(left, right, _ground_y)
 		_path(key,left,.5,height)
 		_path(key,right,.5,height)
 		return

@@ -254,6 +254,16 @@ func _fence(rows: Array, closed := true) -> void:
 	fence.name = "CatchFence"
 	fence.mesh = st.commit()
 	add_child(fence)
+	if closed:
+		var caution_lights := preload("res://content/tracks/caution_lights.gd").new()
+		var distance := 0.0
+		for i in range(rows.size()):
+			var post := _v(rows[i][0])
+			var next_post := _v(rows[(i + 1) % rows.size()][0])
+			var forward := next_post - post
+			caution_lights.mount_at_post(distance, _v(rows[i][1]) - Vector3.UP * 0.35, Vector3.UP.cross(forward))
+			distance += forward.length()
+		caution_lights.build(fence)
 
 func _v(p: Array) -> Vector3:
 	return Vector3(p[0],p[1],p[2])

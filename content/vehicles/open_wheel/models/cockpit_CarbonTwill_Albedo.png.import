@@ -3,22 +3,23 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dwph1fpf4o25l"
-path="res://.godot/imported/cockpit_CarbonTwill_Albedo.png-93deaef9652bacc12938871924aa1c56.ctex"
+path.s3tc="res://.godot/imported/cockpit_CarbonTwill_Albedo.png-93deaef9652bacc12938871924aa1c56.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
-"md5": "609c29a1a11604ffda0361be1bb1a4db"
+"md5": "0002307f1a7127d5e48a04ce45fca9d1"
 }
 
 [deps]
 
 source_file="res://content/vehicles/open_wheel/models/cockpit_CarbonTwill_Albedo.png"
-dest_files=["res://.godot/imported/cockpit_CarbonTwill_Albedo.png-93deaef9652bacc12938871924aa1c56.ctex"]
+dest_files=["res://.godot/imported/cockpit_CarbonTwill_Albedo.png-93deaef9652bacc12938871924aa1c56.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

@@ -2,6 +2,11 @@
 extends Node3D
 ## Early-2000s Gateway: silver stands, original roval, drag strip and flat industrial setting.
 ## Seating dimensions are authored; infield grading follows the pit perimeter.
+const StarterStand = preload("res://content/tracks/kansas/frontstretch.gd")
+const SpectatorShader = preload("res://content/tracks/phoenix/crowd_sprite.gdshader")
+const Floodlights = preload("res://content/tracks/gateway/floodlights.gd")
+const SHIRT_COLOURS := ["7890a2", "c5bc9f", "a7a8a2", "476c86", "987c62", "8c554b", "576b55", "d3c6af"]
+
 var _wall: Array = []
 var _distances := PackedFloat32Array()
 var _length := 0.0
@@ -10,8 +15,11 @@ var _builders: Dictionary = {}
 var _group: Node3D
 var _stand_offset := 12.0
 var _stand_lift := 0.0
+var _stands: Array[Node3D] = []
+var _crowd_material: ShaderMaterial
+var floodlights: Floodlights
 
-func build(data: Dictionary) -> void:
+func build(data: Dictionary, pit_boxes: Array) -> void:
 	var apron: Array = []
 	var pits: Array = []
 	for strip in data.strips:
@@ -54,15 +62,13 @@ func build(data: Dictionary) -> void:
 	_build_stand("TurnTwoGrandstand",454.0,635.0,45,16.0,2.0)
 	_build_press_box()
 	_build_fence()
-	_build_lights()
+	_build_start_finish()
+	_build_lights(pit_boxes)
 	_build_scoreboard()
 	_build_camping()
 	_build_dragstrip()
 	_build_surroundings()
 	_build_trees()
-	_builders.clear()
-	_wall.clear()
-	_distances.clear()
 
 func _begin_group(title: String) -> void:
 	_group = Node3D.new()
@@ -166,6 +172,9 @@ func _build_stand(title: String, start: float, end: float, rows: int,
 	_group.set_meta("start_distance_m",start)
 	_group.set_meta("end_distance_m",end)
 	_group.set_meta("period","early_2000s")
+	_group.set_meta("offset_m", offset)
+	_group.set_meta("lift_m", lift)
+	_stands.append(_group)
 	var bays := ceili((end-start)/11.0)
 	var bay_width := (end-start)/bays
 	var depth := _row_depth(rows)
@@ -209,6 +218,79 @@ func _build_stand(title: String, start: float, end: float, rows: int,
 		_beam("Steel",_stand_point(s,0,2.25),_stand_point(s,depth,top+1.05),0.04)
 	_commit()
 
+func show_race_crowd() -> void:
+	if _crowd_material != null:
+		return
+	_crowd_material = ShaderMaterial.new()
+	_crowd_material.shader = SpectatorShader
+	var person := QuadMesh.new()
+	person.size = Vector2(0.66, 1.24)
+	person.material = _crowd_material
+	var random := RandomNumberGenerator.new()
+	random.seed = 20010826
+	for stand in _stands:
+		var start: float = stand.get_meta("start_distance_m")
+		var length: float = stand.get_meta("end_distance_m") - start
+		var bays := ceili(length / 11.0)
+		var bay_width := length / bays
+		for first in range(0, bays, 5):
+			_add_crowd_batch(stand, person, random, start, bay_width, first, mini(first + 5, bays))
+
+func _add_crowd_batch(stand: Node3D, person: QuadMesh, random: RandomNumberGenerator,
+		start: float, bay_width: float, first: int, end: int) -> void:
+	var rows: int = stand.get_meta("rows")
+	var stand_offset: float = stand.get_meta("offset_m")
+	var lift: float = stand.get_meta("lift_m")
+	var seats_per_row := floori((bay_width - 1.2) / 0.68)
+	var seats_left := (end - first) * seats_per_row * rows
+	var crowd := MultiMesh.new()
+	crowd.transform_format = MultiMesh.TRANSFORM_3D
+	crowd.use_colors = true
+	crowd.use_custom_data = true
+	crowd.mesh = person
+	crowd.instance_count = roundi(seats_left * (0.50 if stand == _stands[0] else 0.36))
+	var index := 0
+	for bay in range(first, end):
+		for seat in range(seats_per_row):
+			var station := start + bay * bay_width + 0.60 + (seat + 0.5) * (bay_width - 1.2) / seats_per_row
+			var frame := _frame(station)
+			var outward: Vector3 = frame.out
+			var basis := Basis(Vector3.UP.cross(outward), Vector3.UP, outward)
+			for row in range(rows):
+				var occupied := random.randi_range(1, seats_left) <= crowd.instance_count - index
+				seats_left -= 1
+				if not occupied:
+					continue
+				var point: Vector3 = frame.base + outward * (stand_offset + _row_depth(row) + 0.42)
+				point += Vector3.UP * (lift + 1.93 + row * 0.42)
+				point += basis.x * random.randf_range(-0.09, 0.09)
+				var size := random.randf_range(0.92, 1.06)
+				crowd.set_instance_transform(index, Transform3D(basis.scaled(Vector3.ONE * size), point))
+				crowd.set_instance_color(index, Color(SHIRT_COLOURS[random.randi_range(0, SHIRT_COLOURS.size() - 1)]))
+				crowd.set_instance_custom_data(index, Color(random.randf(), random.randf(), random.randf(), random.randf()))
+				index += 1
+	var batch := MultiMeshInstance3D.new()
+	batch.name = "RaceCrowd%02d" % (first + 1)
+	batch.multimesh = crowd
+	batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	stand.add_child(batch)
+
+func _build_start_finish() -> void:
+	_begin_group("StartFinish")
+	var frame := _frame(0.0)
+	var outward: Vector3 = frame.out
+	var wall_top := _v(_wall[0][3])
+	var starter := StarterStand.new()
+	starter.name = "FlagStand"
+	_group.add_child(starter)
+	starter.build(wall_top, outward, _bank_point(0.0, 2.45).y)
+	# The thin venue panel sits on the face of the existing concrete barrier.
+	_arc_box("Blue", -9.0, 9.0, -0.529, -0.501, 0.12, 1.05)
+	_arc_box("Red", -9.0, 9.0, -0.536, -0.530, 0.12, 0.23)
+	var lettering := _v(_wall[0][1]) - outward * 0.045 + Vector3.UP * 0.65
+	_label("GATEWAY INTERNATIONAL RACEWAY", lettering, 0.014, atan2(-outward.x, -outward.z))
+	_commit()
+
 func _label(text: String, position_: Vector3, pixels: float, yaw: float) -> void:
 	var label := Label3D.new()
 	label.text = text
@@ -222,6 +304,7 @@ func _label(text: String, position_: Vector3, pixels: float, yaw: float) -> void
 
 func _build_fence() -> void:
 	_begin_group("CatchFencing")
+	var caution_lights := preload("res://content/tracks/caution_lights.gd").new()
 	var distance := 0.0
 	var next_post := 0.0
 	for i in range(_wall.size()-1):
@@ -242,10 +325,12 @@ func _build_fence() -> void:
 			var t := (next_post-distance)/segment
 			_beam("Steel",a.lerp(b,t),shoulder_a.lerp(shoulder_b,t),0.055)
 			_beam("Steel",shoulder_a.lerp(shoulder_b,t),top_a.lerp(top_b,t),0.055)
+			caution_lights.mount_at_post(next_post, a.lerp(b, t) + Vector3.UP * 2.4, inward_a.lerp(inward_b, t))
 			next_post += 4.0
 		distance += segment
 	_group.set_meta("post_spacing_m",4.0)
 	_commit()
+	caution_lights.build(_group)
 
 func _nearest_row(rows: Array, point: Vector3) -> int:
 	var best := 0
@@ -449,8 +534,17 @@ func _build_scoreboard() -> void:
 		_label("GATEWAY",center-out*0.15,0.022,atan2(-out.x,-out.z))
 	_commit()
 
-func _build_lights() -> void:
+func set_race_light(night: float) -> void:
+	floodlights.set_intensity(night)
+	if _crowd_material != null:
+		_crowd_material.set_shader_parameter("light_level", lerpf(1.0, 0.53, night))
+
+func _build_lights(pit_boxes: Array) -> void:
 	_begin_group("TrackLighting")
+	floodlights = Floodlights.new()
+	floodlights.name = "FloodlightBanks"
+	_group.add_child(floodlights)
+	_materials["LampFaces"] = floodlights.lamp_faces
 	for i in range(36):
 		var s := float(i)/36.0*_length
 		var frame := _frame(s)
@@ -459,6 +553,7 @@ func _build_lights() -> void:
 		_beam("Steel",base,top,0.16)
 		_box("Concrete",base+Vector3.UP*0.5,Vector3(1.0,1.0,1.0))
 		var out: Vector3 = frame.out
+		floodlights.add_bank(top + Vector3.UP * 0.5, frame.base - out * 10.0, out, false)
 		var across := Vector3(out.z,0,-out.x)
 		var basis := Basis(across,Vector3.UP,out)
 		for row in range(2):
@@ -466,7 +561,20 @@ func _build_lights() -> void:
 			for col in [-1.1,0.0,1.1]:
 				var lamp: Vector3 = top+across*col+Vector3.UP*row
 				_box("DarkSteel",lamp,Vector3(0.8,0.6,0.65),basis)
-				_box("White",lamp-out*0.34,Vector3(0.65,0.45,0.06),basis)
+				_box("LampFaces",lamp-out*0.34,Vector3(0.65,0.45,0.06),basis)
+	for i in range(2, pit_boxes.size(), 4):
+		var box: Dictionary = pit_boxes[i]
+		var stall := _v(box.position)
+		var outward := Basis(Vector3.UP, deg_to_rad(box.heading_deg)).x
+		var base := stall - outward * 11.6
+		base.y = 0.25
+		var head := base + Vector3.UP * 12.5
+		var mount := Basis(Vector3.UP.cross(outward), Vector3.UP, outward)
+		_beam("Steel", base, head, 0.13)
+		_box("Concrete", base + Vector3.UP * 0.20, Vector3(0.54, 0.40, 0.54))
+		_box("DarkSteel", head, Vector3(1.65, 0.39, 0.39), mount)
+		_box("LampFaces", head + outward * 0.21, Vector3(1.43, 0.30, 0.04), mount)
+		floodlights.add_bank(head, stall + outward * 4.0, outward, true)
 	_commit()
 
 func _build_trees() -> void:
@@ -562,9 +670,41 @@ func _build_surroundings() -> void:
 	# Simple distant warehouses approximate the scale of the industrial horizon.
 	for item in [[-660,610,160,70,13],[-390,660,210,90,15],[110,740,260,110,17],[600,690,150,75,12],[920,480,180,90,15],[-1050,-90,150,90,12]]:
 		var p := Vector3(item[0],-0.18,item[1])
+		var width: float = item[2]
+		var depth: float = item[3]
 		var height: float = item[4]
-		_box("Cream",p+Vector3.UP*height*0.5,Vector3(item[2],height,item[3]))
-		_box("White",p+Vector3.UP*(height+0.2),Vector3(item[2]+2,0.4,item[3]+2))
+		_box("Cream",p+Vector3.UP*height*0.5,Vector3(width,height,depth))
+		_box("White",p+Vector3.UP*(height+0.2),Vector3(width+2,0.4,depth+2))
+		var dock := p + Vector3(0, 0, -depth * 0.5)
+		_box("Asphalt", dock + Vector3(0, 0.025, -20.0), Vector3(width + 16.0, 0.04, 40.0))
+		_box("Steel", dock + Vector3(0, 5.9, -1.7), Vector3(width * 0.78, 0.42, 4.0))
 		for i in range(5):
-			_box("DarkSteel",p+Vector3(-float(item[2])*0.35+i*float(item[2])*0.17,2.5,-float(item[3])*0.5-0.04),Vector3(4,5,0.1))
+			var door := dock + Vector3((i - 2) * width * 0.17, 0, -0.04)
+			_box("DarkSteel", door + Vector3.UP * 2.7, Vector3(5.2, 5.4, 0.10))
+			_box("Concrete", door + Vector3(0, 0.51, -0.65), Vector3(6.7, 1.02, 1.3))
+			for edge in [-3.6, 3.6]:
+				_box("Gold", door + Vector3(edge, 0.045, -9.0), Vector3(0.13, 0.03, 17.0))
+		for x in [-0.28, 0.18]:
+			_box("Steel", p + Vector3(x * width, height + 1.08, -0.14 * depth), Vector3(8, 1.75, 4))
+	for station in [941.0, 1126.0]:
+		var frame := _frame(station)
+		var outward: Vector3 = frame.out
+		var gate_basis := Basis(Vector3.UP.cross(outward), Vector3.UP, outward)
+		var base := _bank_point(station, 30.0)
+		_quad("Asphalt", _bank_point(station - 4.2, 25.0) + Vector3.UP * 0.035,
+			_bank_point(station + 4.2, 25.0) + Vector3.UP * 0.035,
+			_bank_point(station + 4.2, 36.0) + Vector3.UP * 0.035,
+			_bank_point(station - 4.2, 36.0) + Vector3.UP * 0.035)
+		for side in [-1.0, 1.0]:
+			var post: Vector3 = base + gate_basis.x * (side * 3.7)
+			_box("Concrete", post + Vector3.UP * 0.17, Vector3(0.55, 0.34, 0.55), gate_basis)
+			_beam("Steel", post, post + Vector3.UP * 2.6, 0.105)
+			var gate: Vector3 = base + gate_basis.x * (side * 1.83) + Vector3.UP * 1.12
+			for height in [-0.85, 0.0, 0.85]:
+				_box("Steel", gate + Vector3.UP * height, Vector3(3.60, 0.09, 0.08), gate_basis)
+			for picket in [-1.70, -0.85, 0.0, 0.85, 1.70]:
+				_box("Steel", gate + gate_basis.x * picket, Vector3(0.055, 1.70, 0.06), gate_basis)
+		_box("Blue", base + Vector3.UP * 2.35, Vector3(3.2, 0.63, 0.09), gate_basis)
+		_label("SERVICE ACCESS", base + Vector3.UP * 2.35 - outward * 0.07, 0.0058,
+			atan2(-outward.x, -outward.z))
 	_commit()

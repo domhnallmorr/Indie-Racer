@@ -307,6 +307,8 @@ func _build_departure() -> void:
 
 func _physics_process(delta: float) -> void:
 	if car == null: return
+	if car.player_state.cooling_down and car.player_state.pit_stall_state == car.player_state.StallState.STOPPED:
+		return
 	# Automated benchmark pilots still drive the human car at the player's rate.
 	if not car.human_controlled:
 		delta = update_clock.advance(delta)
@@ -392,6 +394,13 @@ func _drive_step(delta: float) -> void:
 	if target_mps < .1 and car.speed_mps < .5:
 		throttle = 0
 		brake = 1
+	if mode == Mode.FORMATION and race_pit_cycle and not car.player_state.is_in_pit_speed_zone:
+		var control = practice_session.race_control
+		if control != null:
+			var yellow_pedals: Vector2 = control.yellow_slowdown_pedals(car,target_mps)
+			if yellow_pedals.is_finite():
+				throttle = yellow_pedals.x if control.elapsed < control.YELLOW_LIFT_SECONDS else minf(throttle,yellow_pedals.x)
+				brake = yellow_pedals.y
 	car.drive_step(delta,throttle,brake,steering)
 	if diagnostic != null:
 		log_elapsed += delta
@@ -645,6 +654,8 @@ func _advance_traffic(delta: float, physics_tick: int = -1) -> void:
 	traffic_last_ghost = car_ghost
 
 func _scheduled_traffic_speed(request: float) -> float:
+	if race_pit_cycle and practice_session.is_cooldown() and practice_session.race_control != null:
+		request = minf(request, practice_session.race_control.cooldown_speed(car))
 	if traffic_refresh or not traffic_cache_valid:
 		var result := _traffic_speed(request)
 		traffic_cap = result if result < request else INF
@@ -664,8 +675,12 @@ func _traffic_speed(request: float) -> float:
 		var spaced: float = practice_session.race_control.pit_follow_speed(car,request)
 		if spaced < request: traffic_reason = "pit_following"
 		request = spaced
-	if race_pit_cycle and practice_session.race_control != null and practice_session.race_control.active():
-		request = minf(request,practice_session.race_control.target_speed(car))
+	var control = practice_session.race_control if race_pit_cycle else null
+	var yellow_following_blend := 0.0
+	if control != null and control.active():
+		request = minf(request,control.target_speed(car))
+		if mode == Mode.FORMATION and control.phase == control.Phase.CLOSED:
+			yellow_following_blend = smoothstep(car.track_data.pace_speed_kph,control.CATCHUP_KPH,car.speed_mps*3.6)
 	if car_ghost and mode not in [Mode.PIT_ENTRY,Mode.PIT_EXIT]:
 		return request
 	if mode == Mode.RACING and racecraft.enabled:
@@ -674,8 +689,8 @@ func _traffic_speed(request: float) -> float:
 		if other == car or other.get_meta("retired",false):
 			continue
 		var other_driver = other.get_node_or_null("Driver")
-		var pit_traffic: bool = other_driver.mode in [Mode.PIT_ENTRY,Mode.PIT_EXIT] if other_driver != null else (other.player_state.is_in_pit_lane and other.player_state.pit_stall_state in [other.player_state.StallState.NONE,other.player_state.StallState.RELEASING])
-		if other.get_meta("pit_ghost",false) and not pit_traffic:
+		var pit_traffic: bool = other_driver.mode in [Mode.PIT_ENTRY,Mode.PIT_EXIT] if other_driver != null else other.player_state.is_pit_lane_traffic()
+		if not pit_traffic and (other.get_meta("pit_ghost",false) or (other_driver == null and other.player_state.is_in_pit_lane)):
 			continue
 		var relative: Vector3 = car.global_basis.inverse() * (other.global_position-car.global_position)
 		var gap := -relative.z
@@ -683,6 +698,10 @@ func _traffic_speed(request: float) -> float:
 			if mode == Mode.PIT_EXIT and index < 20 and _parked_clear_of_pullout(other):
 				continue
 			var following := maxf(0,other.speed_mps+(gap-8-maxf(0,car.speed_mps)*.65)*.6)
+			# During the roll-off, brake for closing speed and remaining room.
+			# The usual time gap would demand full braking behind equally fast cars.
+			if yellow_following_blend > 0.0:
+				following = lerpf(following,control.yellow_traffic_speed(other.speed_mps,gap),yellow_following_blend)
 			if following < request:
 				request = following
 				traffic_reason = "following_" + str(other.name)
@@ -708,8 +727,8 @@ func _departure_clear() -> bool:
 		if other == car or other.get_meta("retired",false):
 			continue
 		var other_driver = other.get_node_or_null("Driver")
-		var pit_traffic: bool = other_driver.mode in [Mode.PIT_ENTRY,Mode.PIT_EXIT] if other_driver != null else (other.player_state.is_in_pit_lane and other.player_state.pit_stall_state in [other.player_state.StallState.NONE,other.player_state.StallState.RELEASING])
-		if other.get_meta("pit_ghost",false) and not pit_traffic:
+		var pit_traffic: bool = other_driver.mode in [Mode.PIT_ENTRY,Mode.PIT_EXIT] if other_driver != null else other.player_state.is_pit_lane_traffic()
+		if not pit_traffic and (other.get_meta("pit_ghost",false) or (other_driver == null and other.player_state.is_in_pit_lane)):
 			continue
 		# Adjacent boxes may release together while both cars are still beside
 		# the travel lane. Reserve the short pull-out connector until its owner
@@ -724,6 +743,9 @@ func _departure_clear() -> bool:
 
 func _merge_clear() -> bool:
 	merge_blocker = ""
+	if practice_session != null and practice_session.race_control != null and practice_session.race_control.emergency_merge_must_wait(car):
+		merge_blocker = "caution_tail"
+		return false
 	return _path_merge_clear(car.track.to_local(car.global_position))
 
 func _path_merge_clear(position: Vector3) -> bool:
@@ -984,22 +1006,25 @@ func _update_race_service() -> bool:
 
 func _update_race_pits() -> bool:
 	var control = practice_session.race_control
+	var state = car.player_state
 	var under_yellow: bool = control != null and control.active()
-	if (mode == Mode.RACING or (mode == Mode.FORMATION and under_yellow)) and practice_session.status == practice_session.Status.RUNNING:
+	if (mode == Mode.RACING or (mode == Mode.FORMATION and under_yellow)) and (practice_session.status == practice_session.Status.RUNNING or state.cooling_down):
 		# Pit with about one lap left, allowing enough fuel for the stall transit.
-		var wants_pit: bool = control.should_pit(self) if control != null else car.player_state.fuel_gal <= pit_fuel_trigger_gal
+		var wants_pit: bool = state.cooling_down or (control.should_pit(self) if control != null else state.fuel_gal <= pit_fuel_trigger_gal)
 		if posmod(index-pit_entry_index,race.size()) < 8 and wants_pit:
 			_begin_pit_entry()
 	if mode == Mode.PIT_ENTRY:
 		var position: Vector3 = car.track.to_local(car.global_position)
 		if Vector2(position.x-route[-1].x,position.z-route[-1].z).length() < 1.5 and car.speed_mps < 1.0:
 			car.global_transform = pit_box_pose
+			if practice_session.is_cooldown():
+				mode = Mode.WAITING
+				state.park_after_race()
+				return true
 			car.reset_dynamics()
 			car.player_state.set_engine_running(false)
 			var plan: Dictionary = control.caution_service_targets.get(car,{}) if under_yellow else {}
-			var state = car.player_state
-			var fuel_target: float = state.planned_race_fuel(float(plan.get("fuel",-1.0)))
-			state.start_refuelling(cycle_rng.randf_range(REFUEL_MIN_SECONDS,REFUEL_MAX_SECONDS),fuel_target,bool(plan.get("tyres",true)),true)
+			state.start_race_service(cycle_rng.randf_range(REFUEL_MIN_SECONDS,REFUEL_MAX_SECONDS),float(plan.get("fuel",-1.0)),bool(plan.get("tyres",true)))
 			service_duration_seconds = car.player_state.service_duration_seconds
 			service_started = elapsed
 			mode = Mode.WAITING

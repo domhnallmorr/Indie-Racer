@@ -21,6 +21,7 @@ The full-field test exposed a pit-exit queue deadlock. AI still on the pit-exit 
 
 - `content/rosters/<id>/manifest.json`: schema_version 1, id, display_name, optional year, and entries.
 - Each entry has a unique identifier, driver_name, number (string), team, HTML colour, car_spec path and ratings.
+- Historical entries can specify `chassis` as `dallara` or `g_force`. The Dallara has a smooth front deck and an oval air intake. The G-Force has a twin-blister deck and a rounded triangular intake. The event rosters use the chassis listed for each entry in the [official 2001 IRL box scores](https://doctorindy.com/wp-content/uploads/2026/04/2001_IRL_OfficialBoxScores.pdf). The mixed 2001 field uses the corresponding 2001 entry for each driver's team, including Robby Gordon's Indy Dallara with the roster's alternate paint scheme.
 - `content/car_specs/*.json`: scene, ai_class and independent component paths for chassis, tires, engine, gearbox, aero and assists. Several entries/seasons can share a spec; several specs can share components. Physics CFG validation is identical to the player's. Scenes require a CharacterBody3D root and Visual child. Recolouring currently targets the existing Livery_RacingRed material.
 - `<track>/ai/profiles.json`: classes keyed by ai_class, specifying cornering_utilisation, braking_utilisation and braking_margin_m. The active track comes from the practice track-session path. Every used car class requires a profile. Limits are positive fractions no greater than 1; braking margin is nonnegative metres.
 

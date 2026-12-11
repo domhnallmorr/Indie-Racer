@@ -2,11 +2,14 @@
 extends Node3D
 ## Atlanta satellite-inspired ground layout, fitted inside the authored inner wall.
 const SURFACE = preload("res://content/tracks/texas/infield_surface.gdshader")
+const PIT_SERVICE_Z := 175.0
+const PIT_SERVICE_WIDTH := 9.0
+const PIT_SERVICE_Y := -.06
 var _builders: Dictionary = {}
 
-func _ready() -> void:
+func build(stations: Array[Node3D], pit_wall_back_z: float) -> void:
 	for item in [["PaddockConcrete","aaa99f",2],["GarageAprons","b5ad99",2],
-		["ServiceAsphalt","5d6263",3],["ParkingPaint","d5d3bf",3]]:
+		["PitCrewConcrete","9c9b94",2],["ServiceAsphalt","5d6263",3],["ParkingPaint","d5d3bf",3]]:
 		_add_surface(item[0],item[1],item[1],item[2])
 	_rect("PaddockConcrete",Vector2(-230,18),Vector2(225,165),-.15)
 	for x in [-135.0,0.0,135.0]:
@@ -26,10 +29,16 @@ func _ready() -> void:
 			for slot in range(23):
 				var px: float = x-57+slot*5
 				_path("ParkingPaint",PackedVector2Array([Vector2(px,z),Vector2(px,z+13)]),.12,-.06)
-	# Broad access lanes behind the pit crews, with open turn-end lawns.
-	_path("ServiceAsphalt",PackedVector2Array([Vector2(-252,175),Vector2(250,175)]),9,-.06)
-	for x in [-258.0,258.0]:
-		_path("ServiceAsphalt",PackedVector2Array([Vector2(x,142),Vector2(x,175)]),8,-.05)
+	# Round both ends of the pit service road into the paddock loop.
+	_path("ServiceAsphalt", PackedVector2Array([
+		Vector2(-258.0,142.0), Vector2(-258.0,PIT_SERVICE_Z-10.0),
+		Vector2(-257.2,PIT_SERVICE_Z-6.2), Vector2(-255.1,PIT_SERVICE_Z-2.9),
+		Vector2(-251.8,PIT_SERVICE_Z-.8), Vector2(-248.0,PIT_SERVICE_Z),
+		Vector2(248.0,PIT_SERVICE_Z), Vector2(251.8,PIT_SERVICE_Z-.8),
+		Vector2(255.1,PIT_SERVICE_Z-2.9), Vector2(257.2,PIT_SERVICE_Z-6.2),
+		Vector2(258.0,PIT_SERVICE_Z-10.0), Vector2(258.0,142.0),
+	]), PIT_SERVICE_WIDTH, PIT_SERVICE_Y)
+	_pit_crew_apron(stations, pit_wall_back_z)
 	for key in _builders:
 		var instance := MeshInstance3D.new()
 		instance.name = key
@@ -37,6 +46,31 @@ func _ready() -> void:
 		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(instance)
 	_builders.clear()
+
+func _pit_crew_apron(stations: Array[Node3D], pit_wall_back_z: float) -> void:
+	var first: Vector3 = stations.front().position
+	var last: Vector3 = stations.back().position
+	var wall_edge := pit_wall_back_z + .08
+	var crew_edge := first.z - 10.0
+	var outline := PackedVector2Array([
+		Vector2(first.x-8.0, wall_edge), Vector2(last.x+8.0, wall_edge),
+		Vector2(last.x+18.0, wall_edge-1.0), Vector2(last.x+24.0, first.z),
+		Vector2(last.x+19.0, crew_edge+5.0), Vector2(last.x+10.0, crew_edge+1.5),
+		Vector2(last.x+4.0, crew_edge), Vector2(first.x-4.0, crew_edge),
+		Vector2(first.x-10.0, crew_edge+1.5), Vector2(first.x-19.0, crew_edge+5.0),
+		Vector2(first.x-24.0, first.z), Vector2(first.x-18.0, wall_edge-1.0),
+	])
+	_polygon("PitCrewConcrete", outline, first.y)
+
+	var service_edge := PIT_SERVICE_Z + PIT_SERVICE_WIDTH*.5
+	for fraction in [.14, .50, .86]:
+		var x := lerpf(first.x, last.x, fraction)
+		_polygon("ServiceAsphalt", PackedVector2Array([
+			Vector2(x-5.0, service_edge), Vector2(x+5.0, service_edge),
+			Vector2(x+3.0, service_edge+3.0), Vector2(x+3.0, crew_edge-2.0),
+			Vector2(x+4.0, crew_edge+.2), Vector2(x-4.0, crew_edge+.2),
+			Vector2(x-3.0, crew_edge-2.0), Vector2(x-3.0, service_edge+3.0),
+		]), PIT_SERVICE_Y)
 
 func _add_surface(key: String,base: String,secondary: String,kind: int) -> void:
 	var material := ShaderMaterial.new()

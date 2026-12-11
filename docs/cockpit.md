@@ -1,17 +1,20 @@
-# Cockpit preview — Godot 4.7.2
+# Cockpit — Godot 4.7.2
 
-F5 starts practice in the driver's view in the assigned pit box. WASD now drives
-the car; see `docs/driving.md` for limiter behaviour and reset controls.
-See `docs/practice.md` for session and spawn configuration.
+The updated cockpit is the player driving view in **Race Weekend** sessions.
+Choose **Private Testing** for a solo drive. Practice starts in the assigned
+pit box. Use **WASD** to drive, **Q/E** to shift, and **M** to toggle automatic
+shifting. See `docs/driving.md` and `docs/practice.md` for driving and session
+controls.
 
 - **Right arrow** (or **5**): cockpit; **1–4:** existing exterior inspection views.
 - **Page Up:** cycle T-cam on the roll hoop, forward-facing nose, rear-facing crash structure.
+  The player car's T-cam shows the open-top Dallara-style wheel.
 - **Page Down:** chase the currently selected player or AI car; orbit angle follows the car through turns. **4** returns to player chase.
 - **Left arrow:** TV trackside camera.
 - **[ / ]:** decrease/increase vertical field of view (45–85°, default 65°).
 - **2 / 4 / 6 / 8:** in cockpit, move the seat down / left / right / up by 1 cm.
   Hold to repeat; the number pad also works with Num Lock on. Height is limited
-  to 0.73�0.94 m and sideways movement to 12 cm each way. Outside cockpit, the
+  to 0.73–0.94 m and sideways movement to 12 cm each way. Outside cockpit, the
   existing camera shortcuts and **8** diagnostics remain available.
 - **Home:** reset seat position and field of view. Adjustments are session-only.
 - **H:** show/hide the driving status and black box panels for a clear dash view.
@@ -35,27 +38,35 @@ The separate metric interior source is
 `source_art/vehicles/open_wheel/cockpit.blend`; its runtime export is
 `content/vehicles/open_wheel/models/cockpit.glb`. Run Blender with
 `--background --python tools/build_cockpit.py` to regenerate both (overwrites edits).
-The interior has a continuous curved painted coaming, tapered carbon-lined tub,
-six-sided recessed instrument housing with a sun hood, rubber edge seals, metal
-fasteners and a left-hand auxiliary switch panel. Switches and the rotary dial
-are visual details. There is no interior steering wheel or driver model.
-The right-hand gear lever moves briefly on accepted manual or automatic shifts
-and returns to centre. Its shaft and knob share the `GearLeverPivot` node.
+The cockpit has a curved painted coaming, tapered carbon tub and a recessed
+instrument housing. The shoulder pads sit high under the painted lip. Braided
+cables run beneath them in rubber-lined metal clamps and terminate at bulkhead
+fittings. A flange joins the switch plate to the left of the LCD housing.
+The plate carries a labelled ignition toggle, pump knob and reset
+button as visual details. The right-hand gear lever moves along its slotted
+mount on accepted manual or automatic shifts and springs back to centre. Its
+shaft and knob share the `GearLeverPivot` node.
+
+The player's roll-hoop camera uses a 250 mm open-top Dallara-style wheel with
+three spokes and two thumb buttons. The rim follows the simulated steering angle.
+The wheel has its own Blender source and runtime GLB named
+`cockpit_steering_wheel` alongside the cockpit assets. Rebuild them with Blender
+`--background --python tools/build_cockpit_steering_wheel.py`.
 
 The IR-05 dash fit is now authored in the interior model rather than applied with
 runtime width/rearward metadata. Camera framing is designed around the default
 seat/FOV; extreme settings may crop cockpit edges. The full LCD is verified at
 0.76, 0.80 and 0.84 m with the default 65-degree FOV.
 
-The builder authors seamless 1024-pixel 2/2 carbon twill albedo, normal and roughness
-maps with 2 mm tows, fine filament detail and a satin resin finish. Maps are embedded in the GLB,
-packed into the Blend, and extracted alongside the GLB by Godot on import.
-Keep the generated `cockpit_CarbonTwill_*.png` files and their import settings with
-the model. Static meshes are joined by material; the complete cockpit uses nine
-mesh instances plus the live display. Paint follows the player's body colour.
+The builder creates 1024-pixel carbon twill maps with 1.5 mm tows, pebbled foam,
+cable braid, satin metal and a finely grained black panel finish. The maps are
+packed into the Blend, embedded in the GLB and extracted alongside it by Godot
+on import. Keep the generated `cockpit_*.png` files and their
+import settings with the model. Static meshes are joined by material. Paint
+follows the player's body colour.
 
 The LCD is drawn by `game/ui/cockpit_dashboard.gd` into a 960×440 viewport and
-fitted to the chamfered console aperture. It has segmented speed/gear digits,
+fitted to a rectangular aperture with 4 mm corner radii. It has segmented speed/gear digits,
 a sweeping RPM bar, fuel in US gallons, current/last/best lap times and session name.
 Readouts refresh at 20 Hz using the existing player state and lap-timing node.
 With the Indianapolis or Texas travel suspension enabled, F ARB and R ARB show live front/rear
@@ -68,7 +79,8 @@ Unsupported water/oil readings are omitted. Speed is displayed in MPH; this does
 change the physics or session units. See `player_physics.md` for controls and tuning.
 
 The exterior's physical mirrors are hidden from the cockpit camera. A single
-wide virtual mirror sits at the top centre of the screen in a black frame.
+wide virtual mirror sits at the top centre of the screen with a rounded housing
+and a visible mount.
 It uses a horizontally flipped 960×180 rear camera texture with a 100° horizontal
 field of view, sharing the track world. It appears and updates only in cockpit
 view and omits the player's car. Its pose follows the car each frame, including

@@ -34,7 +34,20 @@ func run() -> void:
 	excluded.append(main.player.get_rid())
 	space=root.world_3d.direct_space_state
 	var data=main.track_data
-	check(data.pit_boxes.size()==40,"All 40 source stall anchors available")
+	check(data.pit_boxes.size()==21,"20 Richmond starters plus the player have stalls")
+	var stations: Node3D = main.get_node("MileOval/PitStations")
+	check(stations.get_child_count()==data.pit_boxes.size(),"One canopy per stall")
+	for i in range(stations.get_child_count()):
+		var station := stations.get_child(i) as Node3D
+		var box: Dictionary = data.pit_boxes[i]
+		check(station.get_meta("pit_box_id")==box.id,"Canopy matches stall "+str(i+1))
+		if i > 0:
+			var distance := vec(box.position).distance_to(vec(data.pit_boxes[i-1].position))
+			check(distance>16.5 and distance<18.1,"Even stall spacing at "+str(i+1))
+		for x in [-2.7,2.7]:
+			for z in [-1.8,1.8]:
+				var corner := station.transform*Vector3(x,0,z)
+				check(not data.contains_pit_lane(corner),"Canopy clears pit lane at "+str(i+1))
 	check(data.contains_speed_limit_zone(data.pit_box_transform().origin),"Player spawns inside limiter zone")
 	var paths: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/tracks/richmond/ai/reference_paths.json"))
 	var geometry: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/tracks/richmond/geometry.json"))

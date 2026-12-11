@@ -6,6 +6,7 @@ uniform sampler2D grass_texture : source_color, filter_linear_mipmap_anisotropic
 uniform sampler2D asphalt_texture : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D concrete_texture : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform bool use_infield_layout = true;
+uniform bool all_concrete = false;
 varying vec2 surface_position;
 #include "res://content/tracks/kansas/surface_detail.gdshaderinc"
 
@@ -23,8 +24,12 @@ void fragment() {
 	grass*=mix(1.0,mowing,lawn);
 	vec2 uv=(p+vec2(270.0,160.0))/vec2(540.0,320.0);
 	vec3 layout=vec3(0.0);
-	if (use_infield_layout) { layout=texture(infield_layout,uv).rgb; }
-	layout*=step(0.0,uv.x)*step(uv.x,1.0)*step(0.0,uv.y)*step(uv.y,1.0);
+	if (all_concrete) {
+		layout.b=1.0;
+	} else if (use_infield_layout) {
+		layout=texture(infield_layout,uv).rgb;
+		layout*=step(0.0,uv.x)*step(0.0,uv.y)*step(uv.x,1.0)*step(uv.y,1.0);
+	}
 	float paved=clamp(layout.r+layout.g+layout.b,0.0,1.0);
 	vec3 asphalt=texture(asphalt_texture,p/3.0).rgb*(0.92+0.16*patch);
 	vec2 grid=p/17.0;
@@ -39,6 +44,8 @@ void fragment() {
 	vec3 concrete=texture(concrete_texture,p/3.0).rgb;
 	concrete*=1.0-0.35*concrete_joints(p);
 	asphalt=mix(asphalt,concrete,layout.b);
+	float service_paint=smoothstep(0.51,0.92,min(layout.r,layout.g));
+	asphalt=mix(asphalt,vec3(0.52,0.47,0.30),service_paint*0.82);
 	vec3 base=mix(grass,asphalt,paved);
 	ALBEDO=base;
 	NORMAL=surface_bump(VERTEX,NORMAL,dot(base,vec3(0.333333)),mix(0.025,0.012,paved));

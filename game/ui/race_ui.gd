@@ -33,8 +33,9 @@ func _process(_delta: float) -> void:
 
 func _update_driving_panels() -> void:
 	var show_driving_hud := not visible and driving_panels_visible
-	var show_tv: bool = show_driving_hud and inspection_camera.current and inspection_camera.tv_mode
-	tv_timing.visible = show_tv
+	var show_tv: bool = show_driving_hud and inspection_camera.current and (inspection_camera.tv_mode or inspection_camera.onboard_mode)
+	var show_live_lap: bool = show_driving_hud and timing.has_live_lap_timing() and timing.session.status == timing.session.Status.RUNNING
+	tv_timing.set_display(show_tv, show_live_lap)
 	compact_hud.visible = show_driving_hud and not show_tv
 	black_box.visible = show_driving_hud
 

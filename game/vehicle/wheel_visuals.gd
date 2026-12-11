@@ -2,8 +2,11 @@ extends Node
 var ai_clock = preload("res://game/ai/update_clock.gd").new()
 ## Shared by player and AI: signed road-speed rolling about each hub's axle.
 var vehicle: Node3D
+@export var tyre_material: Material
 var wheels: Array[Dictionary] = []
 static var branding: StandardMaterial3D
+static var inner_rim: CylinderMesh
+static var brake_finish: StandardMaterial3D
 
 func _ready() -> void:
 	vehicle = get_parent()
@@ -14,11 +17,43 @@ func _ready() -> void:
 		branding.alpha_scissor_threshold = .3
 		branding.roughness = 1.0
 		branding.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	if inner_rim == null:
+		# The recessed barrel closes the gap between the imported rim and the tyre bead.
+		inner_rim = CylinderMesh.new()
+		inner_rim.top_radius = .220
+		inner_rim.bottom_radius = .220
+		inner_rim.height = .17
+		inner_rim.radial_segments = 48
+		inner_rim.rings = 0
+		var barrel_finish := StandardMaterial3D.new()
+		barrel_finish.albedo_color = Color("151619")
+		barrel_finish.roughness = .78
+		inner_rim.material = barrel_finish
 	for axle in ["Front", "Rear"]:
 		for side in ["Left", "Right"]:
 			var wheel := vehicle.get_node("Visual").find_child("Wheel" + axle + side, true, false) as MeshInstance3D
 			if wheel == null:
 				continue
+			if tyre_material != null:
+				wheel.set_surface_override_material(0, tyre_material)
+			var barrel := MeshInstance3D.new()
+			barrel.name = "InnerRim"
+			barrel.mesh = inner_rim
+			barrel.rotation.z = PI * .5
+			barrel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			wheel.add_child(barrel)
+			var rim := wheel.get_node_or_null("RimAssembly" + axle + side) as MeshInstance3D
+			if rim != null:
+				for surface in range(rim.mesh.get_surface_count()):
+					var finish := rim.get_active_material(surface) as StandardMaterial3D
+					if finish == null or finish.resource_name != "SuspensionMetal":
+						continue
+					if brake_finish == null:
+						# A dull brake rotor avoids a sharp sky reflection behind the spokes.
+						brake_finish = finish.duplicate()
+						brake_finish.roughness = .70
+						brake_finish.metallic = .42
+					rim.set_surface_override_material(surface, brake_finish)
 			var bounds := wheel.mesh.get_aabb()
 			var radius := bounds.size.y * .5
 			wheels.append({"node":wheel, "basis":wheel.basis, "radius":radius, "angle":0.0})

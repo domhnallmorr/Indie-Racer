@@ -2,6 +2,7 @@ extends RefCounted
 ## Validated season entries resolve reusable, independently composed car specs.
 const Physics = preload("res://game/vehicle/physics_config.gd")
 const RATINGS = ["cornering", "braking", "throttle", "consistency"]
+const CHASSIS = ["dallara", "g_force"]
 var data: Dictionary = {}
 var entries: Array[Dictionary] = []
 var errors: Array[String] = []
@@ -43,6 +44,9 @@ func load_roster(path: String) -> bool:
 			errors.append("Invalid/duplicate entry id or colour: "+entry.id)
 			continue
 		ids[entry.id] = true
+		if entry.has("chassis") and entry.chassis not in CHASSIS:
+			errors.append("Invalid chassis: "+entry.id)
+			continue
 		if entry.has("livery"):
 			if not content_path(entry.livery) or not ResourceLoader.exists(entry.livery, "Texture2D"):
 				errors.append("Invalid livery texture: "+entry.id)

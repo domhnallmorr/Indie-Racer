@@ -64,6 +64,7 @@ func trigger(kind: int) -> bool:
 	state.punctured = kind == Rules.Kind.PUNCTURE
 	state.terminal_failure = not state.punctured
 	if Rules.returns_to_pits(kind):
+		control.record_incident("On-track incident", state.incident_name + " — headed to pits", car)
 		state.limp_required = true
 		car.set_meta("withdrawing",state.terminal_failure)
 		return true

@@ -19,7 +19,7 @@ func validate() -> void:
 	var default_departures := "--default-departures" in args
 	var start_only := "--start-only" in args
 	var mode := "race" if "--race" in args else ("qualifying" if "--qualifying" in args else "practice")
-	root.set_meta("roster_selection",{"track_id":"richmond","file":"res://content/rosters/irl_2001/manifest.json" if field else "res://content/rosters/icr2_test/manifest.json","seed":42,"session_mode":mode,"race_laps":30,"incident_mode":"off","player_telemetry":false,"ai_telemetry":false})
+	root.set_meta("roster_selection",{"track_id":"richmond","file":"res://content/rosters/irl_2001_richmond/manifest.json" if field else "res://content/rosters/icr2_test/manifest.json","seed":42,"session_mode":mode,"race_laps":30,"incident_mode":"off","player_telemetry":false,"ai_telemetry":false})
 	var main = load("res://game/main/main.tscn").instantiate()
 	root.add_child(main)
 	# The human car has no pilot in this fixture. Park it before formation can
@@ -29,7 +29,7 @@ func validate() -> void:
 		main.player.reset_dynamics()
 		main.player_state.pit_stall_state = main.player_state.StallState.STOPPED
 	check(main.session_mode == mode,"Selected session starts")
-	check(main.ai_cars.size() == (32 if field else 2),"Expected AI field size")
+	check(main.ai_cars.size() == (20 if field else 2),"Expected AI field size")
 	if main.ai_cars.is_empty():
 		print(failures)
 		main.free()

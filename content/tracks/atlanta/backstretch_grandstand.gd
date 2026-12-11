@@ -6,13 +6,13 @@ const STAND_HALF_LENGTH := 238.0
 const BANK_HALF_LENGTH := 292.0
 const FRONT_Z := -277.0
 
-func build() -> void:
+func build(paving: Material) -> void:
 	for entry in [["deck","9ca39f"],["seats","c8ccc8"],["steel","a7afaa"],
 		["supports","69736c"],["ivory","d4d1c4"],["glass","34484a"],
 		["roof","a8aaa3"],["lamps","e1e0cc"]]:
 		_material(entry[0],entry[1])
 	_materials.glass.roughness = .32
-	_grass_bank()
+	_build_bank(paving)
 	for bay in range(34):
 		_placement = _frame(Vector3(-231.0+bay*14.0,0,0))
 		_seating_bay(bay)
@@ -41,7 +41,7 @@ func _seating_bay(bay: int) -> void:
 	_rail(Vector3(-6.6,11.56,18.64),Vector3(-6.6,17.85,33.6))
 	_rail(Vector3(-7,4.9,-.55),Vector3(7,4.9,-.55))
 	_rail(Vector3(-7,18.2,37.8),Vector3(7,18.2,37.8))
-	# Shallow frame feet meet the turf; visible side bracing supports the rim.
+	# Shallow frame feet meet the bank; visible side bracing supports the rim.
 	for x in [-6.8,6.8]:
 		for z in [0.0,12.0,24.0,36.0]:
 			var ground := _bank_profile(z)
@@ -52,7 +52,7 @@ func _seating_bay(bay: int) -> void:
 		_rail(Vector3(x,4.9,-.3),Vector3(x,11.19,14.96))
 		_rail(Vector3(x,11.56,18.64),Vector3(x,18.2,37.8))
 	if bay % 6 == 2:
-		# Walk-up access to the front of the stand, with turf on either side.
+		# Walk-up access to the front of the stand.
 		for step in range(22):
 			_box("deck",Vector3(0,.5+step*.2,-9.6+step*.43),Vector3(2.6,.14,.45))
 		for side in [-1.0,1.0]:
@@ -105,29 +105,36 @@ func _bank_vertex(x: float,z: float) -> Vector3:
 	var waviness := sin(x*.043)*sin(z*.18)*.10*fade
 	return Vector3(-x,height+waviness,FRONT_Z-z)
 
-func _grass_bank() -> void:
-	var surface := SurfaceTool.new()
-	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+func _build_bank(paving: Material) -> void:
+	var grass := ShaderMaterial.new()
+	grass.shader = preload("res://content/tracks/homestead/ground_surface.gdshader")
+	grass.set_shader_parameter("base_color",Color("697648"))
+	grass.set_shader_parameter("secondary_color",Color("85835b"))
+	var planted := SurfaceTool.new()
+	planted.begin(Mesh.PRIMITIVE_TRIANGLES)
+	planted.set_material(grass)
+	var paved := SurfaceTool.new()
+	paved.begin(Mesh.PRIMITIVE_TRIANGLES)
+	paved.set_material(paving)
 	for column in range(146):
 		var x := -BANK_HALF_LENGTH+column*4.0
 		for row in range(48):
 			var z := -12.0+row*2.0
+			# Include the stairs and skybox footprint, leaving the end slopes planted.
+			var surface := paved if absf(x+2.0) <= STAND_HALF_LENGTH and z < 56.0 else planted
 			var a := _bank_vertex(x,z)
 			var b := _bank_vertex(x+4,z)
 			var c := _bank_vertex(x+4,z+2)
 			var d := _bank_vertex(x,z+2)
 			for vertex in [a,b,c,a,c,d]:
 				surface.set_smooth_group(0)
+				surface.set_color(Color(0,0,0))
 				surface.set_uv(Vector2(vertex.x,vertex.z))
 				surface.add_vertex(vertex)
-	surface.generate_normals()
+	planted.generate_normals()
+	paved.generate_normals()
 	var bank := MeshInstance3D.new()
 	bank.name = "GrassBank"
-	bank.mesh = surface.commit()
-	var grass := ShaderMaterial.new()
-	grass.shader = preload("res://content/tracks/homestead/ground_surface.gdshader")
-	grass.set_shader_parameter("base_color",Color("697648"))
-	grass.set_shader_parameter("secondary_color",Color("85835b"))
-	bank.material_override = grass
+	bank.mesh = paved.commit(planted.commit())
 	add_child(bank)
 	if not Engine.is_editor_hint(): bank.create_trimesh_collision()

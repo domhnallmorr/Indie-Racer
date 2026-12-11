@@ -1,5 +1,6 @@
 shader_type spatial;
 
+uniform vec3 gravel_tone = vec3(0.54, 0.474, 0.375);
 varying vec2 surface_position;
 
 float gravel_hash(vec2 p) {
@@ -19,7 +20,7 @@ void fragment() {
 	float grain = 1.0 - smoothstep(sizes - 0.16, sizes, length(fract(cell) - vec2(0.5)));
 	float detail = 1.0 - smoothstep(0.013, 0.061, footprint);
 	float beds = sin(p.x * 0.31 + sin(p.y * 0.29)) * cos(p.y * 0.18);
-	ALBEDO = vec3(0.54, 0.474, 0.375) * (1.0 + 0.026 * beds
+	ALBEDO = gravel_tone * (1.0 + 0.026 * beds
 		+ detail * (grain * 0.16 - 0.05 + (layer - 0.5) * 0.12));
 	ROUGHNESS = 0.99;
 	SPECULAR = 0.09;

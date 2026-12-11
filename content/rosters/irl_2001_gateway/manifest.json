@@ -11,6 +11,7 @@
   "entries": [
     {
       "id": "Hornish",
+      "chassis": "dallara",
       "driver_name": "Sam Hornish Jr.",
       "number": "4",
       "team": "Panther Racing",
@@ -86,6 +87,7 @@
     },
     {
       "id": "Lazier",
+      "chassis": "dallara",
       "driver_name": "Buddy Lazier",
       "number": "91",
       "team": "Hemelgarn Racing",
@@ -159,6 +161,7 @@
     },
     {
       "id": "Sharpe",
+      "chassis": "dallara",
       "driver_name": "Scott Sharp",
       "number": "8",
       "team": "Kelley Racing / Delphi",
@@ -231,6 +234,7 @@
     },
     {
       "id": "Salazar",
+      "chassis": "dallara",
       "driver_name": "Eliseo Salazar",
       "number": "14",
       "team": "Harrah's",
@@ -299,6 +303,7 @@
     },
     {
       "id": "Boat",
+      "chassis": "dallara",
       "driver_name": "Billy Boat",
       "number": "98",
       "team": "CURB Records",
@@ -370,6 +375,7 @@
     },
     {
       "id": "Giaffone",
+      "chassis": "g_force",
       "driver_name": "Felipe Giaffone",
       "number": "21",
       "team": "Hollywood",
@@ -439,6 +445,7 @@
     },
     {
       "id": "Calkins",
+      "chassis": "dallara",
       "driver_name": "Buzz Calkins",
       "number": "12",
       "team": "Bradley",
@@ -509,6 +516,7 @@
     },
     {
       "id": "Unser",
+      "chassis": "g_force",
       "driver_name": "Al Unser Jr.",
       "number": "3",
       "team": "Starz",
@@ -576,6 +584,7 @@
     },
     {
       "id": "Cheever",
+      "chassis": "dallara",
       "driver_name": "Eddie Cheever Jr.",
       "number": "51",
       "team": "Cheever Indy Racing / Infiniti",
@@ -642,6 +651,7 @@
     },
     {
       "id": "Dare",
+      "chassis": "g_force",
       "driver_name": "Airton Dar\u00e9",
       "number": "88",
       "team": "Bar None",
@@ -709,6 +719,7 @@
     },
     {
       "id": "Hattori",
+      "chassis": "dallara",
       "driver_name": "Shigeaki Hattori",
       "number": "55",
       "team": "Epson",
@@ -769,6 +780,7 @@
     },
     {
       "id": "JeffWard",
+      "chassis": "g_force",
       "driver_name": "Jeff Ward",
       "number": "35",
       "team": "Heritage Motorsports / John Mellencamp / Firestone / Menards",
@@ -837,6 +849,7 @@
     },
     {
       "id": "JaquesLazier",
+      "chassis": "dallara",
       "driver_name": "Jaques Lazier",
       "number": "2",
       "team": "Team Menard / Johns Manville / Menards",
@@ -902,6 +915,7 @@
     },
     {
       "id": "Buhl",
+      "chassis": "g_force",
       "driver_name": "Robbie Buhl",
       "number": "24",
       "team": "Purex",
@@ -970,6 +984,7 @@
     },
     {
       "id": "Fisher",
+      "chassis": "dallara",
       "driver_name": "Sarah Fisher",
       "number": "15",
       "team": "Walker Racing / Kroger",
@@ -1035,6 +1050,7 @@
     },
     {
       "id": "Beechler",
+      "chassis": "dallara",
       "driver_name": "Donnie Beechler",
       "number": "11",
       "team": "A.J. Foyt Enterprises / Harrah's",
@@ -1101,6 +1117,7 @@
     },
     {
       "id": "AlexBarron",
+      "chassis": "dallara",
       "driver_name": "Alex Barron",
       "number": "99",
       "team": "Sam Schmidt Motorsports",
@@ -1135,6 +1152,7 @@
     },
     {
       "id": "McGehee",
+      "chassis": "dallara",
       "driver_name": "Robby McGehee",
       "number": "10",
       "team": "Cahill Racing / St. Louis Cardinals / Atlas Van Lines",
@@ -1201,6 +1219,7 @@
     },
     {
       "id": "Dismore",
+      "chassis": "dallara",
       "driver_name": "Mark Dismore",
       "number": "28",
       "team": "Kelley Racing / Delphi / Bryant",
@@ -1268,6 +1287,7 @@
     },
     {
       "id": "Andre",
+      "chassis": "g_force",
       "driver_name": "Didier Andr\u00e9",
       "number": "32",
       "team": "Galles Racing / PlayStation 2",
@@ -1326,6 +1346,7 @@
     },
     {
       "id": "BillyRoe",
+      "chassis": "g_force",
       "driver_name": "Billy Roe",
       "car_spec": "res://content/car_specs/open_wheel_95.json",
       "ratings": {
@@ -1377,6 +1398,7 @@
     },
     {
       "id": "ChrisMenninga",
+      "chassis": "dallara",
       "driver_name": "Chris Menninga",
       "number": "92",
       "team": "Hemelgarn / Metro Racing",
@@ -1411,6 +1433,7 @@
     },
     {
       "id": "AnthonyLazzaro",
+      "chassis": "g_force",
       "driver_name": "Anthony Lazzaro",
       "number": "44",
       "team": "Sam Schmidt Motorsports / Parsons' Project",

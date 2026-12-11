@@ -125,15 +125,15 @@ func _flag_stand(frame: Transform3D) -> void:
 			var material := "cream" if (column + row) % 2 == 0 else "black"
 			_box(material, Vector3((column - 3.5) * .19, DECK_HEIGHT + .22 + row * .19, -.981),
 				Vector3(.19, .19, .019))
-	_sprite(stand, "Starter", MARSHAL, Vector3(.22, DECK_HEIGHT, -.34), 1.83)
+	add_person_sprite(stand, "Starter", MARSHAL, Vector3(.22, DECK_HEIGHT, -.34), 1.83)
 
 
 func _marshal_post(parent: Node3D, frame: Transform3D) -> void:
 	_placement = frame.translated_local(Vector3(0, 0, 1.85))
 	var top := .12 - _placement.origin.y
 	_box("concrete", Vector3(0, top - .16, 0), Vector3(3.45, .32, 1.82))
-	_sprite(parent, "Marshal", MARSHAL, _placement * Vector3(-.73, top, -.13), 1.82)
-	_sprite(parent, "Marshal", MARSHAL, _placement * Vector3(.74, top, .18), 1.74, Rect2(), true)
+	add_person_sprite(parent, "Marshal", MARSHAL, _placement * Vector3(-.73, top, -.13), 1.82)
+	add_person_sprite(parent, "Marshal", MARSHAL, _placement * Vector3(.74, top, .18), 1.74, Rect2(), true)
 
 
 func _paddock_staff(victory_lane: Node3D, paddock_y: float) -> void:
@@ -146,21 +146,21 @@ func _paddock_staff(victory_lane: Node3D, paddock_y: float) -> void:
 	for i in range(mechanic_slots.size()):
 		var slot: Vector2 = mechanic_slots[i]
 		var region := Rect2((i % 3) * mechanic_width, 0, mechanic_width, MECHANICS.get_height())
-		_sprite(people, "Mechanic", MECHANICS, Vector3(slot.x, paddock_y, slot.y), 1.84, region, i % 2 == 1)
+		add_person_sprite(people, "Mechanic", MECHANICS, Vector3(slot.x, paddock_y, slot.y), 1.84, region, i % 2 == 1)
 	for spot in [Vector3(-36.7, .016, 8.4), Vector3(-12.1, .016, 6.7)]:
-		_sprite(people, "CameraOperator", STAFF, victory_lane.transform * spot, 1.80, CAMERA_OPERATOR)
+		add_person_sprite(people, "CameraOperator", STAFF, victory_lane.transform * spot, 1.80, CAMERA_OPERATOR)
 	for spot in [Vector3(-30.8, .016, 9.8), Vector3(22.6, .016, 7.9)]:
-		_sprite(people, "Photographer", STAFF, victory_lane.transform * spot, 1.75, PHOTOGRAPHER, true)
-	_sprite(people, "Official", STAFF, victory_lane.transform * Vector3(12.5, .016, 9.2), 1.82, CLIPBOARD)
+		add_person_sprite(people, "Photographer", STAFF, victory_lane.transform * spot, 1.75, PHOTOGRAPHER, true)
+	add_person_sprite(people, "Official", STAFF, victory_lane.transform * Vector3(12.5, .016, 9.2), 1.82, CLIPBOARD)
 	var official_slots := [Vector2(-137, 123.8), Vector2(-132.9, 122.1), Vector2(143.1, 122.5), Vector2(159.8, 124.7)]
 	for i in range(official_slots.size()):
 		var spot: Vector2 = official_slots[i]
 		var radio := i % 2 == 1
-		_sprite(people, "Official", STAFF, Vector3(spot.x, paddock_y, spot.y), 1.76 if radio else 1.82,
+		add_person_sprite(people, "Official", STAFF, Vector3(spot.x, paddock_y, spot.y), 1.76 if radio else 1.82,
 			RADIO if radio else CLIPBOARD, spot.x < 0)
 
 
-func _sprite(parent: Node3D, role: String, texture: Texture2D, foot: Vector3, height: float,
+static func add_person_sprite(parent: Node3D, role: String, texture: Texture2D, foot: Vector3, height: float,
 		region := Rect2(), mirrored := false) -> void:
 	var person := Sprite3D.new()
 	person.name = role

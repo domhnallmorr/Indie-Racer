@@ -93,24 +93,60 @@ func run() -> void:
 	root.set_meta("return_to_weekend",true)
 	var menu = load("res://game/main/menu.tscn").instantiate()
 	root.add_child(menu)
-	menu._on_race_pressed()
-	check(menu.race_setup_select.item_count == 4,"Pre-race picker lists saved setups")
-	for i in range(menu.race_setup_select.item_count):
-		if menu.race_setup_select.get_item_text(i) == "Race": menu.race_setup_select.select(i)
-	menu._preview_race_setup(menu.race_setup_select.selected)
-	check(not menu.race_setup_dialog.get_ok_button().disabled,"Valid race setup can start")
-	for i in range(3): await process_frame
-	print("Race picker size=",menu.race_setup_dialog.size)
-	check(menu.race_setup_dialog.size.y <= 720,"Race picker fits screen")
-	# Use the actual launch path, including setup metadata transfer.
 	current_scene = menu
-	menu._start_race_with_setup()
+	menu._on_race_pressed()
 	await process_frame
 	await process_frame
 	var race_main = current_scene
-	race_main.player.set_physics_process(false)
-	check(Setups.capture(race_main.player) == race,"Race starts with chosen complete setup")
+	var race_monitor = race_main.get_node("PitMonitor")
+	var race_player = race_main.player
+	var race_state = race_main.player_state
+	var driver = race_main.ai_cars[0].get_node("Driver")
+	for i in range(30): await physics_frame
+	check(race_main.session.is_pre_race() and race_state.inside_stall() and race_monitor.focused,
+		"Race loads in the pit stall with the monitor open")
+	check(not race_state.engine_running and race_main.pace_car.phase == race_main.pace_car.Phase.PARKED and driver.simulation_tick == 0,
+		"Player, pace car and AI wait for Start Race")
+	check(race_monitor.depart.text.begins_with("Start Race"),"Monitor offers Start Race")
+	check(race_monitor.panel.get_global_rect().end.y <= root.size.y,"Start Race fits on the pit monitor")
+	race_monitor.close_button.pressed.emit()
+	check(not race_monitor.focused and race_monitor.available(),"Monitor can be closed and reopened before the race")
+	race_monitor.open()
+	race_monitor.setup_button.pressed.emit()
+	race_monitor.saved_button.pressed.emit()
+	var race_page = race_monitor.saved_setups
+	for i in range(race_page.choices.item_count):
+		if race_page.choices.get_item_text(i) == "Race": race_page.choices.select(i)
+	race_page.choices.item_selected.emit(race_page.choices.selected)
+	race_page.load_button.pressed.emit()
+	check(Setups.capture(race_player) == race,"Saved setup loads in the pre-race monitor")
+	race_monitor.fuel_button.pressed.emit()
+	race_monitor.fuel_minus.pressed.emit()
+	var start_fuel: float = race_state.fuel_gal
+	check(start_fuel < race.fuel_gal,"Pre-race fuel can be adjusted")
+	race_monitor.wings_button.pressed.emit()
+	race_monitor.aero.front.value = 11
+	race_monitor._process(0)
+	check(race_monitor.depart.disabled,"Unapplied setup edits disable Start Race")
+	race_monitor.depart.pressed.emit()
+	check(race_main.session.is_pre_race(),"Unapplied edits prevent launch")
+	race_monitor.refresh_editors()
+	race_monitor._process(0)
+	race_monitor.depart.pressed.emit()
+	check(race_main.session.status == race_main.session.Status.FORMATION and not race_monitor.focused and not race_monitor.available(),
+		"Start Race closes the monitor and begins formation")
+	var grid_pose: Transform3D = race_main.track_data.grid_transform(race_main.player_grid_slot)
+	check(race_main.get_node("MileOval").to_local(race_player.global_position).is_equal_approx(grid_pose.origin),
+		"Player joins the assigned grid slot")
+	check(race_state.engine_running and race_state.pit_stall_state == race_state.StallState.NONE, "Player can drive from the grid")
+	check(race_main.rolling_start != null and race_main.rolling_start.cars[race_main.player_grid_slot] == race_player,
+		"Rolling start uses the assigned grid order")
+	var expected_setup := race.duplicate(true)
+	expected_setup.fuel_gal = start_fuel
+	check(Setups.capture(race_player) == expected_setup,"Formation uses the setup and fuel from the stall")
 	check(race_main.player.save_aero_setup("speedway",4,4) == ERR_UNAVAILABLE,"Setup adjustment stays blocked during race")
+	for i in range(30): await physics_frame
+	check(driver.simulation_tick > 0 and race_main.pace_car.progress > 0.0, "AI and pace car move after Start Race")
 	race_main.free()
 	# A fresh session still loads the latest applied track setup from disk.
 	root.set_meta("roster_selection",{"track_id":"michigan","session_mode":"private_testing","seed":123})

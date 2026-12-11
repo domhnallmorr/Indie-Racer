@@ -10,11 +10,19 @@ var update_clock = preload("res://game/ai/update_clock.gd").new()
 ## independent of scored laps. Wave-around laps are earned through normal timing.
 enum Phase { GREEN, CLOSED, OPEN, ONE_TO_GREEN, RESTART, WAVE_AROUND }
 enum CautionCause { OTHER, DEBRIS }
+enum EmergencyStop { ENTERED, REJOINING, REJOINED }
 const FUEL_FACTOR := 0.45
+const EMERGENCY_FUEL_LAPS := 2.0
 const QUEUE_GAP := 25.0
 const CATCHUP_KPH := 130.0
+const CATCHUP_LANE_LOOKAHEAD_M := 100.0
 const WAVE_CATCHUP_KPH := 180.0
+const YELLOW_LIFT_SECONDS := 0.9
+const YELLOW_SLOWDOWN_MPS2 := 4.0
+const YELLOW_TRAFFIC_BRAKING_MPS2 := 12.0
 const SCRIPTED_INCIDENT_GAP_LAPS := 7.0
+const REPORTABLE_CONTACT_MPS := 3.0
+const CONTACT_QUIET_SECONDS := 3.0
 var scripted_incident_until := -INF
 var phase := Phase.GREEN
 var main: Node
@@ -22,9 +30,11 @@ var queue: Array[Node3D] = []
 var progress: Dictionary = {}
 var last_position: Dictionary = {}
 var committed: Dictionary = {}
+var emergency_fuel_stops: Dictionary = {}
 var circuit := Curve3D.new()
 var length := 0.0
 var elapsed := 0.0
+var yellow_entries: Dictionary = {}
 var performance_progress_tick := -1
 var performance_distance_fraction := 0.0
 var phase_distance := 0.0
@@ -46,9 +56,12 @@ var blend_previous: Dictionary = {}
 var blend_samples: Dictionary = {}
 var pit_pending: Dictionary = {}
 var event_states: Dictionary = {}
+var incident_log: Array[Dictionary] = []
+var last_contact_times: Dictionary = {}
 var event_file: FileAccess
 var event_path := ""
 var logged_phase := -1
+var checkered_under_yellow := false
 
 func configure(scene: Node) -> void:
 	main = scene
@@ -58,12 +71,17 @@ func configure(scene: Node) -> void:
 		circuit.add_point(Vector3(p[0],p[1],p[2]))
 	length = circuit.get_baked_length()
 	main.session.finished.connect(_finish)
+	main.session.checkered_flag.connect(_finish)
 	# A shared timing plane on the exit apron, upstream of the physical merge.
 	var pit: PackedVector3Array = main.track_data.pit_path
 	blend_heading = (pit[-1]-pit[-2]).normalized()
 	blend_point = pit[-1]-blend_heading*60.0
 	blend_at = circuit.get_closest_offset(blend_point)
 	if main.session.session_type == main.session.SessionType.RACE:
+		for entry in main.lap_timing.entries:
+			var car: Node3D = entry.car
+			car.wall_impact.connect(_record_wall_impact.bind(car))
+			car.car_collision.connect(_record_car_collision.bind(car))
 		var directory: String = get_tree().root.get_meta("race_event_directory","user://race_events")
 		if DirAccess.make_dir_recursive_absolute(directory) == OK:
 			event_path = directory+"/race_"+Time.get_datetime_string_from_system().replace(":","-")+"_"+str(OS.get_process_id())+"_"+str(Time.get_ticks_msec())+".jsonl"
@@ -88,13 +106,16 @@ func call_caution(why: String = "Race control", cause: CautionCause = CautionCau
 			elapsed = 0.0
 			main.pace_car.deploy_caution(queue[0] if not queue.is_empty() else null,circuit)
 			phase_distance = main.pace_car.caution_distance
+			record_incident("Restart cancelled", why)
 			restart_cancelled.emit()
 		return false
 	restart_launch = null
 	queue.clear()
+	yellow_entries.clear()
 	progress.clear()
 	last_position.clear()
 	committed.clear()
+	emergency_fuel_stops.clear()
 	merging.clear()
 	caution_pit_decisions.clear()
 	caution_topup_decisions.clear()
@@ -121,6 +142,8 @@ func call_caution(why: String = "Race control", cause: CautionCause = CautionCau
 	for car in queue:
 		last_position[car] = position_of(car)
 		progress[car] = lead_position-fposmod(lead_position-position_of(car),length)
+		var model = car.get("sim")
+		yellow_entries[car] = {"speed_mps": maxf(0.0,car.speed_mps), "throttle": model.throttle if model != null else 0.0}
 	phase = Phase.CLOSED
 	reason = why
 	elapsed = 0.0
@@ -128,6 +151,7 @@ func call_caution(why: String = "Race control", cause: CautionCause = CautionCau
 	main.pace_car.deploy_caution(leader,circuit)
 	_sync_drivers(0.0)
 	log_event("caution",null,{"reason":reason,"order":_queue_names()})
+	record_incident("Full-course yellow", why)
 	if cause == CautionCause.DEBRIS:
 		yellow_out_debris.emit()
 	else:
@@ -153,26 +177,50 @@ func pits_open() -> bool:
 	return not active() or phase not in [Phase.CLOSED,Phase.WAVE_AROUND]
 
 func may_service(car: Node3D) -> bool:
-	if active() and phase == Phase.WAVE_AROUND:
-		return car.player_state.punctured or car.player_state.fuel_gal <= car.player_state.fuel_per_lap_gal
-	return pits_open() or committed.has(car) or car.player_state.punctured or car.player_state.fuel_gal <= car.player_state.fuel_per_lap_gal
+	if pits_open() or _is_emergency_fuel_stop(car):
+		return true
+	return car.player_state.punctured or (phase != Phase.WAVE_AROUND and committed.has(car))
+
+func _needs_emergency_fuel(car: Node3D) -> bool:
+	return car.player_state.fuel_gal <= car.player_state.fuel_per_lap_gal
+
+func _is_emergency_fuel_stop(car: Node3D) -> bool:
+	return emergency_fuel_stops.get(car) == EmergencyStop.ENTERED or (not pits_open() and (phase == Phase.WAVE_AROUND or not committed.has(car)) and _needs_emergency_fuel(car))
+
+func begin_emergency_splash(car: Node3D) -> float:
+	if not _is_emergency_fuel_stop(car):
+		return -1.0
+	emergency_fuel_stops[car] = EmergencyStop.ENTERED
+	var state = car.player_state
+	var lap_length: float = main.track_data.circuit_length_m
+	var target: float = minf(state.fuel_capacity_gal,EMERGENCY_FUEL_LAPS*lap_length*state.fuel_per_lap_gal/state.fuel_reference_lap_m)
+	log_event("emergency_splash",car,{"target_gal":target})
+	record_incident("Emergency pit stop", "Fuel service while pits were closed", car)
+	return target
+
+func _record_pit_entry(car: Node3D) -> void:
+	committed.erase(car)
+	emergency_fuel_stops.erase(car)
+	if not pits_open() and _needs_emergency_fuel(car):
+		emergency_fuel_stops[car] = EmergencyStop.ENTERED
 
 func commit_pit(car: Node3D) -> void:
 	if restart_launch != null: restart_launch.remove_car(car)
+	_record_pit_entry(car)
 	committed[car] = true
 	caution_pit_decisions[car] = false
 	caution_topup_decisions.erase(car)
 	queue.erase(car)
+	yellow_entries.erase(car)
 	merging.erase(car)
 	pit_pending[car] = true
 	log_event("pit_commit",car)
 
 func should_pit(driver) -> bool:
 	if not pits_open():
-		# Emergency fuel is permitted, with a tail-of-queue return.
-		return driver.car.player_state.fuel_gal <= driver.car.player_state.fuel_per_lap_gal
+		return _needs_emergency_fuel(driver.car)
 	var state = driver.car.player_state
-	if state.fuel_gal <= driver.pit_fuel_trigger_gal:
+	if state.punctured or state.fuel_gal <= driver.pit_fuel_trigger_gal:
 		return true
 	if not active():
 		return false
@@ -329,8 +377,8 @@ func _update_caution(delta: float) -> void:
 		var car: Node3D = entry.car
 		car.player_state.fuel_burn_factor = FUEL_FACTOR
 		if entry.get("retired",false) or car.get_meta("withdrawing",false) or _in_pits(car):
-			if restart_launch != null: restart_launch.remove_car(car)
 			queue.erase(car)
+			yellow_entries.erase(car)
 			wave_pending.erase(car)
 			merging.erase(car)
 			continue
@@ -340,9 +388,12 @@ func _update_caution(delta: float) -> void:
 		else:
 			progress[car] += wrapf(at-float(last_position[car]),-length*.5,length*.5)
 			last_position[car] = at
+	if phase == Phase.RESTART and restart_launch != null:
+		restart_launch.sync_restart_order(queue.filter(func(car): return not _pit_lane_traffic(car)))
 	if queue.is_empty():
 		return
 	_update_wave_arrivals()
+	_update_emergency_rejoins()
 	main.pace_car.leader = queue[0]
 	_sync_drivers(delta)
 	var gathered := _gathered()
@@ -379,7 +430,7 @@ func _update_caution(delta: float) -> void:
 					restart_launch.green_requested.connect(func(): _restart(false))
 		Phase.RESTART:
 			if restart_launch != null:
-				restart_launch.step(delta,gathered)
+				restart_launch.step(delta,gathered and not _pit_lane_traffic(queue[0]))
 				return
 			var green_side := _in_green_zone()
 			if green_side and not previous_green_side and main.pace_car.clear_of_track and gathered:
@@ -411,7 +462,8 @@ func _begin_wave_around() -> bool:
 	if slot < 0:
 		return false
 	wave_processed = true
-	if slot == 0:
+	# A penalty that sends the scored leader to the rear does not create a wave-around.
+	if slot == 0 or emergency_fuel_stops.has(leader):
 		return false
 	var eligible := queue.slice(0,slot)
 	for car in eligible:
@@ -441,6 +493,19 @@ func _update_wave_arrivals() -> void:
 		if gap >= 5.0 and gap <= QUEUE_GAP+20.0:
 			wave_pending.erase(car)
 			log_event("wave_rejoined",car)
+
+func _update_emergency_rejoins() -> void:
+	for car in emergency_fuel_stops:
+		if emergency_fuel_stops[car] != EmergencyStop.REJOINING or _pit_lane_traffic(car):
+			continue
+		var slot := queue.find(car)
+		if slot == 0:
+			emergency_fuel_stops[car] = EmergencyStop.REJOINED
+		elif slot > 0:
+			var ahead := queue[slot-1]
+			var gap: float = progress[ahead]-progress[car]
+			if emergency_fuel_stops.get(ahead) != EmergencyStop.REJOINING and gap >= 5.0 and gap <= QUEUE_GAP+20.0:
+				emergency_fuel_stops[car] = EmergencyStop.REJOINED
 
 func _pit_opening_safe() -> bool:
 	# Opening while the train straddles a decision window gives the rear cars
@@ -513,6 +578,59 @@ func log_event(kind: String, car: Node3D = null, details: Dictionary = {}) -> vo
 	event_file.store_line(JSON.stringify(row))
 	event_file.flush()
 
+func record_incident(kind: String, details: String, car: Node3D = null, other: Node3D = null) -> void:
+	if not _recording_incidents():
+		return
+	var completed_laps := 0
+	var driver_name := ""
+	var other_name := ""
+	for entry in main.lap_timing.entries:
+		completed_laps = maxi(completed_laps, entry.laps)
+		if entry.car == car:
+			driver_name = entry.name
+		elif entry.car == other:
+			other_name = entry.name
+	if not other_name.is_empty():
+		driver_name += " / " + other_name
+	incident_log.append({"time": main.lap_timing.clock, "lap": mini(completed_laps + 1, main.session.race_laps),
+		"driver": driver_name, "kind": kind, "details": details})
+
+func record_pit_error(car: Node3D) -> void:
+	var state = car.player_state
+	var names := {
+		state.PitFault.TYRES: "Slow tyre change",
+		state.PitFault.FUEL_CONNECT: "Fuel probe connection delay",
+		state.PitFault.FUEL_DISCONNECT: "Fuel probe disconnection delay",
+		state.PitFault.RESTART: "Engine stalled during restart",
+	}
+	if not names.has(state.service_fault):
+		return
+	var nominal_tyres: float = state.TYRE_SERVICE_SECONDS if state.service_change_tyres else state.SERVICE_SETUP_SECONDS
+	var extra := maxf(0.0, state.service_duration_seconds - maxf(nominal_tyres, state.service_fuel_seconds))
+	record_incident("Pit stop error", "%s (%.2f s added to stop)" % [names[state.service_fault], extra], car)
+
+func _recording_incidents() -> bool:
+	return main.session.session_type == main.session.SessionType.RACE and main.session.status == main.session.Status.RUNNING
+
+func _record_wall_impact(impact: Dictionary, car: Node3D) -> void:
+	var speed: float = impact.closing_speed_mps
+	if _new_contact(car.get_instance_id(), speed):
+		record_incident("Wall impact", "%.0f mph impact speed" % (speed / 0.44704), car)
+
+func _record_car_collision(other: Node3D, speed: float, car: Node3D) -> void:
+	var a := car.get_instance_id()
+	var b := other.get_instance_id()
+	if _new_contact("%d:%d" % [mini(a, b), maxi(a, b)], speed):
+		record_incident("Car contact", "%.0f mph closing speed" % (speed / 0.44704), car, other)
+
+func _new_contact(key: Variant, speed: float) -> bool:
+	if speed < REPORTABLE_CONTACT_MPS or not _recording_incidents():
+		return false
+	var now: float = main.lap_timing.clock
+	var quiet: bool = now - last_contact_times.get(key, -INF) >= CONTACT_QUIET_SECONDS
+	last_contact_times[key] = now
+	return quiet
+
 func _observe_race() -> void:
 	var crossings: Array = []
 	blend_samples.clear()
@@ -522,6 +640,9 @@ func _observe_race() -> void:
 		var state := [in_pit,int(car.player_state.pit_stall_state),entry.get("retired",false)]
 		var previous: Array = event_states.get(car,[false,0,false])
 		if in_pit and not previous[0]:
+			# AI commitments and cars already in pit lane at yellow have a reservation.
+			if not pit_pending.has(car):
+				_record_pit_entry(car)
 			pit_pending[car] = true
 			merging.erase(car)
 			log_event("pit_entry",car)
@@ -552,24 +673,60 @@ func _blend_insert(car: Node3D, fraction: float = 1.0) -> void:
 	queue.erase(car)
 	merging[car] = true
 	var at := position_of(car)
-	var anchor: float = progress[queue[0]] if not queue.is_empty() else at
-	var anchor_at: float = last_position[queue[0]] if not queue.is_empty() else at
-	var candidate := anchor+wrapf(at-anchor_at,-length*.5,length*.5)
-	# Compare both streams at the interpolated crossing instant, not driver
-	# update order. Preserve the existing train order; only insert the return.
-	var crossing_at := circuit.get_closest_offset(blend_samples[car][0].lerp(blend_samples[car][1],fraction)) if blend_samples.has(car) else at
+	var crossing_at := _blend_position_at(car,fraction)
+	var regular_slots := _queue_size_before_emergency_rejoins()
+	var crossing_progress := _queue_progress_at(crossing_at,regular_slots)
 	var slot := 0
-	while slot < queue.size():
-		var other := queue[slot]
-		var other_at := position_of(other)
-		if blend_samples.has(other):
-			other_at = circuit.get_closest_offset(blend_samples[other][0].lerp(blend_samples[other][1],fraction))
-		if wrapf(other_at-crossing_at,-length*.5,length*.5) < 0.0: break
-		slot += 1
+	if emergency_fuel_stops.get(car) == EmergencyStop.ENTERED:
+		slot = queue.size()
+		emergency_fuel_stops[car] = EmergencyStop.REJOINING
+	else:
+		# Compare both streams at the crossing instant while preserving the
+		# order already assigned to cars in the train.
+		while slot < regular_slots:
+			var other := queue[slot]
+			var advance := wrapf(_blend_position_at(other,fraction)-float(last_position[other]),-length*.5,length*.5)
+			if float(progress[other])+advance < crossing_progress:
+				break
+			slot += 1
 	queue.insert(slot,car)
-	progress[car] = candidate
+	progress[car] = crossing_progress+wrapf(at-crossing_at,-length*.5,length*.5)
 	last_position[car] = at
 	log_event("blend_order",car,{"slot":slot,"order":_queue_names()})
+
+func _blend_position_at(car: Node3D, fraction: float) -> float:
+	if blend_samples.has(car):
+		return circuit.get_closest_offset(blend_samples[car][0].lerp(blend_samples[car][1],fraction))
+	return position_of(car)
+
+func _queue_size_before_emergency_rejoins() -> int:
+	var size := queue.size()
+	while size > 0 and emergency_fuel_stops.get(queue[size-1]) == EmergencyStop.REJOINING:
+		size -= 1
+	return size
+
+func _queue_progress_at(at: float, regular_slots: int) -> float:
+	if queue.is_empty():
+		return at
+	# Use the middle of the train so a distant leader cannot wrap behind a
+	# returning car when the field is strung out over more than half a lap.
+	var lead := queue[0]
+	var tail := queue[maxi(0,regular_slots-1)]
+	var half_span := maxf(0.0,float(progress[lead])-float(progress[tail]))*.5
+	var middle_at := float(last_position[lead])-half_span
+	return float(progress[lead])-half_span+wrapf(at-middle_at,-length*.5,length*.5)
+
+func emergency_merge_must_wait(car: Node3D) -> bool:
+	match emergency_fuel_stops.get(car):
+		EmergencyStop.ENTERED:
+			# Some exit routes reach their merge gate before the blend timing plane.
+			if not queue.is_empty():
+				var at := _queue_progress_at(position_of(car),_queue_size_before_emergency_rejoins())
+				return progress[queue[-1]]-at < 5.0
+		EmergencyStop.REJOINING:
+			var slot := queue.find(car)
+			return slot > 0 and progress[queue[slot-1]]-progress[car] < 5.0
+	return false
 
 func _exit_tree() -> void:
 	if event_file != null:
@@ -592,7 +749,7 @@ func pit_follow_speed(car: Node3D, request: float) -> float:
 		if other == car or entry.get("retired",false): continue
 		var driver = other.get_node_or_null("Driver")
 		# Serviced cars remain in their boxes; only lane traffic owns spacing.
-		var moving_in_pits: bool = driver.mode in [driver.Mode.PIT_ENTRY,driver.Mode.PIT_EXIT] if driver != null else (other.player_state.is_in_pit_lane and other.player_state.pit_stall_state in [other.player_state.StallState.NONE,other.player_state.StallState.RELEASING])
+		var moving_in_pits: bool = driver.mode in [driver.Mode.PIT_ENTRY,driver.Mode.PIT_EXIT] if driver != null else other.player_state.is_pit_lane_traffic()
 		if not moving_in_pits: continue
 		var relative: Vector3 = car.global_basis.inverse()*(other.global_position-car.global_position)
 		var gap := -relative.z
@@ -602,6 +759,14 @@ func pit_follow_speed(car: Node3D, request: float) -> float:
 			request = minf(request,minf(following,braking))
 	return request
 
+func cooldown_speed(car: Node3D) -> float:
+	if not main.session.is_cooldown() or not (car.player_state.cooling_down or checkered_under_yellow):
+		return INF
+	var limit: float = main.track_data.pace_speed_kph
+	if car.player_state.is_in_pit_speed_zone:
+		limit = minf(limit, main.track_data.speed_limit_kph)
+	return limit / 3.6
+
 func target_speed(car: Node3D) -> float:
 	if restart_launch != null:
 		if restart_launch.has_released(car): return INF
@@ -610,10 +775,13 @@ func target_speed(car: Node3D) -> float:
 		if restart_launch.leader_has_control and not restart_launch.cars.is_empty() and restart_launch.cars[0] == car and car == main.player: return INF
 	var slot := queue.find(car)
 	var pace: float = main.track_data.pace_speed_kph/3.6
-	if slot < 0:
+	# A blend slot is reserved upstream of the physical merge. Use pit lane
+	# speed and spacing until the car can follow the on-track queue.
+	if slot < 0 or (merging.has(car) and _pit_lane_traffic(car)):
 		return pace
 	var gap := QUEUE_GAP
 	var ahead_speed := pace
+	var following := slot > 0
 	if slot > 0:
 		gap = progress[queue[slot-1]]-progress[car]
 		ahead_speed = maxf(0,queue[slot-1].speed_mps)
@@ -621,11 +789,47 @@ func target_speed(car: Node3D) -> float:
 			# Retain walking pace so an out-of-position car can steer aside.
 			return 3.0
 	elif main.pace_car.caution_picked_up and phase != Phase.RESTART:
+		following = true
 		gap = wrapf(position_of(main.pace_car)-position_of(car),-length*.5,length*.5)
 		ahead_speed = main.pace_car.speed_mps
 	# An illegally passed car must yield. Never wrap a negative queue gap into
 	# a whole lap of catch-up, and never change scored laps to repair the queue.
-	return clampf(ahead_speed+(gap-QUEUE_GAP)*.5,0.0,(WAVE_CATCHUP_KPH if wave_pending.has(car) else CATCHUP_KPH)/3.6)
+	var queue_speed := clampf(ahead_speed+(gap-QUEUE_GAP)*.5,0.0,(WAVE_CATCHUP_KPH if wave_pending.has(car) else CATCHUP_KPH)/3.6)
+	if phase != Phase.CLOSED:
+		return queue_speed
+	var entry: Dictionary = yellow_entries.get(car,{})
+	var easing_speed := _yellow_slowdown_speed(float(entry.get("speed_mps",0.0)))
+	if easing_speed > queue_speed and following:
+		# Leave room to slow for the car ahead even during the initial transition.
+		easing_speed = minf(easing_speed,yellow_traffic_speed(ahead_speed,gap)) if gap > 8.0 else queue_speed
+	return maxf(queue_speed,easing_speed)
+
+func yellow_traffic_speed(ahead_speed: float, gap: float) -> float:
+	ahead_speed = maxf(0.0,ahead_speed)
+	return sqrt(ahead_speed*ahead_speed+2.0*YELLOW_TRAFFIC_BRAKING_MPS2*maxf(0.0,gap-8.0))
+
+func _yellow_slowdown_speed(entry_speed: float) -> float:
+	# Build from zero deceleration during the lift, then hold a steady rate.
+	var lift_time := minf(elapsed,YELLOW_LIFT_SECONDS)
+	var steady_time := maxf(0.0,elapsed-YELLOW_LIFT_SECONDS)
+	return entry_speed-YELLOW_SLOWDOWN_MPS2*(0.5*lift_time*lift_time/YELLOW_LIFT_SECONDS+steady_time)
+
+func yellow_slowdown_pedals(car: Node3D, target: float) -> Vector2:
+	# Return the throttle ceiling and brake demand for the initial slowdown.
+	# A lower traffic target takes priority over the coast-down profile.
+	if phase != Phase.CLOSED or not yellow_entries.has(car):
+		return Vector2.INF
+	var entry: Dictionary = yellow_entries[car]
+	var pace: float = main.track_data.pace_speed_kph/3.6
+	if entry.speed_mps <= pace or target+.001 < maxf(pace,_yellow_slowdown_speed(entry.speed_mps)):
+		return Vector2.INF
+	if elapsed < YELLOW_LIFT_SECONDS:
+		return Vector2(entry.throttle*(1.0-elapsed/YELLOW_LIFT_SECONDS),0.0)
+	# Coast through small speed errors before asking for either pedal.
+	var overspeed: float = car.speed_mps-target
+	var throttle_limit := clampf((-overspeed-2.0)/4.0,0.0,1.0)
+	var brake := clampf((overspeed-.75)*.05,0.0,.18)
+	return Vector2(throttle_limit,brake)
 
 func _sync_drivers(delta: float) -> void:
 	for car in queue:
@@ -635,7 +839,8 @@ func _sync_drivers(delta: float) -> void:
 			continue
 		# Once the leader goes, preserve each follower's formation command until
 		# its local reaction has elapsed; never put a released car back in formation.
-		if restart_launch != null and restart_launch.launched: continue
+		if restart_launch != null and restart_launch.launched and (driver.mode == driver.Mode.FORMATION or restart_launch.has_released(car)):
+			continue
 		if driver.mode == driver.Mode.RACING:
 			var lateral: float = driver.racecraft.coordinates(driver,car).y if driver.racecraft.enabled else 0.0
 			driver.start_formation(lateral,main.track_data.pace_speed_kph)
@@ -646,10 +851,28 @@ func _sync_drivers(delta: float) -> void:
 				# A wave car can also overshoot its predecessor. Leave a separate
 				# lane while yielding rather than blocking the passing group.
 				yield_lane = -1.0 if wave_pending.has(car) else 5.0
+				if emergency_fuel_stops.get(car) == EmergencyStop.REJOINING and driver.formation_lane_m <= 0.0:
+					# If the car is already on the inside, keep it clear of the train.
+					yield_lane = -5.0
+			elif phase == Phase.CLOSED and _earlier_queue_traffic_nearby(slot):
+				# Catch the assigned slot using a separate lane when the front and tail overlap.
+				yield_lane = 5.0
 			elif wave_pending.has(car) and slot > 0 and (wave_pending.has(queue[slot-1]) or progress[queue[slot-1]]-progress[car] > 80.0):
 				yield_lane = 3.5
 			driver.formation_lane_m = move_toward(driver.formation_lane_m,yield_lane,delta*.7)
 			driver.formation_speed_kph = target_speed(car)*3.6
+
+func _earlier_queue_traffic_nearby(slot: int) -> bool:
+	var at: float = progress[queue[slot]]
+	if progress[queue[0]]-at < length-CATCHUP_LANE_LOOKAHEAD_M:
+		return false
+	for i in range(slot):
+		var distance: float = progress[queue[i]]-at
+		var track_gap := wrapf(distance,-length*.5,length*.5)
+		# Cars nearly a lap apart in queue progress can share the same piece of track.
+		if distance >= length-CATCHUP_LANE_LOOKAHEAD_M and absf(track_gap) <= CATCHUP_LANE_LOOKAHEAD_M:
+			return true
+	return false
 
 func player_instruction() -> String:
 	if not active():
@@ -659,7 +882,11 @@ func player_instruction() -> String:
 		label += "\n"+reason
 	var car: Node3D = main.player
 	if _in_pits(car):
+		if _is_emergency_fuel_stop(car):
+			return label+"\nEMERGENCY FUEL ONLY — REJOIN AT REAR"
 		return label+("\nWAIT FOR PITS TO OPEN" if not may_service(car) else "\nREJOIN IN BLEND LINE ORDER")
+	if _pit_lane_traffic(car) and emergency_merge_must_wait(car):
+		return label+"\nWAIT FOR THE REAR OF THE FIELD"
 	if phase == Phase.RESTART and restart_launch != null and main.pace_car.clear_of_track:
 		return restart_launch.instruction()
 	var slot := queue.find(car)
@@ -758,7 +985,9 @@ func _restart(release_field: bool = true) -> void:
 	for entry in main.lap_timing.entries:
 		entry.car.player_state.fuel_burn_factor = 1.0
 	queue.clear()
+	yellow_entries.clear()
 	committed.clear()
+	emergency_fuel_stops.clear()
 	merging.clear()
 	caution_pit_decisions.clear()
 	caution_topup_decisions.clear()
@@ -767,10 +996,13 @@ func _restart(release_field: bool = true) -> void:
 	wave_processed = false
 	caution_service_targets.clear()
 	if returning_to_green:
+		record_incident("Green flag", "Racing resumed")
 		green_flag.emit()
 
 func _finish() -> void:
 	# A lap-limited race may finish under yellow; no extra green lap is added.
+	restart_launch = null
+	checkered_under_yellow = main.session.is_cooldown() and phase != Phase.GREEN
 	if phase != Phase.GREEN:
 		main.pace_car.return_from_caution()
 		_restart()

@@ -13,6 +13,7 @@ var observed: Array[float] = []
 var released: Array[bool] = []
 var release_speed: Array[float] = []
 var release_time: Array[float] = []
+var rng := RandomNumberGenerator.new()
 var launch_at := 0.0
 var zone_start := 0.0
 var zone_end := 0.0
@@ -73,26 +74,40 @@ func configure(owner_node, order: Array = [], single_file: bool = false, seed_of
 	zone_start = circuit.get_closest_offset(Vector3(start[0],start[1],start[2]))
 	var end_at := circuit.get_closest_offset(Vector3(end[0],end[1],end[2]))+float(zone.end_offset_m)
 	zone_end = zone_start+fposmod(end_at-zone_start,circuit.get_baked_length())
-	var rng := RandomNumberGenerator.new()
 	rng.seed = main.active_seed ^ 71933 ^ seed_offset
 	launch_at = rng.randf_range(zone_start,zone_end)
-	if restart:
-		cars = order.duplicate()
-	else:
+	if not restart:
+		order = []
 		for id in main.grid_ids:
 			for car in [main.player]+main.ai_cars:
-				if main._car_id(car) == id: cars.append(car)
+				if main._car_id(car) == id: order.append(car)
 	var reaction_scale: float = 1.0 if restart else zone.get("grid_reaction_scale",1.0)
-	for car in cars:
-		formation_targets.append(main.track_data.pace_speed_kph)
-		reaction.append(rng.randf_range(.15,.30)*reaction_scale)
-		observed.append(-1.0)
-		released.append(false)
-		release_speed.append(0.0)
-		release_time.append(0.0)
+	for car in order:
+		_insert_car(cars.size(),car,reaction_scale)
 	if not restart:
 		var entry: Array = zone.pace_pull_away_point
 		main.pace_car.pull_away_distance = main.pace_car.route.get_closest_offset(Vector3(entry[0],entry[1],entry[2]))
+
+func _insert_car(slot: int, car, reaction_scale: float = 1.0) -> void:
+	cars.insert(slot,car)
+	formation_targets.insert(slot,main.track_data.pace_speed_kph)
+	reaction.insert(slot,rng.randf_range(.15,.30)*reaction_scale)
+	observed.insert(slot,-1.0)
+	released.insert(slot,false)
+	release_speed.insert(slot,0.0)
+	release_time.insert(slot,0.0)
+	if slot+1 < cars.size(): observed[slot+1] = -1.0
+	if slot == 0: leader_has_control = false
+	complete = false
+
+func sync_restart_order(order: Array) -> void:
+	if cars == order: return
+	# Pit returns insert into the queue without changing the order of its existing cars.
+	for slot in range(cars.size()-1,-1,-1):
+		if not order.has(cars[slot]): remove_car(cars[slot])
+	for slot in range(order.size()):
+		if slot == cars.size() or cars[slot] != order[slot]:
+			_insert_car(slot,order[slot])
 
 func has_released(car) -> bool:
 	var slot := cars.find(car)
@@ -106,8 +121,11 @@ func remove_car(car) -> void:
 	cars.remove_at(slot)
 	for values in [reaction,observed,released,release_speed,release_time,formation_targets]:
 		values.remove_at(slot)
-	complete = cars.is_empty() or not released.has(false)
-	if not cars.is_empty() and launched and not released[0]: _release(0)
+	if slot < cars.size(): observed[slot] = -1.0
+	if slot == 0: leader_has_control = false
+	# If the only released car leaves before green, the next leader must launch in the zone.
+	if not green_shown and not released.has(true): launched = false
+	complete = green_shown and not released.has(false)
 
 func step(delta: float, ready: bool = true) -> void:
 	if complete or cars.is_empty(): return
@@ -149,6 +167,7 @@ func step(delta: float, ready: bool = true) -> void:
 		elif at < launch_at:
 			return
 		launched = true
+	if not released[0]:
 		_release(0)
 	if not green_shown and (leader.speed_mps > pace+.8 or at >= zone_end):
 		green_shown = true
@@ -171,7 +190,7 @@ func step(delta: float, ready: bool = true) -> void:
 				observed[i] = clock
 		if observed[i] >= 0.0 and clock-observed[i] >= reaction[i]:
 			_release(i)
-	complete = not released.has(false)
+	complete = green_shown and not released.has(false)
 
 func _release(index: int) -> void:
 	released[index] = true

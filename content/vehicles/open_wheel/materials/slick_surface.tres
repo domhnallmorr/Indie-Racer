@@ -1,0 +1,17 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://content/vehicles/open_wheel/materials/slick_surface.gdshader" id="1"]
+
+[sub_resource type="FastNoiseLite" id="RubberNoise"]
+seed = 95
+frequency = 0.08
+
+[sub_resource type="NoiseTexture2D" id="Grain"]
+width = 256
+height = 256
+seamless = true
+noise = SubResource("RubberNoise")
+
+[resource]
+shader = ExtResource("1")
+shader_parameter/rubber_grain = SubResource("Grain")

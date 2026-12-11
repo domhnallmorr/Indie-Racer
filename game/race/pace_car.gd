@@ -31,13 +31,16 @@ func configure(track_node: Node3D, data, pole: Node3D, race: bool) -> void:
 	global_transform = track.global_transform*data.pace_car_box
 	call_deferred("_update_visual_grounding")
 	_add_bay_label()
-	if not race:
-		return
+	if race:
+		start_formation()
+
+func start_formation() -> void:
 	_build_route()
 	phase = Phase.LEADING
-	speed_mps = data.pace_speed_kph/3.6
+	speed_mps = track_data.pace_speed_kph/3.6
 	model.flashing = true
 	_place()
+	reset_physics_interpolation()
 
 func _build_route(from_current: bool = false) -> void:
 	route.clear_points()

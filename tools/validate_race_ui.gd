@@ -29,6 +29,7 @@ func validate() -> void:
 	clip.mix_rate = 8000
 	clip.data = samples
 	radio.banks[radio.GREEN_FLAG] = [clip]
+	radio.banks[radio.OUTSIDE] = [clip]
 	main.player.global_transform = pit_pose
 	main._update_pit_state()
 	check(main.player_state.is_in_pit_lane and not radio.play_event(radio.GREEN_FLAG, true), "Pit lane blocks priority radio calls")
@@ -36,10 +37,11 @@ func validate() -> void:
 	main._update_pit_state()
 	var nearby := Node3D.new()
 	main.add_child(nearby)
-	nearby.global_position = main.player.global_position + main.player.global_basis.x * 3.0
+	nearby.global_position = main.player.global_position + main.player.global_basis.x * 8.0
 	main.ai_cars.append(nearby)
 	spotter_hud._physics_process(0.1)
-	check(spotter_hud.visible and spotter_hud.label.text.contains("CAR RIGHT"), "Spotter displays nearby traffic")
+	check(spotter_hud.visible and spotter_hud.label.text.contains("CAR RIGHT"), "Spotter displays traffic across multiple lanes")
+	check(radio.current_event == radio.OUTSIDE and radio.voice.playing, "Radio calls traffic across multiple lanes")
 	check(radio.play_event(radio.GREEN_FLAG, true) and radio.voice.playing, "Radio plays after pit exit")
 	main.player.global_transform = pit_pose
 	main._update_pit_state()

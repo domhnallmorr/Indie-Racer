@@ -2,11 +2,26 @@
 float surface_hash(vec2 p) {
 	return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);
 }
-float surface_noise(vec2 p) {
-	vec2 i=floor(p),f=fract(p);
+
+float surface_noise_cells(vec2 cell, float next_x, vec2 f) {
 	f=f*f*(3.0-2.0*f);
-	return mix(mix(surface_hash(i),surface_hash(i+vec2(1,0)),f.x),
-		mix(surface_hash(i+vec2(0,1)),surface_hash(i+vec2(1,1)),f.x),f.y);
+	return mix(mix(surface_hash(cell),surface_hash(vec2(next_x,cell.y)),f.x),
+		mix(surface_hash(cell+vec2(0,1)),surface_hash(vec2(next_x,cell.y+1.0)),f.x),f.y);
+}
+
+float surface_noise(vec2 p) {
+	vec2 cell=floor(p);
+	return surface_noise_cells(cell,cell.x+1.0,fract(p));
+}
+
+// Use a whole number of noise cells along the closed lap.
+float surface_lap_noise(float station, float period_m, float frequency, float lateral) {
+	float cells=round(period_m*frequency);
+	vec2 p=vec2(station/period_m*cells,lateral);
+	vec2 cell=floor(p);
+	float next_x=mod(cell.x+1.0,cells);
+	cell.x=mod(cell.x,cells);
+	return surface_noise_cells(cell,next_x,fract(p));
 }
 float surface_line(float distance_to_line, float width, float pixel_width) {
 	float aa=max(pixel_width,0.001);

@@ -11,6 +11,7 @@ const RACE_REFERENCE_LAP_SECONDS := 17.1
 const NIGHT_PROGRESS := 0.72
 const SurfaceMaterials = preload("res://content/tracks/richmond/surface_materials.gd")
 const Lighting = preload("res://content/tracks/richmond/lighting.gd")
+const TeamStations = preload("res://content/tracks/richmond/pit_stations.gd")
 
 var _environment_host: WorldEnvironment
 var _previous_environment: Environment
@@ -21,6 +22,7 @@ var _previous_sun_energy := 1.2
 var _previous_sun_color := Color.WHITE
 var _previous_sun_rotation := Vector3.ZERO
 var _lighting: Lighting
+var _team_stations: TeamStations
 var _scenery: Node3D
 var _lighting_session: Node
 var _lap_timing: Node
@@ -65,7 +67,11 @@ func _ready() -> void:
 	_scenery = preload("res://content/tracks/richmond/scenery.gd").new()
 	_scenery.name = "Scenery"
 	add_child(_scenery)
-	_scenery.build(data, session.pit_boxes, _lighting)
+	_scenery.build(data, _lighting)
+	_team_stations = TeamStations.new()
+	_team_stations.name = "PitStations"
+	add_child(_team_stations)
+	_team_stations.build(session.pit_boxes)
 	_apply_environment()
 	for box in session.pit_boxes:
 		var label := Label3D.new()
@@ -147,6 +153,7 @@ func _apply_race_lighting(progress: float) -> void:
 		_sun.light_color = Color("ffd2a8")
 		_sun.light_energy = lerpf(0.40, 0.0, night)
 	_lighting.set_intensity(intensity)
+	_team_stations.set_race_light(intensity)
 	_scenery.set_race_light(night)
 	for material in [_road_material, _apron_material, _pit_material, _wall_material] + _paint_materials.values():
 		material.set_shader_parameter("floodlight_intensity", intensity)

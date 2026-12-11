@@ -265,7 +265,7 @@ def build(lp_dir=None,telemetry=None):
     session['pit_lane'].update({'stall_turn_in_m':8,'departure_distance_m':8,'merge_gate_before_path_end_m':160,'merge_inside_groove':True})
     session['race']['grid'].update({'follow_reference_path':True,'reference_distance_m':150})
     write('session.json',session)
-    description='ICR2 Richmond oval with NR2003-derived racing lines and pits, shared profile AI and 40 stalls.'
+    description=f'ICR2 Richmond oval with NR2003-derived racing lines and pits, shared profile AI and {len(session["pit_boxes"])} stalls.'
     description+=' Richmond player-telemetry pace.' if pace['method']=='player_telemetry' else ' Initial AI pace is provisional.'
     manifest=read('manifest.json');manifest.update({'supported_session_modes':['private_testing','practice','qualifying','race'],
         'limit_roster_to_pit_boxes':True,'description':description})

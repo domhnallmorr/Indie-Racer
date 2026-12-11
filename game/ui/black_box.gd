@@ -249,7 +249,8 @@ func refresh() -> void:
 		if sim.suspension.travel_active():
 			roll_balance.text += "\nTravel FL/FR/RL/RR: %.0f / %.0f / %.0f / %.0f mm" % [sim.suspension.compression[0]*1000,sim.suspension.compression[1]*1000,sim.suspension.compression[2]*1000,sim.suspension.compression[3]*1000]
 	var racing: bool = session.session_type == session.SessionType.RACE
-	var sorted: Array = timing.track_order() if racing else timing.standings()
+	var cooldown: bool = session.is_cooldown()
+	var sorted: Array = timing.track_order() if racing and not cooldown else timing.standings()
 	var entry: Dictionary = {}
 	var player_index := -1
 	for i in range(sorted.size()):
@@ -261,19 +262,22 @@ func refresh() -> void:
 		return
 	var finished: bool = session.status == session.Status.FINISHED
 	var formation: bool = session.status == session.Status.FORMATION
+	var took_flag := entry.has("checkered_time")
 	status.text = ("RACE  •  %d laps" % session.race_laps) if racing else session.display_name().to_upper()+"  •  Remaining: " + session.clock_text()
 	if formation:
 		status.text += "  •  Formation"
 	elif finished:
 		status.text += "  •  Finished"
+	elif cooldown:
+		status.text += "  •  Checkered"
 	elif session.race_control != null and session.race_control.active():
 		status.text += "  •  YELLOW"
-	lap_values["Lap"].text = str(mini(entry.laps + 1, session.race_laps)) if racing else (str(entry.laps + 1) if entry.armed else "OUT")
+	lap_values["Lap"].text = str(entry.laps if took_flag else mini(entry.laps + 1, session.race_laps)) if racing else (str(entry.laps + 1) if entry.armed else "OUT")
 	if formation:
 		lap_values["Lap"].text = "—"
-	lap_values["To go"].text = ("0" if finished else str(maxi(0, session.race_laps - entry.laps))) if racing else "—"
+	lap_values["To go"].text = ("0" if finished or took_flag else str(maxi(0, session.race_laps - entry.laps))) if racing else "—"
 	lap_values["Position"].text = "%d / %d" % [player_index + 1, sorted.size()]
-	lap_values["Current"].text = timing.format_lap(maxf(0.0, timing.clock - entry.started)) if entry.armed else "--:--.---"
+	lap_values["Current"].text = timing.format_lap(maxf(0.0, timing.clock - entry.started)) if entry.armed and not took_flag else "--:--.---"
 	lap_values["Last"].text = timing.format_lap(entry.last)
 	lap_values["Best"].text = timing.format_lap(entry.best)
 	if practice.qualifying_control != null:

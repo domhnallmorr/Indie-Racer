@@ -15,29 +15,31 @@ func run() -> void:
 	root.set_meta("roster_selection", {"track_id":"gateway","session_mode":"private_testing","player_telemetry":false,"ai_telemetry":false})
 	var menu = load("res://game/main/menu.tscn").instantiate()
 	root.add_child(menu)
-	menu._on_setup_continue_pressed()
+	menu._populate_tracks("gateway")
+	menu._show_screen(menu.Screen.WEEKEND)
 	check(menu.selected_track_name.contains("Gateway"), "Gateway is selectable")
-	for name in ["Practice", "Qualifying", "Race"]:
-		check(menu.weekend_screen.get_node("Panel/Margin/Layout/"+name).disabled, name+" disabled until AI exists")
-	check(not menu.weekend_screen.get_node("Panel/Margin/Layout/PrivateTesting").disabled, "Solo testing available")
+	for name in ["Practice", "Qualifying", "Race", "PrivateTesting"]:
+		check(not menu.session_board.get_node(name).disabled, name + " available for Gateway")
 	menu.free()
-	# A stale/externally requested race must also safely become a solo session.
-	root.set_meta("roster_selection", {"track_id":"gateway","session_mode":"race","file":"res://missing_roster.json","player_telemetry":false,"ai_telemetry":false})
+	root.set_meta("roster_selection", {"track_id":"gateway","session_mode":"private_testing","file":"res://missing_roster.json","player_telemetry":false,"ai_telemetry":false})
 	var main = load("res://game/main/main.tscn").instantiate()
 	var original_environment: Environment = main.get_node("WorldEnvironment").environment
 	var original_sun_energy: float = main.get_node("Sun").light_energy
 	root.add_child(main)
 	for i in range(5): await physics_frame
-	check(main.session_mode == "private_testing" and not main.ai_enabled, "Unsupported session falls back to solo")
+	check(main.session_mode == "private_testing" and not main.ai_enabled, "Private Testing loads without a roster")
 	check(main.ai_cars.is_empty() and main.pace_car == null, "No opponents or pace car")
 	check(main.player.physics_ready and main.player.driving_enabled, "Player physics ready")
 	check(main.player_state.pit_stall_state == main.player_state.StallState.STOPPED, "Player starts in stall")
 	check(main.track_data.contains_pit_lane(main.track_data.pit_box_transform().origin), "Stall is in pit area")
 	var panel = main.get_node("HUD/RaceUI/Shell/Layout/Content/Pages/RosterPanel")
-	for i in range(3): check(panel.session_choice.is_item_disabled(i), "Restart AI mode disabled")
+	check(panel.session_choice.selected == 3, "Private Testing selected in restart menu")
 	check(not panel.start.disabled, "Solo restart works without a roster")
 	var reference: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/tracks/gateway/ai/reference_paths.json"))
 	var track: Node3D = main.get_node("MileOval")
+	check(track.has_node("Scenery/StartFinish/FlagStand"), "Flag stand in Private Testing")
+	check(track.has_node("PitStations/PitBoard01"), "Player's assigned shelter in Private Testing")
+	check(track.find_children("RaceCrowd*", "MultiMeshInstance3D", true, false).is_empty(), "Grandstands empty in Private Testing")
 	for path in ["MainFrontstretch/Seats","TurnOneGrandstand/Seats","TurnTwoGrandstand/Seats","MainPressBox/Glass","TurnOneTwoSuites/Glass","Paddock/GarageRoof","CatchFencing/Wire","Infield/Grass","PerimeterVerge/Grass","AdjacentDragStrip/Seats","IndustrialSurroundings/Cream","InfieldCamping/White","DistantTrees"]:
 		check(track.has_node("Scenery/"+path),"Scenery built: "+path)
 	if not failures.is_empty():
@@ -99,6 +101,39 @@ func run() -> void:
 	check(is_equal_approx(main.get_node("Sun").light_energy,original_sun_energy),"Shared sunlight restored")
 	track.free()
 	main.free()
+	check_race_scenery()
 	for failure in failures: push_error(failure)
 	print("GATEWAY VALIDATION: ", "PASS" if failures.is_empty() else failures)
 	quit(0 if failures.is_empty() else 1)
+
+func check_race_scenery() -> void:
+	root.set_meta("roster_selection", {"track_id":"gateway", "session_mode":"race", "race_laps":10,
+		"file":"res://content/rosters/irl_2001_gateway/manifest.json", "seed":42,
+		"incident_mode":"off", "player_telemetry":false, "ai_telemetry":false})
+	var race = load("res://game/main/main.tscn").instantiate()
+	race.get_node("SpotterAudio").enabled = false
+	var environment: WorldEnvironment = race.get_node("WorldEnvironment")
+	var sun: DirectionalLight3D = race.get_node("Sun")
+	var original_sun_colour := sun.light_color
+	root.add_child(race)
+	var track: Node3D = race.get_node("MileOval")
+	check(race.ai_cars.size() == 23, "2001 race field spawns")
+	var stations := track.get_node("PitStations").find_children("PitBoard*", "Label3D", false, false)
+	check(stations.size() == race.ai_cars.size() + 1, "A shelter for each occupied pit stall")
+	check(not track.find_children("RaceCrowd*", "MultiMeshInstance3D", true, false).is_empty(), "Race crowds appear")
+	var sky := environment.environment.sky.sky_material as ShaderMaterial
+	check(sky.get_shader_parameter("night") == 0.0, "Race starts in daylight")
+	race.session.show_green()
+	race.lap_timing.clock = 190.0
+	track._process(0.0)
+	var dusk: float = sky.get_shader_parameter("night")
+	check(dusk > 0.0 and dusk < 1.0, "Race transitions through dusk")
+	race.lap_timing.clock = 290.0
+	track._process(0.0)
+	var lighting := track.get_node("Scenery/TrackLighting/FloodlightBanks")
+	check(sky.get_shader_parameter("night") == 1.0 and sun.light_energy == 0.0, "Race reaches night")
+	check(lighting.get_child(0).visible and lighting.lamp_faces.emission_energy_multiplier > 0.0, "Floodlights operate at night")
+	race.remove_child(track)
+	check(sun.light_color == original_sun_colour, "Sun colour restored when leaving a night race")
+	track.free()
+	race.free()
