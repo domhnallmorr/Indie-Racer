@@ -1,12 +1,16 @@
 # Indie Racer
 
-Indie Racer is a single-player open-wheel racing sim with a low-poly look inspired by late-1990s racing games. Drive from the cockpit or watch from onboard and TV cameras at circuits including Indianapolis, Homestead-Miami, and Texas.
+Indie Racer is a single-player open-wheel racing sim. Drive from the cockpit or watch from onboard and TV cameras at circuits including Indianapolis, Homestead-Miami, and Texas.
 
 Race Weekend offers solo testing, practice, qualifying, and races against AI fields, including event-specific 2001 IRL rosters. Races feature rolling starts, drafting, fuel stops, and full-course cautions with pace-car restarts.
 
 ![Cars from the 2001 IRL field racing down the Homestead-Miami frontstretch](docs/assets/homestead-2001-race.jpg)
 
 *The 2001 IRL roster racing at Homestead-Miami Speedway.*
+
+| Onboard at Chicagoland | Atlanta at night | Indianapolis Motor Speedway |
+|:---:|:---:|:---:|
+| ![Cockpit view down the Chicagoland straight](docs/assets/chicagoland-onboard.png) | ![Floodlights over a banked turn at Atlanta](docs/assets/atlanta-night.png) | ![The Pagoda overlooking pit lane at Indianapolis](docs/assets/indianapolis-pagoda.png) |
 
 ## Run the game on Windows
 
@@ -27,3 +31,7 @@ To run from source:
 Use **WASD** to drive, **Q/E** to shift, and **M** to toggle automatic shifting.
 
 [Driving and camera controls](docs/cockpit.md) · [Rosters](docs/rosters.md) · [Native build details](native/ai_kernels/README.md) · [Adding tracks and cars](docs/content_packages.md)
+
+## Sound credits
+
+Indie Racer uses sounds from KNRMT’s [IndyCar 2003 mod for rFactor](https://www.overtake.gg/downloads/indycar-2003-by-knrmt.83829/).
