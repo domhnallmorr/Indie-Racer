@@ -1,5 +1,6 @@
 @tool
 extends Node3D
+const Surfaces = preload("res://shared/materials/track/surfaces.gd")
 ## Surfaces and collisions share exactly the same imported sample geometry.
 ## Build visuals in the 3D editor too; physics is only needed during play.
 var camera_positions: Array = []
@@ -139,6 +140,7 @@ func _build_strip(data: Dictionary) -> void:
 	elif data.name in ["PitOutGrass", "PitOutInfieldGrass"]:
 		mat = ShaderMaterial.new()
 		mat.shader = preload("res://content/tracks/phoenix/grass.gdshader")
+		mat.set_shader_parameter("turf_detail",Surfaces.GRASS)
 	elif data.name == "OuterWall":
 		mat = ShaderMaterial.new()
 		mat.shader = preload("res://content/tracks/phoenix/blue_wall.gdshader")

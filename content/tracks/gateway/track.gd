@@ -1,5 +1,6 @@
 @tool
 extends Node3D
+const Surfaces = preload("res://shared/materials/track/surfaces.gd")
 ## Surfaces and collisions share exactly the same imported sample geometry.
 ## Build visuals in the 3D editor too; physics is only needed during play.
 const SurfaceMaterials = preload("res://content/tracks/kansas/surface_materials.gd")
@@ -62,6 +63,7 @@ func _ready() -> void:
 	ground.position.y = -.2
 	var grounds := ShaderMaterial.new()
 	grounds.shader = preload("res://content/tracks/gateway/grounds.gdshader")
+	grounds.set_shader_parameter("turf_detail",Surfaces.GRASS)
 	grounds.set_shader_parameter("infield_layout", preload("res://content/tracks/gateway/infield_layout.svg"))
 	ground.material_override = grounds
 	add_child(ground)
@@ -178,6 +180,7 @@ func _prepare_strip_materials() -> void:
 	_service_material = _paving_material(0.82, false, true)
 	_pit_grass_material = ShaderMaterial.new()
 	_pit_grass_material.shader = preload("res://content/tracks/gateway/grounds.gdshader")
+	_pit_grass_material.set_shader_parameter("turf_detail",Surfaces.GRASS)
 	_pit_grass_material.set_shader_parameter("use_infield_layout", false)
 	_outer_wall_material = _wall_material(Color("d6cec0"), _road_stations[-1])
 	_pit_wall_material = _wall_material(Color("c6c5ba"), 0.0)

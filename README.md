@@ -4,13 +4,13 @@ Indie Racer is a single-player open-wheel racing sim. Drive from the cockpit or 
 
 Race Weekend offers solo testing, practice, qualifying, and races against AI fields, including event-specific 2001 IRL rosters. Races feature rolling starts, drafting, fuel stops, and full-course cautions with pace-car restarts.
 
-![Cars from the 2001 IRL field racing down the Homestead-Miami frontstretch](docs/assets/homestead-2001-race.jpg)
+![Trackside view of Greg Ray and Jeff Ward leading the field two abreast at Atlanta, with Director Mode timing graphics](docs/assets/atlanta-2001-director.jpg)
 
-*The 2001 IRL roster racing at Homestead-Miami Speedway.*
+*The 2001 IRL field on the formation lap at Atlanta Motor Speedway in Director Mode.*
 
-| Onboard at Chicagoland | Atlanta at night | Indianapolis Motor Speedway |
+| Cockpit HUD at Atlanta | Atlanta at night | Indianapolis Motor Speedway |
 |:---:|:---:|:---:|
-| ![Cockpit view down the Chicagoland straight](docs/assets/chicagoland-onboard.png) | ![Floodlights over a banked turn at Atlanta](docs/assets/atlanta-night.png) | ![The Pagoda overlooking pit lane at Indianapolis](docs/assets/indianapolis-pagoda.png) |
+| ![Cockpit view from the Atlanta starting grid with the race HUD and fuel panel](docs/assets/atlanta-cockpit-hud.jpg) | ![Floodlights over a banked turn at Atlanta](docs/assets/atlanta-night.png) | ![The Pagoda overlooking pit lane at Indianapolis](docs/assets/indianapolis-pagoda.png) |
 
 ## Run the game on Windows
 

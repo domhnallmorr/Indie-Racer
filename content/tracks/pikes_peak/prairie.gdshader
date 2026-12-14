@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode cull_disabled;
 
+#include "res://shared/materials/track/turf.gdshaderinc"
+uniform sampler2D turf_detail : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec4 dry_colour : source_color = vec4(0.40, 0.38, 0.25, 1.0);
 uniform vec4 grass_colour : source_color = vec4(0.34, 0.37, 0.22, 1.0);
 uniform bool use_layout = true;
@@ -30,9 +32,8 @@ void fragment() {
 	float grain = mix(noise(p * 42.0), .5, smoothstep(.015,.18,footprint)) - 0.5;
 	float tufts = mix(noise(p*1.8),.5,smoothstep(.12,.6,footprint))*.65;
 	tufts += mix(noise(p*7.0),.5,smoothstep(.035,.18,footprint))*.35;
-	float blades = mix(noise(p*vec2(95.0,18.0)),.5,smoothstep(.008,.08,footprint));
-	vec3 grass = mix(dry_colour.rgb, grass_colour.rgb, patches);
-	grass *= .78+tufts*.28+grain*.16+(blades-.5)*.12;
+	vec3 grass = mix(dry_colour.rgb, grass_colour.rgb, 0.30 + 0.40 * patches);
+	grass *= (0.92 + 0.068 * turf_stripes(p)) * turf_fibres(turf_detail,p);
 	if (backstretch) {
 		vec2 site = local_position.xz;
 		float exterior = (1.0 - smoothstep(-225.0, -181.0, site.y)) *

@@ -80,10 +80,7 @@ func build(data: Dictionary, start_x: float) -> void:
 	var bank := MeshInstance3D.new()
 	bank.name = "GrassBank"
 	bank.mesh = surface.commit()
-	var grass := ShaderMaterial.new()
-	grass.shader = preload("res://content/tracks/homestead/ground_surface.gdshader")
-	grass.set_shader_parameter("base_color",Color("697648"))
-	grass.set_shader_parameter("secondary_color",Color("85835b"))
+	var grass := preload("res://content/tracks/atlanta/turf.tres")
 	bank.material_override = grass
 	add_child(bank)
 	if not Engine.is_editor_hint(): bank.create_trimesh_collision()

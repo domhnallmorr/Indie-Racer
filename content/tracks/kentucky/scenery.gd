@@ -44,6 +44,7 @@ func build(data: Dictionary) -> void:
 	_materials["Seats"] = bleachers
 	var grass := ShaderMaterial.new()
 	grass.shader = preload("res://content/tracks/kentucky/grounds.gdshader")
+	grass.set_shader_parameter("turf_detail",preload("res://content/tracks/kansas/textures/grass.png"))
 	grass.set_shader_parameter("infield_layout",preload("res://content/tracks/kentucky/infield_layout.svg"))
 	_materials["Grass"] = grass
 	var wire := ShaderMaterial.new()

@@ -10,7 +10,7 @@ const SPANS := 9
 const TURN3_LENGTH := PI * 125.0 / 2.0 + 15.0
 
 func _ready() -> void:
-	var grass := _material(0.0)
+	var grass := preload("res://content/tracks/mile_oval/surface/grass.tres")
 	var concrete := _material(1.0)
 	var timber := _material(2.0)
 	var metal := StandardMaterial3D.new()

@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode cull_disabled;
 
+#include "res://shared/materials/track/turf.gdshaderinc"
+uniform sampler2D turf_detail : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D infield_layout : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform bool use_infield_layout = true;
 varying vec3 local_position;
@@ -16,10 +18,10 @@ void fragment() {
 	vec2 p=local_position.xz;
 	float patch=noise(p*0.04)*0.7+noise(p*0.15)*0.3;
 	float grain=noise(p*3.0)-0.5;
-	vec3 grass=mix(vec3(0.095,0.16,0.045),vec3(0.19,0.23,0.08),patch)+grain*0.010;
+	vec3 grass=mix(vec3(0.095,0.16,0.045),vec3(0.19,0.23,0.08),0.32+0.30*patch);
+	grass*=turf_fibres(turf_detail,p);
 	float front_lawn=smoothstep(-110.0,-95.0,p.y)*(1.0-smoothstep(-30.0,-10.0,p.y))*(1.0-smoothstep(305.0,360.0,abs(p.x)));
-	float mowing=sin((p.x+sin(p.y*0.035)*5.0)*0.22);
-	grass*=mix(0.98+0.025*mowing,0.91+0.13*mowing,front_lawn);
+	grass*=1.0+mix(0.025,0.068,front_lawn)*turf_stripes(p);
 	vec2 uv=(p+vec2(800.0,750.0))/vec2(2400.0,1400.0);
 	vec3 layout=use_infield_layout ? texture(infield_layout,uv).rgb : vec3(0.0);
 	layout*=step(0.0,uv.x)*step(uv.x,1.0)*step(0.0,uv.y)*step(uv.y,1.0);

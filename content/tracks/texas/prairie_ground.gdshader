@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode specular_disabled;
 
+#include "res://shared/materials/track/turf.gdshaderinc"
+uniform sampler2D turf_detail : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec4 near_grass : source_color = vec4(.314, .392, .227, 1.0);
 uniform vec4 dry_field : source_color = vec4(.49, .49, .34, 1.0);
 uniform vec4 horizon_haze : source_color = vec4(.74, .82, .84, 1.0);
@@ -34,6 +36,8 @@ void fragment() {
 	vec3 color = mix(near_grass.rgb, dry_field.rgb, smoothstep(.15, .78, field) * .85 * outside);
 	float grain = noise(p * .19) - .5;
 	color *= 1.0 + grain * .10 * outside * (1.0 - smoothstep(150.0, 800.0, distance_m));
+	color *= turf_fibres(turf_detail,p);
+	color *= 1.0 + 0.068 * turf_stripes(p) * (1.0 - outside);
 	float haze = smoothstep(480.0, 2300.0, distance_m);
 	float elevation = (world_position.y - CAMERA_POSITION_WORLD.y) / max(distance_m, .001);
 	vec3 haze_color = mix(horizon_haze.rgb, distant_land.rgb, 1.0 - smoothstep(-.046, .001, elevation));

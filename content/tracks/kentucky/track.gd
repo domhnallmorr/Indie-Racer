@@ -1,5 +1,6 @@
 @tool
 extends Node3D
+const Surfaces = preload("res://shared/materials/track/surfaces.gd")
 ## Surfaces and collisions share exactly the same imported sample geometry.
 ## Build visuals in the 3D editor too; physics is only needed during play.
 var camera_positions: Array = []
@@ -23,6 +24,7 @@ func _ready() -> void:
 	pit_focus = _v(data.pit_focus)
 	_pit_grass = ShaderMaterial.new()
 	_pit_grass.shader = preload("res://content/tracks/kentucky/grounds.gdshader")
+	_pit_grass.set_shader_parameter("turf_detail",Surfaces.GRASS)
 	_pit_grass.set_shader_parameter("use_infield_layout",false)
 	for strip in data.strips:
 		_build_strip(strip)
@@ -34,6 +36,7 @@ func _ready() -> void:
 	ground.position.y = -.2
 	var grounds := ShaderMaterial.new()
 	grounds.shader = preload("res://content/tracks/kentucky/grounds.gdshader")
+	grounds.set_shader_parameter("turf_detail",Surfaces.GRASS)
 	grounds.set_shader_parameter("infield_layout", preload("res://content/tracks/kentucky/infield_layout.svg"))
 	ground.material_override = grounds
 	add_child(ground)

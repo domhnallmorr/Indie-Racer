@@ -314,6 +314,7 @@ func _at(point: Vector2, y: float) -> Vector3:
 func _grass(tint: Vector3, stripes: float = 0.0) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = GRASS
+	material.set_shader_parameter("turf_detail",preload("res://content/tracks/kansas/textures/grass.png"))
 	material.set_shader_parameter("atlas", ATLAS)
 	material.set_shader_parameter("turf_tint", tint)
 	material.set_shader_parameter("mowing_axis", Vector2(0.6, 0.8))

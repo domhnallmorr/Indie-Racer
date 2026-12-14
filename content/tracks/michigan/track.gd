@@ -1,5 +1,6 @@
 @tool
 extends Node3D
+const Surfaces = preload("res://shared/materials/track/surfaces.gd")
 ## Surfaces and collisions share exactly the same imported sample geometry.
 ## Build visuals in the 3D editor too; physics is only needed during play.
 var camera_positions: Array = []
@@ -23,7 +24,7 @@ func _ready() -> void:
 	plane.size = Vector2(10000,10000)
 	ground.mesh = plane
 	ground.position.y = -.2
-	ground.material_override = _material("#50643a")
+	ground.material_override = Surfaces.turf(Color("47642e"), Color("7d854d"))
 	add_child(ground)
 	if not Engine.is_editor_hint():
 		ground.create_trimesh_collision()

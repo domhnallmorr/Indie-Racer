@@ -12,7 +12,7 @@ var _stand_offset := 12.0
 var _stand_lift := 0.0
 var _straight_stand := false
 
-func build(data: Dictionary) -> void:
+func build(data: Dictionary, grounds: ShaderMaterial) -> void:
 	var apron: Array = []
 	var pits: Array = []
 	for strip in data.strips:
@@ -39,10 +39,7 @@ func build(data: Dictionary) -> void:
 	var bleachers := ShaderMaterial.new()
 	bleachers.shader = preload("res://content/tracks/nashville/bleachers.gdshader")
 	_materials["Seats"] = bleachers
-	var grass := ShaderMaterial.new()
-	grass.shader = preload("res://content/tracks/nashville/grounds.gdshader")
-	grass.set_shader_parameter("infield_layout",preload("res://content/tracks/nashville/infield_layout.svg"))
-	_materials["Grass"] = grass
+	_materials["Grass"] = grounds
 	var wire := ShaderMaterial.new()
 	wire.shader = preload("res://content/tracks/nashville/catch_fence.gdshader")
 	_materials["Wire"] = wire

@@ -55,6 +55,7 @@ func _build_verge(wall: Array) -> void:
 	# Visually support the elevated barrier where it borders the service area.
 	var material := ShaderMaterial.new()
 	material.shader = PRAIRIE
+	material.set_shader_parameter("turf_detail",preload("res://content/tracks/kansas/textures/grass.png"))
 	var builder := SurfaceTool.new()
 	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
 	builder.set_material(material)
@@ -121,6 +122,7 @@ func _strip(surface: SurfaceTool, a: Transform3D, b: Transform3D, start_inner: f
 func _surface(kind: int, base: String, secondary: String) -> SurfaceTool:
 	var material := ShaderMaterial.new()
 	material.shader = SURFACE
+	material.set_shader_parameter("turf_detail",preload("res://content/tracks/kansas/textures/grass.png"))
 	material.set_shader_parameter("surface_kind", kind)
 	material.set_shader_parameter("base_color", Color(base))
 	material.set_shader_parameter("secondary_color", Color(secondary))

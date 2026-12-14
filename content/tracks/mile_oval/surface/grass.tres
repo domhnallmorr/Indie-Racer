@@ -1,0 +1,10 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://content/tracks/mile_oval/surface/grass.gdshader" id="1_grass"]
+[ext_resource type="Texture2D" path="res://content/tracks/mile_oval/backstraight/material_atlas.png" id="2_atlas"]
+[ext_resource type="Texture2D" path="res://content/tracks/kansas/textures/grass.png" id="3_detail"]
+
+[resource]
+shader = ExtResource("1_grass")
+shader_parameter/atlas = ExtResource("2_atlas")
+shader_parameter/turf_detail = ExtResource("3_detail")

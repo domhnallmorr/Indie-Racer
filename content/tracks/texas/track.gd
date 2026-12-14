@@ -1,5 +1,6 @@
 @tool
 extends Node3D
+const Surfaces = preload("res://shared/materials/track/surfaces.gd")
 ## Surfaces and collisions share exactly the same imported sample geometry.
 ## Build visuals in the 3D editor too; physics is only needed during play.
 const HORIZON = preload("res://content/tracks/texas/horizon.gd")
@@ -89,6 +90,7 @@ func _exit_tree() -> void:
 func _build_ground() -> void:
 	var material := ShaderMaterial.new()
 	material.shader = PRAIRIE_GROUND
+	material.set_shader_parameter("turf_detail",Surfaces.GRASS)
 	var ground := _ground_plane("Ground",Vector2(1500,1100),-.2,material)
 	if not Engine.is_editor_hint():
 		ground.create_trimesh_collision()
@@ -134,6 +136,7 @@ func _build_strip(data: Dictionary) -> void:
 	if data.name == "PitSeparationGrass":
 		var turf := ShaderMaterial.new()
 		turf.shader = preload("res://content/tracks/texas/infield_surface.gdshader")
+		turf.set_shader_parameter("turf_detail",Surfaces.GRASS)
 		turf.set_shader_parameter("surface_kind",1)
 		turf.set_shader_parameter("base_color",Color("526c39"))
 		turf.set_shader_parameter("secondary_color",Color("798354"))

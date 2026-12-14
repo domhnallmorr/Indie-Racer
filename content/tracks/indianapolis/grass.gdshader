@@ -1,5 +1,7 @@
 shader_type spatial;
-uniform sampler2D atlas : source_color, filter_linear_mipmap, repeat_enable;
+#include "res://shared/materials/track/turf.gdshaderinc"
+uniform sampler2D turf_detail : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D atlas : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D worn_paths : filter_linear_mipmap, repeat_disable;
 uniform bool show_worn_paths = false;
 uniform vec3 turf_tint = vec3(1.0);
@@ -36,10 +38,11 @@ void fragment() {
         +textureLod(atlas,vec2(.0833,.75),6.0).rgb
         +textureLod(atlas,vec2(.25,.75),6.0).rgb)*.25;
     float footprint = max(length(dFdx(ground_position)),length(dFdy(ground_position)));
-    vec3 turf = mix(detail,distant,smoothstep(.025,.25,footprint));
+    // Let the mipmapped field texture take over before the atlas starts to shimmer.
+    vec3 turf = mix(detail,distant,smoothstep(.003,.035,footprint));
     float broad = noise(ground_position*.065)*.65+noise(ground_position*.19)*.35;
     ALBEDO = turf*vec3(.78,.95,.84)*(.95+.14*broad);
-    ALBEDO *= turf_tint;
+    ALBEDO *= turf_tint * turf_fibres(turf_detail,ground_position);
     if (mowing_strength > 0.0) {
         float mow = smoothstep(-.32,.32,sin(dot(ground_position,mowing_axis)*.61))-.5;
         ALBEDO *= 1.0+mowing_strength*mow;

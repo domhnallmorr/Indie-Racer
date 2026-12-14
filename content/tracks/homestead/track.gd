@@ -1,5 +1,6 @@
 @tool
 extends Node3D
+const Surfaces = preload("res://shared/materials/track/surfaces.gd")
 ## Surfaces and collisions share exactly the same imported sample geometry.
 ## Build visuals in the 3D editor too; physics is only needed during play.
 const TurfBlades := preload("res://content/tracks/homestead/turf_blades.gd")
@@ -42,7 +43,7 @@ func _ready() -> void:
 	plane.size = Vector2(10000,10000)
 	ground.mesh = plane
 	ground.position.y = -.2
-	var ground_material := _turf_material(Color("657b43"), Color("7c7f48"))
+	var ground_material := Surfaces.turf(Color("657b43"), Color("7c7f48"))
 	ground.material_override = ground_material
 	add_child(ground)
 	if not Engine.is_editor_hint():
@@ -119,7 +120,7 @@ func _configure_environment() -> void:
 		sun.rotation_degrees = Vector3(-40,155,0)
 
 func _prepare_materials(data: Dictionary) -> void:
-	_verge_material = _turf_material(Color("647d41"), Color("7e8547"))
+	_verge_material = Surfaces.turf(Color("647d41"), Color("7e8547"))
 	_road_material = ShaderMaterial.new()
 	_road_material.shader = preload("res://content/tracks/homestead/asphalt.gdshader")
 	_paved_material = _road_material.duplicate()
@@ -175,15 +176,6 @@ func _material(colour: String) -> StandardMaterial3D:
 	mat.albedo_color = Color(colour)
 	mat.roughness = .95
 	return mat
-
-func _turf_material(base: Color, dry: Color) -> ShaderMaterial:
-	var material := ShaderMaterial.new()
-	material.shader = preload("res://content/tracks/homestead/ground_surface.gdshader")
-	material.set_shader_parameter("surface_kind",1)
-	material.set_shader_parameter("turf_detail",preload("res://content/tracks/kansas/textures/grass.png"))
-	material.set_shader_parameter("base_color",base)
-	material.set_shader_parameter("secondary_color",dry)
-	return material
 
 func _build_strip(data: Dictionary) -> void:
 	var rows: Array = data.rows

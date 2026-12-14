@@ -1,5 +1,6 @@
 @tool
 extends Node3D
+const Surfaces = preload("res://shared/materials/track/surfaces.gd")
 ## The same generated road vertices supply rendering and vehicle collision.
 var camera_positions: Array = []
 var bank_focus := Vector3.ZERO
@@ -157,7 +158,13 @@ func _build_patch(data: Dictionary) -> void:
 		return
 	var builder := SurfaceTool.new()
 	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
-	builder.set_material(_material(data.colour))
+	if str(data.name).begins_with("Ground"):
+		var key := "turf_" + str(data.colour)
+		if not materials.has(key):
+			materials[key] = Surfaces.turf(Color(data.colour), Color("81904d"))
+		builder.set_material(materials[key])
+	else:
+		builder.set_material(_material(data.colour))
 	for i in indices:
 		builder.add_vertex(_v(data.points[i]))
 	builder.generate_normals()

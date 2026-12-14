@@ -94,6 +94,7 @@ func _build_backstretch_verge(apron: Array, pits: Array, first: int, last: int) 
 		_tarmac_triangle(surface, edges[i], inner[i+1], inner[i])
 	var grass := ShaderMaterial.new()
 	grass.shader = preload("res://content/tracks/phoenix/grass.gdshader")
+	grass.set_shader_parameter("turf_detail",preload("res://content/tracks/kansas/textures/grass.png"))
 	_finish(surface, "BackstretchGrassVerge", grass, true)
 	var wall_edge: Array[Vector3] = []
 	for i in range(1, inner.size() - 1): wall_edge.append(inner[i])

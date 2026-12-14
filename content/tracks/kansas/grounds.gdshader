@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled;
 
+#include "res://shared/materials/track/turf.gdshaderinc"
 uniform sampler2D infield_layout : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D grass_texture : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D asphalt_texture : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -13,15 +14,17 @@ void vertex() { surface_position=(MODEL_MATRIX*vec4(VERTEX,1.0)).xz; }
 
 void fragment() {
 	vec2 p=surface_position;
-	vec3 grass=texture(grass_texture,p/2.0).rgb;
+	vec3 grass=turf_sample(grass_texture,p);
 	// Keep the sunlit turf a restrained green rather than fluorescent yellow.
 	float grass_luminance=dot(grass,vec3(0.2126,0.7152,0.0722));
 	grass=mix(vec3(grass_luminance),grass,0.82)*vec3(0.56,0.66,0.60);
 	float patch=surface_noise(p*0.027)*0.7+surface_noise(p*0.13)*0.3;
-	grass*=0.88+0.24*patch;
+	grass*=0.95+0.10*patch;
+	float outer_field=smoothstep(365.0,620.0,length(p*vec2(0.75,1.0)));
+	float field_tone=surface_noise(p*vec2(0.0025,0.0040));
+	grass*=mix(vec3(1.0),mix(vec3(0.82,0.88,0.87),vec3(1.12,1.12,0.99),field_tone),outer_field);
 	float front_lawn=smoothstep(125.0,155.0,p.y)*(1.0-smoothstep(235.0,265.0,p.y))*(1.0-smoothstep(305.0,360.0,abs(p.x)));
-	float mowing=sin((p.x+sin(p.y*0.035)*2.0)*0.22);
-	grass*=1.0+0.055*mowing*front_lawn;
+	grass*=1.0+0.068*turf_stripes(p)*front_lawn;
 	vec3 layout=vec3(0.0);
 	if (use_infield_layout) {
 		vec2 uv=(p+vec2(540.0,340.0))/vec2(1080.0,680.0);

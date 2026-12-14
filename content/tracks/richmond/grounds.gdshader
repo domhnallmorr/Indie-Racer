@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled;
 
+#include "res://shared/materials/track/turf.gdshaderinc"
 uniform sampler2D infield_layout : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D grass_texture : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D asphalt_texture : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -14,14 +15,13 @@ void vertex() { surface_position=(MODEL_MATRIX*vec4(VERTEX,1.0)).xz; }
 void fragment() {
 	vec2 p=surface_position;
 	float patch=surface_noise(p*0.04)*0.7+surface_noise(p*0.15)*0.3;
-	vec3 grass=texture(grass_texture,p/2.0).rgb;
+	vec3 grass=turf_sample(grass_texture,p);
 	float luminance=dot(grass,vec3(0.2126,0.7152,0.0722));
 	grass=mix(vec3(luminance),grass,0.82)*vec3(0.64,0.78,0.65);
-	grass*=0.88+0.24*patch;
+	grass*=0.95+0.10*patch;
 	// Subtle mown bands distinguish Richmond's maintained infield grass.
 	float lawn=(1.0-smoothstep(200.0,245.0,abs(p.x)))*(1.0-smoothstep(112.0,140.0,abs(p.y)));
-	float mowing=0.96+0.04*smoothstep(0.45,0.55,fract((p.x+p.y*0.13)/13.0));
-	grass*=mix(1.0,mowing,lawn);
+	grass*=1.0+0.068*turf_stripes(p)*lawn;
 	vec2 uv=(p+vec2(270.0,160.0))/vec2(540.0,320.0);
 	vec3 layout=vec3(0.0);
 	if (all_concrete) {

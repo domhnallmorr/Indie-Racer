@@ -79,10 +79,7 @@ func _ready() -> void:
 	plane.size = Vector2(10000,10000)
 	ground.mesh = plane
 	ground.position.y = -.2
-	var grass := ShaderMaterial.new()
-	grass.shader = preload("res://content/tracks/homestead/ground_surface.gdshader")
-	grass.set_shader_parameter("base_color",Color("697648"))
-	grass.set_shader_parameter("secondary_color",Color("85835b"))
+	var grass := preload("res://content/tracks/atlanta/turf.tres")
 	ground.material_override = grass
 	add_child(ground)
 	var tree_line = preload("res://content/tracks/atlanta/turn_tree_line.gd").new()
@@ -272,10 +269,7 @@ func _build_strip(data: Dictionary, mat: Material = null) -> void:
 		for i in range(1,rows.size()):
 			wall_distances.append(wall_distances[-1]+_v(rows[i][0]).distance_to(_v(rows[i-1][0])))
 	if data.name in ["PitGrassVerge","Turns12GrassVerge","Turns34GrassVerge"]:
-		var grass := ShaderMaterial.new()
-		grass.shader = preload("res://content/tracks/homestead/ground_surface.gdshader")
-		grass.set_shader_parameter("base_color",Color("697648"))
-		grass.set_shader_parameter("secondary_color",Color("85835b"))
+		var grass := preload("res://content/tracks/atlanta/turf.tres")
 		mat = grass
 	var baked_lighting := mat in [_road_material, _paved_material, _wall_material]
 	var light_rows: Array[PackedFloat32Array] = []

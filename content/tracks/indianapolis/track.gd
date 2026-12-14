@@ -1,5 +1,6 @@
 @tool
 extends Node3D
+const Surfaces = preload("res://shared/materials/track/surfaces.gd")
 ## Surfaces and collisions retain the imported samples and shared edge vertices.
 ## Build visuals in the 3D editor too; physics is only needed during play.
 var camera_positions: Array = []
@@ -155,6 +156,9 @@ func _prepare_surface_materials() -> void:
 	_road_material.set_shader_parameter("turn_ends",ends)
 	_grass_material = ShaderMaterial.new()
 	_grass_material.shader = preload("res://content/tracks/indianapolis/grass.gdshader")
+	_grass_material.set_shader_parameter("turf_detail",Surfaces.GRASS)
+	_grass_material.set_shader_parameter("mowing_strength",0.068)
+	_grass_material.set_shader_parameter("mowing_axis",Vector2(1.0,0.33))
 	_grass_material.set_shader_parameter("atlas",preload("res://content/tracks/mile_oval/backstraight/material_atlas.png"))
 	_spectator_bank_material = _grass_material.duplicate()
 	_spectator_bank_material.set_shader_parameter("show_worn_paths",true)

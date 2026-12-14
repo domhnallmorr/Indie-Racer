@@ -1,27 +1,31 @@
 shader_type spatial;
 render_mode cull_disabled;
 
+#include "res://shared/materials/track/turf.gdshaderinc"
 uniform sampler2D infield_layout : filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D grass_texture : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform bool use_infield_layout = true;
 varying vec3 local_position;
 
-float hash(vec2 p) { return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
-float noise(vec2 p) {
-	vec2 i=floor(p), f=fract(p);
-	f=f*f*(3.0-2.0*f);
-	return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);
-}
+#include "res://content/tracks/kansas/surface_detail.gdshaderinc"
+
 void vertex() { local_position=VERTEX; }
 void fragment() {
 	vec2 p=local_position.xz;
-	float patch=noise(p*0.04)*0.7+noise(p*0.15)*0.3;
-	float grain=noise(p*3.0)-0.5;
-	vec3 grass=mix(vec3(0.10,0.16,0.050),vec3(0.22,0.265,0.095),patch)+grain*0.010;
+	float patch=surface_noise(p*0.04)*0.7+surface_noise(p*0.15)*0.3;
+	float grain=surface_noise(p*3.0)-0.5;
+	vec3 grass=turf_sample(grass_texture,p);
+	float luminance=dot(grass,vec3(0.2126,0.7152,0.0722));
+	grass=mix(vec3(luminance),grass,0.85)*vec3(0.63,0.72,0.63);
+	grass*=0.95+0.10*patch;
 	float front_lawn=smoothstep(120.0,145.0,p.x)*(1.0-smoothstep(192.0,205.0,p.x))*(1.0-smoothstep(130.0,230.0,abs(p.y)));
-	float mowing=sin((p.x+sin(p.y*0.035)*5.0)*0.22);
-	grass*=mix(0.98+0.025*mowing,0.91+0.13*mowing,front_lawn);
-	vec2 uv=(p+vec2(600.0,700.0))/vec2(1200.0,1400.0);
-	vec3 layout=texture(infield_layout,uv).rgb;
-	layout*=step(0.0,uv.x)*step(uv.x,1.0)*step(0.0,uv.y)*step(uv.y,1.0);
+	grass*=1.0+mix(0.02,0.068,front_lawn)*turf_stripes(p.yx);
+	vec3 layout=vec3(0.0);
+	if (use_infield_layout) {
+		vec2 uv=(p+vec2(600.0,700.0))/vec2(1200.0,1400.0);
+		layout=texture(infield_layout,uv).rgb;
+		layout*=step(0.0,uv.x)*step(uv.x,1.0)*step(0.0,uv.y)*step(uv.y,1.0);
+	}
 	float paved=clamp(layout.r+layout.g+layout.b,0.0,1.0);
 	vec3 asphalt=vec3(0.115,0.12,0.115)+grain*0.008;
 	vec2 grid=p/17.0;

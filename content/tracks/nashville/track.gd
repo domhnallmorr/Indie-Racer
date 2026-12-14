@@ -1,5 +1,7 @@
 @tool
 extends Node3D
+const GRASS_TEXTURE = preload("res://content/tracks/kansas/textures/grass.png")
+var _grass_surface: ShaderMaterial
 ## Surfaces and collisions share exactly the same imported sample geometry.
 ## Build visuals in the 3D editor too; physics is only needed during play.
 var camera_positions: Array = []
@@ -20,6 +22,7 @@ func _ready() -> void:
 		tv_cameras = preload("res://game/camera/configured_track_tv_cameras.gd").new("res://content/tracks/nashville/tv_cameras.json", data)
 	bank_focus = _v(data.bank_focus)
 	pit_focus = _v(data.pit_focus)
+	_grass_surface = _ground_material(false)
 	for strip in data.strips:
 		_build_strip(strip)
 	var ground := MeshInstance3D.new()
@@ -28,9 +31,7 @@ func _ready() -> void:
 	plane.size = Vector2(10000,10000)
 	ground.mesh = plane
 	ground.position.y = -.2
-	var grounds := ShaderMaterial.new()
-	grounds.shader = preload("res://content/tracks/nashville/grounds.gdshader")
-	grounds.set_shader_parameter("infield_layout", preload("res://content/tracks/nashville/infield_layout.svg"))
+	var grounds := _ground_material(true)
 	ground.material_override = grounds
 	add_child(ground)
 	if not Engine.is_editor_hint():
@@ -38,7 +39,7 @@ func _ready() -> void:
 	var scenery := preload("res://content/tracks/nashville/scenery.gd").new()
 	scenery.name = "Scenery"
 	add_child(scenery)
-	scenery.build(data)
+	scenery.build(data, grounds)
 	_apply_environment()
 	var session: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/tracks/nashville/session.json"))
 	for box in session.pit_boxes:
@@ -48,6 +49,14 @@ func _ready() -> void:
 		label.rotation_degrees = Vector3(-90,float(box.heading_deg),0)
 		label.pixel_size = .045
 		add_child(label)
+
+func _ground_material(use_layout: bool) -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = preload("res://content/tracks/nashville/grounds.gdshader")
+	material.set_shader_parameter("infield_layout", preload("res://content/tracks/nashville/infield_layout.svg"))
+	material.set_shader_parameter("grass_texture", GRASS_TEXTURE)
+	material.set_shader_parameter("use_infield_layout", use_layout)
+	return material
 
 func _apply_environment() -> void:
 	_environment_host = get_parent().get_node_or_null("WorldEnvironment") as WorldEnvironment
@@ -98,7 +107,7 @@ func _build_strip(data: Dictionary) -> void:
 	var mat := _material(data.colour)
 	if data.get("double_sided",false):
 		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	builder.set_material(mat)
+	builder.set_material(_grass_surface if data.colour == "#647b43" else mat)
 	for i in range(rows.size()-1):
 		for j in range(rows[i].size()-1):
 			var a := _v(rows[i][j])

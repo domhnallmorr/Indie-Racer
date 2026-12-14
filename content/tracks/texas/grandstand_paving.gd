@@ -83,6 +83,7 @@ func _pave_run(start: float, end: float, profile: Callable, spans: Array) -> voi
 func _surface(kind: int, base: String, secondary: String) -> SurfaceTool:
 	var material := ShaderMaterial.new()
 	material.shader = SURFACE
+	material.set_shader_parameter("turf_detail",preload("res://content/tracks/kansas/textures/grass.png"))
 	material.set_shader_parameter("surface_kind", kind)
 	material.set_shader_parameter("base_color", Color(base))
 	material.set_shader_parameter("secondary_color", Color(secondary))

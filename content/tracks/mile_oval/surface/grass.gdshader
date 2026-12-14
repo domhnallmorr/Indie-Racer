@@ -1,11 +1,12 @@
 shader_type spatial;
-// Use the same turf atlas strip and three-metre scale as the backstraight bank.
+render_mode cull_disabled;
+#include "res://shared/materials/track/turf.gdshaderinc"
+uniform sampler2D turf_detail : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D atlas : source_color, filter_linear_mipmap, repeat_enable;
-uniform vec3 track_origin = vec3(0.0);
 varying vec2 ground_position;
 
 void vertex() {
-	ground_position = ((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - track_origin).xz;
+	ground_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
 }
 
 void fragment() {
@@ -25,6 +26,9 @@ void fragment() {
 		+ textureLod(atlas, vec2(0.0833, 0.75), 6.0).rgb
 		+ textureLod(atlas, vec2(0.25, 0.75), 6.0).rgb) * 0.25;
 	float footprint = max(length(dFdx(ground_position)), length(dFdy(ground_position)));
-	ALBEDO = mix(detail, distant, smoothstep(0.025, 0.25, footprint));
+	vec3 turf = mix(detail, distant, smoothstep(0.003, 0.035, footprint));
+	ALBEDO = turf * vec3(0.82, 0.96, 0.87) * turf_fibres(turf_detail, ground_position);
+	ALBEDO *= 1.0 + 0.068 * turf_stripes(ground_position);
 	ROUGHNESS = 1.0;
+	SPECULAR = 0.08;
 }

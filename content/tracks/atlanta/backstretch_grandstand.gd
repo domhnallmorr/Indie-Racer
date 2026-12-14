@@ -106,10 +106,7 @@ func _bank_vertex(x: float,z: float) -> Vector3:
 	return Vector3(-x,height+waviness,FRONT_Z-z)
 
 func _build_bank(paving: Material) -> void:
-	var grass := ShaderMaterial.new()
-	grass.shader = preload("res://content/tracks/homestead/ground_surface.gdshader")
-	grass.set_shader_parameter("base_color",Color("697648"))
-	grass.set_shader_parameter("secondary_color",Color("85835b"))
+	var grass := preload("res://content/tracks/atlanta/turf.tres")
 	var planted := SurfaceTool.new()
 	planted.begin(Mesh.PRIMITIVE_TRIANGLES)
 	planted.set_material(grass)

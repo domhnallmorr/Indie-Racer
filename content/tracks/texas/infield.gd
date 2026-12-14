@@ -138,6 +138,7 @@ func _build_camping() -> void:
 func _add_surface(key: String,base: String,secondary: String,kind: int) -> void:
 	var material := ShaderMaterial.new()
 	material.shader = SURFACE
+	material.set_shader_parameter("turf_detail",preload("res://content/tracks/kansas/textures/grass.png"))
 	material.set_shader_parameter("base_color",Color(base))
 	material.set_shader_parameter("secondary_color",Color(secondary))
 	material.set_shader_parameter("surface_kind",kind)

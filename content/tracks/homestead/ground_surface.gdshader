@@ -26,21 +26,18 @@ void fragment() {
  float footprint = max(length(dx), length(dy));
  vec3 color=base_color.rgb;
  if (surface_kind == 1) {
-  // Blend two scales and directions to hide repeats in the grass image.
-  vec2 fine_uv = p / 1.55;
-  float fine = texture(turf_detail, fine_uv).g;
-  float coarse = texture(turf_detail, turf_rotate(p) / 3.25 + vec2(0.31, 0.67)).g;
-  float fiber = mix(fine, coarse, 0.42);
-  color = turf_color(p, base_color.rgb, secondary_color.rgb, footprint);
-  color *= 1.0 + (fiber - 0.414) * 1.16;
+  color = turf_color(p, base_color.rgb, secondary_color.rgb, turf_grain(turf_detail, p));
+  float blade_height;
+  color *= turf_blades(turf_detail, p, blade_height);
   // Disturb the lighting normal in world X/Z using the same filtered fibers.
   // Fade the relief as the texture footprint grows at a grazing angle.
   float relief = 1.0 - smoothstep(0.026, 0.15, footprint);
   if (relief > 0.0) {
+   vec2 fine_uv = p / TURF_BLADE_SCALE;
    vec2 slope = vec2(
-    textureGrad(turf_detail, fine_uv + vec2(0.0084, 0.0), dx / 1.55, dy / 1.55).g,
-    textureGrad(turf_detail, fine_uv + vec2(0.0, 0.0084), dx / 1.55, dy / 1.55).g
-   ) - fine;
+    textureGrad(turf_detail, fine_uv + vec2(0.0084, 0.0), dx / TURF_BLADE_SCALE, dy / TURF_BLADE_SCALE).g,
+    textureGrad(turf_detail, fine_uv + vec2(0.0, 0.0084), dx / TURF_BLADE_SCALE, dy / TURF_BLADE_SCALE).g
+   ) - blade_height;
    NORMAL = normalize(NORMAL - mat3(VIEW_MATRIX) * vec3(slope.x, 0.0, slope.y) * 1.15 * relief);
   }
  } else {
