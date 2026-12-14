@@ -58,14 +58,6 @@ func _ready() -> void:
 			add_child(paving)
 			paving.build(strip.rows, _lap_length, $FrontstretchGrandstand, $BackstretchGrandstand, backstretch_access)
 	_build_ground()
-	var session: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/tracks/texas/session.json"))
-	for box in session.pit_boxes:
-		var label := Label3D.new()
-		label.text = str(session.pit_boxes.find(box)+1)
-		label.position = _v(box.position)+Vector3.UP*.04
-		label.rotation_degrees = Vector3(-90,float(box.heading_deg),0)
-		label.pixel_size = .045
-		add_child(label)
 
 func _apply_environment() -> void:
 	if Engine.is_editor_hint():

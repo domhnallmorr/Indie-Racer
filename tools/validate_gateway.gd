@@ -38,7 +38,7 @@ func run() -> void:
 	var reference: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/tracks/gateway/ai/reference_paths.json"))
 	var track: Node3D = main.get_node("MileOval")
 	check(track.has_node("Scenery/StartFinish/FlagStand"), "Flag stand in Private Testing")
-	check(track.has_node("PitStations/PitBoard01"), "Player's assigned shelter in Private Testing")
+	check(track.get_node("PitStations").shelter_count == 1, "Player's assigned shelter in Private Testing")
 	check(track.find_children("RaceCrowd*", "MultiMeshInstance3D", true, false).is_empty(), "Grandstands empty in Private Testing")
 	for path in ["MainFrontstretch/Seats","TurnOneGrandstand/Seats","TurnTwoGrandstand/Seats","MainPressBox/Glass","TurnOneTwoSuites/Glass","Paddock/GarageRoof","CatchFencing/Wire","Infield/Grass","PerimeterVerge/Grass","AdjacentDragStrip/Seats","IndustrialSurroundings/Cream","InfieldCamping/White","DistantTrees"]:
 		check(track.has_node("Scenery/"+path),"Scenery built: "+path)
@@ -118,8 +118,9 @@ func check_race_scenery() -> void:
 	root.add_child(race)
 	var track: Node3D = race.get_node("MileOval")
 	check(race.ai_cars.size() == 23, "2001 race field spawns")
-	var stations := track.get_node("PitStations").find_children("PitBoard*", "Label3D", false, false)
-	check(stations.size() == race.ai_cars.size() + 1, "A shelter for each occupied pit stall")
+	var stations := track.get_node("PitStations")
+	check(stations.find_children("*", "Label3D", true, false).is_empty(), "Shelters have no stall numbers")
+	check(stations.shelter_count == race.ai_cars.size() + 1, "A shelter for each occupied pit stall")
 	check(not track.find_children("RaceCrowd*", "MultiMeshInstance3D", true, false).is_empty(), "Race crowds appear")
 	var sky := environment.environment.sky.sky_material as ShaderMaterial
 	check(sky.get_shader_parameter("night") == 0.0, "Race starts in daylight")

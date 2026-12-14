@@ -86,22 +86,11 @@ func _ready() -> void:
 	add_child(details)
 	details.build(data, victory_lane, infield.PADDOCK_ELEVATION)
 	_wall_lettering(data)
-	var session: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/tracks/homestead/session.json"))
 	var stations = preload("res://content/tracks/homestead/pit_stations.gd").new()
 	stations.name = "PitStations"
 	stations.outline_material = _paved_material.duplicate()
 	stations.outline_material.set_shader_parameter("stall_paint",true)
 	add_child(stations)
-	for box in session.pit_boxes:
-		var label := Label3D.new()
-		label.text = str(session.pit_boxes.find(box)+1)
-		label.position = _v(box.position)+Vector3.UP*.04
-		label.rotation_degrees = Vector3(-90,float(box.heading_deg),0)
-		label.pixel_size = .045
-		label.modulate = Color(.91,.88,.80,.82)
-		label.outline_size = 5
-		label.outline_modulate = Color(.15,.15,.14,.62)
-		add_child(label)
 
 func _configure_environment() -> void:
 	var world := get_parent().get_node_or_null("WorldEnvironment") as WorldEnvironment

@@ -95,7 +95,7 @@ The paved surfaces reuse the project's asphalt and concrete textures. Gateway's
 road material follows the imported racing line for the rubbered-in groove, with
 paving seams, tar repairs and separate concrete wall joints. A starter's stand
 and Gateway wall lettering mark the timing stripe, with a dedicated TV1 shot.
-Occupied pit stalls have team-colour timing shelters and numbered boards on the
+Occupied pit stalls have team-colour timing shelters on the
 service apron. Grandstand spectators appear during races.
 
 Races start in daylight and progress through dusk to floodlights based on race

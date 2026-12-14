@@ -52,17 +52,9 @@ func _ready() -> void:
 	add_child(scenery)
 	scenery.build(data)
 	_apply_environment()
-	var session: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/tracks/pikes_peak/session.json"))
 	var stations := preload("res://content/tracks/pikes_peak/pit_stations.gd").new()
 	stations.name = "PitStations"
 	add_child(stations)
-	for box in session.pit_boxes:
-		var label := Label3D.new()
-		label.text = str(session.pit_boxes.find(box)+1)
-		label.position = _v(box.position)+Vector3.UP*.04
-		label.rotation_degrees = Vector3(-90,float(box.heading_deg),0)
-		label.pixel_size = .045
-		add_child(label)
 
 func _build_prairie_mesh() -> ArrayMesh:
 	# The close-spaced rows resolve the berms outside the backstretch. The rest

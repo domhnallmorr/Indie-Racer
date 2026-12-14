@@ -47,14 +47,6 @@ func _ready() -> void:
 	add_child(scenery)
 	scenery.build(data)
 	_apply_environment()
-	var session: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/tracks/kentucky/session.json"))
-	for box in session.pit_boxes:
-		var label := Label3D.new()
-		label.text = str(session.pit_boxes.find(box)+1)
-		label.position = _v(box.position)+Vector3.UP*.04
-		label.rotation_degrees = Vector3(-90,float(box.heading_deg),0)
-		label.pixel_size = .045
-		add_child(label)
 
 func _apply_environment() -> void:
 	_environment_host = get_parent().get_node_or_null("WorldEnvironment") as WorldEnvironment

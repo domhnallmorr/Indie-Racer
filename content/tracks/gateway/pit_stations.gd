@@ -3,6 +3,7 @@ extends "res://content/tracks/homestead/mesh_builder.gd"
 ## Fit team shelters and tool carts to the imported concrete behind the stalls.
 
 const SERVICE_SETBACK_M := 2.85
+var shelter_count := 0
 var _boxes: Array
 var _service_edges: Array[PackedVector3Array] = []
 
@@ -36,7 +37,8 @@ func match_assigned_cars(cars: Array, _pit_boxes: Array) -> void:
 		var canopy := "Team_" + colour
 		if not _materials.has(canopy):
 			_material(canopy, colour)
-		_build_station(index + 1, canopy)
+		_build_station(canopy)
+		shelter_count += 1
 	_finish()
 
 func _service_edge(stall: Vector3, toward_lane: Vector3) -> Vector3:
@@ -53,7 +55,7 @@ func _service_edge(stall: Vector3, toward_lane: Vector3) -> Vector3:
 				nearest = distance
 	return closest
 
-func _build_station(number: int, canopy: String) -> void:
+func _build_station(canopy: String) -> void:
 	for x in [-2.30, 2.30]:
 		for z in [-1.12, 1.12]:
 			_box("frame", Vector3(x, 0.025, z), Vector3(0.20, 0.05, 0.20))
@@ -77,11 +79,3 @@ func _build_station(number: int, canopy: String) -> void:
 		_box("steel", Vector3(1.70, y, -0.073), Vector3(0.57, 0.025, 0.025))
 	for x in [1.43, 1.97]:
 		_box("frame", Vector3(x, 0.08, -0.37), Vector3(0.15, 0.16, 0.48))
-	var board := Label3D.new()
-	board.name = "PitBoard%02d" % number
-	board.text = str(number)
-	board.font_size = 56
-	board.pixel_size = 0.0035
-	board.outline_size = 3
-	board.transform = _placement * Transform3D(Basis.IDENTITY, Vector3(0, 2.30, 1.271))
-	add_child(board)

@@ -40,7 +40,7 @@ hashes and the precise derivation are recorded in `source.json`.
   gantry, grandstands, palms, beach, ocean and stylised hotels are newly authored.
   The city is an approximation, not a building-by-building 1995 reconstruction.
 - The relevant PIT.LP segment seeds a separate service lane. It is shifted
-  inward to accommodate 26 numbered stalls and a pace-car bay. Entry/exit
+  inward to accommodate 26 stalls and a pace-car bay. Entry/exit
   openings, pit divider and an 80 km/h limiter are included. The source TXT
   describes 28 cars; this adaptation retains the game's 26 stalls plus pace bay.
 - Original RACE speeds are retained in `imported_speed_mps`. Active AI speeds

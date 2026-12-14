@@ -73,13 +73,6 @@ func _ready() -> void:
 	add_child(_team_stations)
 	_team_stations.build(session.pit_boxes)
 	_apply_environment()
-	for box in session.pit_boxes:
-		var label := Label3D.new()
-		label.text = str(session.pit_boxes.find(box)+1)
-		label.position = _v(box.position)+Vector3.UP*.04
-		label.rotation_degrees = Vector3(-90,float(box.heading_deg),0)
-		label.pixel_size = .045
-		add_child(label)
 
 func _apply_environment() -> void:
 	_environment_host = get_parent().get_node_or_null("WorldEnvironment") as WorldEnvironment

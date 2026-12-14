@@ -10,7 +10,7 @@ Race Weekend offers solo testing, practice, qualifying, and races against AI fie
 
 | Cockpit HUD at Atlanta | Atlanta at night | Indianapolis Motor Speedway |
 |:---:|:---:|:---:|
-| ![Cockpit view from the Atlanta starting grid with the race HUD and fuel panel](docs/assets/atlanta-cockpit-hud.jpg) | ![Floodlights over a banked turn at Atlanta](docs/assets/atlanta-night.png) | ![The Pagoda overlooking pit lane at Indianapolis](docs/assets/indianapolis-pagoda.png) |
+| ![Cockpit view from the Atlanta starting grid with the race HUD and fuel panel](docs/assets/atlanta-cockpit-hud.jpg) | ![Cars running two abreast through a floodlit banked turn at Atlanta](docs/assets/atlanta-night.png) | ![Cars racing down the Indianapolis front straight past the scoring pylon and grandstands](docs/assets/indianapolis-pagoda.png) |
 
 ## Run the game on Windows
 

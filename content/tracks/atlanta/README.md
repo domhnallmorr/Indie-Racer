@@ -20,7 +20,7 @@ records sampled edge heights and banking. The original DAT stays outside the
 project, and no original textures, scenery or opponent profiles are imported.
 
 Includes a 15.24 m road, apron, outer collision wall, start/finish markings,
-ordered lap timing, inspection cameras and a pit lane with 28 numbered
+ordered lap timing, inspection cameras and a pit lane with 28
 stalls. Road boundaries, pit layout and scenery remain provisional. The two
 inner source elevation lines have identical profiles; pit extensions beyond
 their coverage hold the innermost source height. The `ai/` directory contains

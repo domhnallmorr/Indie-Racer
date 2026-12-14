@@ -28,7 +28,7 @@ TV3 has a 10% chance per eligible draw and is skipped on consecutive picks.
 
 Includes a textured road, apron, outer collision wall, start/finish markings,
 ordered timing gates, inspection cameras and frontstraight pit access with
-27 numbered pit stalls at approximately 12.31 m spacing. Each has a 9 m by
+27 pit stalls at approximately 12.31 m spacing. Each has a 9 m by
 4.8 m painted box and a team canopy with equipment behind the infield pit wall.
 A separate pace-car bay sits on the infield side, 28 m past stall 1 and before
 the pit-speed exit line.

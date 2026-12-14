@@ -74,14 +74,6 @@ func _ready() -> void:
 	var museum := get_node_or_null("HallOfFameMuseum")
 	if museum != null:
 		ground.mesh = _ground_with_opening(museum.tunnel_ground_opening(),plane.size*.5)
-	var session: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/tracks/indianapolis/session.json"))
-	for box in session.pit_boxes:
-		var label := Label3D.new()
-		label.text = str(session.pit_boxes.find(box)+1)
-		label.position = _v(box.position)+Vector3.UP*.04
-		label.rotation_degrees = Vector3(-90,float(box.heading_deg),0)
-		label.pixel_size = .045
-		add_child(label)
 
 func _ground_with_opening(opening: Rect2,half_size: Vector2) -> ArrayMesh:
 	# Only the visible ground is cut for the Gate 2 approach. The original

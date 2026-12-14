@@ -77,14 +77,6 @@ func _ready() -> void:
 	_fence(data.fences)
 	for rows in data.get("extra_fences",[]):
 		_fence(rows,false)
-	var session: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/tracks/surfers_paradise/session.json"))
-	for i in range(session.pit_boxes.size()):
-		var box: Dictionary = session.pit_boxes[i]
-		var marker := Node3D.new()
-		marker.position = _v(box.position)
-		marker.rotation.y = deg_to_rad(box.heading_deg)
-		add_child(marker)
-		_label(str(i+1),Vector3(-2.3,2,0),.025,Color("#ffe1a1"),marker)
 
 func _configure_daylight() -> void:
 	if Engine.is_editor_hint():

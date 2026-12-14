@@ -52,8 +52,8 @@ to check camera activation, shot handoffs, wall passes and set rotation.
 ## Viewing in the Godot editor
 
 Open `content/tracks/texas/scenes/track.tscn` from the FileSystem panel and
-switch to the **3D** workspace. The track generates its surfaces, walls, ground
-and pit numbers in the editor, so you can inspect it without starting a session.
+switch to the **3D** workspace. The track generates its surfaces, walls and ground
+in the editor, so you can inspect it without starting a session.
 Select the **Texas** root and press **F** to focus, then use the mouse wheel to
 zoom, middle-drag to orbit, or hold the right mouse button and use **WASD** to
 fly around. If the track is clipped at a distance, increase **View Settings >

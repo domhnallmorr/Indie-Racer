@@ -65,7 +65,7 @@ Collision and render vertices share the same resulting surface. The infield
 terrain boundary follows the new paving, keeping terrain out of the pit route.
 Twenty-one stalls are spaced along the full row of 40 source anchors, with
 inherited lateral offsets and headings. The player starts in bay 1 near pit
-exit. A numbered team canopy sits behind the paddock wall for each bay. Pit and
+exit. A team canopy sits behind the paddock wall for each bay. Pit and
 speed-zone polygons include the complete stall footprint and the limit is 60 mph.
 Opponent sessions use the shared open-wheel controller; NASCAR speeds are excluded.
 

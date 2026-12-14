@@ -82,18 +82,10 @@ func _ready() -> void:
 	add_child(ground)
 	if not Engine.is_editor_hint():
 		ground.create_trimesh_collision()
-	var session: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/tracks/phoenix/session.json"))
 	var pit_stations := Node3D.new()
 	pit_stations.name = "PitStations"
 	pit_stations.set_script(preload("res://content/tracks/phoenix/pit_stations.gd"))
 	add_child(pit_stations)
-	for box in session.pit_boxes:
-		var label := Label3D.new()
-		label.text = str(session.pit_boxes.find(box)+1)
-		label.position = _v(box.position)+Vector3.UP*.04
-		label.rotation_degrees = Vector3(-90,float(box.heading_deg),0)
-		label.pixel_size = .045
-		add_child(label)
 
 func _configure_desert_environment() -> void:
 	var world := get_parent().get_node_or_null("WorldEnvironment") as WorldEnvironment

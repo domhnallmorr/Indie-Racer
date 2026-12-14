@@ -32,13 +32,6 @@ func build(boxes: Array) -> void:
 		light_fixture.mesh = lamp_mesh
 		light_fixture.position = Vector3(0,2.42,0.26)
 		station.add_child(light_fixture)
-		var number := Label3D.new()
-		number.text = "%02d" % (index+1)
-		number.position = Vector3(0,2.37,1.73)
-		number.font_size = 56
-		number.pixel_size = 0.0045
-		number.outline_size = 3
-		station.add_child(number)
 
 func set_race_light(intensity: float) -> void:
 	_task_lamp_material.emission_energy_multiplier = intensity*0.85

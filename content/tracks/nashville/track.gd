@@ -41,14 +41,6 @@ func _ready() -> void:
 	add_child(scenery)
 	scenery.build(data, grounds)
 	_apply_environment()
-	var session: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/tracks/nashville/session.json"))
-	for box in session.pit_boxes:
-		var label := Label3D.new()
-		label.text = str(session.pit_boxes.find(box)+1)
-		label.position = _v(box.position)+Vector3.UP*.04
-		label.rotation_degrees = Vector3(-90,float(box.heading_deg),0)
-		label.pixel_size = .045
-		add_child(label)
 
 func _ground_material(use_layout: bool) -> ShaderMaterial:
 	var material := ShaderMaterial.new()

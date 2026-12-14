@@ -88,7 +88,6 @@ func _ready() -> void:
 	tree_line.build(data, ground.position.y)
 	if not Engine.is_editor_hint():
 		ground.create_trimesh_collision()
-	var session: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/tracks/atlanta/session.json"))
 	var pit_stations = preload("res://content/tracks/atlanta/pit_stations.gd").new()
 	pit_stations.name = "PitStations"
 	add_child(pit_stations)
@@ -100,13 +99,6 @@ func _ready() -> void:
 	apron_details.name = "PitApronDetails"
 	add_child(apron_details)
 	apron_details.build(pit_stations.stations)
-	for box in session.pit_boxes:
-		var label := Label3D.new()
-		label.text = str(session.pit_boxes.find(box)+1)
-		label.position = _v(box.position)+Vector3.UP*.04
-		label.rotation_degrees = Vector3(-90,float(box.heading_deg),0)
-		label.pixel_size = .045
-		add_child(label)
 
 func _configure_environment() -> void:
 	var world := get_parent().get_node_or_null("WorldEnvironment") as WorldEnvironment

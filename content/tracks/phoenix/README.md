@@ -23,7 +23,7 @@ the dogleg, at native scale (1,609.802 m). The source archive stays outside the
 project. `source.json` records its hash and the import assumptions.
 
 Includes drivable road and apron, an outer collision wall, simple frontstraight
-pit access, 28 numbered stalls, start/finish markings, ordered lap timing and
+pit access, 28 stalls, start/finish markings, ordered lap timing and
 inspection cameras. Banking, transitions and longitudinal elevations come from
 the DAT's TRK cubic elevation records, with linear interpolation between its
 three lateral control lines. The sampled racing-surface bank ranges from about

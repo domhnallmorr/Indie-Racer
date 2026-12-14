@@ -17,7 +17,7 @@ the source elevation break at lateral 13.716 m; pit extensions hold the innermos
 source height beyond that coverage.
 
 Includes basic road, apron, an outer collision wall, finish markings, ordered lap
-timing, inspection cameras and a pit lane with 22 numbered service stalls. The
+timing, inspection cameras and a pit lane with 22 service stalls. The
 constant 21.336 m road width, pit footprint and scenery remain provisional.
 `source.json` records archive provenance and assumptions; `banking.json` records
 sampled road-edge heights and banking. The source DAT remains outside the project.
@@ -139,7 +139,7 @@ The straight pit lane has 22 service stalls at 8 m spacing, each marked with a
 6 m by 3.6 m box on the infield side. The passing lane remains clear. Each
 stall has a matching team canopy, timing desk and equipment behind the low
 wall, using the shared pit-station model. The session and manifest both list
-22 boxes; the pace-car position is outside the numbered row. Rebuilding the
+22 boxes; the pace-car position is outside the row. Rebuilding the
 pit layout preserves this setup and the enabled AI session modes.
 
 ## AI lines and pace (3 November 2026)
