@@ -17,15 +17,26 @@ func _ready() -> void:
 	position -= basis.x*(.55*.5+1.32*.5)
 	_pedestal()
 	_box("Display",Vector3(2.15,23,.65),Vector3(0,16,0),"171e22")
-	_box("Header",Vector3(2.2,2.1,.69),Vector3(0,28.6,0),"dedfd6")
+	_box("Header",Vector3(2.2,2.1,.69),Vector3(0,28.6,0),"171e22")
 	_box("Cap",Vector3(2.45,.15,.85),Vector3(0,29.7,0),"697575")
+	# Both faces carry the race panel above the live lamp display.
+	var panel := QuadMesh.new()
+	panel.size = Vector2(2.04,2.04)
+	var print_finish := StandardMaterial3D.new()
+	print_finish.albedo_texture = preload("res://content/tracks/indianapolis/indy_500_2001.svg")
+	print_finish.roughness = .86
+	panel.material = print_finish
 	for side in [-1.0,1.0]:
 		var board := Node3D.new()
 		board.position = Vector3(0,0,side*.35)
 		board.rotation_degrees.y = 0 if side > 0 else 180
 		add_child(board)
-		_label(board,"IMS",Vector3(0,28.8,.02),.012,Color("17374b"))
-		captions.append(_label(board,"IMS",Vector3(0,26.9,.015),.007,Color("f1d58c")))
+		var badge := MeshInstance3D.new()
+		badge.name = "RacePanel"
+		badge.mesh = panel
+		badge.position = Vector3(0,28.58,.01)
+		board.add_child(badge)
+		captions.append(_label(board,"LAP",Vector3(0,26.9,.015),.007,Color("f1d58c")))
 		for i in range(ROWS):
 			places.append(_label(board,"%02d  --" % (i+1),Vector3(0,26.05-i*.64,.015),.0065,Color("eeeece")))
 		_box("LampBase",Vector3(.51,.15,.51),Vector3(side*.87,29.84,0),"444a50")

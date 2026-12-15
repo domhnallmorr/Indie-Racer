@@ -35,7 +35,8 @@ func configure(track_node: Node3D, data, pole: Node3D, race: bool) -> void:
 	add_child(model)
 	global_transform = track.global_transform*data.pace_car_box
 	call_deferred("_update_visual_grounding")
-	_add_bay_label()
+	if track.get_meta("show_pace_car_label",true):
+		_add_bay_label()
 	if race:
 		start_formation()
 

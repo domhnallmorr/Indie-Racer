@@ -26,6 +26,7 @@ const SPECTATOR_BANK = preload("res://content/tracks/indianapolis/spectator_bank
 const SPECTATOR_GROUPS = preload("res://content/tracks/indianapolis/spectator_groups.gd")
 
 func _ready() -> void:
+	set_meta("show_pace_car_label",false)
 	if not Engine.is_editor_hint():
 		_apply_afternoon_light()
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/tracks/indianapolis/geometry.json"))

@@ -12,7 +12,7 @@ func _ready() -> void:
 	glazing.shader = preload("res://content/tracks/indianapolis/pagoda_glass.gdshader")
 	for spec in [["Concrete","b4b4a5"],["Steel","384947"],["Roof","66736b"],
 			["Glass","ffffff"],["Rail","a7b2a8"],["Sign","16272a"],
-			["White","e1e2cf"],["Red","af3433"],["Blue","263e68"],["Yellow","d3ae3b"]]:
+			["Red","af3433"],["Blue","263e68"],["Yellow","d3ae3b"]]:
 		var material := StandardMaterial3D.new()
 		material.albedo_color = Color(spec[1])
 		material.roughness = .8
@@ -37,12 +37,10 @@ func _ready() -> void:
 	for z in [-6.0,0.0,6.0]:
 		_box("Rail",Vector3(0,46,z),Vector3(.12,6,.12))
 		_flag(Vector3(0,48,z),"Blue" if z < 0 else ("Red" if z == 0 else "Yellow"))
-	# Monumental concrete side cores, glazing and horizontal floor bands remain visible
-	# from both directions down the straight.
+	# Pre-sponsorship top floor. Continue the glazing around both ends.
 	for side in [-1.0,1.0]:
-		_box("Concrete",Vector3(-1,23,side*11.15),Vector3(6,32,.4))
-		_box("White",Vector3(-1,37,side*11.42),Vector3(5,4,.16))
-		_text("IMS",Vector3(-1,37,side*11.55),0 if side > 0 else 180,.045)
+		for x in range(-8,9,2):
+			_box("Rail",Vector3(x,36.5,side*11.09),Vector3(.085,7,.1))
 	for key in batches:
 		var builder: SurfaceTool = batches[key]
 		builder.generate_normals()

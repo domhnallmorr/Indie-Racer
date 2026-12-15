@@ -219,6 +219,8 @@ geometry without rebuilding AI/session data; the full generator also applies it.
 `tools/capture_indianapolis_slow_lane.gd` checks surface/wall collisions and,
 when run with rendering, saves north-end overview and entry images in `tmp`.
 A roughly 30 m scoring pylon sits on the divider 75 m after start/finish.
+Its two header panels use an original approximation of the 85th Indy 500
+race badge. The exact race-day artwork has not been verified.
 Both faces display the first 33 places, with the top eight repeated on the
 Pagoda. The tower straddles the channel on two curved concrete walls with
 rounded openings and a clear passage below the display. The pedestal shape
@@ -373,6 +375,9 @@ under the eaves. It does not render a second view of track objects.
 The photo-inspired Pagoda in `pagoda.gd` is aligned with start/finish behind
 the pit lane, in the gap between the terraces. Five glazed storeys have stepped
 canopies, exposed steel supports, balcony rails, timing fascia and roof flags.
+The upper side windows are left clear for 2001. The [Bombardier sponsorship
+and rooftop advertising space](https://indymotorspeedway.com/v1/02news1.htm)
+were reported in March 2002.
 Its proportions are approximate. Material-batched scenery adds no road collisions.
 The finish marking is now a 0.9144 m Yard of Bricks spanning the racing surface,
 apron and full pit pavement, centred on the existing timing line. Staggered brick

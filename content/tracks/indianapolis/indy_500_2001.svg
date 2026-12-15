@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 256 256">
+  <rect width="256" height="256" fill="#141820"/>
+  <!-- Painted wing bars and the running number. -->
+  <path fill="#d9a749" d="M12 37l77 5 4 10-69-5zm17 16 65 4 3 9-56-4zm18 15 50 3 4 8-40-3zM244 37l-77 5-4 10 69-5zm-17 16-65 4-3 9 56-4zm-18 15-50 3-4 8 40-3z"/>
+  <circle cx="128" cy="52" r="36" stroke="#f6ce70" stroke-width="3" fill="#a71e26"/>
+  <g stroke="#fff5db" fill="none" stroke-width="5">
+    <rect x="106" y="38" width="13" height="27" rx="5"/>
+    <path d="M106 51h13m22-13h-14v12h12v15h-14"/>
+    <path stroke-width="2.5" d="M142 39h7m-3.5 0v9m6-10v10m0-5h5v5"/>
+  </g>
+  <g transform="translate(22 0) skewX(-10)">
+    <path fill="#e1ae50" d="M18 88h217v57H18z"/>
+    <path fill="#bd1828" d="M21 91h211v51H21z"/>
+    <!-- Hand-lettered Indy 500 -->
+    <path fill="#fff9e6" fill-rule="evenodd" d="M40 97h16v39H40zm23 0h17l19 21V97h14v39H97l-20-22v22H63zm57 0h33q15 0 15 14v11q0 14-15 14h-33zm15 10v19h12q6 0 6-6v-7q0-6-6-6zm33-10h17l10 14 11-14h17l-21 25v14h-15v-14z"/>
+    <path fill="#efbf60" stroke="#ffdf92" stroke-width="1.5" fill-rule="evenodd" d="M21 150h67v15H41v10h31q16 0 16 15v11q0 16-18 16H18v-16h43q6 0 6-5v-2q0-5-6-5H21zm92 0h30q18 0 18 17v33q0 17-18 17h-30q-18 0-18-17v-33q0-17 18-17zm9 15q-6 0-6 6v25q0 6 6 6h12q6 0 6-6v-25q0-6-6-6zm64-15h30q18 0 18 17v33q0 17-18 17h-30q-18 0-18-17v-33q0-17 18-17zm9 15q-6 0-6 6v25q0 6 6 6h12q6 0 6-6v-25q0-6-6-6z"/>
+  </g>
+  <path stroke="#e0b659" stroke-width="3" d="M19 226h205"/>
+  <path stroke="#fff6da" stroke-width="7" stroke-dasharray="8 8" d="M33 235h184m-192 7h184"/>
+</svg>
