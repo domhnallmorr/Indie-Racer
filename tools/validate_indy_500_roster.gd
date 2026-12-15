@@ -8,8 +8,10 @@ const STARTING_NUMBERS := [
 ]
 const INDY_LIVERY_NUMBERS := ["10", "16", "36", "41", "49", "52", "77", "98"]
 const G_FORCE_NUMBERS := ["3", "5", "16", "21", "24", "33", "35", "36", "44", "49", "50", "77", "88"]
-const G_FORCE_BODY := preload("res://content/vehicles/open_wheel/models/g_force_nose.glb")
-const DALLARA_BODY := preload("res://content/vehicles/open_wheel/models/dallara_nose.glb")
+const G_FORCE_BODY := preload("res://content/vehicles/open_wheel/models/g_force_2001.glb")
+const DALLARA_BODY := preload("res://content/vehicles/open_wheel/models/dallara_2001_nose.glb")
+const TCAM_SHROUD := preload("res://content/vehicles/open_wheel/models/tcam_shroud.glb")
+const REAR_WING := preload("res://content/vehicles/open_wheel/models/rear_wing_2001.glb")
 
 func _initialize() -> void:
 	call_deferred("validate")
@@ -30,12 +32,14 @@ func validate() -> void:
 	assert(main.ai_cars.size() == STARTING_NUMBERS.size())
 	assert(main.grid_ids.size() == 34 and main.player_grid_slot == 33)
 	assert(main.track_data.grid_columns == 3)
-	var g_force_mesh := get_body_mesh(G_FORCE_BODY, "GForceNose")
-	var dallara_mesh := get_body_mesh(DALLARA_BODY, "DallaraNose")
+	var g_force_parts := body_meshes(G_FORCE_BODY, "GForceNose")
+	var dallara_parts := body_meshes(DALLARA_BODY, "DallaraNose")
+	assert(has_g_force_profile(g_force_parts), "G-Force nose length, axle profile or deck blisters")
 	var player_visual: Node3D = main.player.get_node("Visual")
 	var player_nose := player_visual.find_child("Nose", true, false) as MeshInstance3D
-	assert(player_nose != null and player_nose.mesh == dallara_mesh and has_carbon_intake(player_nose))
-	assert(has_mirror_stalk_profile(player_visual, false))
+	assert(has_bodywork(player_visual, g_force_parts, main.player.player_livery))
+	assert(has_carbon_intake(player_nose))
+	assert(has_mirror_stalk_profile(player_visual, true))
 	var pit_ids := {main.player_state.assigned_pit_box_id: true}
 	for slot in range(main.ai_cars.size()):
 		var car = main.ai_cars[slot]
@@ -46,11 +50,14 @@ func validate() -> void:
 		var visual: Node3D = car.get_node("Visual")
 		var nose := visual.find_child("Nose", true, false) as MeshInstance3D
 		assert(nose != null, entry.id)
-		assert(nose.mesh == (g_force_mesh if g_force else dallara_mesh), entry.id)
 		assert(has_carbon_intake(nose), entry.id)
 		assert(has_mirror_stalk_profile(visual, g_force), entry.id)
 		var livery: Texture2D = load(entry.livery)
-		assert(mesh_uses_livery(nose, livery) and uses_livery(visual, livery), entry.id)
+		assert(has_bodywork(visual, g_force_parts if g_force else dallara_parts, livery), entry.id)
+		assert(uses_livery(visual, livery), entry.id)
+		if car.has_meta("visual_batches"):
+			var batches = car.get_meta("visual_batches")
+			assert(batches.batches.size() < batches.sources.size() / 2, entry.id)
 		assert(main.track_data.grid_row(slot) == floori(slot / 3.0))
 		var driver = car.get_node("Driver")
 		assert(driver.formation_row == main.track_data.grid_row(slot))
@@ -79,14 +86,79 @@ func validate() -> void:
 	assert(season.track_data.grid_lateral_offset(0) == -2.5)
 	await process_frame
 	season.free()
+	await process_frame
 	print("INDY 500 ROSTER PASSED: 33 historical starters and chassis, three-wide grid, race liveries and the season roster fallback.")
 	quit()
 
-func get_body_mesh(scene: PackedScene, mesh_node: String) -> Mesh:
+func body_meshes(scene: PackedScene, nose_name: String) -> Dictionary:
 	var body := scene.instantiate()
-	var mesh: Mesh = body.get_node(mesh_node).mesh
+	var shroud := TCAM_SHROUD.instantiate()
+	var parts := {
+		"Nose": body.get_node(nose_name).mesh,
+		"RollHoopFairing": shroud.get_node("RollHoopFairing").mesh,
+	}
+	shroud.free()
+	var wing := REAR_WING.instantiate()
+	for panel in ["RearWing", "RearEndplateLeft", "RearEndplateRight"]:
+		parts[panel] = wing.get_node(panel).mesh
+	wing.free()
+	for panel in ["FrontWing", "FrontEndplateLeft", "FrontEndplateRight", "ChassisDetails_Carbon",
+			"SidepodExit_045", "SidepodExit_047", "RearGearboxCover"]:
+		parts[panel] = body.get_node(panel).mesh
 	body.free()
-	return mesh
+	return parts
+
+func has_bodywork(visual: Node3D, parts: Dictionary, livery: Texture2D) -> bool:
+	for panel in parts:
+		var part := visual.find_child(panel, true, false) as MeshInstance3D
+		if part == null or part.mesh != parts[panel]:
+			return false
+		if panel != "ChassisDetails_Carbon" and not mesh_uses_livery(part, livery):
+			return false
+	return has_speedway_wing(visual)
+
+func has_speedway_wing(visual: Node3D) -> bool:
+	var wing := visual.find_child("RearWing", true, false) as MeshInstance3D
+	var bounds := wing.transform * wing.mesh.get_aabb()
+	if not bounds.size.is_equal_approx(Vector3(1.08, .0252, .36)):
+		return false
+	var paint := wing.get_active_material(0) as StandardMaterial3D
+	if paint == null or paint.roughness < .5 or paint.clearcoat > .15:
+		return false
+	for side in ["Left", "Right"]:
+		var plate := wing.get_node("../RearEndplate" + side) as MeshInstance3D
+		var box := plate.transform * plate.mesh.get_aabb()
+		if absf(box.size.x - .006) > .0001 or absf(box.end.y - bounds.end.y - .015) > .0001:
+			return false
+		var gap := bounds.position.x - box.end.x if side == "Left" else box.position.x - bounds.end.x
+		if absf(gap) > .0001:
+			return false
+	for name in ["RearWingBrackets", "RearWingScrewsLeft", "RearWingScrewsRight"]:
+		var fitting := wing.get_node("../" + name) as MeshInstance3D
+		if fitting.get_active_material(0).resource_name != "DallaraFasteners":
+			return false
+	return true
+
+func has_g_force_profile(parts: Dictionary) -> bool:
+	var nose: Mesh = parts.Nose
+	var wing: Mesh = parts.FrontWing
+	var overhang := wing.get_aabb().position.z - nose.get_aabb().position.z
+	if overhang < .24 or overhang > .27:
+		return false
+	var deck := Vector3.ZERO
+	var crown := 0.0
+	var vertices: PackedVector3Array = nose.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	for point in vertices:
+		var x := point.x + .0055
+		if absf(point.z + 1.34) < .02 and absf(x) < .05:
+			crown = maxf(crown, point.y)
+		if absf(point.z + .815) < .02:
+			if absf(x) < .025:
+				deck.y = maxf(deck.y, point.y)
+			elif absf(absf(x) - .142) < .025:
+				if x < 0: deck.x = maxf(deck.x, point.y)
+				else: deck.z = maxf(deck.z, point.y)
+	return crown > .46 and crown < .49 and deck.y > .57 and minf(deck.x, deck.z) > deck.y + .015
 
 func has_carbon_intake(nose: MeshInstance3D) -> bool:
 	for surface in range(nose.mesh.get_surface_count()):
@@ -127,5 +199,7 @@ func mesh_uses_livery(mesh: MeshInstance3D, livery: Texture2D) -> bool:
 	for surface in range(mesh.mesh.get_surface_count()):
 		var material := mesh.get_active_material(surface)
 		if material is StandardMaterial3D and material.albedo_texture == livery:
+			return true
+		if material is ShaderMaterial and material.get_shader_parameter("skin") == livery:
 			return true
 	return false

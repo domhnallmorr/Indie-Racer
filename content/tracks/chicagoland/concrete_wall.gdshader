@@ -2,13 +2,14 @@ shader_type spatial;
 render_mode cull_disabled;
 
 uniform sampler2D concrete_texture : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D event_paint : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec4 concrete_tint : source_color;
 uniform vec4 panel_blue : source_color = vec4(0.105, 0.243, 0.435, 1.0);
 uniform vec4 panel_gold : source_color = vec4(0.72, 0.55, 0.25, 1.0);
 uniform float lap_length = 0.0;
 
 varying vec3 world_position;
-#include "res://content/tracks/kansas/surface_detail.gdshaderinc"
+#include "res://shared/materials/track/wall_wear.gdshaderinc"
 
 void vertex() {
 	world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -34,21 +35,24 @@ void fragment() {
 			float finish_distance = min(station, lap_length - station);
 			float band = (1.0 - smoothstep(12.5, 12.57 + footprint.x, finish_distance))
 				* smoothstep(0.08, 0.10 + footprint.y, height)
-				* (1.0 - smoothstep(1.05, 1.08 + footprint.y, height)) * UV2.x;
+				* (1.0 - smoothstep(1.05, 1.08 + footprint.y, height)) * step(.5,UV2.y);
 			colour = mix(colour, mix(panel_gold.rgb, panel_blue.rgb, smoothstep(0.19, 0.22, height)), band);
+			// A small number of painted panels follow the wall curvature. Keep
+			// seams, weathering and tyre deposits on top of the lettering.
+			float centre = station < 300. ? 169. : (station < 680. ? 470. :
+				(station < 1090. ? 895. : (station < 1430. ? 1255. :
+				(station < 1820. ? 1630. : (station < 2130. ? 1965. : 2260.)))));
+			vec2 logo_uv = vec2(.5+(centre-station)/19., .5+(.63-height)/.93);
+			vec4 paint = texture(event_paint,logo_uv);
+			float mask = step(max(abs(logo_uv.x-.5),abs(logo_uv.y-.5)),.5)*step(.5,UV2.y);
+			colour = mix(colour,paint.rgb,paint.a*mask);
 		}
 		float panel = surface_hash(vec2(panel_cell, 1.0));
-		float contact_noise = lap_length > 0.0 ? surface_lap_noise(station, lap_length, 0.067, 6.0)
-			: surface_noise(vec2(station * 0.067, 6.0));
-		float wear_noise = lap_length > 0.0 ? surface_lap_noise(station, lap_length, 0.26, height * 8.0)
-			: surface_noise(vec2(station * 0.26, height * 8.0));
-		float contact = 0.30 + 0.17 * contact_noise;
-		float scuffs = (1.0 - smoothstep(0.025, 0.15, abs(height - contact)))
-			* smoothstep(0.42, 0.79, wear_noise);
 		float grime = 1.0 - smoothstep(0.035, 0.26, height);
-		colour *= 0.97 + 0.09 * panel - 0.24 * joint - 0.16 * grime - 0.32 * scuffs;
+		colour *= 0.97 + 0.09 * panel - 0.24 * joint - 0.16 * grime;
 	}
-	ALBEDO = colour * mix(vec3(0.8), grain, 0.34);
+	float rubber = wall_rubber(UV,UV2,grain.g+.25) * smoothstep(13.,15.,min(station,lap_length-station));
+	ALBEDO = colour * mix(vec3(0.8), grain, 0.34) * (1.-.94*rubber);
 	ROUGHNESS = 0.97;
 	SPECULAR = 0.12;
 }

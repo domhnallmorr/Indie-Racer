@@ -159,17 +159,28 @@ func corner_time(driver, samples: Array, choice: float, pace_fraction: float = 1
 func pass_viable(driver, candidate: float, leader: Node3D, gap: float) -> bool:
 	if not forecast_ready or not attack_forecast_enabled or gap <= driver.racecraft.alongside_gap_m:
 		return outside_pass_viable(driver,candidate,leader,gap)
+	# The double-apex forecast applies only between Turn 4 and Turn 1.
+	var craft = driver.racecraft
+	if not craft.quad_oval_turn_one.is_empty() and not craft.is_quad_oval_approach(driver):
+		return outside_pass_viable(driver,candidate,leader,gap)
 	# A useful run can be forecast before the chaser needs to leave the wake.
 	if gap > driver.racecraft.pull_out_gap(driver,leader,candidate):
 		return false
 	var rival := leader.get_node_or_null("Driver")
-	if driver.racecraft.forecast_pass_commitment and (rival == null or not rival.has_method("_scaled_reference_speed")):
-		# A human has no pace profile. Use observed closing speed over the same
-		# preview, shortened by the distance to the early part of the corner.
+	if rival == null or not rival.has_method("_scaled_reference_speed"):
+		# A human has no pace profile. Forecasts activated by groove costs
+		# also need observed closure, with the usual outside-corner veto.
 		var speed: float = driver.car.speed_mps
 		var preview_s := minf(pass_preview_s,_attack_horizon(driver)/maxf(8.0,speed))
-		return (speed-leader.speed_mps)*preview_s >= gap-driver.racecraft.alongside_gap_m
+		var reaches_overlap: bool = (speed-leader.speed_mps)*preview_s >= gap-driver.racecraft.alongside_gap_m
+		return reaches_overlap and outside_pass_viable(driver,candidate,leader,gap)
 	var forecast := attack_forecast(driver,candidate,leader,gap)
+	if candidate > 0 and craft.is_quad_oval_approach(driver) and not forecast.viable:
+		# A run can still be building when the preview ends. Require real
+		# closure and a forecast within one car length of overlap.
+		var closing: float = driver.car.speed_mps-leader.speed_mps
+		if closing > craft.closing_speed_mps and forecast.closing_mps > craft.closing_speed_mps and gap-forecast.gain_m <= 2.0*craft.alongside_gap_m:
+			return outside_pass_viable(driver,candidate,leader,gap)
 	return forecast.viable and outside_pass_viable(driver,candidate,leader,gap)
 
 func _attack_horizon(driver) -> float:
@@ -179,6 +190,10 @@ func _attack_horizon(driver) -> float:
 	if not corners.has(entry):
 		return INF
 	var to_entry := fposmod(driver.race_distances[entry]-driver.racecraft.own.x,driver.race_length_m)
+	# A frontstretch pull-out can reach overlap well into the banked
+	# complex. Account for the extra distance of the high groove too.
+	if driver.racecraft.is_quad_oval_approach(driver):
+		return to_entry+corners[entry].length*.75
 	if to_entry/maxf(8.0,driver.car.speed_mps) > pass_preview_s:
 		return INF
 	return to_entry+corners[entry].length*.35

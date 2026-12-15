@@ -11,6 +11,7 @@ import hashlib
 import json
 import math
 import struct
+from functools import lru_cache
 from pathlib import Path
 
 from nr2003_track import read_ptf
@@ -22,6 +23,11 @@ APRON_EDGE = REFERENCE_LATERAL+8.2296+7.5
 GAME_APRON_EDGE = 8.2296+7.5
 PIT_DATUM = .25
 HEIGHT_BLEND = 28.0
+STRAIGHT_PIT_X = 117.5
+PIT_STRAIGHT_TRANSITION_M = 85.0
+# Imported backstretch sections between the two retained access-road approaches.
+BACKSTRETCH_ACCESS_SECTIONS = range(24, 39)
+TURN_THREE_ACCESS_SECTIONS = range(40, 45)
 
 
 def smooth(t):
@@ -117,8 +123,11 @@ class Layout:
         self.distances = [s['distance_m'] for s in read('banking.json')['samples']]+[self.lap]
         self.reference = paths['reference_path']
         self.apron = next(s['rows'] for s in geometry['strips'] if s['name'] == 'Apron')
+        self.apron_edge = [row[-1] for row in self.apron]
         self.road = next(s['rows'] for s in geometry['strips'] if s['name'] == 'RacingSurface')
         self.starts = [s['start_m'] for s in self.segments]
+        self.pit_straight_start = source['events']['pit_lane_start_dlong']
+        self.pit_straight_end = self.nr_length + source['events']['pit_lane_end_dlong'] + .75
         # Rigid registration in the game's reflected X/Z plane. No scale fit.
         nr, icr = [], []
         for i in range(1000):
@@ -189,7 +198,7 @@ class Layout:
         t = max(0, min(1, (d-a[0])/(b[0]-a[0])))
         return a[1]+(b[1]-a[1])*t
 
-    def point(self, s, d, lift=0):
+    def registered_plan(self, s, d):
         # Register the NR inner road edge to the retained ICR2 inner edge.
         # Local correction absorbs the small difference between source ovals;
         # all decoded pit widths remain in metres without a scale fit.
@@ -197,7 +206,7 @@ class Layout:
         origin = self.aligned(self.native(s, REFERENCE_LATERAL))
         native = self.aligned(self.native(s, d))
         x, z = ref[0]-(native[0]-origin[0]), ref[2]+native[1]-origin[1]
-        apron = self.existing(s, [row[-1] for row in self.apron])
+        apron = self.existing(s, self.apron_edge)
         # Weld to the retained apron; source ovals have different tangents.
         edge = self.aligned(self.native(s, APRON_EDGE))
         seam = [ref[0]-(edge[0]-origin[0]), ref[2]+edge[1]-origin[1]]
@@ -205,6 +214,25 @@ class Layout:
                       if d <= APRON_EDGE else 1-smooth((d-APRON_EDGE)/6))
         x += (apron[0]-seam[0])*correction
         z += (apron[2]-seam[1])*correction
+        return x, z, apron[1]
+
+    @lru_cache(maxsize=4096)
+    def pit_centre_x(self, s):
+        return self.registered_plan(s, self.line(s))[0]
+
+    def point(self, s, d, lift=0):
+        x, z, apron_height = self.registered_plan(s, d)
+        station = s % self.nr_length
+        if station < self.nr_length / 2:
+            station += self.nr_length
+        transition = PIT_STRAIGHT_TRANSITION_M
+        if d > APRON_EDGE and self.pit_straight_start-transition < station < self.pit_straight_end+transition:
+            # Move all bands together so the concrete stalls, walls and lane
+            # lines follow PIT0. Blend longitudinally and pin the apron seam.
+            weight = (smooth((station-self.pit_straight_start+transition)/transition)
+                      * smooth((self.pit_straight_end+transition-station)/transition)
+                      * smooth((d-APRON_EDGE)/6))
+            x += (STRAIGHT_PIT_X-self.pit_centre_x(s))*weight
         if d <= APRON_EDGE:
             s0 = (s % self.nr_length)*self.lap/self.nr_length
             i = min(len(self.road)-2, max(0, bisect.bisect_right(self.distances, s0)-1))
@@ -217,7 +245,7 @@ class Layout:
             y = rows[j][1]+(rows[j+1][1]-rows[j][1])*f
         else:
             blend = smooth((d-APRON_EDGE)/HEIGHT_BLEND)
-            y = apron[1]*(1-blend)+(PIT_DATUM+self.native_height(s,d))*blend
+            y = apron_height*(1-blend)+(PIT_DATUM+self.native_height(s,d))*blend
         return [round(x,5),round(y+lift,5),round(z,5)]
 
     def boundary(self, s, a, b, mode=0):
@@ -259,6 +287,89 @@ class Layout:
         return self.point(s,d)[1]
 
 
+def inner_wall_strips(layout, strips):
+    """Close the retaining wall around the oval using the frontstretch wall's exact seams."""
+    imported = {s['name']:s['rows'] for s in strips if s['name'].startswith('PitWall_')}
+    exit_wall = imported['PitWall_11_00']
+    entry_wall = imported['PitWall_53_00']
+    exit_section = layout.segments[11]
+    start = exit_section['start_m'] + exit_section['length_m']
+    end = layout.segments[53]['start_m']
+
+    def cross_section(station):
+        pit_edge = sum(layout.line(station + offset) for offset in (-6.0, 0.0, 6.0)) / 3
+        lateral = max(APRON_EDGE + 4.3, pit_edge + 6.3)
+        a, b = [layout.point(station, lateral + thickness) for thickness in (0.0, .45)]
+        footing = [[p[0], -.25, p[2]] for p in (a, b)]
+        crown = [[p[0], round(p[1] + 1.05, 5), p[2]] for p in (a, b)]
+        return [footing[0], footing[1], crown[1], crown[0], footing[0]]
+
+    start_delta = [[a-b for a,b in zip(target, point)] for target,point in zip(exit_wall[-1], cross_section(start))]
+    end_delta = [[a-b for a,b in zip(target, point)] for target,point in zip(entry_wall[0], cross_section(end))]
+    rows = [exit_wall[-1]]
+    for station in samples(start, end)[1:-1]:
+        start_weight = 1 - smooth((station - start) / 32.0)
+        end_weight = 1 - smooth((end - station) / 32.0)
+        rows.append([[round(p+a*start_weight+b*end_weight, 5)
+                      for p,a,b in zip(point, start_shift, end_shift)]
+                     for point,start_shift,end_shift in zip(cross_section(station), start_delta, end_delta)])
+    rows.append(entry_wall[0])
+
+    options = {'colour':'#d6cec0', 'collision':True, 'double_sided':True, 'nr2003_pits':True}
+    yield dict(options, name='InnerWallApron', rows=rows)
+    yield dict(options, name='InnerWallPitExitLink', rows=[imported['PitWall_07_00'][-1], exit_wall[0]])
+
+
+def backstretch_access_verge(layout, apron_stations):
+    """Regular backstretch verge with native heights at the retained access-road seams."""
+    first = layout.segments[BACKSTRETCH_ACCESS_SECTIONS.start]
+    last = layout.segments[BACKSTRETCH_ACCESS_SECTIONS.stop - 1]
+    start = first['start_m']
+    end = last['start_m'] + last['length_m']
+
+    def seam_edge(section, station):
+        desc = next(f for f in reversed(section['surfaces']) if f['infield_mask'])
+        return layout.boundary(station, *desc['laterals'], desc.get('mode', 0))
+
+    start_edge = seam_edge(first, start)
+    end_edge = seam_edge(last, end - 1e-7)
+    stations = sorted(set(samples(start, end) + [s for s in apron_stations if start < s < end]))
+    rows = []
+    for station in stations:
+        start_weight = 1 - smooth((station - start) / 18)
+        end_weight = 1 - smooth((end - station) / 18)
+        native_weight = start_weight + end_weight
+        edge = APRON_EDGE + 5.0
+        edge += (start_edge - edge)*start_weight + (end_edge - edge)*end_weight
+        row = []
+        for column in range(7):
+            fraction = column / 6
+            point = layout.point(station, APRON_EDGE + (edge - APRON_EDGE)*fraction)
+            point[1] = round(.25 + (point[1] - .25)*(1 - fraction + fraction*native_weight), 5)
+            row.append(point)
+        rows.append(row)
+    return rows
+
+
+def turn_three_access_edges(layout, station):
+    """Keep the original pit-side grade and replace the old infield spur with a shoulder."""
+    first = layout.segments[TURN_THREE_ACCESS_SECTIONS.start]
+    last = layout.segments[TURN_THREE_ACCESS_SECTIONS.stop - 1]
+    start = first['start_m']
+    end = last['start_m'] + last['length_m']
+    section = next(sec for sec in reversed(layout.segments[TURN_THREE_ACCESS_SECTIONS.start:
+                                                          TURN_THREE_ACCESS_SECTIONS.stop])
+                   if sec['start_m'] <= station)
+    sample = min(station, section['start_m'] + section['length_m'] - 1e-7)
+    outer = max((f for f in section['surfaces'] if f['concrete'] is False
+                 and not (f['grass'] or f['paint'] or f['infield_mask'])
+                 and layout.boundary(sample, *f['laterals'], f.get('mode',0)) < 22),
+                key=lambda f:layout.boundary(sample, *f['laterals'], f.get('mode',0)))
+    outer_edge = layout.boundary(sample, *outer['laterals'], outer.get('mode',0))
+    inner_edge = 29.75 + (30.75 - 29.75) * (station-start)/(end-start)
+    return max(APRON_EDGE,outer_edge-.20), outer_edge, inner_edge-.14, inner_edge, inner_edge+3.0
+
+
 def build(source_folder=None):
     source = import_source(source_folder) if source_folder else read('pit_source.json')
     geometry, paths, session = read('geometry.json'), read('ai/reference_paths.json'), read('session.json')
@@ -280,6 +391,33 @@ def build(source_folder=None):
         if math.dist(layout.point(s, APRON_EDGE), row[-1]) > .00002:
             raise ValueError(f'Pit/apron seam does not match retained mesh at {s:.3f} m')
     for index, sec in enumerate(layout.segments):
+        if index in TURN_THREE_ACCESS_SECTIONS:
+            if index == TURN_THREE_ACCESS_SECTIONS.start:
+                start = sec['start_m']
+                last = layout.segments[TURN_THREE_ACCESS_SECTIONS.stop - 1]
+                end = last['start_m'] + last['length_m']
+                stations = sorted(set(samples(start,end) + [s for s in source_seams if start < s < end]
+                                      + [other['start_m'] for other in layout.segments
+                                         if start < other['start_m'] < end]))
+                edges = {s: [APRON_EDGE, *turn_three_access_edges(layout, s)] for s in stations}
+                for band, (colour, drivable) in enumerate([
+                    ('#647b43',False), ('#eee6cd',True), ('#535451',True),
+                    ('#eee6cd',True), ('#647b43',False),
+                ]):
+                    count = max(1,math.ceil(max(row[band+1]-row[band] for row in edges.values())/2))
+                    functions = [lambda s,t=i/count,band=band:
+                                 edges[s][band] + (edges[s][band+1]-edges[s][band])*t
+                                 for i in range(count+1)]
+                    strip(f'PitSurface_TurnThree_{band}',stations,functions,colour,drivable=drivable)
+                infield.extend(layout.point(s,edges[s][-1]) for s in stations)
+            continue
+        if index in BACKSTRETCH_ACCESS_SECTIONS:
+            if index == BACKSTRETCH_ACCESS_SECTIONS.start:
+                rows = backstretch_access_verge(layout, source_seams)
+                strips.append({'name':'BackstretchAccessVerge','rows':rows,'colour':'#647b43',
+                               'collision':True,'drivable':True,'ground_layout':True,'nr2003_pits':True})
+                infield.extend(row[-1] for row in rows)
+            continue
         start, end = sec['start_m'], sec['start_m']+sec['length_m']
         # Evaluate the left-hand limit at section ends; adjacent descriptors
         # can change topology abruptly at a merge opening.
@@ -331,7 +469,7 @@ def build(source_folder=None):
         return REFERENCE_LATERAL+(layout.line(s)-REFERENCE_LATERAL)*weight
     paths['pit_path']=[layout.point(s,driving_line(s),.008) for s in stations]
     paths['pit_source_distance_m']=stations
-    paths['pit_source']='NR2003 PIT0 lateral path, local reference alignment; smooth hand-offs to ICR2 road. Heights follow adapted surface.'
+    paths['pit_source']='NR2003 PIT0 with a straight frontstretch pit lane and smoothly blended ICR2 apron connections. Heights follow the adapted surface.'
 
     boxes=[]
     for i,(s,d,h) in enumerate(source['stalls']):
@@ -375,12 +513,14 @@ def build(source_folder=None):
         if not boundary or math.hypot(p[0]-boundary[-1][0],p[2]-boundary[-1][2])>.01:boundary.append(p)
     if math.hypot(boundary[-1][0]-boundary[0][0],boundary[-1][2]-boundary[0][2])<.01:boundary.pop()
     geometry['infield_boundary']=boundary
+    strips.extend(inner_wall_strips(layout, strips))
     geometry['nr2003_pits']={'source_file':'pit_source.json','source_length_m':lap,
                             'rigid_fit_rms_m':layout.fit_rms,'rigid_fit_max_m':layout.fit_max,
                             'registration_rotation_deg':math.degrees(layout.angle),
                             'local_reference_correction':True,'apron_plan_blend_width_m':6,'pit_height_offset_m':PIT_DATUM,'source_reference_lateral_m':REFERENCE_LATERAL,
                             'apron_height_blend_width_m':HEIGHT_BLEND,'limiter_end_allowance_m':.75,'stalls':len(boxes),
                             'entry_start_m':begin,'entry_end_m':speed_start,'exit_start_m':events['pit_lane_end_dlong'],
+                            'straight_lane_x':STRAIGHT_PIT_X,'straight_transition_m':PIT_STRAIGHT_TRANSITION_M,
                             'apron_merge_marker_m':events['lane_merge_dlong'],'exit_end_m':events['merge_from_pit_line_dlong']}
     manifest=read('manifest.json');manifest['pit_boxes']=len(boxes)
     if not (PACKAGE/'ai/race.lp.json').exists():
@@ -389,6 +529,7 @@ def build(source_folder=None):
     provenance['changes']='Native TRK plan and elevations including banking transitions and longitudinal undulations. Uniform vertical translation only on the oval. Authored constant-width road, outer wall and timing; NR2003-adapted pit geometry and access, detailed in pit_geometry. Original textures, scenery and stock-car speed profiles excluded.'
     provenance['pit_geometry']={'source':'pit_source.json','sha256':hashlib.sha256((PACKAGE/'pit_source.json').read_bytes()).hexdigest(),
                                 'changes':'NR2003 PTF pit surface/material boundaries, grass islands and positive-lateral low ground walls within the imported pavement fringe; PIT0 route and 43 track.ini stalls. Rigid fit plus local reference correction to retained ICR2 oval; apron plan seam welded and correction faded over 6 m; 28 m lateral height blend into NR pit heights translated to a +0.25 m floor. NR inner road edge at lateral 6.598702 m registered to ICR2 inner edge at 8.2296 m; retained apron ends at ICR2 lateral 15.7296 m. Limiter end has a 0.75 m allowance to contain the angled first stall footprint after registration. Original art and LP speeds excluded.'}
+    provenance['pit_geometry']['changes'] += ' The frontstretch pit corridor is straightened with an 85 m blend at each end.'
     for name,data in [('geometry.json',geometry),('ai/reference_paths.json',paths),('session.json',session),('manifest.json',manifest),('source.json',provenance)]:write(name,data)
     print(f'Nashville NR2003 pits: {len(boxes)} stalls; {len(paths["pit_path"])} route samples; rigid fit RMS {layout.fit_rms:.3f} m; retained ICR2 road/apron.')
 

@@ -76,10 +76,10 @@ def paint(p, normal, name, driver, *, primary_sponsor=meijer):
         elif 'FrontEndplate' in name:
             decals = [(bosch, -2.035, .16, .23, .045)]
         else:
-            decals = [(primary_sponsor, .36, .31, 1.12, .22),
-                      (number, .40, .855, .19, .18),
+            decals = [(primary_sponsor, .36, .295, 1.05, .19),
+                      (number, .49, .818, .19, .135),
                       (sprint, .76, .665, .56, .075),
-                      (coke_red, .87, .79, .30, .055),
+                      (coke_red, .754, .768, .27, .046),
                       (driver, -.40, .51, .39, .025),
                       (oldsmobile, -1.13, .25, .29, .035),
                       (bosch, 1.39, .24, .22, .045)]

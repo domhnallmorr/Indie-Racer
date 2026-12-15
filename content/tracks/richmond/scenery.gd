@@ -196,8 +196,7 @@ func _row_depth(row: int) -> float:
 	return row*0.82 + (2.2 if row >= 18 else 0.0)
 
 func show_race_crowd() -> void:
-	_crowd_material = ShaderMaterial.new()
-	_crowd_material.shader = preload("res://content/tracks/phoenix/crowd_sprite.gdshader")
+	_crowd_material = preload("res://shared/materials/grandstand_crowd.gd").create()
 	var sections := {
 		"Capital": 0.58, "Commonwealth": 0.82, "Veranda": 0.60, "DogwoodTurnOne": 0.65,
 		"DogwoodTurnTwo": 0.58, "HenricoBackstretch": 0.29, "OldDominionTurnThree": 0.24,

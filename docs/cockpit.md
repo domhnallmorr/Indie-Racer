@@ -8,7 +8,7 @@ controls.
 
 - **Right arrow** (or **5**): cockpit; **1–4:** existing exterior inspection views.
 - **Page Up:** cycle T-cam on the roll hoop, forward-facing nose, rear-facing crash structure.
-  The player car's T-cam shows the open-top Dallara-style wheel.
+  Use the number pad **+** and **−** to switch cars while keeping the same onboard view.
 - **Page Down:** chase the currently selected player or AI car; orbit angle follows the car through turns. **4** returns to player chase.
 - **Left arrow:** TV trackside camera.
 - **[ / ]:** decrease/increase vertical field of view (45–85°, default 65°).
@@ -38,43 +38,65 @@ The separate metric interior source is
 `source_art/vehicles/open_wheel/cockpit.blend`; its runtime export is
 `content/vehicles/open_wheel/models/cockpit.glb`. Run Blender with
 `--background --python tools/build_cockpit.py` to regenerate both (overwrites edits).
-The cockpit has a curved painted coaming, tapered carbon tub and a recessed
-instrument housing. The shoulder pads sit high under the painted lip. Braided
-cables run beneath them in rubber-lined metal clamps and terminate at bulkhead
-fittings. A flange joins the switch plate to the left of the LCD housing.
-The plate carries a labelled ignition toggle, pump knob and reset
-button as visual details. The right-hand gear lever moves along its slotted
+The cockpit has a curved painted coaming, a clear wind deflector and a recessed
+instrument housing. The upper front suspension links are visual details in
+the cockpit model. A stainless braid and separate red and black leads run
+behind the left switch plate. A clamped black hose runs above the right-hand
+gate. The ignition toggle and reset button are visual details.
+In any session, click **N** (Normal), **L** (Lean) or **XL** (Extra Lean) on
+the **FUEL MIX** dial. Its amber pointer follows the selected mix, including
+changes from F4, comma/period and [wheel buttons](wheel_controls.md).
+The dial retains that setting while fuel saving pauses in pit lane or under
+yellow. The **H** shortcut hides the HUD and leaves the dial usable.
+The right-hand gear lever moves along its slotted
 mount on accepted manual or automatic shifts and springs back to centre. Its
 shaft and knob share the `GearLeverPivot` node.
 
-The player's roll-hoop camera uses a 250 mm open-top Dallara-style wheel with
-three spokes and two thumb buttons. The rim follows the simulated steering angle.
-The wheel has its own Blender source and runtime GLB named
-`cockpit_steering_wheel` alongside the cockpit assets. Rebuild them with Blender
-`--background --python tools/build_cockpit_steering_wheel.py`.
+The player and AI share one roll-hoop camera interior. The centred 55° view
+shows a closed suede rim, three black spokes, a painted helmet crown and
+gloves gripping the wheel. The wheel centre sits 415 mm forward of the car's
+visual origin. The sleeves use the same
+two-bone elbow solver as the exterior AI driver. The wheel turns up to 100°
+in either direction. The camera follows the chassis and adds a small vibration
+at speed. Its first shadow split covers the nearest 8 m.
 
-The IR-05 dash fit is now authored in the interior model rather than applied with
-runtime width/rearward metadata. Camera framing is designed around the default
-seat/FOV; extreme settings may crop cockpit edges. The full LCD is verified at
-0.76, 0.80 and 0.84 m with the default 65-degree FOV.
+Only the driving cockpit renders the LCD. The T-cam has no instrument display.
+
+Rebuild the `cockpit_steering_wheel` Blender source and runtime GLB with
+`blender --background --python tools/build_cockpit_steering_wheel.py`.
+Reimport the GLB in Godot and run `tools/validate_onboard_cameras.gd`.
+Keep the glove wrist centres in sync with `CUFFS` in
+`game/camera/player_onboard_instruments.gd` when editing the grip pose.
+
+The interior model sets the dash position. The capture test checks LCD visibility
+at 0.76, 0.80 and 0.84 m with the default 65-degree FOV. It also checks both
+12 cm lateral limits at the default height. Extreme seat and FOV combinations
+can crop cockpit edges.
 
 The builder creates 1024-pixel carbon twill maps with 1.5 mm tows, pebbled foam,
 cable braid, satin metal and a finely grained black panel finish. The maps are
 packed into the Blend, embedded in the GLB and extracted alongside it by Godot
 on import. Keep the generated `cockpit_*.png` files and their
-import settings with the model. Static meshes are joined by material. Paint
-follows the player's body colour.
+import settings with the model. The builder bakes contact shadows into vertex
+colours before joining static meshes by material. The moving lever, fuel
+selector (`FuelMixPivot`) and clear deflector are excluded from the bake.
 
 The LCD is drawn by `game/ui/cockpit_dashboard.gd` into a 960×440 viewport and
-fitted to a rectangular aperture with 4 mm corner radii. It has segmented speed/gear digits,
+fitted to a 358 × 172 mm aperture with 4 mm corner radii. It has segmented speed/gear digits,
 a sweeping RPM bar, fuel in US gallons, current/last/best lap times and session name.
 Readouts refresh at 20 Hz using the existing player state and lap-timing node.
+The LCD uses the same green-flag range estimate as F4 for the selected fuel mix.
+Below three laps, the fuel field inverts and reads LOW FUEL. Below one lap,
+it flashes once per second while keeping the gallons visible. Refuelling to
+three laps or more restores the normal readout.
+
 With the Indianapolis or Texas travel suspension enabled, F ARB and R ARB show live front/rear
 anti-roll settings as bars and percentages. Longer means stiffer;
 100% fills half the 50-150% range. J/K soften/stiffen the front, U/I the rear,
 in 5% steps. Adjustments are for the session until saved through pit setup.
-Out-laps show dashes until timing is armed; race lap numbers stop at the scheduled
-distance. Refuelling status and the remaining service time appear along the bottom.
+Out-laps show dashes until timing is armed. In a race, the lap display shows the
+current lap and scheduled distance. Refuelling status and the remaining service
+time appear along the bottom.
 Unsupported water/oil readings are omitted. Speed is displayed in MPH; this does not
 change the physics or session units. See `player_physics.md` for controls and tuning.
 
@@ -90,12 +112,22 @@ reflection. Lower mirror resolution/update frequency if full-field performance n
 
 `game/camera/cockpit_view.gd` assembles the interior and instruments only for the
 display car in the main scene; the reusable external vehicle scene stays visual-only.
-Render layers: track 1, external car 2, interior 3, hidden cockpit driver parts 5.
+The track uses layer 1, the external player car 2, the driving interior 3,
+exterior driver parts 5, T-cam detail 6 and the original player wheel and arms 7.
+The selected AI car hides its exterior steering pivot during the T-cam shot.
 Inspection sees the external driver; cockpit hides the external driver, wheel,
 original lining and placeholder mirrors to prevent overlap with the new interior.
 
-`tools/capture_cockpit.gd` captures actual rendered pit, track, service and seat-height
-views under `builds/cockpit_*.png`. The on-track images use deterministic sample
+For the player G-Force, `chassis_bodywork.gd` builds a separate cockpit nose from
+the painted exterior surface once. It leaves the opening clear for the interior
+and lowers the deck by 75 mm at the rim, tapering to zero before the front axle.
+Both noses share the player livery and follow the suspension. The driver sees
+`CockpitNose` on layer 3. Exterior cameras see the complete `Nose` on layer 5.
+The player's `Visual` node sets `cockpit_trim_colour` to match the Tipperary blue.
+
+`tools/capture_cockpit.gd` saves rendered pit, track, race, service and seat-position
+views under `builds/cockpit_*.png`. It also saves close-ups of the switches and
+shifter from the driver’s eye point. The on-track images use deterministic sample
 telemetry in a frozen scene. It checks live readout mapping, lap states, accepted
 gear shifts, LCD framing, the H toggle/menu return, camera switching and mirror
 update states. Run with a graphical renderer, not `--headless`.

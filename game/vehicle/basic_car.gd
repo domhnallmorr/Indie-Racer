@@ -12,6 +12,7 @@ var driving_enabled := false
 var track_data
 var track: Node3D
 var player_state: Node
+var pit_lift_m := 0.0
 ## Temporary equal-mass contact model shared by reference AI and bicycle cars.
 const CAR_RESTITUTION := 0.35
 ## Horizontal barrier response. Friction is bounded by the normal impulse, so
@@ -85,6 +86,14 @@ func drive_step(delta: float, throttle: float, brake: float, steering: float) ->
 	player_state.speed_mps = speed_mps
 	_update_visual_grounding(delta)
 
+## Keep the air jacks out of the collision and road support calculations.
+func set_pit_lift(height: float) -> void:
+	var change := height - pit_lift_m
+	$Visual.position.y += change
+	if has_node("Cockpit"):
+		$Cockpit.position.y += change
+	pit_lift_m = height
+
 func _update_visual_grounding(delta: float) -> void:
 	# The upright collision box rests on its uphill edge. Tilting the mesh alone
 	# therefore leaves its tyres ~15 cm above a 9-degree bank. Fit the visual
@@ -108,7 +117,7 @@ func _update_visual_grounding(delta: float) -> void:
 	var lift := -INF
 	for i in range(contacts.size()):
 		lift = maxf(lift,points[i].y-($Visual.basis*contacts[i]).y)
-	$Visual.position.y = clampf(lift+.003,-.65,.35)
+	$Visual.position.y = clampf(lift+.003,-.65,.35) + pit_lift_m
 	if has_node("Cockpit"):
 		var offset: Vector3 = $Visual.get_meta("cockpit_offset",Vector3.ZERO)
 		$Cockpit.transform = $Visual.transform*Transform3D(Basis.IDENTITY,offset)
@@ -144,6 +153,7 @@ func _intersect_road_ray(query: PhysicsRayQueryParameters3D) -> Dictionary:
 	return hit
 
 func _reset_visual_grounding() -> void:
+	pit_lift_m = 0.0
 	$Visual.basis = Basis.IDENTITY
 	$Visual.position.y = 0.0
 	if has_node("Cockpit"):

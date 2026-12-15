@@ -114,7 +114,7 @@ def build(source):
                 + [point(s, pit_d(s)+6) for s in reversed(distances)]]
 
     exit_pose = pose(pit_end-50, pit_d(pit_end-50))
-    write('session.json', {'schema_version': 1, 'units': 'metres', 'path_based_pits': True,
+    write('session.json', {'schema_version': 1, 'units': 'metres', 'path_based_pits': True, 'full_tank_range_laps': 47.0,
           'race': {'laps': 10, 'full_distance_laps': 200, 'pace_speed_kph': 80, 'grid': {'origin': point(30, 0, .025),
                    'heading_deg': pose(30, 0)['heading_deg'], 'row_spacing_m': 9, 'lane_spacing_m': 5},
                    'green_point': point(0), 'green_normal': tangent(0)},

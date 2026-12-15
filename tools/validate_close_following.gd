@@ -1,6 +1,7 @@
 extends SceneTree
 var failures: Array[String] = []
 const DT := 1.0/60.0
+var resetter = preload("res://tools/validate_draft_racecraft.gd").new()
 
 func _initialize() -> void:
 	call_deferred("validate")
@@ -12,12 +13,12 @@ func check(ok: bool, message: String) -> void:
 func reset_craft(car) -> void:
 	var driver = car.get_node("Driver")
 	var craft = driver.racecraft
-	craft.opponent = null
+	resetter.reset(car)
+	driver.car_ghost = false
+	driver.profile_planner.control_elapsed = 1.0
+	driver.profile_planner.last_decision = {}
 	craft.lane = 0.0
 	craft.target_lane = 0.0
-	craft.cooldown_s = 0.0
-	craft.lane_change_blocked = false
-	craft.launch_weight = 0.0
 	driver.desired_speed_kph = 95.0*3.6
 
 func validate() -> void:
@@ -35,6 +36,8 @@ func validate() -> void:
 	for car in group:
 		car.get_node("Driver").rivals.assign(group)
 		car.player_state.request_departure()
+		car.player_state.is_in_pit_lane = false
+		car.player_state.is_in_pit_speed_zone = false
 	fixture.place(leader,118,0,90)
 	fixture.place(follower,109,0,90)
 	fixture.place(trailer,100,0,90)
@@ -42,10 +45,14 @@ func validate() -> void:
 	var craft = driver.racecraft
 	reset_craft(follower)
 	driver.desired_speed_kph = 90*3.6
-	craft.update(driver,DT)
-	check(craft.opponent == null,"Equal available pace should stay in tow")
+	for tick in range(ceili(craft.QUEUE_REPLAN_S/DT)+1):
+		craft.update(driver,DT)
+	check(craft.opponent == null and craft.queue_seconds == 0.0,"Equal available pace should stay in tow")
 	driver.desired_speed_kph = 95*3.6
-	craft.update(driver,DT)
+	for tick in range(ceili(craft.QUEUE_REPLAN_S/DT)-1):
+		craft.update(driver,DT)
+	check(craft.opponent == null and craft.queue_car == leader,"A profile choice must wait for sustained pace advantage")
+	craft.update(driver,2.0*DT)
 	print("CLOSE FOLLOW state=",craft.state," target=",craft.target_lane," blocked=",craft.lane_change_blocked)
 	check(craft.opponent == leader and craft.target_lane != 0 and not craft.lane_change_blocked,"Faster follower must leave a close three-car queue when a lane is clear")
 	var selected: float = craft.target_lane
@@ -102,7 +109,8 @@ func validate() -> void:
 		var contacts := 0
 		var max_offset := 0.0
 		var moved := false
-		for tick in range(2400):
+		var hz := Engine.physics_ticks_per_second
+		for tick in range(40*hz):
 			await physics_frame
 			for car in group:
 				var d = car.get_node("Driver")
@@ -111,12 +119,13 @@ func validate() -> void:
 					contacts += 1
 				if car != leader and absf(d.racecraft.lane) > .8:
 					moved = true
-			if tick%600 == 599:
-				print("QUEUE LIVE seconds=",(tick+1)/60.0," state=",craft.state," lane=",craft.lane," attempts=",craft.attempts," passes=",craft.passes," contacts=",contacts," offset=",max_offset)
+			if (tick+1)%(10*hz) == 0:
+				print("QUEUE LIVE seconds=",(tick+1)/hz," state=",craft.state," lane=",craft.lane," attempts=",craft.attempts," passes=",craft.passes," contacts=",contacts," offset=",max_offset)
 		check(moved and craft.attempts > 0,"Live follower must move out of the queue")
 		check(craft.passes+trailer.get_node("Driver").racecraft.passes > 0,"Live faster queue must complete a pass")
 		check(contacts == 0 and max_offset < 9.0,"Live queue escape must preserve contact and road clearance")
 	fixture.free()
+	resetter.free()
 	main.free()
 	for failure in failures:
 		push_error(failure)

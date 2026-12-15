@@ -15,8 +15,17 @@ Mile Oval). Cars catch the train at up to 130 km/h and form a single file with
 assistance limits speed to the assigned queue target. The HUD names the car to
 follow and instructs a player who passes it to let it back through.
 
-Pits open once the field has gathered and at least 15 seconds have elapsed,
-at a point where the entire queue can take the same first pit opportunity.
+The driving HUD and TV coverage show the time since yellow, pit status and
+the current reason for waiting. After the initial incident message, look for
+pace-car pickup, the number of cars in line and the first gap, pit activity,
+wave-around returns and distance to pace-car departure. The clock continues
+across phase changes. A cancelled restart shows the new incident.
+
+Pits can open after 15 seconds once the leader is 8–60 m behind the pace car
+and at least 75% of the on-track queue forms one group from the front with
+gaps of at most 100 m. The whole queue must still be in order with at least
+5 m between cars, below the catch-up speed plus 1 m/s, and able to take the
+same first pit opportunity.
 If the train straddles an AI pit-decision window or the physical pit entrance,
 opening waits until the tail has cleared it, with advance notice for the leader.
 Cars already in the pits or committed to entry when yellow appeared may finish
@@ -26,6 +35,10 @@ boundary excludes the racing surface where the exit rejoins the track. A player
 already circulating ahead of the deploying pace car keeps their place in the
 physical queue and can catch the car ahead at up to 130 km/h (81 mph).
 Emergency refuelling is permitted with one nominal green lap of fuel or less.
+Entering under that exception means rejoining at the rear. If the pits are
+still closed when service starts, the crew provides fuel only, targeting two
+green laps. If the pits open on the way to the stall, normal service is
+available. Opening mid-service does not change a stop already underway.
 Pit returns receive their place at a shared blend timing plane on the exit
 apron (60 m before the final authored pit-path point). Crossing order relative
 to track traffic determines the insertion point in the existing caution train;
@@ -81,15 +94,18 @@ receives the same permission and retains manual steering.
 
 Normal pit entry/service closes during this phase; emergency fuel and puncture
 service remain available. Race Control holds the restart until the wave cars
-have gathered, then reopens pits for at least one full pace-car lap. Strategy
+have gathered, then reopens pits. Race Control allows five seconds for the
+pit-open radio call before checking for one to green. Strategy
 choices do not reroll on reopening; normal low-fuel overrides remain available.
 Only one wave-around round is allowed per caution, so subsequent pit stops cannot
 produce another lap recovery in that same caution. Retiring or pitting during
 a wave removes that car from the pending group without awarding any lap.
 
-With completed pit cycles and a gathered field,
-Race Control announces one to green and switches off the amber lights. A further full pace-car lap precedes the
-return to the pits. With the pace car clear and the queue formed, the leader
+With completed pit cycles and the full queue formed at 5–45 m gaps,
+Race Control announces one to green and switches off the amber lights.
+The pace car aims for the next available pit approach, allowing at least
+five seconds of notice at pace speed. The field must still be gathered and
+pit cycles clear at departure. With the pace car clear and the queue formed, the leader
 launches within the track-authored final-corner zone. Green follows acceleration
 (or the zone end for a hesitant player), and followers react to the car immediately
 ahead after 0.15-0.30 seconds. See [starts and restarts](pace_car.md). Another

@@ -26,8 +26,8 @@ def stanley():
     return np.asarray(im)
 
 number=lettering('2',WHITE,True,'Impact')
-side=[(jm(),.43,.31,1.11,.235),(number,.38,.86,.18,.19),
-      (lettering('MENARDS',WHITE,True),.93,.77,.51,.085),
+side=[(jm(),.36,.295,1.05,.19),(number,.49,.818,.18,.135),
+      (lettering('MENARDS',WHITE,True),.82,.706,.425,.07),
       (lettering('FIRESTONE',WHITE,True),.93,.59,.42,.038),
       (lettering('DURACELL',WHITE,True),-1.14,.255,.38,.055),
       (stanley(),-.65,.29,.30,.10),
@@ -48,15 +48,15 @@ def paint(p,normal,name,decals):
             for art,cz,cy,w,h in decals:
                 overlay(c,art,(z-cz)/w*(-1 if normal[0]>0 else 1)+.5,.5-(y-cy)/h)
     if normal[1]>.45 and name=='Nose':
-        overlay(c,number,x/.22+.5,(z+1.46)/.29+.5)
-        overlay(c,menards,x/.28+.5,(z+1.88)/.13+.5)
-        overlay(c,quaker,x/.27+.5,(z+1.13)/.12+.5)
+        overlay(c,number,.5 - x / .22, .5 - (z + 1.46) / .29)
+        overlay(c,menards,.5 - x / .155, .5 - (z + 1.88) / .13)
+        overlay(c,quaker,.5 - x / .27, .5 - (z + 1.13) / .12)
     if 'RearEndplate' in name and abs(normal[0])>.65:
-        overlay(c,quaker,(z-1.93)/.38*(-1 if normal[0]>0 else 1)+.5,.5-(y-.79)/.075)
+        overlay(c,quaker,(z-2.30)/.3*(-1 if normal[0]>0 else 1)+.5,.5-(y-.79)/.075)
     if 'FrontEndplate' in name and abs(normal[0])>.65:
-        overlay(c,quaker,(z+1.84)/.28*(-1 if normal[0]>0 else 1)+.5,.5-(y-.12)/.035)
+        overlay(c,quaker,(z+2.035)/.235*(-1 if normal[0]>0 else 1)+.5,.5-(y-.15)/.035)
     if name=='RearWing' and normal[1]>.45:
-        overlay(c,letter_rear,x/.86+.5,(z-1.92)/.25+.5)
+        overlay(c,letter_rear,x/.86+.5,(z-2.30)/.25+.5)
     return c
 
 letter_rear=lettering('JM',WHITE,True,'Impact')

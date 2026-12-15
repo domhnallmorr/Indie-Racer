@@ -70,8 +70,7 @@ func _crowd(length: float, number: int) -> void:
 	sprites.use_custom_data = true
 	var quad := QuadMesh.new()
 	quad.size = Vector2(0.66, 1.5)
-	var material := ShaderMaterial.new()
-	material.shader = preload("res://content/tracks/phoenix/crowd_sprite.gdshader")
+	var material := preload("res://shared/materials/grandstand_crowd.gd").create()
 	quad.material = material
 	sprites.mesh = quad
 	sprites.instance_count = roundi(seats.size() * CROWD_FILL)

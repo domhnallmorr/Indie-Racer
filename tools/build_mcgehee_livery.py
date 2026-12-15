@@ -25,7 +25,7 @@ def badge():
     im.alpha_composite(raw,(48,34));return np.asarray(im)
 
 number=plate()
-side=[(number,.33,.61,.25,.15),(fram(),.87,.80,.39,.077),
+side=[(number,.49,.818,.2,.135),(fram(),.87,.697,.39,.077),
       (badge(),1.24,.54,.13,.075),
       (lettering('Firestone',WHITE,True),-.10,.50,.28,.035),
       (lettering('ROBBIE McGEHEE',WHITE),.26,.50,.34,.025),
@@ -52,7 +52,7 @@ def paint(p,normal,name,decals):
         for art,cz,cy,w,h in decals:
             overlay(c,art,(z-cz)/w*(-1 if normal[0]>0 else 1)+.5,.5-(y-cy)/h)
     if normal[1]>.45 and name=='Nose':
-        overlay(c,number,x/.23+.5,(z+1.66)/.28+.5)
+        overlay(c,number,.5 - x / .2, .5 - (z + 1.66) / .28)
     return c
 
 def build(filename='robbie_mcgehee_2001.png', extra_decals=()):

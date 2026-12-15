@@ -66,9 +66,9 @@ def paint(p, normal, name, driver):
             decals = [(team, .42, .33, .93, .14),
                       (motorsports, .42, .225, .72, .045),
                       (firestone, -.30, .46, .36, .05),
-                      (number, .40, .85, .17, .17),
+                      (number, .49, .818, .17, .135),
                       (driver, -.38, .535, .32, .028),
-                      (oldsmobile, .83, .74, .40, .045),
+                      (oldsmobile, .83, .721, .4, .045),
                       (bosch, 1.37, .31, .20, .038)]
         for art, cz, cy, w, h in decals:
             overlay(c, art, (z - cz) / w * (-1 if normal[0] > 0 else 1) + .5, .5 - (y - cy) / h)

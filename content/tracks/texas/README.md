@@ -245,11 +245,15 @@ Each original LP contains 728 records. The decoder's format reference is
   total about **72 m**, concentrated near the middle of each turn pair.
 - The road is 19 m wide, with an inside paved apron. Both rendering and collision
   use the same roughly 2 m longitudinal samples and transverse surface grid.
-- The race groove retains imported LP offsets, with a 12 m smoothing window.
-  Passing grooves retain the shared LP shape but are separated by 7.6 m within
-  the car-centre corridor. This leaves a usable alternative to RACE with the
-  planner's 3.2 m lateral reserve; 5.2 m between PASS lanes alone was insufficient.
-  The original passing lines are only about 3 m apart.
+- The base race groove uses the imported LP offsets with a 12 m smoothing
+  window. Through the quad-oval, a triangular filter extending 60 m each
+  way smooths the racing and passing lines in plan view. The high line
+  moves inwards after the second apex to leave room for steering corrections.
+  The planner checks for 3.15 m of separation before opening a pass. It can
+  carry an outside attack into Turn 1 once the lane change has settled.
+  Run `tools/validate_quad_oval.gd` with `-- --texas` for side-by-side checks
+  or `-- --texas --closing` for a live two-car passing run.
+  Add `--long` to start about 40 m behind.
 - The imported PIT.LP entry and exit blend into an authored straight service lane
   at Z=205 m, roughly 38 m inside the track's central inner edge (about twice the
   previous gap). All 26 race stalls and the pace-car stall share Z=197 m and a

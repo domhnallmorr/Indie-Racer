@@ -27,6 +27,13 @@ their coverage hold the innermost source height. The `ai/` directory contains
 shared reference paths, timing gates, player-derived speed data and authored
 racing/passing corridors.
 
+The Georgia sky uses a fixed cloud pattern with colours driven by the same
+daylight, sunset and night progression as the track lights. Distance haze
+starts 160 m from the camera. Two wooded ridges extend beyond the turn groves.
+The ridges and extra infield motorhomes are representative scenery. They
+have no collision shapes. The motorhomes share the three existing batches
+and use paired parking bays to leave space for their awnings.
+
 Press **Left Arrow** once for the TV view. It rotates to a different camera
 set automatically after about half a lap of driving, at the next suitable cut.
 TV1 and TV2 use cut distances from
@@ -96,9 +103,16 @@ requested earlier layout, not the modern backstretch parking area.
 
 The full outer wall has inward-leaning catch fencing, following actual sampled
 wall distances and elevations. The existing collision wall receives weathered
-off-white paint. Asphalt uses procedural aggregate, longitudinal paving joints,
-irregular tar repairs and corner rubber. Road UVs follow cumulative distance and
-cross-track metres, with curvature controlling the rubber strength. All imported
+off-white paint over the Kansas concrete texture. On the outer wall's racing
+face, UV2 stores lap fraction and a curvature weight offset by one. The shader
+uses these to place static tyre rubs, with heavier deposits in the turns.
+The wall caps, rear faces and pit walls carry only weathering.
+
+Asphalt uses the Kansas stone texture for grain and bump detail,
+with paving joints, resurfaced sections, tar repairs and loose rubber high on the banking.
+Road UVs follow cumulative distance and cross-track metres. Vertex colour red
+stores floodlight coverage and green stores the lateral fraction of the recorded
+`ai/race_line.json` groove. Curvature controls the strength of the static wear. All imported
 road geometry, banking and collision triangles remain unchanged.
 
 Scenery meshes are batched by material. Reused mesh/fence helpers and turf shading
@@ -156,10 +170,11 @@ to 10 m over the first 60 m, then returns to the frontstretch width beyond
 Turn 4. The inner wall continues from the backstraight around the verge
 and along the apron toward pit entry.
 
-The Turn 4 apron carries the inside edge's banking across the seam and
-eases back to the original flat profile before the pit-road entrance.
-The shaped section starts about 250 m before the entrance, giving cars
-room to peel off earlier in Turn 4.
+The Turn 4 apron rounds the bank over the first 1.2 m inside the white
+line. From there the pavement is level across the driving lane. The verge
+and wall follow its height, which blends back to pit-road height along
+the direction of travel. Both ends of the rounded strip share a single
+edge with the adjacent flat paving.
 
 At the Turn 3 approach, grass replaces the narrowing backstraight apron
 so the inner wall follows one smooth inward sweep, avoiding an outward
@@ -198,20 +213,41 @@ available player tarmac grip than the default. The track builder preserves it.
 
 ## AI speed reference
 
-`tools/build_atlanta_ai.py --telemetry PATH_TO_CSV` builds the AI package from
-an Atlanta recording and its matching CFG. The current reference is
-`practice_2026-11-01T13-33-44_10067.csv`: 22 clean ordered flying laps, fastest
-24.188719 s (CSV rows 118232–121134). It excludes pit-limited, off-tarmac,
-airborne and wall-contact laps. The selected lap's measured speeds are spatially
-mapped and lightly smoothed; no lap-time normalization is applied. The resulting
-1227-point profile integrates to 24.176800 s, spanning 347.1–376.7 km/h.
+Run `python tools/build_atlanta_ai.py --speeds-only --telemetry PATH_TO_CSV`
+with the matching CFG beside the CSV to update racing and passing speeds.
+Omit `--speeds-only` for a full rebuild after editing the track geometry.
 
-The lateral trace is smoothed and centered to leave room for both passing lines
-on the 15.24 m road. All paths use current banking heights. Tactical speeds are
+The 650 hp, 95% downforce profile uses the fifth of five clean laps from
+`practice_2026-12-14T15-26-28_33092543.csv`. The player ran 25.048098 s
+on warm tyres with 5.0 degrees front wing and 4.8 degrees rear wing.
+The builder checks the timing gates and excludes pit-limited, off-tarmac,
+airborne, wall-contact, drafting and dirty-air laps. It maps speed by track
+distance and subtracts the AI planner's estimated straight-line wind
+contribution before smoothing the trace. Live wind still applies.
+The 1,227 samples span 339.4 to 365.3 km/h and integrate to 25.044970 s
+on the existing racing line.
+
+The lateral trace stays near the centre except on the frontstretch. There the
+AI follows a continuous left arc, clipping both apexes about 2.7 m from the
+inside edge. The high groove stays open. The AI checks for 3.4 m of separation
+before starting a low pass and leaves room for cars already alongside.
+`tools/validate_quad_oval.gd` checks both apexes, a blocked outside lane
+and two- and three-wide overlaps with the player. Add `-- --closing` for
+a live two-car passing run. Add `--long` to start about 40 m behind.
+
+All paths use current banking heights. Tactical speeds are
 bounded by the shared controller limits; driver ratings, fuel, tyre state and AI
-strength still change the actual lap pace. The source lap contains about 29 gal
-of fuel, so its baseline compensates the shared fuel penalty once. Source CSV,
-metadata and geometry hashes are recorded in `ai/race.lp.json`.
+strength still change the actual lap pace. The baseline compensates for the
+source lap's 30.876 gal average fuel load once, then applies a 1.014 multiplier
+calibrated for the 2001 Atlanta roster at strength 100. The speed profile,
+calibration factors and input hashes are recorded in `ai/race.lp.json`.
+
+Atlanta's open-wheel AI settings live in `ai/profiles.json`.
+`cold_tyre_penalty_scale` is 0.60, reducing the fully cold lap-time penalty
+from 2.0 s to 1.2 s. The penalty falls to zero as the tyres warm up.
+`ai_max_dirty_air_speed_loss` is 0.015, allowing up to 1.5% lower target
+speed in corners depending on wake strength and curvature. The straight-line
+tow and warm clean-air speed profile are unchanged.
 
 Validation: `tools/validate_atlanta.gd` checks menu/private testing/scenery;
 `tools/validate_atlanta_ai.gd` exercises departure, merging and timed laps. Options
@@ -220,8 +256,10 @@ The race check also requests a fuel stop and checks service and rejoin.
 Geometry rebuilds retain AI session availability and the current track grip;
 rebuild the AI profile after modifying racing geometry.
 
-Atlanta's AI holds its chosen lane through the banked complexes and adjoining
-frontstretch bends. On pit exit, cars follow the paved apron through Turns 1
+Atlanta's AI holds its lane through the banked complexes. The roughly 600 m
+between them allows a driver to pull out across the quad-oval and carry
+an outside pass into Turn 1. The lane change needs room to settle before
+turn-in. On pit exit, cars follow the paved apron through Turns 1
 and 2 and blend into the inside groove on the backstretch. If traffic blocks the crossing,
 AI cars stay low and keep accelerating toward racing speed. They check
 again about 70 m farther along the apron and join the inside groove
@@ -229,10 +267,12 @@ when the predicted gap is clear. The pit travel lane runs 3.5 m toward
 the track from the pit guide. Compact 8 m stall connectors keep cars clear
 of neighbouring boxes, with a 30 km/h departure target through the short connector.
 
-The AI pit-in route uses the low line and braking trace from
-`practice_2026-12-04T19-05-39_43490.csv`. The recorded car crossed near
-the pit-road mouth. The AI moves onto the rounded Turn 4 apron earlier,
-then follows it into the travel lane and brakes for the painted limiter.
+For a scheduled stop, the AI commits on the backstretch and finishes
+the crossover about 60 m before Turn 3. It runs 5 m inside the white
+line around Turns 3 and 4, then eases towards the existing pit entrance.
+The braking targets follow the 14 December 2026 practice entries, with
+roughly 210 km/h through the main bend and 60 mph at the painted limiter.
+Fuel planning includes the longer approach from the backstretch.
 
 Validated on 1 November 2026: private testing/menu checks; two-car clean-air
 pace, practice and qualifying; 27-opponent practice release (all joined without

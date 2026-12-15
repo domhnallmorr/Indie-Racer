@@ -14,6 +14,7 @@ const KEYBOARD_GROUPS := {
 		["1–4", "Exterior cameras"],
 		["Right / 5", "Cockpit camera"],
 		["Left", "TV trackside camera"],
+		["Insert", "Activate Race Director. Manual camera shortcuts take over."],
 		["6 / 7", "Previous / next opponent outside cockpit"],
 		["Page Up", "Cycle T-cam / nose / rear camera"],
 		["Page Down", "Chase selected car (player or AI)"],
@@ -23,12 +24,14 @@ const KEYBOARD_GROUPS := {
 		["2 / 4 / 6 / 8", "Seat down / left / right / up (hold to repeat)"],
 		["[ / ]", "Adjust field of view"],
 		["Home", "Reset seat position and field of view"],
-		["F1–F5", "Lap timing / standings / fuel / tyres / loads"],
+		["F1–F6", "Lap timing / standings / relative / fuel / tyres / loads"],
 		["Wheel buttons", "Assign screen navigation in Wheel & Pedals. Up / Down scroll the standings."],
 	],
 	"RACE TOOLS": [
+		["F12 / 9 / F10", "Session menu / timing / controls"],
+		[", / .", "Fuel mix down (richer) / up (leaner). F4 shows fuel and range."],
 		["F8", "Call a test caution during a race"],
-		["F6", "Toggle 8× fast forward during AI qualifying runs. Normal speed resumes for your turn."],
+		["F7", "Toggle 8× fast forward during AI qualifying runs. Normal speed resumes for your turn."],
 		["J / K · U / I", "Indy anti-roll bars. Front / rear softer or stiffer, 5% per press (50–150%). Pit setup Apply saves the settings."],
 	],
 }
@@ -74,10 +77,13 @@ func _ready() -> void:
 		_add_driving_assists(help)
 	var guide := Label.new()
 	guide.text = "W / S\nThrottle / brake\n\nA / D\nSteer\n\nQ / E\nShift down / up\n\nM\nAutomatic / manual\n\nV / N\nReverse / neutral\n\nR\nReset to pit box or grid\n\n1–4\nExterior cameras\n\nRight arrow / 5\nCockpit camera\n\n6 / 7 (outside cockpit)\nPrevious / next opponent\n\nLeft arrow\nTV trackside camera\n\nPage Up\nCycle T-cam / nose / rear camera\n\nPage Down\nChase selected car (player or AI)\n\nNumpad + / -\nNext car ahead / behind (includes pits)\n\nCockpit: 2 / 4 / 6 / 8\nSeat down / left / right / up (hold to repeat)\n\nCockpit: [ / ] FOV\nHome resets cockpit position and FOV"
-	guide.text += "\n\nF1 / F2 / F3 / F4 / F5\nLap Timing / Standings / Fuel / Tyres / Loads"
-	guide.text += "\n\nWheel screen controls\nAssign Next / Previous screen and Screen up / down\nin wheel setup. Screens wrap through F1–F5.\nUp / down scroll the Standings screen."
+	guide.text += "\n\nF12 / 9 / F10\nSession menu / timing / controls"
+	guide.text += "\n\nF1 / F2 / F3 / F4 / F5 / F6\nLap Timing / Standings / Relative / Fuel / Tyres / Loads"
+	guide.text += "\n\nFuel mix (F4) in all sessions\nComma for richer, period for leaner.\nBoth can be assigned to wheel buttons."
+	guide.text += "\n\nWheel screen controls\nAssign Next / Previous screen and Screen up / down\nin wheel setup. Screens wrap through F1–F6.\nUp / down scroll the Standings screen."
+	guide.text += "\n\nInsert\nActivate Race Director. Manual camera shortcuts take over."
 	guide.text += "\n\nF8\nCall a test caution during a race"
-	guide.text += "\n\nF6 (qualifying)\nToggle 8× fast forward during AI runs.\nNormal speed resumes for your turn."
+	guide.text += "\n\nF7 (qualifying)\nToggle 8× fast forward during AI runs.\nNormal speed resumes for your turn."
 	guide.text += "\n\nIndy anti-roll bars (while driving)\nJ / K: front softer / stiffer\nU / I: rear softer / stiffer\n5% per press (50–150%); live settings on cockpit LCD.\nPit setup Apply saves the current settings."
 	guide.add_theme_font_size_override("font_size",14)
 	help.add_child(guide)

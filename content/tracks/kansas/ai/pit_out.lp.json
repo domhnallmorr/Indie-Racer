@@ -1,1 +1,1 @@
-{"schema_version":1,"departure_kph":30,"cruise_kph":150,"merge_acceleration_m":160}
+{"schema_version":1,"departure_kph":30,"cruise_kph":220,"merge_acceleration_m":940,"exit_speed_by_remaining_m":[[60,310],[160,298],[290,280],[490,248],[640,221],[790,176],[890,125],[940,74]],"speed_curve_source":"Estimated Kansas acceleration from the 45 mph line along the apron to the inside groove. Distances are metres before the AI join."}

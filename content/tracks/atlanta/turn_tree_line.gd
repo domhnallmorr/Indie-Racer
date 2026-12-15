@@ -20,6 +20,71 @@ func build(data: Dictionary, ground_y: float) -> void:
 		var mesh := make_tree(i, true)
 		_add_grove_batch("East"+TREE_NAMES[i], mesh, east_groves[i])
 		_add_grove_batch("West"+TREE_NAMES[i], mesh, west_groves[i])
+	_build_woodland(ground_y)
+
+# Two undulating ridges carry a continuous canopy beyond the detailed trees.
+# Keep the distant scenery out of collision and the directional shadow maps.
+func _build_woodland(ground_y: float) -> void:
+	const SECTIONS := 384
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 73491
+	var material := StandardMaterial3D.new()
+	material.vertex_color_use_as_albedo = true
+	material.roughness = 1.0
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var terrain := SurfaceTool.new()
+	terrain.begin(Mesh.PRIMITIVE_TRIANGLES)
+	terrain.set_material(material)
+	var crown := SphereMesh.new()
+	crown.radial_segments = 7
+	crown.rings = 3
+	crown.material = material
+	var canopy := MultiMesh.new()
+	canopy.transform_format = MultiMesh.TRANSFORM_3D
+	canopy.use_colors = true
+	canopy.mesh = crown
+	canopy.instance_count = SECTIONS * 2 * 4
+	var index := 0
+	for layer in range(2):
+		var radius := Vector2(810,640) + Vector2(345,345) * layer
+		var previous: Array[Vector3] = []
+		for i in range(SECTIONS+1):
+			var angle := TAU * (i % SECTIONS) / SECTIONS
+			var direction := Vector2.from_angle(angle)
+			var relief := sin(5*angle+layer*2.7)*.5 + sin(9*angle+layer)*.32 + cos(19*angle)*.18
+			var height := 18.0 + layer*23.0 + relief*(13.0+layer*12.0)
+			var section: Array[Vector3] = []
+			for offset in [-135.0,0.0,155.0]:
+				var pos: Vector2 = direction * (radius + Vector2.ONE*(offset+relief*35.0))
+				section.append(Vector3(pos.x,height if offset == 0.0 else ground_y-.5,pos.y))
+			if i > 0:
+				for j in range(2):
+					for vertex in [previous[j],section[j+1],section[j],previous[j],previous[j+1],section[j+1]]:
+						var tint := Color("637744").lerp(Color("354c36"),clampf(vertex.y/height,0,1))
+						terrain.set_color(tint.srgb_to_linear())
+						terrain.add_vertex(vertex)
+				for k in range(4):
+					var pos := previous[1].lerp(section[1], k*.25)
+					var depth := rng.randf_range(-14,14)
+					var width := rng.randf_range(10,21)
+					pos += Vector3(direction.x*depth,-height*absf(depth)/140.0,direction.y*depth)
+					var size := Vector3(width,rng.randf_range(6,14),width)
+					canopy.set_instance_transform(index,Transform3D(Basis.from_scale(size),pos))
+					canopy.set_instance_color(index,Color("304632").lerp(Color("687a47"),rng.randf()).srgb_to_linear())
+					index += 1
+			previous = section
+	terrain.generate_normals()
+	terrain.index()
+	var hills := MeshInstance3D.new()
+	hills.name = "WoodedRidges"
+	hills.mesh = terrain.commit()
+	hills.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(hills)
+	var trees := MultiMeshInstance3D.new()
+	trees.name = "DistantCanopy"
+	trees.multimesh = canopy
+	trees.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(trees)
 
 func _plant_groves(wall: Array, ground_y: float, east_groves: Array[Array], west_groves: Array[Array]) -> void:
 	var random := RandomNumberGenerator.new()

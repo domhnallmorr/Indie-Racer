@@ -1,4 +1,6 @@
 shader_type sky;
+#include "res://shared/materials/weather/sky_clouds.gdshaderinc"
+uniform bool session_clouds = false;
 
 uniform sampler2D panorama : source_color, filter_linear, repeat_enable;
 // Align the painted city base just below the track horizon.
@@ -30,4 +32,15 @@ void sky() {
 	float seam_weight = 0.5 * (1.0 - smoothstep(0.0, 0.012, edge_distance));
 	vec3 opposite = texture(panorama, vec2(1.0 - uv.x, uv.y)).rgb;
 	COLOR = mix(painted, opposite, seam_weight);
+	if (session_clouds && uv.y < .49) {
+		// Retain the painted skyline and match its clear band above the roofs.
+		vec3 haze = textureLod(panorama, vec2(.5, .48), 0.0).rgb;
+		vec3 blue = textureLod(panorama, vec2(.5, .12), 0.0).rgb;
+		vec3 air = mix(haze, blue, smoothstep(.47, .83, EYEDIR.y));
+		vec3 layers = sky_clouds(EYEDIR, POSITION, AT_CUBEMAP_PASS);
+		air = mix(air, vec3(.90,.95,1.0), layers.z * .16);
+		vec3 cloud = mix(vec3(.58,.73,.89), vec3(.98,.99,1.0), smoothstep(.5,.8,layers.x));
+		air = mix(air, cloud, layers.y * smoothstep(.28,.48,EYEDIR.y) * .85);
+		COLOR = mix(COLOR, air, 1.0 - smoothstep(.465,.49,uv.y));
+	}
 }

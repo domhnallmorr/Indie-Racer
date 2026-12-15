@@ -34,11 +34,26 @@ rotates sets automatically at a suitable cut.
 
 ## Opponent AI
 
-The Godot groove and passing limits use the NR2003 Kansas `race.lp`,
-`minrace.lp` and `maxrace.lp` lateral samples, mapped to the retained oval
-using normalized lap distance and the same lateral datum as the pit lane.
+The builder maps the NR2003 Kansas `race.lp`, `minrace.lp` and `maxrace.lp`
+lateral samples to the retained oval using normalized lap distance and
+the same lateral datum as the pit lane. It reduces the racing line's
+lateral sweep to leave a 4.2 m passing groove on each side. All three
+paths follow the banking and retain 1.7 m of clearance to the road edges.
 The speed profile uses a provisional open-wheel estimate based on curvature
-and banking.
+and banking. Kansas uses a 102 m/s straight-line cap and 42 m/s² lateral
+acceleration before banking. The same limits apply when building both passing
+lanes. The racing line targets 362–367 km/h and a 23.667 s reference lap.
+
+The AI pit exit curve in `ai/pit_out.lp.json` measures distance back from
+the inside-groove join. It targets 248 km/h with 490 m left and 310 km/h
+with 60 m left. The 45 mph limiter still applies in the marked zone.
+Under green, the player controls the gap to departing AI on the apron.
+
+Drivers can carry an inside or outside pass through a bend if they
+complete the lane change before turn-in. The driver checks the full lap
+for at least 3.4 m of outside separation before using the continuous high
+line. The 20 m following reserve remains in effect. See the
+[passing window and full-field tests](../../../docs/passing_windows.md).
 
 Run `python tools/build_kansas_ai.py` to rebuild from the cached samples.
 Pass `--lp-dir <NR2003 Kansas folder>` to refresh them from the original files.
@@ -59,6 +74,12 @@ PIT0 determines the passing route. Matching collision meshes, stall areas and
 limiter polygons cover the new layout. Painted transverse lines mark the limiter
 start and end. The exit route continues beyond the limiter to the source merge
 station near the backstretch.
+
+On a normal pit stop the AI leaves the racing line over 190 m of the
+backstretch. It reaches the middle of the apron about 80 m before Turn 3,
+holds roughly 240–245 km/h through the bend and brakes into pit road.
+`tools/build_kansas_pits.py` generates this separate approach in
+`ai/reference_paths.json`. It rejoins PIT0 about 55 m before the limiter.
 
 The NR reference lap is 2,413.239 m, compared with the retained ICR2 2,415.885 m.
 A rigid horizontal registration has 5.969 m RMS residual; local corrections at
@@ -158,10 +179,19 @@ cache from the separate **NR2003** installation with:
 python tools/build_kansas_pits.py --source 'C:\Papyrus\NASCAR Racing 2003 Season\tracks\kansas'
 ```
 
-Godot runtime validation: `--headless --path . --script tools/validate_kansas.gd`.
-Checks cover menu restrictions, solo spawning, road/pit collision heights,
+Run `--headless --path . --script tools/validate_kansas.gd` for runtime validation.
+Checks cover session availability, solo spawning, road/pit collision heights,
 collision banking, ordered lap timing, pit departure, reset, scenery construction,
 grass-bank rise and collision, and environment restoration.
+
+Run `--headless --path . --fixed-fps 120 --script tools/validate_kansas_passing.gd -- --no-telemetry --seed=42`
+and repeat with `--seed=1234` to check the 22-car AI field from formation
+through 145 seconds of racing.
+
+Run `--headless --path . --fixed-fps 120 --script tools/validate_kansas_exit.gd -- --no-telemetry`
+to check AI exit speeds and player following on both sides of the limiter line.
+Use `tools/validate_kansas_entry.gd` with the same options to check the
+apron line, corner pace, limiter approach and return to the stall.
 
 `--headless --path . --script tools/validate_kansas_pits.gd` additionally checks
 all 2,188 pit route samples, both tyre tracks, all 43 complete stall footprints,
@@ -180,6 +210,5 @@ pit lane, pit overview, entry, exit and two real cockpit/mirror views into
 game scene and static batching. Geometry rebuilds leave the separate scenery
 scripts and authored masks intact.
 
-Future work: refine period measurements and textures, racing-surface boundaries,
-opponent paths and pacing, then race validation before enabling additional
-`supported_session_modes`.
+Future work includes refining period measurements, textures, racing-surface
+boundaries and opponent pacing, and testing full races with pit stops.

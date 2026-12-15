@@ -68,7 +68,7 @@ func run() -> void:
 	assert(metadata.get_value("run","integration").scheme == "bounded_euler_v1","Log identifies the numerical solver separately from car setup")
 	assert(metadata.get_value("run","force_feedback").rack_reference_nm == 800.0,"Telemetry records the FFB normalization used")
 	var wear: Dictionary = metadata.get_value("run","tyre_wear")
-	assert(wear.model == "load_scrub_v3" and wear.grip_wear_exponent == 2.0)
+	assert(wear.model == "load_scrub_v4" and wear.grip_wear_exponent == 2.0)
 	assert(wear.slide_wear_gain == 8.0 and wear.slide_wear_max == 9.0)
 	assert(is_equal_approx(wear.scrub_scale,player.sim.TYRE_SCRUB_WEAR_SCALE))
 	assert(is_equal_approx(wear.wear_rate,player.player_state.tyre_wear_rate))

@@ -1,20 +1,36 @@
-extends Control
-## Brief race-control flag, drawn as a rippling cloth mesh in screen space.
+extends "res://game/ui/broadcast_panel.gd"
+## Brief race-control flag aligned with the top-left driving HUD.
 enum Flag { GREEN, YELLOW, CHEQUERED }
 const DURATION := 6.0
-const COLUMNS := 32
-const ROWS := 8
+const TINT := [Color("90d5ac"), Color("ffce72"), Color("e1e6ed")]
+const CLOTH := [Color("58d78b"), Color("ffc349"), Color("f7f8f6")]
+
 var flag := Flag.GREEN
 var elapsed := 0.0
+var cloth_material := ShaderMaterial.new()
 
 func _ready() -> void:
+	super()
 	set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	offset_left = -148.0
-	offset_right = 12.0
-	offset_top = 20.0
-	offset_bottom = 140.0
-	scale = Vector2(0.8, 0.8)
+	offset_left = -130
+	offset_right = -18
+	offset_top = 18
+	offset_bottom = 86
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	# Keep the fabric in one draw call. Only its wave phase changes each frame.
+	var plane := PlaneMesh.new()
+	plane.orientation = PlaneMesh.FACE_Z
+	plane.size = Vector2(65, 38)
+	plane.subdivide_width = 55
+	plane.subdivide_depth = 9
+	var cloth := MeshInstance2D.new()
+	cloth.name = "Cloth"
+	cloth.position = Vector2(57.5, 30.6)
+	cloth.mesh = plane
+	cloth_material.shader = preload("res://game/ui/flag_cloth.gdshader")
+	cloth.material = cloth_material
+	add_child(cloth)
 	hide()
 	set_process(false)
 
@@ -33,6 +49,9 @@ func fly(next_flag: Flag) -> void:
 	flag = next_flag
 	elapsed = 0.0
 	modulate.a = 0.0
+	cloth_material.set_shader_parameter("elapsed", elapsed)
+	cloth_material.set_shader_parameter("cloth_colour", CLOTH[flag])
+	cloth_material.set_shader_parameter("chequered", flag == Flag.CHEQUERED)
 	show()
 	set_process(true)
 	queue_redraw()
@@ -43,37 +62,12 @@ func _process(delta: float) -> void:
 		hide()
 		set_process(false)
 		return
-	modulate.a = minf(clampf(elapsed / 0.18, 0.0, 1.0), clampf((DURATION - elapsed) / 0.55, 0.0, 1.0))
-	queue_redraw()
-
-func _cloth_point(u: float, v: float) -> Vector2:
-	var wave := sin(u * TAU * 1.4 - elapsed * 10.0)
-	return Vector2(22.0 + u * 120.0, 18.0 + v * 72.0 + wave * u * 10.0 + u * u * 5.0)
+	modulate.a = smoothstep(0.0, 0.18, elapsed) * (1.0 - smoothstep(DURATION - 0.55, DURATION, elapsed))
+	cloth_material.set_shader_parameter("elapsed", elapsed)
 
 func _draw() -> void:
-	# A subtle hand-wave swings the pole while ripples travel to the free edge.
-	draw_set_transform_matrix(Transform2D(sin(elapsed * 5.0) * 0.06, Vector2(12.0, 112.0)) * Transform2D(0.0, Vector2(-12.0, -112.0)))
-	draw_line(Vector2(22, 14), Vector2(22, 112), Color(0.02, 0.025, 0.03, 0.8), 7.0, true)
-	draw_line(Vector2(22, 14), Vector2(22, 112), Color("c9d2db"), 3.0, true)
-	for column in range(COLUMNS):
-		var u := float(column) / COLUMNS
-		var next_u := float(column + 1) / COLUMNS
-		for row in range(ROWS):
-			var v := float(row) / ROWS
-			var next_v := float(row + 1) / ROWS
-			var color := Color("25dc65") if flag == Flag.GREEN else Color("ffcf24")
-			if flag == Flag.CHEQUERED:
-				color = Color("f5f5ed") if (column / 4 + row) % 2 == 0 else Color("171b20")
-			var shade := 0.84 + 0.16 * cos(u * TAU * 1.4 - elapsed * 10.0)
-			color = Color(color.r * shade, color.g * shade, color.b * shade)
-			draw_colored_polygon(PackedVector2Array([
-				_cloth_point(u, v), _cloth_point(next_u, v),
-				_cloth_point(next_u, next_v), _cloth_point(u, next_v),
-			]), color)
-	var outline := PackedVector2Array()
-	for column in range(COLUMNS + 1):
-		outline.append(_cloth_point(float(column) / COLUMNS, 0.0))
-	for column in range(COLUMNS, -1, -1):
-		outline.append(_cloth_point(float(column) / COLUMNS, 1.0))
-	outline.append(_cloth_point(0.0, 0.0))
-	draw_polyline(outline, Color(0.02, 0.025, 0.03, 0.85), 1.5, true)
+	_plate(Vector2.ZERO, Vector2(112, 66), 13, Color("10141ced"))
+	draw_rect(Rect2(0, 66, 99, 2), TINT[flag])
+	draw_line(Vector2(28, 10), Vector2(20.3, 58), Color("080b11"), 4.0, true)
+	draw_line(Vector2(28, 10), Vector2(20.3, 58), Color("c9d2dd"), 2.2, true)
+	draw_circle(Vector2(28, 10), 1.75, WHITE, true, -1, true)

@@ -71,6 +71,7 @@ func _ready() -> void:
 	record_player.toggled.connect(practice.player.set_telemetry_recording)
 	practice.player.telemetry_recording_changed.connect(record_player.set_pressed_no_signal)
 	column.add_child(record_player)
+	record_player.visible = not practice.spectator_mode
 	record_ai.text = "Record AI telemetry"
 	record_ai.button_pressed = practice.ai_telemetry_enabled
 	record_ai.tooltip_text = "Start or stop recording for the current AI field."
@@ -108,6 +109,8 @@ func _ready() -> void:
 
 func _update_start_text() -> void:
 	start.text = "Start %d-lap race" % practice.track_data.race_laps if session_choice.selected == 1 else ("Restart qualifying" if session_choice.selected == 2 else "Restart practice")
+	if get_tree().root.get_meta("roster_selection", {}).get("spectator", false):
+		start.text = ["Watch practice", "Watch %d-lap race" % practice.track_data.race_laps, "Watch qualifying", "Start Private Testing"][session_choice.selected]
 	if session_choice.selected == 3:
 		start.text = "Start Private Testing"
 
@@ -132,8 +135,9 @@ func _preview() -> void:
 	preview.text = ""
 	var track_id: String = practice.track_session_file.get_base_dir().get_file()
 	if ContentCatalog.tracks.get(track_id,{}).get("limit_roster_to_pit_boxes",false):
-		model.limit_to_capacity(practice.track_data.pit_boxes.size()-1)
-		preview.text = "%d opponents; field fits this track's assigned pit stalls.\n" % model.entries.size()
+		var spectator: bool = get_tree().root.get_meta("roster_selection", {}).get("spectator", false)
+		model.limit_to_capacity(practice.track_data.pit_boxes.size() - (0 if spectator else 1))
+		preview.text = "%d AI drivers fit this track's assigned pit stalls.\n" % model.entries.size()
 	for entry in model.entries:
 		preview.text += "#%s  %s — %s\n" % [entry.number,entry.driver_name,entry.team]
 

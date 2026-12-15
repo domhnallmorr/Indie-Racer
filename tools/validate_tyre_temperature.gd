@@ -81,19 +81,22 @@ func validate() -> void:
 		state.replace_tyres()
 	var panel = main.get_node("HUD/BlackBox")
 	panel.refresh()
-	check(panel.tyre_temperature.text.contains("Cold tyres") and panel.tyre_temperature.text.contains("0/4"),"F4 exposes cold tyres")
+	check(panel.tyre_temperature.text.contains("Cold tyres") and panel.tyre_temperature.text.contains("0/4"),"F5 exposes cold tyres")
 	main.player_state.complete_tyre_lap(main.player_state.tyre_set_id,true)
 	panel.refresh()
-	check(panel.tyre_temperature.text.contains("Warming tyres") and panel.tyre_temperature.text.contains("93.4%"),"F4 shows outlap warmth before first full lap")
+	check(panel.tyre_temperature.text.contains("Warming") and panel.temperature_grip.text == "93.4%","F5 shows outlap warmth before first full lap")
 	main.player_state.tyre_warmup_laps = 4
 	panel.refresh()
-	check(panel.tyre_temperature.text.contains("At temperature"),"F4 exposes full temperature")
-	panel.select_page(3)
+	check(panel.tyre_temperature.text.contains("At temperature"),"F5 exposes full temperature")
+	panel.select_page(4)
 	await process_frame
 	await process_frame
-	check(panel.tyre_temperature.get_global_rect().end.x <= panel.get_global_rect().end.x-10,"Temperature text fits panel width")
-	check(panel.tyre_temperature.get_global_rect().end.y <= panel.footer.get_global_rect().position.y,"Temperature text fits above footer")
+	check(panel.tyre_temperature.get_global_rect().end.x <= panel.temperature_grip.global_position.x,"Warm-up status clears grip value")
+	check(panel.temperature_grip.get_global_rect().end.x <= panel.get_global_rect().end.x-10,"Temperature text fits panel width")
+	check(panel.tyre_temperature.get_global_rect().end.y <= panel.get_global_rect().end.y,"Temperature text fits in panel")
 	main.session.session_type = main.session.SessionType.QUALIFYING
+	panel.refresh()
+	check(not panel.temperature_grip.visible and not panel.tyre_bar.visible and panel.tyre_rows[0][1].text == "—","No wear or warm-up readings during qualifying")
 	main.player_state.replace_tyres()
 	check(main.player_state.tyre_grip_multiplier() == 1.0 and main.player_state.tyre_pace_penalty_s() == 0.0,"Qualifying keeps fixed grip")
 	for mode in [main.session.SessionType.PRACTICE,main.session.SessionType.PRIVATE_TESTING]:

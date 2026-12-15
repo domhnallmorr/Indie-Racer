@@ -28,10 +28,10 @@ def build_livery():
     firehawk = lettering("FIREHAWK", YELLOW, True)
     side_decals = [
         (olympus, .27, .262, 1.02, .082),
-        (opalescence, .76, .694, .65, .063),
+        (opalescence, .76, .694, .58, .063),
         (ultradent, .76, .634, .59, .055),
-        (oldsmobile, .67, .810, .27, .031),
-        (number, .33, .835, .22, .143),
+        (oldsmobile, .715, .768, .27, .031),
+        (number, .465, .81, .21, .143),
     ]
 
     def paint(points, normal, panel):

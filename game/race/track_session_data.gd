@@ -16,6 +16,11 @@ var pit_stall_turn_in_m := 35.0
 var pit_departure_distance_m := 36.0
 var pit_merge_gate_before_path_end_m := 30.0
 var pit_merge_inside_groove := false
+var pit_merge_length_m := 0.0
+var pit_merge_gate_offset_m := NAN
+var pit_merge_traffic := "local"
+var pit_merge_inside_front_gap_m := 12.0
+var pit_merge_inside_rear_gap_m := 12.0
 var min_height := -0.5
 var max_height := 2.5
 var speed_zone := PackedVector2Array()
@@ -137,6 +142,7 @@ func load_config(path: String) -> Error:
 			if not _numbers(zone.get(key),3): return ERR_INVALID_DATA
 		if not _number(zone.get("end_offset_m")) or float(zone.end_offset_m) < 0.0: return ERR_INVALID_DATA
 		if not zone.get("instruction") is String: return ERR_INVALID_DATA
+		if not zone.get("pace_use_pit_entry_approach", false) is bool: return ERR_INVALID_DATA
 		var reaction_scale = zone.get("grid_reaction_scale",1.0)
 		if not _number(reaction_scale) or reaction_scale <= 0.0 or reaction_scale > 1.0: return ERR_INVALID_DATA
 		launch_zone = zone
@@ -233,12 +239,27 @@ func load_config(path: String) -> Error:
 	var departure: Variant = lane.get("departure_distance_m",36.0)
 	var merge_gate: Variant = lane.get("merge_gate_before_path_end_m",30.0)
 	var merge_inside: Variant = lane.get("merge_inside_groove",false)
+	var merge_length: Variant = lane.get("merge_length_m",0.0)
+	var merge_offset: Variant = lane.get("merge_gate_offset_m")
+	var merge_traffic: Variant = lane.get("merge_traffic","local")
+	var merge_front_gap: Variant = lane.get("merge_inside_front_gap_m",12.0)
+	var merge_rear_gap: Variant = lane.get("merge_inside_rear_gap_m",12.0)
 	if not _number(departure) or float(departure)<4 or float(departure)>100: return ERR_INVALID_DATA
 	if not _number(merge_gate) or float(merge_gate)<0 or float(merge_gate)>1000: return ERR_INVALID_DATA
 	if not merge_inside is bool: return ERR_INVALID_DATA
+	if not _number(merge_length) or merge_length < 0.0 or merge_length > 1000.0: return ERR_INVALID_DATA
+	if lane.has("merge_gate_offset_m") and (not _number(merge_offset) or absf(merge_offset) > 1000.0): return ERR_INVALID_DATA
+	if merge_traffic not in ["local","corridor","inside_groove"]: return ERR_INVALID_DATA
+	if not _number(merge_front_gap) or merge_front_gap < 0.0: return ERR_INVALID_DATA
+	if not _number(merge_rear_gap) or merge_rear_gap < 0.0: return ERR_INVALID_DATA
 	pit_departure_distance_m = float(departure)
 	pit_merge_gate_before_path_end_m = float(merge_gate)
 	pit_merge_inside_groove = merge_inside
+	pit_merge_length_m = float(merge_length)
+	pit_merge_gate_offset_m = float(merge_offset) if merge_offset != null else NAN
+	pit_merge_traffic = merge_traffic
+	pit_merge_inside_front_gap_m = float(merge_front_gap)
+	pit_merge_inside_rear_gap_m = float(merge_rear_gap)
 	min_height = lane.min_height_m
 	max_height = lane.max_height_m
 	if half_width <= 0 or min_height >= max_height:

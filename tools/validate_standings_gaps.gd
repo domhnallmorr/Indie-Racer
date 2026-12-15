@@ -1,4 +1,7 @@
 extends SceneTree
+class TimingCar extends Node3D:
+	var player_state: Node
+
 var failures: Array[String] = []
 
 func check(ok: bool, message: String) -> void:
@@ -62,7 +65,7 @@ func run() -> void:
 		entry.order = i
 		entry.name = "Driver %d" % i
 		if i != 6:
-			var car := Node3D.new()
+			var car := TimingCar.new()
 			main.add_child(car)
 			entry.car = car
 		timing.entries.append(entry)
@@ -82,10 +85,12 @@ func run() -> void:
 	check(box.displayed_first == 7,"Refresh preserves manual scroll")
 	box._follow_player()
 	check(box.displayed_first == 4 and box.follow_player.disabled,"Resume player tracking")
+	box._update_hover(Vector2(20, 50))
+	box.set_process(false)
 	check(main.player.driving_enabled,"Scrolling retains driving")
 	for i in range(3): await process_frame
 	var pit_cell: Label = box.standing_rows[4][4]
-	check(pit_cell.get_global_rect().end.y <= box.footer.get_global_rect().position.y,"Rows fit above footer")
+	check(pit_cell.is_visible_in_tree() and pit_cell.get_global_rect().end.y <= box.get_global_rect().end.y,"Pit column fits the expanded view")
 	check(pit_cell.get_global_rect().end.x <= box.get_global_rect().end.x,"Pit column fits within the panel")
 	check(box.standing_rows[2][4].text == "-","Pit shows a dash before service")
 	main.player_state.start_refuelling(11.5, 10.0, false)

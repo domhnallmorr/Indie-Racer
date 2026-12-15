@@ -7,6 +7,7 @@ const DEFAULTS := {
 	"track_id": "mile_oval",
 	"file": "res://content/rosters/irl_2001/manifest.json",
 	"race_laps": 10,
+	"spectator": false,
 	"max_fuel_capacity_gal": 35.0,
 	"ai_strength": 100,
 	"incident_mode": "everyone",

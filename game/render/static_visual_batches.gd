@@ -44,7 +44,10 @@ func build(root: Node3D, excluded_branches: Array[Node] = [], chunk_size_m := 80
 		sources.append({"node":source,"layers":source.layers,"notify_transform":source.is_transform_notification_enabled(),"suspend_updates":suspend_leaf_sources and source.get_child_count() == 0 and source.get_script() == null})
 		for surface in range(source.mesh.get_surface_count()):
 			var material := source.get_active_material(surface)
-			var key := "%s:%s:%s:%s:%s:%s" % [chunk,material.get_instance_id() if material != null else 0,source.layers,source.cast_shadow,source.gi_mode,mesh.surface_get_format(surface)]
+			# append_from reads decoded arrays. Panels with the same paint and
+			# vertex channels can share a batch across different GLB compression.
+			var layout := mesh.surface_get_format(surface) & ~Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES
+			var key := "%s:%s:%s:%s:%s:%s" % [chunk,material.get_instance_id() if material != null else 0,source.layers,source.cast_shadow,source.gi_mode,layout]
 			if not groups.has(key):
 				var builder := SurfaceTool.new()
 				builder.begin(Mesh.PRIMITIVE_TRIANGLES)

@@ -4,13 +4,18 @@ const SAVE_PATH := "user://wheel_controls.cfg"
 const BroadcastCard = preload("res://game/ui/broadcast_settings_card.tscn")
 const BUTTON_CONTROLS := [
 	"shift_up", "shift_down", "screen_next", "screen_previous", "screen_up", "screen_down",
+	"fuel_richer", "fuel_leaner",
 	"front_bar_softer", "front_bar_stiffer", "rear_bar_softer", "rear_bar_stiffer",
 ]
 const SCREEN_CONTROLS := {
-	"screen_next": "Next screen (F1–F5)",
-	"screen_previous": "Previous screen (F1–F5)",
-	"screen_up": "Screen up (standings)",
-	"screen_down": "Screen down (standings)",
+	"screen_next": "Next screen (F1–F6)",
+	"screen_previous": "Previous screen (F1–F6)",
+	"screen_up": "Standings up (F2)",
+	"screen_down": "Standings down (F2)",
+}
+const MIX_CONTROLS := {
+	"fuel_richer": "Down (richer)",
+	"fuel_leaner": "Up (leaner)",
 }
 const BAR_CONTROLS := {
 	"front_bar_softer": Vector2i(0, -1),
@@ -70,6 +75,7 @@ func _build_driving_setup(config: ConfigFile) -> void:
 	box.add_child(screen_buttons)
 	for control in SCREEN_CONTROLS:
 		_add_button(screen_buttons, "Assign " + SCREEN_CONTROLS[control], _begin.bind(control))
+	_add_mix_controls(box)
 	_add_bar_controls(box)
 	_add_button(box, "Capture position / finish calibration", _confirm)
 	_add_button(box, "Clear bindings", _clear_bindings)
@@ -128,7 +134,8 @@ func _build_broadcast_setup(config: ConfigFile) -> void:
 	screens.columns = 2
 	controls.add_child(screens)
 	for control in SCREEN_CONTROLS:
-		_add_button(screens, SCREEN_CONTROLS[control].get_slice(" (", 0), _begin.bind(control))
+		_add_button(screens, SCREEN_CONTROLS[control], _begin.bind(control))
+	_add_mix_controls(controls)
 	_add_bar_controls(controls)
 	var status_plate := PanelContainer.new()
 	status_plate.theme_type_variation = &"BroadcastSettingsReadout"
@@ -148,6 +155,13 @@ func _build_broadcast_setup(config: ConfigFile) -> void:
 	layout.add_child(feedback)
 	feedback.get_node("Layout/Heading").text = "FORCE FEEDBACK"
 	force_feedback.build_controls(feedback.get_node("Layout/Scroll/Content"), true)
+
+func _add_mix_controls(parent: Control) -> void:
+	_add_section(parent, "FUEL MIX")
+	var buttons := HBoxContainer.new()
+	parent.add_child(buttons)
+	for control: String in MIX_CONTROLS:
+		_add_button(buttons, MIX_CONTROLS[control], _begin.bind(control))
 
 func _add_bar_controls(parent: Control) -> void:
 	_add_section(parent, "ANTI-ROLL BARS")
@@ -268,7 +282,9 @@ func _input(event: InputEvent) -> void:
 func apply_button(control: String) -> void:
 	if not enabled.button_pressed or panel.is_visible_in_tree() or not is_instance_valid(player):
 		return
-	if control in SCREEN_CONTROLS:
+	if control in MIX_CONTROLS:
+		player.adjust_live_mix(1 if control == "fuel_leaner" else -1)
+	elif control in SCREEN_CONTROLS:
 		var black_box = player.get_parent().get_node_or_null("HUD/BlackBox")
 		if black_box != null and black_box.is_visible_in_tree():
 			black_box.navigate(control)

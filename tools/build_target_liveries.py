@@ -96,26 +96,31 @@ def build(number_text, driver_name, filename):
             if 'RearEndplate' in name:
                 decals = [(brita, 2.30, .85, .32, .09), (home_depot, 2.30, .72, .11, .10)]
             elif 'FrontEndplate' in name:
-                decals = [(fuji, -2.035, .16, .24, .045)]
+                # The swept speedway endplates are plain scarlet.
+                decals = []
             else:
-                decals = [(target, .37, .32, 1.28, .22),
-                          (number, .40, .85, .23, .17),
-                          (oldsmobile, .79, .815, .39, .045),
-                          (fuji, .83, .72, .59, .065),
-                          (coke, .77, .635, .44, .065),
-                          (sandisk, 1.19, .635, .25, .035),
+                decals = [(target, .36, .295, 1.05, .19),
+                          (number, .49, .818, .21, .135),
+                          (oldsmobile, .78, .756, .33, .036),
+                          (fuji, .8, .695, .48, .052),
+                          (coke, .76, .63, .4, .054),
+                          (sandisk, 1.105, .61, .22, .03),
                           (cheerios, .79, .555, .40, .045),
-                          (energizer, -.24, .53, .49, .07),
-                          (driver, -.38, .46, .38, .025),
+                          (energizer, -.34, .513, .26, .035),
+                          (driver, -.34, .469, .27, .021),
                           (firehawk, .53, .16, .43, .035),
                           (bosch, .20, .72, .16, .028)]
             for art, cz, cy, w, h in decals:
                 overlay(c, art, (z - cz) / w * (-1 if normal[0] > 0 else 1) + .5, .5 - (y - cy) / h)
         if normal[1] > .45:
             if name == 'FrontWing':
-                overlay(c, fuji, .5 - (abs(x) - .53) / .46, .5 - (z + 2.035) / .12)
+                # Centre a readable wordmark on each half, facing the front.
+                overlay(c, fuji, .5 - (x - np.sign(x) * .53) / .46, .5 - (z + 2.035) / .12)
             if name == 'RearWing':
                 overlay(c, target, x / .98 + .5, (z - 2.30) / .23 + .5)
+        if name == 'Nose' and number_text == '33':
+            # Stewart's yellow intake lip ends ahead of the white number panel.
+            c[(np.abs(x) < .11) & (y > .765) & (z > .26) & (z < .326)] = GOLD
         return c
 
     bake(paint, filename)

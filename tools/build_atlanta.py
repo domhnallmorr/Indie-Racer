@@ -15,6 +15,7 @@ from icr2_track import Track, UNIT, dat_member
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = ROOT / 'content/tracks/atlanta'
+SEAM_WIDTH = 1.2  # metres, keeping the level apron above the ground at peak banking
 
 
 def smooth(t):
@@ -51,76 +52,66 @@ def pit_exit_apron_path(road_distances, apron_rows, pit_end_m, back_start_m):
     return points
 
 
-def turn_four_apron(road_distances, road_rows, apron_rows, edge_paint, pit_start_m):
-    """Round the bank-to-apron seam before Turn 4's existing pit-road mouth."""
-    first = next(i for i, s in enumerate(road_distances) if s >= pit_start_m-250)-1
+def turn_four_apron(road_distances, apron_rows, edge_paint, pit_start_m, apron_drop):
+    """Round the seam, then keep the entire driving lane level to the verge."""
+    first = next(i for i, s in enumerate(road_distances) if s >= pit_start_m-300)-1
     last = next(i for i, s in enumerate(road_distances) if s >= pit_start_m-14)
-    transition_width = 8.0
-    flatten_distance = 2.12
-    offsets = ([flatten_distance*i/18 for i in range(19)]
-               + [flatten_distance+(transition_width-flatten_distance)*i/16 for i in range(1,17)])
+    offsets = [SEAM_WIDTH*i/16 for i in range(17)]
 
     def profile(offset):
         # Integrate the crossfall (1-t)^2*(1+t). It matches the bank at
         # the seam and reaches zero grade and zero curvature together.
-        if offset <= flatten_distance:
-            t = offset/flatten_distance
-            return flatten_distance*(t-t*t/2-t**3/3+t**4/4)
-        recovery = smooth((offset-flatten_distance)/(transition_width-flatten_distance))
-        return flatten_distance*(5/12)*(1-recovery)
+        t = min(1, offset/SEAM_WIDTH)
+        return (t-t*t/2-t**3/3+t**4/4)/(5/12)
 
     profiles = [profile(offset) for offset in offsets]
     rows = []
     for i in range(first, last+1):
-        distance = road_distances[i]
-        blend = smooth((distance-(pit_start_m-250))/50)*smooth(((pit_start_m-14)-distance)/64)
+        if i in (first, last):
+            # Share a single unsplit edge with the adjacent flat strip.
+            rows.append(apron_rows[i])
+            continue
+        drop = apron_drop(road_distances[i])
         edge, verge = apron_rows[i]
-        neighbor = road_rows[i][-2]
         width = math.hypot(verge[0]-edge[0], verge[2]-edge[2])
-        slope = (edge[1]-neighbor[1])/math.hypot(edge[0]-neighbor[0], edge[2]-neighbor[2])
 
         row = []
         for offset, height_scale in zip(offsets, profiles):
             p = [a+(b-a)*offset/width for a, b in zip(edge, verge)]
-            p[1] += blend*slope*height_scale
+            p[1] = edge[1]-drop*height_scale
             row.append([round(v, 5) for v in p])
-        rows.append(row+[verge])
+        rows.append(row+[[verge[0], round(edge[1]-drop, 5), verge[2]]])
         paint_tip = edge_paint[i][-1]
         paint_offset = math.hypot(paint_tip[0]-edge[0], paint_tip[2]-edge[2])
-        paint_tip[1] = round(paint_tip[1]+blend*slope*profile(paint_offset), 5)
+        paint_tip[1] = round(paint_tip[1]-drop*profile(paint_offset), 5)
     return apron_rows[:first+1], rows, apron_rows[last:]
 
 
-def atlanta_pit_approach(distances, road, apron, pit_stations, pit_path):
-    """Adapt the recorded low Turn 4 line to an earlier crossing onto the apron."""
+def atlanta_pit_approach(distances, apron, turn_three, pit_stations, pit_path):
+    """Finish the backstretch crossover before Turn 3 and hold the apron."""
     mouth = pit_stations[0]
     join_index = 39
     end = pit_stations[join_index]
     spacing = pit_stations[1]-mouth
     points = []
-    for s, race_row, apron_row in zip(distances, road, apron, strict=True):
-        if s < mouth-150:
+    for s, apron_row in zip(distances, apron, strict=True):
+        if s < turn_three-60:
             continue
         if s >= end:
             break
-        # The recording holds about 3 m outside the inside line through
-        # Turn 4. Start there, then peel off while the rounded apron is wide.
-        lateral = -3.0+6.4*smooth((s-(mouth-135))/100)
-        edge = race_row[-1]
-        if lateral < 0:
-            outside = race_row[0]
-            fraction = -lateral/math.hypot(outside[0]-edge[0], outside[2]-edge[2])
-            point = [a+(b-a)*fraction for a,b in zip(edge,outside)]
+        # Stay 5 m below the paint as the backstretch apron narrows. Ease
+        # towards the existing pit mouth before the inner wall turns in.
+        lateral = 5.0-1.6*smooth((s-(mouth-150))/115)
+        edge = apron_row[0]
+        for a,b in zip(apron_row,apron_row[1:]):
+            outer = math.hypot(b[0]-edge[0], b[2]-edge[2])
+            if lateral <= outer:
+                inner = math.hypot(a[0]-edge[0], a[2]-edge[2])
+                fraction = (lateral-inner)/(outer-inner)
+                point = [v+(w-v)*fraction for v,w in zip(a,b)]
+                break
         else:
-            for a,b in zip(apron_row,apron_row[1:]):
-                outer = math.hypot(b[0]-edge[0], b[2]-edge[2])
-                if lateral <= outer:
-                    inner = math.hypot(a[0]-edge[0], a[2]-edge[2])
-                    fraction = (lateral-inner)/(outer-inner)
-                    point = [v+(w-v)*fraction for v,w in zip(a,b)]
-                    break
-            else:
-                raise ValueError(f'Atlanta pit approach leaves the apron at {s:.1f} m')
+            raise ValueError(f'Atlanta pit approach leaves the apron at {s:.1f} m')
         point[1] += .008
         if s > mouth+34:
             at = (s-mouth)/spacing
@@ -194,7 +185,7 @@ def build(source):
         strips.append({'name': name, 'rows': rows, 'colour': colour, 'collision': collision})
         return rows
 
-    road_rows = strip('RacingSurface', loop, [outer+(inner-outer)*i/8 for i in range(9)], '#414447')
+    strip('RacingSurface', loop, [outer+(inner-outer)*i/8 for i in range(9)], '#414447')
     back_start, back_end = starts[8], starts[9]
 
     turn_verge_start = starts[3]-10 # Pit-out merge, just before Turn 1.
@@ -204,6 +195,12 @@ def build(source):
     turn34_start, turn34_finish = back_end, starts[14]
     turn34_peak = (turn34_start+turn34_finish)*.5
     turn34_end = turn34_finish-130
+
+    def apron_drop(s):
+        # Carry the seam's height change to the grass and wall. Climbing
+        # back up across the asphalt would produce adverse camber.
+        blend = smooth((s-(turn34_finish-300))/100)*smooth((turn34_finish-14-s)/100)
+        return blend*math.tan(math.radians(bank(s)))*SEAM_WIDTH*(5/12)
 
     def apron_width(s):
         if s <= back_start:
@@ -230,9 +227,13 @@ def build(source):
 
     turn34_ss = sorted(set([turn34_start, turn34_peak, turn34_end, turn34_finish]
                            +[s for s in ss if turn34_start < s < turn34_finish]))
-    strip('Turns34GrassVerge', [s for s in turn34_ss if s <= turn34_end],
+    verge_ss = [s for s in turn34_ss if s <= turn34_end]
+    verge_rows = strip('Turns34GrassVerge', verge_ss,
           [lambda s: inner+apron_width(s),
            lambda s: inner+apron_width(s)+turn34_verge_width(s)], '#697648')
+    for s, row in zip(verge_ss, verge_rows, strict=True):
+        for v in row:
+            v[1] = round(v[1]-apron_drop(s), 5)
 
     turn_ss = sorted(set([turn_verge_start, turn_verge_peak, turn_verge_end]
                          +[s for s in ss if turn_verge_start < s < turn_verge_end]))
@@ -243,7 +244,7 @@ def build(source):
     apron_rows = strip('Apron', loop, [inner, lambda s: inner+apron_width(s)], '#62615c')
     apron_strip = strips[-1]
     edge_paint = strip('InnerEdge', loop, [inner-.08, inner+.08], '#eee6cd', False, .025)
-    approach, transition, frontstretch = turn_four_apron(loop, road_rows, apron_rows, edge_paint, turn34_finish)
+    approach, transition, frontstretch = turn_four_apron(loop, apron_rows, edge_paint, turn34_finish, apron_drop)
     apron_strip['rows'] = approach
     strips.extend([dict(apron_strip, name='Turn4Apron', rows=transition),
                    dict(apron_strip, name='FrontstretchApron', rows=frontstretch)])
@@ -259,6 +260,7 @@ def build(source):
     for s in back_ss:
         d = inner+apron_width(s)+turn_verge_width(s)+turn34_verge_width(s)
         a, b = point(s, d), point(s, d+.5)
+        a[1] = b[1] = round(a[1]-apron_drop(s), 5)
         inner_wall.append([a,b,[b[0],b[1]+1.2,b[2]],
                            [a[0],a[1]+1.2,a[2]],a])
     strips.append({'name': 'InnerWall', 'rows': inner_wall, 'colour': '#eeeDE7',
@@ -375,7 +377,7 @@ def build(source):
                   '#f5f5ef', False, .045)
 
     exit_pose = pit_pose(exit_start)
-    write('session.json', {'schema_version': 1, 'units': 'metres', 'path_based_pits': True,
+    write('session.json', {'schema_version': 1, 'units': 'metres', 'path_based_pits': True, 'full_tank_range_laps': 47.0,
           'grip_multiplier': existing_session.get('grip_multiplier', .95),
           'race': {'laps': 10, 'pace_speed_kph': 80, 'grid': {'origin': point(30, 0, .025),
                    'heading_deg': pose(30, 0)['heading_deg'], 'row_spacing_m': 9, 'lane_spacing_m': 5},
@@ -383,6 +385,9 @@ def build(source):
           'pit_boxes': boxes, 'pace_car_box': pace_box,
           'pit_lane': {'path_file': 'ai/reference_paths.json', 'half_width_m': pit_half_width, 'min_height_m': -.5,
                        'exclude_racing_surface': True,
+                       'departure_distance_m': 8.0,
+                       'merge_inside_groove': True, 'merge_length_m': 150.0, 'merge_gate_offset_m': 35.0,
+                       'merge_traffic': 'inside_groove', 'merge_inside_front_gap_m': 15.0, 'merge_inside_rear_gap_m': 18.0,
                        'max_height_m': max_height+2, 'pit_box_area_xz': polygon([box_ss[0]-6, box_ss[-1]+6])},
           'pit_speed_zone': {'limit_kph': 96.56064, 'polygon_xz': polygon(speed_zone_ss),
                              'exit_line_x': exit_pose['position'][0], 'exit_pose': exit_pose}})
@@ -390,7 +395,7 @@ def build(source):
     ai_pit_path = pit_travel_path(pit_path, pit_road, box['position'][0], exit_pose['position'][0])
     exit_apron = pit_exit_apron_path(loop, apron_rows, turn_verge_start, back_start)
     paved_apron = approach[:-1]+transition+frontstretch[1:]
-    entry_approach = atlanta_pit_approach(loop, road_rows, paved_apron, pit_ss, ai_pit_path)
+    entry_approach = atlanta_pit_approach(loop, paved_apron, turn34_start, pit_ss, ai_pit_path)
     write('ai/reference_paths.json', {'units': 'metres', 'reference_length_m': lap,
           'reference_path': [point(s) for s in loop], 'pit_path': pit_path, 'ai_pit_path': ai_pit_path,
           'ai_pit_exit_apron': exit_apron,

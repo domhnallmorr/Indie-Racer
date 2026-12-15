@@ -32,6 +32,12 @@ Use **WASD** to drive, **Q/E** to shift, and **M** to toggle automatic shifting.
 
 [Driving and camera controls](docs/cockpit.md) · [Rosters](docs/rosters.md) · [Native build details](native/ai_kernels/README.md) · [Adding tracks and cars](docs/content_packages.md)
 
+## Chassis showroom
+
+Double-click `Chassis Showroom.cmd` to open a separate window with the 2001 Dallara in Hélio Castroneves’s #68 Team Penske livery and the 2001 G-Force in Tony Stewart’s #33 Chip Ganassi Racing livery. The showroom uses the source project’s car assets and requires Godot 4.7.2. If Godot is installed elsewhere, pass the path to its executable as the first argument.
+
+Use the chassis buttons or **1** and **2** to switch cars. Left-drag to orbit, right- or middle-drag to pan, and scroll to zoom. **T** opens the top view, **R** resets the camera, and **Esc** closes the showroom.
+
 ## Sound credits
 
 Indie Racer uses sounds from KNRMT’s [IndyCar 2003 mod for rFactor](https://www.overtake.gg/downloads/indycar-2003-by-knrmt.83829/).

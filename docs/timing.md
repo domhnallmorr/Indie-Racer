@@ -45,7 +45,7 @@ does not count against that limit.
 After an attempt, the car is cleared directly to its stall before the next car
 is released. There is no driven cooldown lap. The TV camera follows each active
 AI entrant, both before and after the player's turn.
-The HUD shows your place in the running order. Press **F6**, or click the
+The HUD shows your place in the running order. Press **F7**, or click the
 bottom-left fast-forward button, to toggle **8×** speed during AI attempts.
 The simulation still drives every lap, with physics tick cadence increased to
 preserve the simulation step size. Fast-forward continues across AI entrants
@@ -71,15 +71,18 @@ result or failure reason while the AI runs.
 
 ## Practice and race displays
 
-The bottom-right driving panel starts on **Lap Timing**. Click its tabs or use
-**F1** (Lap Timing), **F2** (Standings), **F3** (Fuel), and **F4** (Tyres) to change the display
+The bottom-right driving panel starts on **Lap Timing**. Hover to reveal its
+clickable tabs or use **F1** (Lap Timing), **F2** (Standings), **F3** (Relative),
+**F4** (Fuel), **F5** (Tyres) and **F6** (Tyre Loads) to change the display
 without interrupting driving. It hides while the full session menu is open and
 remembers the selected page when returning to Drive.
 
 Lap Timing shows the current lap, laps to go in a race, position, current time,
 last lap and best lap. Practice also shows the session time remaining. Untimed
-out-laps show dashes. Standings shows five drivers around the player, highlighted
-in amber; practice ranks by best lap and races use laps and track progress.
+out-laps show dashes. During a race, the footer compares the last lap to the
+driver's best. [Standings](standings.md) shows up to five drivers with the
+player highlighted in pale gold. Practice ranks by best lap and races use laps and track progress.
+**F3** shows the nearest cars ahead and behind on the circuit, including lapped traffic.
 The full field remains available on **9**. Fuel shows live US gallons/litres,
 tank capacity, modelled consumption per lap, estimated range and pit service
 status. Fuel turns red below three estimated laps remaining.

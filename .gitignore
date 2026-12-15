@@ -1,4 +1,5 @@
 .godot/
+/.cache/
 builds/
 tmp/
 __pycache__/

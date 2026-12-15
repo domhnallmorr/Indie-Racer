@@ -121,6 +121,9 @@ func available_acceleration(at_speed_mps: float, wake_drag_reduction: float = -1
 	var mass := maxf(1,float(values.get("mass_kg",700.0))+player_state.fuel_mass_kg())
 	var wake := slipstream_drag_reduction if wake_drag_reduction < 0.0 else wake_drag_reduction
 	var still_air_drag := at_speed_mps*at_speed_mps
+	# Recover the propulsive part of the curve before applying the power cut.
+	var power_loss: float = 1.0-player_state.fuel_power_scale()
+	acceleration -= power_loss*(acceleration+.5*density*drag_area*still_air_drag/mass)
 	var drag_saved := still_air_drag*wake
 	var tailwind := tailwind_mps()
 	if not is_zero_approx(tailwind):

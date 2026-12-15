@@ -33,7 +33,7 @@ def paint(p, normal, name):
     body = 'Wing' not in name and 'Endplate' not in name
     if body:
         # Yellow engine cover and decks, with a navy cockpit/airbox cap.
-        c[(y > .46) & (z > .58)] = YELLOW
+        c[(y > .46) & (z > .64)] = YELLOW
         if normal[1] > .45:
             c[(z > -.85) & (y < .65)] = YELLOW
             # White-edged fluorescent panel along the upper nose.
@@ -49,7 +49,7 @@ def paint(p, normal, name):
             c[:] = RED
         # Broad rounded fluorescent sidepod patch with an off-white border.
         if abs(normal[0]) > .30 and not name.startswith(('Mirror', 'SidepodExit')):
-            oval = ((z-.39)/.53)**2 + ((y-.32)/.205)**2
+            oval = ((z-.36)/.49)**2 + ((y-.28)/.135)**2
             side = (abs(x) > .38) & (y < .55)
             c[side & (oval < 1.20)] = WHITE
             c[side & (oval < 1)] = YELLOW
@@ -62,13 +62,13 @@ def paint(p, normal, name):
         if 'RearEndplate' in name:
             decals = [(firestone, 2.30, .88, .27, .05)]
         elif body:
-            decals = [(number, .40, .85, .27, .23),
+            decals = [(number, .49, .818, .21, .135),
                       (driver, -.19, .54, .34, .025),
                       (firehawk, 1.30, .25, .22, .035)]
         for art, cz, cy, w, h in decals:
             overlay(c, art, (z-cz)/w*(-1 if normal[0] > 0 else 1)+.5, .5-(y-cy)/h)
     if name == 'Nose' and normal[1] > .45:
-        overlay(c, number, .5-x/.25, .5-(z+1.58)/.28)
+        overlay(c, number, .5-x/.205, .5-(z+1.58)/.28)
     return c
 
 if __name__ == '__main__':

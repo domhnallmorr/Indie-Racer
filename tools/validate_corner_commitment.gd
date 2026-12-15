@@ -79,13 +79,16 @@ func validate() -> void:
 	var lane_before: float = craft.lane
 	craft.update(driver,DT)
 	check(craft.target_lane == -1 and craft.lane == lane_before and craft.lane_change_blocked,"Pause an unsafe blend even while the corner lane is committed")
-	# A completed pass inside the corner must not immediately move back to RACE.
+	# A clear return can start in a bend. It must still honour the blend
+	# and the clearance delay after the obstruction above.
 	fixture.place(ward,driver.race_distances[1550],-1,95)
 	fixture.place(boat,driver.race_distances[1550]-20,0,95)
 	fixture.place(sharpe,driver.race_distances[1550]-100,0,95)
 	craft.committed_s = 3
+	var passes_before: int = craft.passes
 	craft.update(driver,DT)
-	check(craft.opponent == null and craft.target_lane == -1 and craft.corner_id == "turn_4","Complete the pass but retain its groove until corner exit")
+	check(craft.opponent == null and craft.passes == passes_before+1 and craft.corner_id == "turn_4","Record a cleared pass in T4")
+	check(craft.target_lane == 0 and craft.lane == -1 and craft.lane_change_blocked,"Request the return without snapping across the recently blocked lane")
 	fixture.place(ward,driver.race_distances[1700],-1,95)
 	fixture.place(boat,driver.race_distances[1700]-20,0,95)
 	fixture.place(sharpe,driver.race_distances[1700]-100,0,95)

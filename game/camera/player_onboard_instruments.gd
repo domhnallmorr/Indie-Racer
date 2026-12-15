@@ -1,6 +1,7 @@
 extends Node3D
-## Steering wheel for the roll-hoop camera on the player car.
-const WHEEL = preload("res://content/vehicles/open_wheel/models/cockpit_steering_wheel.glb")
+## One camera-owned interior. The inverse mount keeps it in the followed
+## chassis frame, including the AI's between-tick presentation correction.
+const INTERIOR = preload("res://content/vehicles/open_wheel/models/cockpit_steering_wheel.glb")
 const SteeringVisual = preload("res://game/vehicle/ai_steering_visual.gd")
 const ArmRig = preload("res://game/vehicle/ai_steering_arms.gd")
 const INSTRUMENT_LAYER := 1 << 5
@@ -8,68 +9,73 @@ const EXTERIOR_DASH_LAYER := 1 << 6
 const MAX_ROTATION := deg_to_rad(100.0)
 const STEERING_RATIO := 15.0
 const STEERING_RESPONSE := 24.0
+const CUFFS: Array[Vector3] = [Vector3(-.130, -.017, .058), Vector3(.130, -.017, .058)]
 
 var wheel: Node3D
-var _player: Node3D
 var _arms: ArmRig
-var _cuffs: Array[Vector3] = []
+var _subject: Node3D
+var _exterior_pivot: Node3D
+var _team_materials: Array[StandardMaterial3D] = []
 
 func install(player: Node3D) -> void:
-	_player = player
-	var visual := player.get_node("Visual") as Node3D
 	name = "OnboardInstruments"
 	hide()
-	visual.add_child(self)
+	var visual := player.get_node("Visual")
 	for part in visual.find_children("SteeringWheelDashboard_*", "MeshInstance3D", true, false):
-		part.layers = EXTERIOR_DASH_LAYER
-
-	var wheel_assembly := WHEEL.instantiate() as Node3D
-	wheel_assembly.position = visual.get_meta("steering_wheel_pivot") + Vector3(0, .004, .064)
-	wheel_assembly.rotation_degrees.x = -10.0
-	add_child(wheel_assembly)
-	wheel = wheel_assembly.get_node("SteeringWheelPivot")
-	for part in wheel_assembly.find_children("*", "MeshInstance3D", true, false):
-		part.layers = INSTRUMENT_LAYER
-	_install_hands(visual)
-
-func _install_hands(visual: Node3D) -> void:
-	var baked_arms: Array[MeshInstance3D] = []
+		if part.name != SteeringVisual.FIXED_COWL:
+			part.layers = EXTERIOR_DASH_LAYER
 	for part_name in SteeringVisual.BAKED_ARMS:
-		var part := visual.find_child(part_name, true, false) as MeshInstance3D
-		if part == null:
-			return
-		baked_arms.append(part)
-	for part in baked_arms:
-		part.layers = EXTERIOR_DASH_LAYER
+		visual.find_child(part_name, true, false).layers = EXTERIOR_DASH_LAYER
 
-	var gloves := MeshInstance3D.new()
-	gloves.name = "DriverGloves"
-	gloves.mesh = SteeringVisual.shared_glove_mesh()
-	gloves.scale = Vector3(.73, .90, .82)
-	gloves.position.z = -.016
-	gloves.layers = INSTRUMENT_LAYER
-	wheel.add_child(gloves)
-	for cuff in SteeringVisual.CUFFS:
-		_cuffs.append(gloves.transform * cuff)
-	_arms = ArmRig.new()
-	wheel.add_child(_arms)
-	_arms.install(baked_arms[0].get_active_material(0))
-	(_arms.get_node("DriverSleeves") as MeshInstance3D).layers = INSTRUMENT_LAYER
+	var interior := INTERIOR.instantiate()
+	add_child(interior)
+	wheel = interior.get_node("WheelMount/SteeringWheelPivot")
+	var skeleton := wheel.get_node("SleeveRig/Skeleton3D")
+	skeleton.set_script(ArmRig)
+	_arms = skeleton
+	for part: MeshInstance3D in interior.find_children("*", "MeshInstance3D", true, false):
+		part.layers = INSTRUMENT_LAYER
+		if part.skin != null:
+			part.custom_aabb = AABB(Vector3(-.3, -.3, -.1), Vector3(.6, .6, .7))
+		for surface in part.mesh.get_surface_count():
+			var mat := part.get_active_material(surface)
+			if mat.resource_name in ["TeamCloth", "TeamPaint"]:
+				var team := mat.duplicate() as StandardMaterial3D
+				part.set_surface_override_material(surface, team)
+				_team_materials.append(team)
 
-func update_view(enabled: bool, delta: float) -> void:
-	if not enabled:
-		hide()
+func _select(subject: Node3D) -> void:
+	if is_instance_valid(_exterior_pivot):
+		_exterior_pivot.show()
+	_exterior_pivot = null
+	_subject = subject
+	visible = subject != null
+	if not visible:
 		return
-	var angle := _angle()
-	if visible:
+	var visual := subject.get_node("Visual")
+	var colour: Color = visual.get_meta("cockpit_trim_colour", Color.WHITE)
+	if not subject.human_controlled:
+		# This branch stays separate from the AI chassis batches. Only suppress
+		# the selected car's low-detail wheel, leaving traffic intact.
+		_exterior_pivot = visual.find_child("SteeringWheelPivot", true, false)
+		if _exterior_pivot != null:
+			_exterior_pivot.hide()
+		colour = Color.html(subject.get_meta("roster_entry").colour)
+	for material in _team_materials:
+		material.albedo_color = colour
+
+func update_view(subject: Node3D, delta: float) -> void:
+	var cut := subject != _subject
+	if cut:
+		_select(subject)
+	if subject == null:
+		return
+	var ratio := STEERING_RATIO
+	if subject.human_controlled:
+		var lock := deg_to_rad(subject.sim.assisted_steering_lock_deg)
+		ratio = MAX_ROTATION / maxf(lock, MAX_ROTATION / STEERING_RATIO)
+	var angle := clampf(subject.visual_steering_angle() * ratio, -MAX_ROTATION, MAX_ROTATION)
+	if not cut:
 		angle = lerpf(wheel.rotation.z, angle, 1.0 - exp(-STEERING_RESPONSE * delta))
 	wheel.rotation.z = angle
-	if _arms != null:
-		var visual_to_wheel := (wheel.get_parent_node_3d().transform * wheel.transform).affine_inverse()
-		_arms.pose(_cuffs, visual_to_wheel)
-	show()
-
-func _angle() -> float:
-	var lock := deg_to_rad(_player.sim.assisted_steering_lock_deg)
-	var ratio := MAX_ROTATION / maxf(lock, MAX_ROTATION / STEERING_RATIO)
-	return clampf(_player.visual_steering_angle() * ratio, -MAX_ROTATION, MAX_ROTATION)
+	_arms.pose(CUFFS, (wheel.get_parent_node_3d().transform * wheel.transform).affine_inverse())

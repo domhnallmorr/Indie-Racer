@@ -43,6 +43,8 @@ func check_scene() -> void:
 	fake.panel.show()
 	assert(fake.controls() == Vector3(0,1,0) and not fake.steering_from_wheel,"Setup safely clears the input source")
 	fake.panel.hide()
+	# The simulated wheel has no force-feedback telemetry backend.
+	root.set_meta("roster_selection", {"player_telemetry":false, "ai_telemetry":false})
 	var scene = load("res://game/main/main.tscn").instantiate()
 	scene.ai_enabled = false
 	root.add_child(scene)
@@ -60,26 +62,26 @@ func check_scene() -> void:
 	screen_event.pressed = false
 	fake._input(screen_event)
 	assert(black_box.active_page == 1,"Button release does not cycle screens")
-	black_box.select_page(4)
+	black_box.select_page(5)
 	screen_event.pressed = true
 	fake._input(screen_event)
 	assert(black_box.active_page == 0,"Next screen wraps to Lap Timing")
 	fake.apply_button("screen_previous")
-	assert(black_box.active_page == 4,"Previous screen wraps to Tyre Loads")
+	assert(black_box.active_page == 5,"Previous screen wraps to Tyre Loads")
 	fake.apply_button("screen_up")
-	assert(black_box.active_page == 4 and black_box.standings_first == -1,"Scroll does nothing on a non-scrollable page")
+	assert(black_box.active_page == 5 and black_box.standings_first == -1,"Scroll does nothing on a non-scrollable page")
 	fake.enabled.button_pressed = false
 	fake._input(screen_event)
-	assert(black_box.active_page == 4,"Disabled wheel cannot navigate screens")
+	assert(black_box.active_page == 5,"Disabled wheel cannot navigate screens")
 	fake.enabled.button_pressed = true
 	fake.bindings.screen_next.connected = false
 	fake._input(screen_event)
-	assert(black_box.active_page == 4,"Disconnected binding cannot navigate screens")
+	assert(black_box.active_page == 5,"Disconnected binding cannot navigate screens")
 	fake.bindings.screen_next.connected = true
 	var navigation_ui = scene.get_node("HUD/RaceUI")
 	navigation_ui.open_page("controls")
 	fake.apply_button("screen_next")
-	assert(black_box.active_page == 4,"Menu blocks hidden black box navigation")
+	assert(black_box.active_page == 5,"Menu blocks hidden black box navigation")
 	navigation_ui.close_shell()
 	var was_driving: bool = scene.player.driving_enabled
 	scene.player.driving_enabled = true
@@ -109,6 +111,44 @@ func check_scene() -> void:
 	assert(not scene.player.sim.direct_steering,"Player physics clears direct steering on keyboard fallback")
 	scene.player.wheel_input = original_wheel
 	scene.player.driving_enabled = was_driving
+	fake.enabled.button_pressed = true
+	fake.bindings.fuel_leaner = {"connected":true,"button":10}
+	fake.bindings.fuel_richer = {"connected":true,"button":11}
+	button.button_index = 10
+	button.pressed = true
+	var state = scene.player.player_state
+	state.is_in_pit_lane = false
+	state.is_in_pit_speed_zone = false
+	state.set_engine_running(true)
+	for start in [scene.session.start_practice, scene.session.start_private_testing, scene.session.start_qualifying]:
+		start.call()
+		black_box.select_page(0)
+		button.button_index = 10
+		fake._input(button)
+		black_box.refresh()
+		assert(black_box.active_page == 3 and black_box.mix_controls.visible and "Lean" in black_box.mix_label.text)
+		assert(state.active_fuel_mix() == state.FuelMix.LEAN and is_equal_approx(state.fuel_power_scale(),.98))
+		var before: float = state.fuel_gal
+		state.consume_distance(state.fuel_reference_lap_m)
+		assert(is_equal_approx(before-state.fuel_gal,state.fuel_per_lap_gal*.97))
+		button.button_index = 11
+		fake._input(button)
+		assert(state.fuel_mix == state.FuelMix.NORMAL)
+	button.button_index = 10
+	scene.session.start_race()
+	fake._input(button)
+	button.pressed = false
+	fake._input(button)
+	assert(state.fuel_mix == state.FuelMix.LEAN and black_box.active_page == 3,"One press steps leaner and opens Fuel")
+	navigation_ui.open_page("timing")
+	button.pressed = true
+	fake._input(button)
+	assert(state.fuel_mix == state.FuelMix.LEAN,"Menus block mix changes")
+	navigation_ui.close_shell()
+	black_box.hide()
+	button.button_index = 11
+	fake._input(button)
+	assert(state.fuel_mix == state.FuelMix.NORMAL and not black_box.visible,"Richer works with the HUD hidden")
 	fake.free()
 	var wheel = scene.get_node("DisplayCar").wheel_input
 	# The calibration panel is embedded in the Controls page; showing the child
@@ -124,7 +164,12 @@ func check_scene() -> void:
 				found = wheel.capture == control
 				break
 		assert(found,"Each bar control can start wheel button capture from the menu")
-	wheel.capture = ""
+	check_mix_controls(wheel)
+	var menu_wheel := Wheel.new()
+	menu_wheel.menu_mode = true
+	root.add_child(menu_wheel)
+	check_mix_controls(menu_wheel)
+	menu_wheel.free()
 	var controls = race_ui.get_node("Shell/Layout/Content/Pages/ControlsPanel")
 	var speed_help = controls.find_child("steering_assistance",true,false)
 	assert(speed_help != null)
@@ -134,5 +179,15 @@ func check_scene() -> void:
 	assert(is_equal_approx(scene.player.sim.steering_lock_at_speed(100),4.5),"Controls can restore speed-only mapping")
 	race_ui.close_shell()
 	assert(wheel.axis_value("missing") == 0)
-	print("WHEEL VALIDATION PASSED: directions, inverted pedals, centre, setup braking, missing binding, screen navigation and live bars")
+	print("WHEEL VALIDATION PASSED: directions, inverted pedals, centre, setup braking, missing binding, screen navigation, fuel mix and live bars")
 	quit()
+
+func check_mix_controls(wheel: Wheel) -> void:
+	for control in Wheel.MIX_CONTROLS:
+		wheel.capture = ""
+		for button: Button in wheel.panel.find_children("*", "Button", true, false):
+			if button.text == Wheel.MIX_CONTROLS[control]:
+				button.pressed.emit()
+				break
+		assert(wheel.capture == control and control in Wheel.BUTTON_CONTROLS,"Fuel mix buttons start assignment")
+	wheel.capture = ""

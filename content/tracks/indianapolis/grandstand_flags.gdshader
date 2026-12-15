@@ -28,7 +28,20 @@ void vertex() {
 
 void fragment() {
 	vec3 fabric = COLOR.rgb;
-	if (abs(flag_type - 0.25) < 0.02) {
+	if (flag_type > .83) {
+		float stripe = mod(floor(UV.y*13.),2.);
+		float fade = smoothstep(.3,1.,fwidth(UV.y)*13.);
+		fabric = mix(vec3(.50,.014,.028),fabric,mix(stripe,.5,fade));
+		vec2 canton = UV*vec2(2.5,13./7.);
+		if (max(canton.x,canton.y) < 1.) {
+			vec2 stars = canton*vec2(6.,9.);
+			float odd = mod(floor(stars.y),2.);
+			float dot_dist = length(vec2((fract(stars.x-.5*odd)-.5)*1.5,fract(stars.y)-.5));
+			float star = 1.-smoothstep(.20,.33,dot_dist);
+			if (odd > .5 && (stars.x < .5 || stars.x > 5.5)) star = 0.;
+			fabric = mix(vec3(.015,.042,.16),fabric_white.rgb,mix(star,.12,fade));
+		}
+	} else if (abs(flag_type - 0.25) < 0.02) {
 		float diagonal = abs(UV.y + UV.x - 1.0);
 		fabric = mix(gold.rgb, fabric, smoothstep(0.07, 0.12, diagonal));
 	} else if (abs(flag_type - 0.375) < 0.02) {

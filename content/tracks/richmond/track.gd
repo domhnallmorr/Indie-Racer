@@ -1,5 +1,6 @@
 @tool
 extends Node3D
+const Surfaces = preload("res://shared/materials/track/surfaces.gd")
 ## Surfaces and collisions share exactly the same imported sample geometry.
 ## Build visuals in the 3D editor too; physics is only needed during play.
 var camera_positions: Array = []
@@ -227,6 +228,8 @@ func _build_strip(data: Dictionary) -> void:
 		for i in range(1, rows.size()):
 			var offset := _v(rows[i][0]) - _v(rows[i - 1][0])
 			stations.append(stations[-1] + Vector2(offset.x, offset.z).length())
+	var groove := Surfaces.groove_fractions(rows,"richmond") if data.name == "RacingSurface" else PackedFloat32Array()
+	var wall_profile := Surfaces.wall_profile(rows,_wall_material) if data.name == "OuterWall" else PackedVector2Array()
 	for i in range(rows.size()-1):
 		for j in range(rows[i].size()-1):
 			var a := _v(rows[i][j])
@@ -241,7 +244,10 @@ func _build_strip(data: Dictionary) -> void:
 				if needs_coverage:
 					if not coverage.has(p):
 						coverage[p] = _lighting.coverage(p)
-					builder.set_color(coverage[p])
+					var light: Color = coverage[p]
+					# RGB is reserved for the three light banks.
+					if data.name == "RacingSurface": light.a = groove[row_index]
+					builder.set_color(light)
 				if data.name == "RacingSurface":
 					var inner := _v(rows[row_index][-1])
 					var across := _v(rows[row_index][0])-inner
@@ -249,7 +255,8 @@ func _build_strip(data: Dictionary) -> void:
 					builder.set_uv(Vector2(_road_stations[row_index],(p-inner).dot(across.normalized())))
 					builder.set_uv2(Vector2(_corner_weights[row_index],across.length()))
 				elif wall:
-					builder.set_uv(Vector2(stations[row_index], p.y - float(rows[row_index][0][1])))
+					builder.set_uv(Vector2(stations[row_index], p.y - float(rows[row_index][1 if data.name == "OuterWall" else 0][1])))
+					builder.set_uv2(wall_profile[row_index] if data.name == "OuterWall" and j == 1 else Vector2.ZERO)
 				else:
 					builder.set_uv(Vector2(p.x,p.z))
 				builder.add_vertex(p)

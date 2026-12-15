@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://shared/materials/track/road_wear.gdshaderinc"
 
 uniform sampler2D asphalt_texture : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D concrete_texture : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -27,6 +28,7 @@ void fragment() {
 		surface *= 1.0 - 0.42 * concrete_joints(world_xz);
 	} else {
 		surface = texture(asphalt_texture, world_xz / 3.0, racing_surface ? 0.8 : 0.0).rgb;
+		if (!racing_surface) surface = service_asphalt(surface);
 	}
 	if (racing_surface) {
 		float seam = surface_line(abs(mod(across + 2.4, 4.8) - 2.4), 0.018, footprint);
@@ -37,8 +39,11 @@ void fragment() {
 		crack *= smoothstep(0.10, 0.25, fract(repair)) * (1.0 - smoothstep(0.60, 0.82, fract(repair)));
 		float turn_one_two = smoothstep(230.0, 330.0, station) * (1.0 - smoothstep(660.0, 770.0, station));
 		float turn_three_four = smoothstep(1310.0, 1420.0, station) * (1.0 - smoothstep(1700.0, 1830.0, station));
-		rubber = (1.0 - smoothstep(0.6, 3.6, abs(across - UV2.x))) * (0.12 + 0.15 * max(turn_one_two, turn_three_four));
-		surface *= 1.0 - rubber - max(0.14 * seam, 0.21 * crack);
+		float turn = max(turn_one_two,turn_three_four);
+		rubber = racing_groove(UV,across-UV2.x,turn,weather);
+		surface = mix(vec3(.205,.208,.20),surface,.32);
+		surface *= 1.0-loose_rubber(world_xz,across-UV2.x,turn);
+		surface *= 1.0-.43*rubber-max(.14*seam,.21*crack);
 	}
 	surface *= brightness * (0.92 + 0.18 * weather);
 	ALBEDO = surface;

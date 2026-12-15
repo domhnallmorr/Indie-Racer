@@ -26,7 +26,9 @@ def paint_mellencamp(colours, points, panel):
     elif panel == "Nose" or panel.startswith("SidepodExit"):
         red_start = .20 - .65 * (y - .43) + .18 * abs(x)
         colours[z > red_start] = RED
-        colours[(z > red_start) & (z < red_start + .075)] = WHITE
+        # Leave the sidepod lettering clear of the white diagonal.
+        stripe = (z > red_start) & (z < red_start + .075)
+        colours[stripe & ((abs(x) < .45) | (y > .40) | (y < .19))] = WHITE
         colours[(z > red_start + .27) & (z < red_start + .31) & (y > .46)] = WHITE
 
 
@@ -41,7 +43,7 @@ if __name__ == "__main__":
     build_cahill("robby_mcgehee_2001_kentucky.png", [
         (lettering("Pringles", WHITE, True, "Georgia"), .37, .334, .96, .149),
         (lettering("Parallaxmusic.com", WHITE, True), .41, .230, .73, .045),
-        (lettering("CINCINNATI AIRPORT MARRIOTT", WHITE, True), .86, .690, .51, .036),
+        (lettering("CINCINNATI AIRPORT MARRIOTT", WHITE, True), .86, .629, .49, .036),
         (lettering("DOLLAR RENT A CAR", WHITE, True), -.42, .407, .36, .038),
     ])
     build_kelley("scott_sharpe_2001_kentucky.png", "8", "SHARP", YELLOW)

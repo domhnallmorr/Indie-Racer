@@ -52,6 +52,8 @@ func run() -> void:
 	var maximum_error:=0.0
 	var maximum_step:=0.0
 	var length:=0.0
+	var straight_min_x := INF
+	var straight_max_x := -INF
 	for i in range(points.size()):
 		var p:=vec(points[i])
 		var a:=vec(points[maxi(0,i-1)])
@@ -73,6 +75,10 @@ func run() -> void:
 		var s:float=source_distances[i]
 		if s>speed_start+2 and s<speed_end-2:
 			check(data.contains_speed_limit_zone(p),"Limiter covers pit route "+str(i))
+			straight_min_x = minf(straight_min_x, p.x)
+			straight_max_x = maxf(straight_max_x, p.x)
+	check(is_finite(straight_min_x) and straight_max_x-straight_min_x < .02,
+		"Pit-road centerline is straight through the speed-limited section")
 	for box in data.pit_boxes:
 		var p:=vec(box.position)
 		var hit:=paved(p,"Stall "+str(box.id))

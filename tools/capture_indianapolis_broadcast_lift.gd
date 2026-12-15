@@ -12,11 +12,11 @@ func capture() -> void:
 		quit(1)
 		return
 	assert(lift.find_children("*","CollisionObject3D",true,false).is_empty())
-	# South Vista ends at 890 m; Turn 1 ends near 701 m. Its rear stairs extend
-	# to 42.02 m from the road, clear of the carrier's nearest pad at 48.375 m.
+	# South Vista ends at 890 m; Turn 1 ends near 701 m. Its rear paving extends
+	# to 46.44 m from the road, clear of the carrier's nearest pad at 48.375 m.
 	assert(lift.REFERENCE_M > 705 and lift.REFERENCE_M < 797.5)
-	assert(lift.SETBACK_M-3.625 > 42.02)
-	assert(lift.PLATFORM_HEIGHT_M > lift.track_edge.y+1.8+31*.46+1.1)
+	assert(lift.SETBACK_M-3.625 > 46.44)
+	assert(lift.PLATFORM_HEIGHT_M > 2.45+32*.35+1.05+1.1)
 	print("BROADCAST LIFT PASS: reference_m=",lift.REFERENCE_M," setback_m=",lift.SETBACK_M," platform_height_m=",lift.PLATFORM_HEIGHT_M," batches=",lift.get_child_count())
 	if DisplayServer.get_name() == "headless":
 		quit()

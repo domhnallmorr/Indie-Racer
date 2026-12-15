@@ -5,6 +5,7 @@ const Surfaces = preload("res://shared/materials/track/surfaces.gd")
 ## Build visuals in the 3D editor too; physics is only needed during play.
 const TRACK_DIRECTORY := "res://content/tracks/chicagoland/"
 const SurfaceMaterials = preload("res://content/tracks/kansas/surface_materials.gd")
+const EVENT_PAINT := preload("res://content/tracks/chicagoland/event_paint.svg")
 const STRIP_TRIANGLES := [Vector2i(0, 0), Vector2i(1, 1), Vector2i(1, 0),
 	Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1)]
 
@@ -29,8 +30,13 @@ var _road_samples: Array
 var _groove_points: Array
 var _lap_length: float
 var _pit_wall_distance := 0.0
+var _session: Node
+var _timing: Node
+var _starter: Node3D
+var _green_seconds := 0.0
 
 func _ready() -> void:
+	set_process(false)
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(TRACK_DIRECTORY + "geometry.json"))
 	_prepare_materials()
 	camera_positions = data.cameras
@@ -66,6 +72,52 @@ func _ready() -> void:
 	pit_stations.name = "PitStations"
 	add_child(pit_stations)
 	pit_stations.build(session.pit_boxes, data.strips)
+
+func configure_session_lighting(session: Node, timing: Node) -> void:
+	if session.session_type != session.SessionType.RACE: return
+	_session = session
+	_timing = timing
+	$Scenery/ScoringPylon.configure_race(session,timing)
+	# Attach after static batching so the starter's arm and flag remain movable.
+	var stand = $Scenery/StartFinish/Flagstand
+	_starter = preload("res://content/tracks/indianapolis/starter.gd").new()
+	_starter.name = "Officials"
+	_starter.position = Vector3(0,stand.DECK,2.38)
+	stand.add_child(_starter)
+	session.green_flag.connect(_green_flag)
+	session.checkered_flag.connect(_refresh_flag)
+	_bind_race_control.call_deferred()
+	_refresh_flag()
+	set_process(true)
+
+func _bind_race_control() -> void:
+	if not is_inside_tree() or _session.race_control == null: return
+	_session.race_control.green_flag.connect(_green_flag)
+	_session.race_control.yellow_out.connect(_refresh_flag)
+	_session.race_control.yellow_out_debris.connect(_refresh_flag)
+
+func _green_flag() -> void:
+	_green_seconds = 6.0
+	_refresh_flag()
+
+func _process(delta: float) -> void:
+	_green_seconds = maxf(0,_green_seconds-delta)
+	_refresh_flag()
+
+func _refresh_flag() -> void:
+	var flag := ""
+	if _session.status in [_session.Status.COOLDOWN,_session.Status.FINISHED]:
+		flag = "checkered"
+	elif _session.status == _session.Status.FORMATION or (_session.race_control != null and _session.race_control.active()):
+		flag = "yellow"
+	elif _green_seconds > 0.0:
+		flag = "green"
+	elif _session.status == _session.Status.RUNNING:
+		for entry in _timing.entries:
+			if entry.laps == _session.race_laps-1:
+				flag = "white"
+				break
+	if _starter.flag != flag: _starter.set_flag(flag)
 
 func _apply_environment() -> void:
 	_environment_host = get_parent().get_node_or_null("WorldEnvironment") as WorldEnvironment
@@ -118,7 +170,9 @@ func _prepare_materials() -> void:
 	_pit_grass.shader = preload("res://content/tracks/chicagoland/grounds.gdshader")
 	_pit_grass.set_shader_parameter("turf_detail",Surfaces.GRASS)
 	_pit_grass.set_shader_parameter("use_infield_layout", false)
+	_pit_grass.set_shader_parameter("event_paint",EVENT_PAINT)
 	_outer_wall_material = _wall_material(Color("c6c0b1"), _lap_length)
+	_outer_wall_material.set_shader_parameter("event_paint",EVENT_PAINT)
 	_pit_wall_material = _wall_material(Color("b8b7ab"), 0.0)
 
 func _wall_material(tint: Color, lap_length: float) -> ShaderMaterial:
@@ -195,6 +249,7 @@ func _build_strip(data: Dictionary) -> void:
 	var builder := SurfaceTool.new()
 	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
 	builder.set_material(_strip_material(data))
+	var wall_profile := Surfaces.wall_profile(rows,_outer_wall_material) if data.name == "OuterWall" else PackedVector2Array()
 	for i in range(rows.size()-1):
 		for j in range(rows[i].size()-1):
 			for corner: Vector2i in STRIP_TRIANGLES:
@@ -210,7 +265,7 @@ func _build_strip(data: Dictionary) -> void:
 				if strip_name == "RacingSurface":
 					builder.set_uv2(Vector2(uv.z, uv.w))
 				elif strip_name == "OuterWall":
-					builder.set_uv2(Vector2(1.0 if j == 1 else 0.0, 0.0))
+					builder.set_uv2(wall_profile[row] if j == 1 else Vector2.ZERO)
 				builder.add_vertex(_v(rows[row][column]))
 	builder.generate_normals()
 	var instance := MeshInstance3D.new()

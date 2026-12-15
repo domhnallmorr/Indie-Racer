@@ -55,7 +55,27 @@ func capture() -> void:
 		root.get_texture().get_image().save_png("res://tmp/indianapolis_"+str(view[0])+".png")
 	print("INDIANAPOLIS SUITES: 9 material batches, no collision bodies; exterior/trackside captured")
 	var trees = track.get_node("BackstretchTrees")
-	assert(trees.placements.size() == 51)
+	var tree_count := 0
+	for batch in trees.get_children():
+		tree_count += batch.multimesh.instance_count
+	assert(tree_count == 88 and tree_count == trees.placements.size() and trees.get_child_count() == 10)
+	# Check the backstretch extension of Northeast Vista against the trees and poles.
+	var road: Array
+	for strip in JSON.parse_string(FileAccess.get_file_as_string("res://content/tracks/indianapolis/geometry.json")).strips:
+		if strip.name == "RacingSurface": road = strip.rows
+	var stands := track.get_node("Grandstands") as Node3D
+	var layout: Array = stands.VISTAS["Northeast Vista"]
+	var rear: float = layout[0]+stands.get_node("NortheastVista").get_meta("rows")*stands.VISTA_TREAD+10.2
+	var sites: Array = track.get_node("BackstraightPowerLine").pole_positions.duplicate()
+	for tree in trees.placements: sites.append(tree.origin)
+	for site: Vector3 in sites:
+		for i in range(ceili(stands.NE_START/4023.36*(road.size()-1)),ceili(2525.0/4023.36*(road.size()-1))):
+			var outer: Array = road[i][0]
+			var inner: Array = road[i][-1]
+			var edge := Vector2(outer[0],outer[2])
+			var outward := (edge-Vector2(inner[0],inner[2])).normalized()
+			var offset := Vector2(site.x,site.z)-edge
+			assert(absf(outward.cross(offset)) > 2.0 or offset.dot(outward) > rear,"Northeast Vista obstruction at "+str(site))
 	assert(trees.find_children("*","CollisionObject3D",true,false).is_empty())
 	var paths: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/tracks/indianapolis/ai/reference_paths.json"))
 	var origin: Array = paths.reference_path[int(1550.0/4023.36*(paths.reference_path.size()-1))]
@@ -66,7 +86,7 @@ func capture() -> void:
 	for frame in range(4): await process_frame
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("res://tmp/indianapolis_backstretch_trees.png")
-	print("INDIANAPOLIS TREES: 51 trees, 10 shared mesh batches, no collision bodies")
+	print("INDIANAPOLIS TREES: ",tree_count," trees, 10 shared mesh batches, no collision bodies")
 	var paddock: Node3D = track.get_node("GasolineAlley")
 	assert(paddock.find_children("*","CollisionObject3D",true,false).is_empty())
 	var terrace: Node3D = track.get_node("Grandstands/PitRoadTerrace")
@@ -81,7 +101,7 @@ func capture() -> void:
 		if label.text.length() == 4 and label.text[1] == "-":
 			bay_numbers[label.text] = true
 	assert(bay_numbers.size() == 96,"Missing or duplicate Indianapolis garage bays")
-	assert(paddock.get_node("PaddockTransporters/TeamTransporters").multimesh.instance_count == 4)
+	assert(paddock.get_node("PaddockTransporters/TeamTransporters").multimesh.instance_count == 24)
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 480
 	for view in [
@@ -98,6 +118,6 @@ func capture() -> void:
 		await RenderingServer.frame_post_draw
 		var error := root.get_texture().get_image().save_png("res://tmp/indianapolis_"+str(view[0])+".png")
 		assert(error == OK)
-	print("INDIANAPOLIS PADDOCK: 96 numbered bays, four transporters, no added collision bodies")
+	print("INDIANAPOLIS PADDOCK: 96 numbered bays, 24 transporters, no added collision bodies")
 	track.free()
 	quit()

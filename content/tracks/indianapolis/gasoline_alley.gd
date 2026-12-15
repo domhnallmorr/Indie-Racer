@@ -4,6 +4,10 @@ extends "res://content/tracks/homestead/mesh_builder.gd"
 ## runs toward Turn 1. Dimensions are fitted to the oval and period photographs.
 const ENTRANCE_STATION := 122.0
 const ENTRANCE_WIDTH := 12.0
+const MEDIA_CENTRE_Z := -43.2
+const MEDIA_ROOF := 21.3
+const SUITE_ROOF := 14.6
+const SUITE_PITCH := 19.0
 const PAVEMENT_Y := .15
 const GARAGE_START := 137.0
 const GARAGE_WIDTH := 19.0
@@ -41,6 +45,7 @@ func _ready() -> void:
 	_build_entrance()
 	for index in range(3):
 		_build_garage(["A","B","C"][index],54.0+index*38.0,index)
+	_build_pit_front()
 	_build_legends_row()
 	_build_support_garages()
 	_park_transporters()
@@ -49,7 +54,12 @@ func _ready() -> void:
 func _build_paving() -> void:
 	# Pale concrete across the garage courts, with a separate asphalt staging lot.
 	_pave("paving",-28.6,12,ENTRANCE_STATION-ENTRANCE_WIDTH*.5,ENTRANCE_STATION+ENTRANCE_WIDTH*.5)
+	# Continue the concrete from the workstation apron to the garage shutters.
+	_pave("paving",-18.5,12,36,ENTRANCE_STATION-ENTRANCE_WIDTH*.5)
+	_pave("paving",-18.5,12,ENTRANCE_STATION+ENTRANCE_WIDTH*.5,284)
+	_pave("paving",-18.5,13.5,MEDIA_CENTRE_Z-10,MEDIA_CENTRE_Z+10)
 	_pave("paving",12,164,108,269)
+	_pave("paving",12,30,269,284)
 	_pave("paving",38,164,91,108)
 	_pave("asphalt",164,229,108,264)
 	_pave("asphalt",17,31,31,108)
@@ -144,8 +154,52 @@ func _build_bay(x: float,side: float,z: float,bay_name: String,variation: int) -
 	_box("interior",Vector3(x+side*.19,3.92,z),Vector3(.06,.38,1.30))
 	_label(bay_name,Vector3(x+side*.236,3.93,z),90.0*side,.006,44,Color("e9deba"),75)
 
+# May 2001 oval configuration. The temporary seats stand in front of the
+# Grand Prix garages. Leave the cross-lane and both faces of its sign clear.
+func _build_pit_front() -> void:
+	for suite in range(12):
+		var z := ENTRANCE_STATION + (suite-3.5)*SUITE_PITCH + (-8 if suite < 4 else 8)
+		_box("block",Vector3(18.4,4.2,z),Vector3(13.2,8.2,SUITE_PITCH))
+		for bay in range(3):
+			var door := z+(bay-1)*SUITE_PITCH/3
+			_box("interior",Vector3(11.76,2.77,door),Vector3(.1,5.25,5.67))
+			_box("shutters",Vector3(11.69,2.72,door),Vector3(.1,5.08,5.44))
+			_box("glass",Vector3(11.62,3.54,door),Vector3(.06,.68,5.32))
+			_box("steel",Vector3(25.02,2.55,door),Vector3(.12,4.78,4.96))
+		_box("trim",Vector3(18,8.35,z),Vector3(15,.48,SUITE_PITCH))
+		_box("interior",Vector3(19.2,11.4,z),Vector3(11.5,5.6,SUITE_PITCH))
+		_box("trim",Vector3(12.1,9.97,z),Vector3(3.2,.44,SUITE_PITCH))
+		_rail(Vector3(10.55,10.19,z-9.45),Vector3(10.55,10.19,z+9.45))
+		for x in [13.4,25.0]:
+			_box("glass",Vector3(x,12.22,z),Vector3(.16,3.44,18.64))
+			for pane in range(9):
+				_box("trim",Vector3(x,12.2,z+(pane-4)*2.34),Vector3(.28,3.7,.105))
+		_box("roof",Vector3(17.92,14.06,z),Vector3(15.15,.22,SUITE_PITCH))
+		_box("metal_roof",Vector3(17.92,SUITE_ROOF-.24,z),Vector3(15.4,.48,SUITE_PITCH))
+		_box("trim",Vector3(10.21,14.18,z),Vector3(.17,.85,SUITE_PITCH-.06))
+		_box("steel",Vector3(22.8,SUITE_ROOF+.55,z+4),Vector3(2.4,1.1,3.9))
+		for end in [-9.36,9.36]:
+			_beam("steel",Vector3(10.6,8.56,z+end),Vector3(10.6,14,z+end),.16)
+			_beam("steel",Vector3(10.6,12.94,z+end),Vector3(12.95,14,z+end),.15)
+	# Four floors between the north edge of the Pagoda and Tower Terrace.
+	var z := MEDIA_CENTRE_Z
+	_box("block",Vector3(-2.5,10.5,z),Vector3(27.4,20.8,17.8))
+	for level in range(4):
+		var y := 5.2*level
+		_box("trim",Vector3(-2.5,y+1,z),Vector3(28.3,1.7,18.25))
+		_box("glass",Vector3(-2.5,y+3.45,z),Vector3(27.94,3.28,18.04))
+		for pane in range(9):
+			_box("steel",Vector3(-16.5,y+3.45,z+(pane-4)*2.24),Vector3(.26,3.4,.12))
+		for side in [-9.08,9.08]:
+			for pane in range(13):
+				_box("steel",Vector3(-2.5+(pane-6)*2.32,y+3.45,z+side),Vector3(.11,3.4,.2))
+	_box("metal_roof",Vector3(-2.5,MEDIA_ROOF-.28,z),Vector3(29,.56,18.8))
+	_box("roof",Vector3(6,MEDIA_ROOF+1,z),Vector3(6,2,9))
+	_beam("steel",Vector3(4,MEDIA_ROOF,z-5),Vector3(4,MEDIA_ROOF+7,z-5),.14)
+	_label("MEDIA CENTER",Vector3(-16.72,16.56,z),-90,.014,82,Color("193e51"))
+
 func _build_legends_row() -> void:
-	var center := Vector3(24,0,192)
+	var center := Vector3(35,0,192)
 	_box("block",center+Vector3(0,3.35,0),Vector3(14,6.45,112))
 	_box("metal_roof",center+Vector3(0,6.69,0),Vector3(14.55,.30,112.6))
 	for side in [-1.0,1.0]:
@@ -157,19 +211,19 @@ func _build_legends_row() -> void:
 			_box("trim",Vector3(center.x+side*7.20,4.69,z),Vector3(.11,1.53,.08))
 			_box("steel",Vector3(center.x+side*7.02,1.32,z+1.9),Vector3(.16,2.27,1.96))
 	# Terrace and broad steps on the side facing the alley.
-	_box("concrete",Vector3(24,3.22,134.5),Vector3(13.9,.26,3.6))
+	_box("concrete",Vector3(center.x,3.22,134.5),Vector3(13.9,.26,3.6))
 	for step in range(18):
 		var height := .29+float(step)*.172
-		_box("concrete",Vector3(24,height*.5,126.65+step*.346),Vector3(4.0,height,.346))
-	for x in [22.05,25.95]:
+		_box("concrete",Vector3(center.x,height*.5,126.65+step*.346),Vector3(4.0,height,.346))
+	for x in [center.x-1.95,center.x+1.95]:
 		_beam("steel",Vector3(x,1.34,126.65),Vector3(x,4.30,132.54),.055)
 		for i in range(4):
 			var fraction := float(i)/3.0
 			var start := Vector3(x,lerpf(.29,3.21,fraction),lerpf(126.65,132.54,fraction))
 			_beam("steel",start,start+Vector3.UP*1.05,.055)
-	for x in [18.1,29.9]:
+	for x in [center.x-5.9,center.x+5.9]:
 		_rail(Vector3(x,3.35,133.0),Vector3(x,3.35,136.2))
-	_label("LEGENDS ROW",Vector3(24,5.08,135.95),180,.009,92,Color("e0d9ca"))
+	_label("LEGENDS ROW",Vector3(center.x,5.08,135.95),180,.009,92,Color("e0d9ca"))
 
 func _build_support_garages() -> void:
 	# Lower supplier building on the opposite side of the main cross-lane.
@@ -185,8 +239,11 @@ func _park_transporters() -> void:
 	var haulers := Transporters.new()
 	haulers.name = "PaddockTransporters"
 	haulers.parking_liveries = [["PENSKE","af2b29"],["TARGET","c92129"],["PENNZOIL","dfb21c"],["TEAM MENARD","d24833"]]
-	for x in [191.7,198.5,208.7,218.9]:
-		haulers.placements.append(Transform3D(Basis.IDENTITY,Vector3(x,PAVEMENT_Y,220)))
+	for row in range(3):
+		for slot in range(8):
+			var heading := PI if row == 1 else 0.0
+			var at := Vector3(172+slot*6.8,PAVEMENT_Y,133+row*43.5)
+			haulers.placements.append(Transform3D(Basis(Vector3.UP,heading),at))
 	add_child(haulers)
 
 func _label(words: String,at: Vector3,heading: float,pixel: float,font_px: int,tint: Color,distance := 0.0) -> Label3D:

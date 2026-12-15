@@ -57,10 +57,10 @@ func run() -> void:
 	for i in range(4): car.sim._wheel_force(i,0,.35 if i == 2 else .045,100000,1)
 	var box = main.get_node("HUD/BlackBox")
 	var event := InputEventKey.new()
-	event.keycode = KEY_F5
+	event.keycode = KEY_F6
 	event.pressed = true
 	box._unhandled_input(event)
-	check(box.active_page == 4 and car.driving_enabled,"F5 shows loads without stopping driving")
+	check(box.active_page == 5 and car.driving_enabled,"F6 shows loads without stopping driving")
 	check(box.load_rows[0][1].text == "%.0f N" % car.sim.wheel_loads[0],"HUD displays model loads")
 	check(box.load_rows[2][3].text == "SLIDING","HUD flags post-peak tyre even below 100 percent force")
 	for i in range(3): await process_frame
@@ -71,5 +71,5 @@ func run() -> void:
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("res://tmp/tyre_loads.png")
 	for failure in failures: push_error(failure)
-	if failures.is_empty(): print("ROLL SETUP PASSED: pit UI, persistence, validation, restrictions, fixed steering, F5 loads and sliding state.")
+	if failures.is_empty(): print("ROLL SETUP PASSED: pit UI, persistence, validation, restrictions, fixed steering, F6 loads and sliding state.")
 	quit(0 if failures.is_empty() else 1)

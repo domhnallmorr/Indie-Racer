@@ -34,7 +34,7 @@ func _ready() -> void:
 		outward = outward.normalized()
 		# Bring the straight section in front of the workshop (facade at 30 m).
 		# Transition beyond the suites and before the Turn 3 stand footprint.
-		var near_track := smoothstep(1450.0,1600.0,s)*(1.0-smoothstep(2100.0,2230.0,s))
+		var near_track := smoothstep(1450.0,1600.0,s)*(1.0-smoothstep(1970.0,2110.0,s))
 		var setback := lerpf(GRANDSTAND_SETBACK,SETBACK,near_track)
 		var base := outer+outward*(setback+.5)
 		base.y = -.18

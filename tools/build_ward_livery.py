@@ -50,9 +50,9 @@ def cover_art():
     return np.asarray(im)
 
 number=plate();logo=aerosmith();nose_logo=menards();illustration=cover_art()
-side=[(logo,.39,.32,1.22,.34),(illustration,.94,.735,.68,.30),
-      (number,.39,.83,.21,.16),
-      (lettering('OLDSMOBILE',WHITE),.70,.905,.29,.028),
+side=[(logo,.36,.295,1.05,.19),(illustration,.84,.66,.42,.155),
+      (number,.49,.818,.21,.135),
+      (lettering('OLDSMOBILE',WHITE),.725,.765,.29,.028),
       (lettering('NorthernLight.com',WHITE),-.08,.545,.39,.033),
       (nose_logo,-1.59,.255,.49,.09),
       (lettering('PENNZOIL',INK,True),-.43,.40,.24,.038)]
@@ -83,7 +83,7 @@ def paint(p,normal,name):
         for art,cz,cy,w,h in decals:
             overlay(c,art,(z-cz)/w*(-1 if normal[0]>0 else 1)+.5,.5-(y-cy)/h)
     if normal[1]>.45 and name=='Nose':
-        overlay(c,number,x/.24+.5,(z+1.56)/.27+.5)
+        overlay(c,number,.5 - x / .2, .5 - (z + 1.56) / .27)
     return c
 
 firehawk=lettering('FIREHAWK',INK,True)

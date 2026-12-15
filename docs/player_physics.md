@@ -97,7 +97,7 @@ assistance, base steering limits, pit/reverse caps and session rules still apply
 | V | Select reverse / first, subject to the direction-change speed check |
 | N | Select neutral; E returns from neutral to first |
 | R | Reset to the assigned pit box |
-| F5 | Live four-tyre loads, grip usage and sliding state |
+| F6 | Live four-tyre loads, grip usage and sliding state |
 | F10 | Controls, including independent driving assists |
 | 8 | Physics diagnostics |
 | F11 | Stop/resume player telemetry |

@@ -62,6 +62,18 @@ func _ready() -> void:
 		_warehouse(Vector2(-1008, 113), Vector3(68, 6, 32), 0.06)
 		_warehouse(Vector2(970, -73), Vector3(39, 5, 23), -0.04)
 		_warehouse(Vector2(957, 52), Vector3(58, 6, 32), -0.04)
+		# Secondary streets and service buildings beyond the oval's short chutes.
+		_build_house_row(Vector2(-950,238),Vector2(-920,550),15,rng)
+		_build_house_row(Vector2(1014,-492),Vector2(1017,-175),16,rng)
+		_build_house_row(Vector2(-741,804),Vector2(610,807),58,rng)
+		for site in [Vector2(-937,-153),Vector2(-923,168),Vector2(906,112),Vector2(921,-103)]:
+			_warehouse(site,Vector3(26,5.4,18),.02)
+		var trees: Array[Array] = [[],[],[],[]]
+		for row in [[Vector2(-745,459),Vector2(715,462),102],
+				[Vector2(860,-417),Vector2(860,-166),30],
+				[Vector2(-899,-328),Vector2(-898,277),53]]:
+			_plant_woodlot(row[0],row[1],row[2],trees,rng)
+		_add_tree_batches(_tree_meshes(),trees,"Perimeter")
 	_finish()
 	for instance: GeometryInstance3D in get_children():
 		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

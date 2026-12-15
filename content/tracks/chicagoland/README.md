@@ -36,29 +36,31 @@ Pass `--lp-dir <NR2003 Chicagoland folder>` to refresh them from the original fi
 
 ## Period scenery
 
-The first pass targets the opening-era 2001–2003 appearance: blue frontstretch
-seating, a yellow upper centre with two chequered flags, shallow turn-one/four
-end sections and the original central glass-fronted press/suite building. The
-authoring uses 66 main seating rows and 32 end-section rows as approximate
-proportions, not a seat-capacity audit. The large two-storey glazed box, smaller
-blue upper box, support columns, lift towers and roof fixtures are separate
-procedural geometry.
+The scenery targets the 2001–2003 opening years. Blue seating wraps around the
+frontstretch with a yellow centre and two chequered flags. The main stand has
+66 rows and each end section has 32. Exposed trusses, stairs and railings frame
+the ends. A glazed press and suite building overlooks the stripe. The race
+crowd extends into the upper seats while leaving the flag patterns visible.
+Private testing keeps the grandstands empty.
 
-The infield has four blue-roof garages arranged in two pairs, transporter aprons,
-a central media building, utility buildings, a victory-circle canopy and a static
-scoring pylon. Long camping lanes and motorhomes occupy the back half and turn
-ends. Catch fencing follows the imported outer wall. Raised grass camping banks
-along the curved backstretch, perimeter roads, open grass parking, retention
-ponds and sparse distant trees complete the setting.
+Four blue-roof garages face transporter aprons, service carts and awnings.
+The media building, Victory Lane and the scoring tower mark the centre of the
+infield. The tower shows the starting grid during formation, then the current
+lap and the first eight car numbers on all four faces. The starter shows yellow
+during formation and cautions, green at starts and restarts, white on the final
+lap and the chequered flag at the finish.
 
-The racing surface has paved seams, fine tar repairs and a rubber groove that
-follows the authored racing line and strengthens on the high banking. Paving
-receives shadows from cars, the wall and trackside structures. A starter's
-stand and wall lettering mark the timing stripe, with a dedicated TV1 shot.
-Spectators fill sections of the lower stands in races, leaving the chequered
-seat graphics legible. Three signed, gated service roads and clusters of
-motorhomes frame the backstretch. Their placement is authored for this
-early-2000s layout.
+Infield campsites follow the level ground inside the oval. Two terraces of
+motorhomes, tents and flags flank the service road on the backstretch bank.
+Three gated access roads break up the rows. Parking and crowd levels vary
+between solo running and races. Ponds, open grass and distant trees surround
+the outer roads.
+
+Turn numbers, pit entry and exit boards and the catch fence give drivers
+reference points around the lap. The paving has seams, fine tar repairs and a
+rubber groove following the racing line. The grass and walls carry original
+Delphi Indy 300 lettering. The sponsor placements and paint layouts are an
+interpretation of the period.
 
 References inspected 23 October 2026:
 
@@ -85,11 +87,12 @@ References inspected 23 October 2026:
 
 The track reuses the project's asphalt and concrete textures and timing
 canopies. Stand dimensions, building positions, seating graphics, terrain
-profiles and outer grounds are approximate. Pylon numbers are decorative.
+profiles and outer grounds are approximate.
 The pit lane uses the NR2003 data described below. The original oval and its
 banking are retained.
 
-`scenery.gd` groups meshes by material and uses MultiMesh for distant trees.
+`scenery.gd` groups meshes by material and uses MultiMesh for distant trees
+and spectators. `grounds_props.gd` batches reusable vehicles, flags and tents.
 Seat and fence shaders filter fine patterns at distance. Infield ground and
 near grass banks have collision; buildings, ponds and distant props are visual
 only. Chicagoland uses its own sky/environment and restores the shared
@@ -108,11 +111,14 @@ no original artwork, scenery meshes or opponent speeds are copied.
 The NR2003 reference lap is 2,414.661 m versus the retained ICR2 lap's
 2,407.070 m. A rigid registration has 4.717 m RMS error, so local reference
 corrections align pits to the existing oval. The approximately 5.1844 m datum
-difference aligns the inner road edges. Within the road/apron, route heights
-and positions interpolate the retained mesh; farther inward, heights blend over
-28 m to the PTF surface at a +0.25 m datum. This is an adapted layout, not an
-exact surveyed reconstruction. The straight pit boundaries retain their PTF
-boundary modes, rather than bending with the frontstretch.
+difference aligns the inner road edges. Within the road and apron, route
+heights and positions interpolate the retained mesh. Farther inward, heights
+blend over 28 m to the PTF surface. Pit road uses a +0.25 m datum. Where the
+PTF apron rises above the retained apron, the importer lowers that entire
+cross-section by the difference. This preserves the small changes in grass
+height across the backstretch and keeps the inner wall on the same ground.
+The straight pit boundaries retain their PTF boundary modes. This layout is
+an approximation.
 
 The 2,034-point route is approximately 1,915 m long, including approach and exit.
 It stays on the apron through the 1,025 m source merge marker, then joins the
@@ -141,7 +147,9 @@ python tools/build_chicagoland_pits.py --source 'C:\Papyrus\NASCAR Racing 2003 S
 Godot runtime validation: `--headless --path . --script tools/validate_chicagoland.gd`.
 Checks cover available session modes, solo spawning, collision banking for each lateral
 road band, road/pit heights, ordered lap timing, pit departure, reset, scenery
-assembly, grass-bank collision and environment restoration.
+assembly, grass-bank collision and environment restoration. Both solo and race
+sessions check all four corners of each motorhome against the terrain. The
+race checks also cover the crowd, scoring tower and starter flag changes.
 
 `--headless --path . --script tools/validate_chicagoland_pits.gd` checks every
 route sample and both tyre tracks, all 43 stall footprints, barrier clearance,

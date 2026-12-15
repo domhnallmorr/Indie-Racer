@@ -20,11 +20,11 @@ def badge():
 
 hollywood=lettering('HOLLYWOOD',WHITE,True,'Arial')
 number=number_art()
-side=[(hollywood,.37,.325,1.20,.165),
-      (hollywood,.38,.65,.45,.060),(number,.37,.845,.22,.17),
+side=[(hollywood,.36,.307,1.05,.165),
+      (hollywood,.56,.641,.36,.05),(number,.49,.818,.21,.135),
       (badge(),.17,.85,.083,.083),
-      (lettering('FIREHAWK',NAVY,True),1.10,.61,.49,.07),
-      (lettering('Firestone',WHITE,True),.41,.725,.27,.038),
+      (lettering('FIREHAWK',NAVY,True),.808,.695,.275,.04),
+      (lettering('Firestone',WHITE,True),.49,.71,.22,.033),
       (lettering('Hollywood',WHITE,True,'Segoe Script'),-1.48,.27,.30,.065),
       (lettering('PPG',NAVY,True),1.43,.20,.18,.06)]
 
@@ -71,7 +71,7 @@ def paint(p,normal,name):
         for art,cz,cy,w,h in decals:
             overlay(c,art,(z-cz)/w*(-1 if normal[0]>0 else 1)+.5,.5-(y-cy)/h)
     if normal[1]>.45 and name=='Nose':
-        overlay(c,number,x/.23+.5,(z+1.80)/.29+.5)
+        overlay(c,number,.5 - x / .155, .5 - (z + 1.80) / .29)
     return c
 
 letter_firehawk=lettering('FIREHAWK',NAVY,True)

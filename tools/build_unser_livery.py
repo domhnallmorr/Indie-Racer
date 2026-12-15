@@ -33,9 +33,9 @@ bud=lettering('Budweiser',RED,True,'Segoe Script')
 tv=panel('TV',PEARL,RED)
 auto=lettering('auto bliss',RED,True)
 auto_white=lettering('auto bliss',PEARL,True)
-side=[(logo,.37,.31,1.24,.28),(bud,.85,.735,.70,.10),
-      (number,.36,.835,.17,.19),(tv,.58,.835,.105,.10),
-      (auto_white,.88,.855,.30,.06),
+side=[(logo,.36,.295,1.05,.19),(bud,.77,.642,.56,.082),
+      (number,.49,.818,.17,.135),(tv,.632,.771,.105,.1),
+      (auto_white,.86,.721,.28,.046),
       (auto,-.02,.565,.22,.069),
       (lettering('FIREHAWK',INK,True),.28,.56,.28,.043),
       (lettering('BOSCH',INK,True),1.34,.32,.20,.05),
@@ -77,7 +77,7 @@ def paint(p,normal,name):
         for art,cz,cy,w,h in decals:
             overlay(c,art,(z-cz)/w*(-1 if normal[0]>0 else 1)+.5,.5-(y-cy)/h)
     if normal[1]>.45:
-        if name=='Nose': overlay(c,number,x/.18+.5,(z+1.48)/.28+.5)
+        if name=='Nose': overlay(c,number,.5 - x / .18, .5 - (z + 1.48) / .28)
         if name=='FrontWing': overlay(c,bud,(abs(x)-.53)/.42+.5,(z+2.035)/.17+.5)
     return c
 

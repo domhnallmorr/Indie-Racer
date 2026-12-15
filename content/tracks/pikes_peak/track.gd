@@ -147,10 +147,13 @@ func _material(colour: String) -> StandardMaterial3D:
 func _prepare_materials(data: Dictionary) -> void:
 	_road_material = ShaderMaterial.new()
 	_road_material.shader = preload("res://content/tracks/pikes_peak/asphalt.gdshader")
+	_road_material.set_shader_parameter("aggregate",Surfaces.STONE)
+	_road_material.set_shader_parameter("road_tone",Vector3(.32,.305,.275))
 	_paved_material = _road_material.duplicate()
 	_paved_material.set_shader_parameter("racing_surface", false)
 	_wall_material = ShaderMaterial.new()
 	_wall_material.shader = preload("res://content/tracks/pikes_peak/wall.gdshader")
+	_wall_material.set_shader_parameter("concrete",Surfaces.CONCRETE)
 	_grass_material = ShaderMaterial.new()
 	_grass_material.shader = preload("res://content/tracks/pikes_peak/prairie.gdshader")
 	_grass_material.set_shader_parameter("turf_detail",Surfaces.GRASS)
@@ -182,6 +185,8 @@ func _build_strip(data: Dictionary) -> void:
 	var distances := PackedFloat32Array([0.0])
 	for i in range(1,rows.size()):
 		distances.append(distances[-1]+_v(rows[i][0]).distance_to(_v(rows[i-1][0])))
+	var groove := Surfaces.groove_fractions(rows,"pikes_peak") if data.name == "RacingSurface" else PackedFloat32Array()
+	var wall_profile := Surfaces.wall_profile(rows,_wall_material) if data.name == "OuterWall" else PackedVector2Array()
 	for i in range(rows.size()-1):
 		for j in range(rows[i].size()-1):
 			var a := _v(rows[i][j])
@@ -194,13 +199,15 @@ func _build_strip(data: Dictionary) -> void:
 				var p: Vector3 = vertices[k]
 				var row_index: int = row_indices[k]
 				if data.name == "RacingSurface":
+					builder.set_color(Color(0,groove[row_index],0))
 					var inner := _v(rows[row_index][-1])
 					var across := _v(rows[row_index][0])-inner
 					across.y = 0
 					builder.set_uv(Vector2(distances[row_index],(p-inner).dot(across.normalized())))
 					builder.set_uv2(Vector2(_corner_weights[row_index],across.length()))
 				elif is_wall:
-					builder.set_uv(Vector2(distances[row_index],p.y-float(rows[row_index][0][1])))
+					builder.set_uv(Vector2(distances[row_index],p.y-float(rows[row_index][1 if data.name == "OuterWall" else 0][1])))
+					builder.set_uv2(wall_profile[row_index] if data.name == "OuterWall" and j == 1 else Vector2.ZERO)
 				else:
 					builder.set_uv(Vector2(p.x,p.z))
 				builder.add_vertex(p)

@@ -28,8 +28,8 @@ def badge():
 logo=harrahs(PEARL);dark_logo=harrahs(PURPLE)
 # The red rectangular sponsor block is reconstructed from the small reference.
 red_panel=plate('TRW',PEARL,(177,27,20),'Impact')
-side=[(logo,.38,.30,1.18,.25),(dark_logo,.70,.755,.55,.095),
-      (red_panel,.97,.595,.29,.14),(badge(),-1.57,.255,.14,.085),
+side=[(logo,.36,.295,1.05,.19),(dark_logo,.8,.703,.46,.08),
+      (red_panel,.88,.597,.24,.098),(badge(),-1.57,.255,.14,.085),
       (lettering('BOSCH',PEARL,True),1.38,.25,.20,.035)]
 
 def overlay(c,art,u,v):
@@ -53,12 +53,12 @@ def paint(p,normal,name,number):
     if abs(normal[0])>.65 and 'Wing' not in name:
         if 'RearEndplate' in name: decals=[(logo,2.30,.77,.32,.10)]
         elif 'FrontEndplate' in name: decals=[(logo,-2.035,.16,.26,.07)]
-        else: decals=side[:2]+[(number,.39,.84,.23,.16)]+side[2:]
+        else: decals=side[:2]+[(number,.49,.818,.21,.135)]+side[2:]
         for art,cz,cy,w,h in decals:
             overlay(c,art,(z-cz)/w*(-1 if normal[0]>0 else 1)+.5,.5-(y-cy)/h)
     if normal[1]>.45 and name=='Nose':
-        overlay(c,number,x/.23+.5,(z+1.65)/.28+.5)
-        overlay(c,dark_logo,x/.27+.5,(z+1.09)/.33+.5)
+        overlay(c,number,.5 - x / .2, .5 - (z + 1.65) / .28)
+        overlay(c,dark_logo,.5 - x / .27, .5 - (z + 1.09) / .33)
     return c
 
 def build(number_text, filename):

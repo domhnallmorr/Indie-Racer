@@ -113,13 +113,13 @@ def main():
         x, y, z = points.T
         if panel == "Nose":
             if number in {"4", "51", "98"}:
-                width, height = {"4": (.95, .53), "51": (.84, .40), "98": (.28, .15)}[number]
-                engine_cover(colours, points, normal, flag, .91, .69, width, height)
+                width, height = {"4": (.78, .53), "51": (.78, .40), "98": (.28, .15)}[number]
+                engine_cover(colours, points, normal, flag, 1.0, .69, width, height)
             if number == "3" and abs(normal[0]) > .45:
-                side_mark(colours, points, normal, blessing, .94, .764, .42, .052)
+                side_mark(colours, points, normal, blessing, .805, .722, .35, .038)
             if abs(normal[0]) > .55:
                 if number == "15":
-                    side_mark(colours, points, normal, flag, .36, .299, 1.14, .23)
+                    side_mark(colours, points, normal, flag, .36, .295, 1.05, .19)
                 if number in {"5", "10", "11", "14"}:
                     side_mark(colours, points, normal, flag, -.30, .39, .16, .084)
                 if number == "51":

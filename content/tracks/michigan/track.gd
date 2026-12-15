@@ -8,6 +8,7 @@ var tv_cameras: RefCounted
 var bank_focus := Vector3.ZERO
 var pit_focus := Vector3.ZERO
 var overview_distance := 1750.0
+var _pit_paving := Surfaces.paving(Vector3(.145,.147,.142),false)
 
 func _ready() -> void:
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/tracks/michigan/geometry.json"))
@@ -39,19 +40,27 @@ func _build_strip(data: Dictionary) -> void:
 	var rows: Array = data.rows
 	var builder := SurfaceTool.new()
 	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var mat := _material(data.colour)
-	if data.get("double_sided",false):
-		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	builder.set_material(mat)
-	for i in range(rows.size()-1):
-		for j in range(rows[i].size()-1):
-			var a := _v(rows[i][j])
-			var b := _v(rows[i+1][j])
-			var c := _v(rows[i+1][j+1])
-			var d := _v(rows[i][j+1])
-			for p in [a,c,b,a,d,c]:
-				builder.set_uv(Vector2(p.x,p.z))
-				builder.add_vertex(p)
+	if data.name in ["RacingSurface","OuterWall","Apron","PitRoad","PitEntryApproach","PitEntryAccess","PitExitAccess","PitExitMerge"]:
+		var material := _pit_paving
+		match data.name:
+			"RacingSurface": material = Surfaces.paving(Vector3(.130,.138,.146),true)
+			"Apron": material = Surfaces.paving(Vector3(.176,.180,.170),false)
+			"OuterWall": material = Surfaces.painted_wall(Color(data.colour))
+		Surfaces.build_strip(builder,data,"michigan",material)
+	else:
+		var mat := _material(data.colour)
+		if data.get("double_sided",false):
+			mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		builder.set_material(mat)
+		for i in range(rows.size()-1):
+			for j in range(rows[i].size()-1):
+				var a := _v(rows[i][j])
+				var b := _v(rows[i+1][j])
+				var c := _v(rows[i+1][j+1])
+				var d := _v(rows[i][j+1])
+				for p in [a,c,b,a,d,c]:
+					builder.set_uv(Vector2(p.x,p.z))
+					builder.add_vertex(p)
 	builder.generate_normals()
 	var instance := MeshInstance3D.new()
 	instance.name = data.name

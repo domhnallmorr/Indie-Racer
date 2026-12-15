@@ -265,6 +265,7 @@ func _build_strip(data: Dictionary) -> void:
 			for point in row:
 				colours.append(_scenery.floodlights.coverage(_v(point)))
 			light_coverage.append(colours)
+	var wall_profile := Surfaces.wall_profile(rows,_outer_wall_material) if data.name == "OuterWall" else PackedVector2Array()
 	for i in range(rows.size()-1):
 		for j in range(rows[i].size()-1):
 			for corner: Vector2i in STRIP_TRIANGLES:
@@ -275,6 +276,8 @@ func _build_strip(data: Dictionary) -> void:
 				builder.set_uv(Vector2(uv.x, uv.y))
 				if mat == _road_material:
 					builder.set_uv2(Vector2(uv.z, 0.0))
+				elif data.name == "OuterWall":
+					builder.set_uv2(wall_profile[row] if j == 1 else Vector2.ZERO)
 				if not light_coverage.is_empty():
 					builder.set_color(light_coverage[row][column])
 				builder.add_vertex(p)

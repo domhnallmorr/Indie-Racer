@@ -34,10 +34,10 @@ def infiniti():
     return np.asarray(im)
 
 logo=purex();number=np.asarray(outlined('24',BLUE,'Impact',YELLOW));brand=infiniti()
-side=[(logo,.38,.32,1.26,.34),(brand,.39,.85,.32,.145),
-      (lettering('RACING for KIDS',(154,38,24),True),.88,.825,.53,.048),
-      (lettering('Aventis',BLUE,False,'Georgia'),.80,.715,.42,.065),
-      (lettering('FIREHAWK',WHITE,True),1.10,.155,.34,.035),
+side=[(logo,.36,.295,1.05,.19),(brand,.49,.81,.24,.129),
+      (lettering('RACING for KIDS',(154,38,24),True),.82,.738,.39,.04),
+      (lettering('Aventis',BLUE,False,'Georgia'),.8,.655,.42,.062),
+      (lettering('FIREHAWK',WHITE,True),.63,.153,.27,.03),
       (lettering('BOSCH',WHITE,True),1.39,.245,.19,.035)]
 
 def overlay(c,art,u,v):
@@ -71,8 +71,8 @@ def paint(p,normal,name):
             overlay(c,art,(z-cz)/w*(-1 if normal[0]>0 else 1)+.5,.5-(y-cy)/h)
     if normal[1]>.45:
         if name=='Nose':
-            overlay(c,number,x/.24+.5,(z+1.73)/.27+.5)
-            overlay(c,logo,x/.26+.5,(z+1.17)/.34+.5)
+            overlay(c,number,.5 - x / .2, .5 - (z + 1.73) / .27)
+            overlay(c,logo,.5 - x / .26, .5 - (z + 1.17) / .34)
         if name=='FrontWing': overlay(c,logo,(abs(x)-.53)/.44+.5,(z+2.035)/.21+.5)
     return c
 

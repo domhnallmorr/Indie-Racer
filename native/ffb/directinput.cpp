@@ -26,6 +26,8 @@ struct Feedback {
     int axis_count = 0;
     DWORD button_offsets[128] = {};
     int button_count = 0;
+    bool buffered = false;
+    bool has_pov = false;
     char message[256] = "Ready; select a wheel and enable force feedback";
 };
 
@@ -225,6 +227,14 @@ bool indy_ffb_open(void* context, const char* guid, long long window) {
     f->axis_count = 0;
     f->button_count = 0;
     if (!setup(f->device->EnumObjects(input_objects, f, DIDFT_AXIS | DIDFT_BUTTON), "Map wheel inputs")) return false;
+    DIDEVICEOBJECTINSTANCEW hat = {};
+    hat.dwSize = sizeof(hat);
+    f->has_pov = SUCCEEDED(f->device->GetObjectInfo(&hat, DIJOFS_POV(0), DIPH_BYOFFSET));
+    // Rotary encoders can press and release between two physics samples.
+    DIPROPDWORD buffer = {};
+    buffer.diph = {sizeof(buffer), sizeof(buffer.diph), 0, DIPH_DEVICE};
+    buffer.dwData = 128;
+    f->buffered = SUCCEEDED(f->device->SetProperty(DIPROP_BUFFERSIZE, &buffer.diph));
     sort_offsets(f->axis_offsets, f->axis_count);
     sort_offsets(f->button_offsets, f->button_count);
     AxisChoice axis;
@@ -288,12 +298,26 @@ bool indy_ffb_update(void* context, double magnitude) {
     }
     return true;
 }
-bool indy_ffb_poll(void* context, float* axes, int* axis_count, unsigned char* buttons, int* button_count) {
+bool indy_ffb_poll(void* context, float* axes, int* axis_count, unsigned char* buttons, int* button_count,
+                   int* pov, unsigned char* events, int* event_count) {
     auto* f = static_cast<Feedback*>(context);
     if (!f || !f->device || !f->effect) return false;
     HRESULT hr = f->device->Poll();
     if (FAILED(hr)) {
         fail(f, "Poll wheel input", hr); close_device(f); return false;
+    }
+    *event_count = 0;
+    if (f->buffered) {
+        DIDEVICEOBJECTDATA data[128];
+        DWORD count = 128;
+        // On overflow discard incomplete history and use the live snapshot.
+        if (f->device->GetDeviceData(sizeof(data[0]), data, &count, 0) == DI_OK) {
+            for (DWORD i = 0; i < count; ++i) {
+                DWORD index = data[i].dwOfs - DIJOFS_BUTTON(0);
+                if (index < static_cast<DWORD>(f->button_count))
+                    events[(*event_count)++] = static_cast<unsigned char>(index | (data[i].dwData & 0x80));
+            }
+        }
     }
     DIJOYSTATE2 state = {};
     hr = f->device->GetDeviceState(sizeof(state), &state);
@@ -301,6 +325,7 @@ bool indy_ffb_poll(void* context, float* axes, int* axis_count, unsigned char* b
         fail(f, "Read wheel input", hr); close_device(f); return false;
     }
     const auto* bytes = reinterpret_cast<const unsigned char*>(&state);
+    *pov = f->has_pov && state.rgdwPOV[0] < 36000 ? static_cast<int>(state.rgdwPOV[0]) : -1;
     *axis_count = f->axis_count;
     *button_count = f->button_count;
     for (int i = 0; i < f->axis_count; ++i) {

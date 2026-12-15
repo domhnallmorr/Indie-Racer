@@ -30,6 +30,7 @@ func _ready() -> void:
 		for z in [53.0,89.0,125.0]:
 			trucks.append(Transform3D(Basis.IDENTITY,Vector3(x,-.12,z)))
 	_batch("TeamTransporters",truck_mesh,trucks,true)
+	var parking := camper_placements()
 	for variant in range(3):
 		_surface = _builder()
 		_motorhome(variant)
@@ -39,8 +40,24 @@ func _ready() -> void:
 				for slot in range(10):
 					if slot%3 != variant: continue
 					poses.append(Transform3D(Basis(Vector3.UP,PI*.5),Vector3(side*(310+row*22),-.18,-104+slot*22)))
+		poses.append_array(parking[variant])
 		_batch("TurnEndMotorhomes%d" % variant,_surface.commit(),poses,false)
 	_surface = null
+
+func camper_placements() -> Array:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1981
+	var parking := [[],[],[]]
+	# Centre each motorhome in one five-metre bay, with its awning over the next.
+	for block in [-145.0,145.0]:
+		for row in range(3):
+			for pair in range(11):
+				if rng.randf() < .24: continue
+				var facing := PI if rng.randf() < .5 else 0.0
+				var x: float = block-52.0+pair*10.0-2.5*cos(facing)
+				var z := -126.5+row*37.0+rng.randf_range(-.7,.7)
+				parking[rng.randi_range(0,2)].append(Transform3D(Basis(Vector3.UP,facing),Vector3(x,-.13,z)))
+	return parking
 
 # The inherited vertex-colour builder is double-sided. Match Godot's clockwise
 # front faces so roof lighting remains correct on the visible upper side.

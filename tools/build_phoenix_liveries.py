@@ -90,9 +90,9 @@ def bake_car(filename, number, base, digits, panel_colour, wing_colour, body_pai
     wing = lettering(rear_wing_text, wing_colour, True)
     wing_facing = 1 if rear_wing_faces_back else -1
     decals = [(lettering(*label), *placement) for label, placement in side_decals]
-    decals.append((number_art, .43, .82, .27, .17))
+    decals.append((number_art, .49, .818, .21, .135))
     if sponsor is not None:
-        decals.append((lettering(*sponsor), .42, .333, 1.20, .142))
+        decals.append((lettering(*sponsor), .36, .329, 1.05, .114))
 
     def paint(points, normal, panel):
         x, y, z = points.T
@@ -137,5 +137,5 @@ if __name__ == "__main__":
              ])
     bake_car("brandon_erwin_2001_phoenix.png", "30", NAVY, NAVY, WHITE, WHITE,
              erwin_paint, ("WorldBestBuy.com", WHITE, True), [
-                 (("McCORMACK MOTORSPORTS", WHITE, True), (.48, .237, .74, .039)),
+                 (("McCORMACK MOTORSPORTS", WHITE, True), (.4, .229, .72, .037)),
              ])

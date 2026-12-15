@@ -105,7 +105,8 @@ func _preview() -> void:
 	if shell == null or shell.practice == null:
 		return
 	var p: Dictionary = shell.practice.player.sim.p
-	var result := Aero.areas("speedway" if package.selected == 0 else "road",front.value,rear.value,p.coefficient_area_scale)
+	var result := Aero.areas("speedway" if package.selected == 0 else "road",front.value,rear.value,
+		p.coefficient_area_scale,p.downforce_multiplier)
 	var pressure: float = 0.5*p.air_density_kg_m3*pow(300.0/3.6,2)
 	balance.value = 100.0 * result.front_downforce_fraction
 	active_labels[0].text = "Speedway" if p.body_package == "speedway" else "Road course"

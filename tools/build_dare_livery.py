@@ -27,9 +27,9 @@ def infiniti():
 
 logo=barnone();number=plate();brand=infiniti()
 firehawk=lettering('FIREHAWK',INK,True)
-side=[(logo,.37,.31,1.28,.29),(number,.39,.82,.23,.17),
-      (brand,.75,.84,.28,.10),(firehawk,1.15,.535,.40,.058),
-      (lettering('Airton Dare',INK,True,'Segoe Script'),.20,.67,.25,.042),
+side=[(logo,.36,.295,1.05,.19),(number,.49,.818,.21,.135),
+      (brand,.75,.725,.28,.1),(firehawk,.96,.6,.36,.048),
+      (lettering('Airton Dare',INK,True,'Segoe Script'),.48,.68,.24,.039),
       (lettering('BAR NONE',INK,True),-.22,.56,.24,.035),
       (lettering('BOSCH',WHITE,True),1.35,.27,.20,.034)]
 
@@ -61,8 +61,8 @@ def paint(p,normal,name):
             overlay(c,art,(z-cz)/w*(-1 if normal[0]>0 else 1)+.5,.5-(y-cy)/h)
     if normal[1]>.45:
         if name=='Nose':
-            overlay(c,number,x/.24+.5,(z+1.70)/.28+.5)
-            overlay(c,brand,x/.24+.5,(z+1.05)/.27+.5)
+            overlay(c,number,.5 - x / .2, .5 - (z + 1.70) / .28)
+            overlay(c,brand,.5 - x / .24, .5 - (z + 1.05) / .27)
         if name=='FrontWing': overlay(c,logo,(abs(x)-.53)/.44+.5,(z+2.035)/.21+.5)
     return c
 

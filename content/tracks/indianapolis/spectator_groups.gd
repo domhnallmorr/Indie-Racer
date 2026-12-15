@@ -24,9 +24,9 @@ var _box_arrays: Array
 var _head_arrays: Array
 var _rng := RandomNumberGenerator.new()
 
-func build(bank: Dictionary, sites: Array = SITES) -> void:
+func _prepare(bank: Dictionary,seed_value: int) -> StandardMaterial3D:
 	_bank = bank
-	_rng.seed = 20010527
+	_rng.seed = seed_value
 	_box_arrays = BoxMesh.new().surface_get_arrays(0)
 	var head := SphereMesh.new()
 	head.radius = .5
@@ -37,6 +37,10 @@ func build(bank: Dictionary, sites: Array = SITES) -> void:
 	var material := StandardMaterial3D.new()
 	material.vertex_color_use_as_albedo = true
 	material.roughness = .92
+	return material
+
+func build(bank: Dictionary, sites: Array = SITES) -> void:
+	var material := _prepare(bank,20010527)
 	for i in range(sites.size()):
 		_mesh = SurfaceTool.new()
 		_mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -48,6 +52,54 @@ func build(bank: Dictionary, sites: Array = SITES) -> void:
 		group.mesh = _mesh.commit()
 		group.position = _mesh_origin
 		add_child(group)
+	_mesh = null
+	_bank = {}
+
+# Additional groups use shared meshes, so the bank can fill on race day
+# without creating a node per person or putting a blanket on the footpath.
+func build_crowd(bank: Dictionary,fill: float) -> void:
+	var material := _prepare(bank,19880529)
+	var poses := [[],[],[],[],[],[],[],[]]
+	for i in range(160):
+		var s := 2165.0+i*3.48+_rng.randf_range(-.37,.37)
+		for depth in [10.1,12.7,15.2,17.8,20.5,23.1,25.9,28.5]:
+			if _rng.randf() > fill: continue
+			if depth > 13 and depth < 24:
+				var taken := false
+				for picnic in SITES:
+					if absf(s-picnic.x) < 5 and absf(depth-picnic.y) < 4: taken = true
+				if taken or _rng.randf() < .24: continue
+			if depth > 24 and (i%6 == 0 or s > 2615): continue
+			if depth > 24:
+				var path := false
+				for crossing in [2189,2225,2263,2308,2378,2462,2557]:
+					if absf(s-crossing) < 3: path = true
+				if path: continue
+			_place(Vector2(s+_rng.randf_range(-.26,.26),depth+_rng.randf_range(-.74,.74)),_rng.randf_range(-.28,.28))
+			poses[_rng.randi_range(0,7)].append(_pose)
+	for group in range(poses.size()):
+		if poses[group].is_empty(): continue
+		_mesh = SurfaceTool.new()
+		_mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
+		_mesh.set_material(material)
+		for i in range(2+group%2):
+			_pose = Transform3D(Basis(Vector3.UP,_rng.randf_range(-.25,.25)),Vector3((i-1)*.84,0,_rng.randf_range(-.15,.15)))
+			var seated := (group+i)%3 == 0
+			if seated: _chair(FABRIC[group%4])
+			_fan(seated)
+		if group == 2:
+			_pose = Transform3D.IDENTITY
+			_box(Vector3(.73,.18,.1),Vector3(.51,.36,.33),"b83a33")
+			_box(Vector3(.73,.38,.1),Vector3(.54,.075,.36),"eee6da")
+		var instances := MultiMesh.new()
+		instances.transform_format = MultiMesh.TRANSFORM_3D
+		instances.mesh = _mesh.commit()
+		instances.instance_count = poses[group].size()
+		for i in range(instances.instance_count): instances.set_instance_transform(i,poses[group][i])
+		var batch := MultiMeshInstance3D.new()
+		batch.multimesh = instances
+		batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(batch)
 	_mesh = null
 	_bank = {}
 

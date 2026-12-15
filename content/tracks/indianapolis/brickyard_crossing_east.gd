@@ -155,6 +155,6 @@ const TREES := [
 	Vector2(-210, -658), Vector2(-264, -644), Vector2(-308, -628), Vector2(-344, -604),
 	Vector2(-382, -592), Vector2(-432, -604), Vector2(-516, -570), Vector2(-569, -549),
 	Vector2(-535, -504), Vector2(-488, -494), Vector2(-458, -510), Vector2(-296, -514),
-	Vector2(-286, -417), Vector2(-262, -420), Vector2(-232, -432), Vector2(-326, -416),
-	Vector2(-410, -410), Vector2(-450, -400),
+	Vector2(-286, -417), Vector2(-262, -420), Vector2(-232, -432), Vector2(-326, -419),
+	Vector2(-410, -422), Vector2(-450, -419),
 ]

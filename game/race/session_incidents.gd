@@ -20,7 +20,7 @@ func configure(scene: Node) -> void:
 		print("RACE INCIDENTS seed=",main.active_seed," laps=",main.session.race_laps," mode=",main.session.incident_mode," scale=",main.session.incident_chance_scale()," AI schedule=",ai_events)
 	if main.session_mode != "race" or main.session.incident_mode == "off":
 		return
-	if main.session.incident_mode == "everyone":
+	if main.session.incident_mode == "everyone" and not main.spectator_mode:
 		var event := Rules.schedule(main.active_seed ^ int("player_incidents".hash()),main.session.race_laps,main.session.incident_chance_scale())
 		failure_progress = event.progress
 		failure_type = event.kind
@@ -42,6 +42,8 @@ func _physics_process(delta: float) -> void:
 	if is_finite(debris_progress) and control._race_progress() >= debris_progress and control.scripted_incident_allowed():
 		debris_progress = INF
 		control.call_caution("Debris on track", control.CautionCause.DEBRIS)
+	if main.spectator_mode:
+		return
 	var car = main.player
 	if main.session.incident_mode != "everyone" or car.get_meta("retired",false) or control.active():
 		return
@@ -51,6 +53,8 @@ func _physics_process(delta: float) -> void:
 		trigger(failure_type)
 
 func trigger(kind: int) -> bool:
+	if main.spectator_mode:
+		return false
 	var control = main.race_control
 	var car = main.player
 	var state = main.player_state

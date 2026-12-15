@@ -6,6 +6,8 @@ var recorder_pid := -1
 func _ready() -> void:
 	if OS.get_name() != "Windows":
 		return
+	if "--chassis-showroom" in OS.get_cmdline_user_args():
+		return
 	# Automated headless tools should not start background machine recorders.
 	if DisplayServer.get_name() == "headless" and not "--test-machine-diagnostics" in OS.get_cmdline_user_args():
 		return

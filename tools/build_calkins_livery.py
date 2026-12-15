@@ -22,11 +22,11 @@ bradley=lettering('Bradley',WHITE,True,'Arial')
 savomat=lettering('Sav-O-Mat',WHITE,True,'Segoe Script')
 sinclair=lettering('Sinclair',WHITE,True,'Arial')
 firestone=lettering('Firestone',WHITE,True)
-side=[(bradley,.37,.325,1.05,.255),
-      (savomat,.82,.665,.82,.115),(sinclair,.80,.80,.44,.085),
-      (number,.40,.82,.20,.16),
-      (lettering('Oldsmobile',WHITE),.54,.915,.26,.035),
-      (firestone,.36,.733,.21,.029),
+side=[(bradley,.36,.295,1.05,.19),
+      (savomat,.77,.645,.55,.09),(sinclair,.8,.73,.38,.064),
+      (number,.49,.818,.2,.135),
+      (lettering('Oldsmobile',WHITE),.73,.8,.23,.025),
+      (firestone,.47,.713,.2,.028),
       (contingency(),1.23,.46,.12,.095),
       (lettering('BOSCH',WHITE,True),1.30,.29,.17,.032),
       (lettering('BUZZ CALKINS',WHITE,True),-.36,.52,.27,.027)]
@@ -50,8 +50,8 @@ def paint(p,normal,name):
         for art,cz,cy,w,h in decals:
             overlay(c,art,(z-cz)/w*(-1 if normal[0]>0 else 1)+.5,.5-(y-cy)/h)
     if normal[1]>.45 and name=='Nose':
-        overlay(c,number,x/.23+.5,(z+1.72)/.28+.5)
-        overlay(c,bradley,x/.25+.5,(z+1.13)/.33+.5)
+        overlay(c,number,.5 - x / .2, .5 - (z + 1.72) / .28)
+        overlay(c,bradley,.5 - x / .25, .5 - (z + 1.13) / .33)
     return c
 
 bake(paint,'buzz_calkins_2001.png')

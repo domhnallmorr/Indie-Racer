@@ -39,6 +39,28 @@ func run() -> void:
 	check(not panel.start.disabled, "Solo restart works without a roster")
 	var reference: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/tracks/atlanta/ai/reference_paths.json"))
 	var track: Node3D = main.get_node("MileOval")
+	var environment: Environment = main.get_node("WorldEnvironment").environment
+	check(environment.sky.sky_material is ShaderMaterial, "Atlanta cloud sky is active")
+	check(environment.fog_enabled and environment.fog_mode == Environment.FOG_MODE_DEPTH and environment.fog_depth_begin >= 150.0,
+		"Distance haze leaves nearby traffic clear")
+	for patch in ["WoodedRidges","DistantCanopy"]:
+		var scenery := track.get_node_or_null("TurnTreeLine/"+patch) as GeometryInstance3D
+		check(scenery != null and scenery.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,
+			"Woodland exists outside the shadow pass: "+patch)
+	var campers := 0
+	# Headless rendering retains instance counts but not MultiMesh transforms.
+	var parking: Array = track.get_node("InfieldBuildings").camper_placements()
+	var total := 0
+	for variant in range(3):
+		var batch := track.get_node("InfieldBuildings/TurnEndMotorhomes%d" % variant) as MultiMeshInstance3D
+		total += batch.multimesh.instance_count
+		for pose: Transform3D in parking[variant]:
+			var pos := pose.origin
+			check(absf(absf(pos.x)-145.0) <= 54.5 and pos.z >= -128.0 and pos.z <= -51.0,
+				"Infield motorhome within parking area")
+			campers += 1
+	check(campers > 0 and campers < 66,"Infield camping leaves open bays")
+	check(total == 40 + campers,"All turn-end and infield motorhomes are instanced")
 	for branch in ["InfieldSurfaces","InfieldBuildings","TimingTowers"]:
 		check(track.has_node(branch), "Infield scenery exists: "+branch)
 		if track.has_node(branch): check(track.get_node(branch).get_child_count()>0, "Infield scenery builds: "+branch)
@@ -51,6 +73,17 @@ func run() -> void:
 	for station in stations:
 		check(station.has_node("FabricRoof"), "Pit station builds shared canopy")
 	check(track.has_node("InnerWall"), "Backstraight inner wall exists")
+	for wall_name in ["OuterWall","InnerWall","InnerPitWall"]:
+		var wall: MeshInstance3D = track.get_node(wall_name)
+		var mask: PackedVector2Array = wall.mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2]
+		var valid := not mask.is_empty()
+		# Each row has four quads of six vertices. Only the second faces the track.
+		for i in range(mask.size()):
+			var facing: bool = wall_name == "OuterWall" and i%24 >= 6 and i%24 < 12
+			if (mask[i].y >= 1.0) != facing:
+				valid = false
+				break
+		check(valid,wall_name+" has rubber only on the outer barrier's racing face")
 	var geometry: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/tracks/atlanta/geometry.json"))
 	var transition: Array = []
 	for strip in geometry.strips:
@@ -58,6 +91,9 @@ func run() -> void:
 			transition = strip.rows
 			break
 	check(transition.size() > 80, "Turn 4 has an extended bank-to-apron transition")
+	for section in transition:
+		for i in range(1,section.size()):
+			check(section[i][1] <= section[i-1][1]+.00001, "Turn 4 apron never slopes back toward the racing surface")
 	if not transition.is_empty():
 		var row: Array = transition[transition.size()/2]
 		var edge := vec(row[0])
@@ -73,7 +109,8 @@ func run() -> void:
 				normals.append(hit.normal)
 		if normals.size() == 7:
 			check(rad_to_deg(normals[0].angle_to(normals[1])) < 4.0, "Turn 4 apron carries the bank angle across the seam")
-			check(normals[4].y > .98 and normals[-1].y > .995, "Turn 4 apron levels out before pit entry")
+			for i in range(3,normals.size()):
+				check(normals[i].y > .9999, "Turn 4 driving lane is level beyond the seam")
 			var previous := normals[0]
 			for sample in range(120):
 				var point := track.to_global(edge+across.normalized()*(.03+.07*sample))
@@ -116,20 +153,22 @@ func run() -> void:
 		if point.x >= guide_start and point.x <= guide_end:
 			check(absf(point.z - straight_z - 3.5) < .001, "AI lane is centered to the right of the stall markings")
 	var pit_approach := main.track_data.ai_pit_entry_approach as PackedVector3Array
-	check(pit_approach.size() > 2, "AI has a Turn 4 pit approach")
+	check(pit_approach.size() > 400, "AI has a full Turns 3 and 4 pit approach")
 	if pit_approach.size() > 2:
 		check(pit_approach[-1].is_equal_approx(ai_path[main.track_data.ai_pit_entry_join_index]),
 			"Turn 4 pit approach joins the travel lane")
-		var first_apron := Vector3.ZERO
+		check(pit_approach[0].z < -240 and pit_approach[0].x > -110, "AI reaches the backstretch apron before Turn 3")
+		var through_turn_four := false
 		for local_point in pit_approach:
 			var point := track.to_global(local_point)
 			var probe := PhysicsRayQueryParameters3D.create(point + Vector3.UP, point - Vector3.UP, 1)
 			var hit := root.world_3d.direct_space_state.intersect_ray(probe)
 			var surface := "" if hit.is_empty() else str(hit.collider.get_parent().name)
-			check(surface in ["RacingSurface","Turn4Apron","FrontstretchApron","PitRoad"], "Turn 4 entry has paved support")
-			if first_apron == Vector3.ZERO and surface == "Turn4Apron":
-				first_apron = local_point
-		check(first_apron.x < ai_path[0].x - 60.0, "AI peels onto the rounded apron well before pit road")
+			check(surface in ["Apron","Turn4Apron","FrontstretchApron","PitRoad"], "Pit approach stays on paved apron and pit road")
+			if surface == "Turn4Apron":
+				through_turn_four = true
+				check(absf(hit.position.y-point.y+.008) < .005, "AI follows Turn 4 apron height")
+		check(through_turn_four, "AI follows the apron around Turn 4")
 	var exit_apron := main.track_data.ai_pit_exit_apron as PackedVector3Array
 	check(exit_apron.size() > 2, "AI pit exit has an apron route")
 	if exit_apron.size() > 2:
@@ -203,6 +242,11 @@ func run() -> void:
 	var weights := Array(track._corner_weights)
 	# The asphalt shader reaches full corner rubber at a curvature weight of .8.
 	check(weights.min()<.1 and weights.max()>.8,"Road wear distinguishes straight and corners")
+	var groove := Array(track._groove_fractions)
+	check(groove.size() == weights.size(),"Every road row has a rubber groove sample")
+	check(groove.min() > 0.0 and groove.max() < 1.0 and groove.max()-groove.min() > .1,
+		"Rubber follows a varying line within the racing surface")
+	check(is_equal_approx(groove.front(),groove.back()),"Rubber joins across the finish stripe")
 	var banking: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/tracks/atlanta/banking.json"))
 	for i in range(0, banking.samples.size()-1, 7):
 		var sample: Dictionary = banking.samples[i]

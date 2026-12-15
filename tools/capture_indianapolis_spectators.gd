@@ -32,7 +32,7 @@ func _capture() -> void:
 		if race:
 			_check_groups(groups,7)
 	var terrace := track.get_node("Grandstands/FirstTurnTerrace")
-	assert(terrace.find_children("RaceCrowd*","MultiMeshInstance3D",false,false).is_empty() != race)
+	assert(not terrace.find_children("RaceCrowd*","MultiMeshInstance3D",false,false).is_empty())
 	var fence := track.get_node("CatchFence/TurnFourInfieldFence")
 	assert(fence.get_child_count() == 2)
 	assert(fence.find_children("*","CollisionObject3D",true,false).is_empty())

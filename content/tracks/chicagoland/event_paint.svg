@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1536" height="128" viewBox="0 0 384 32">
+<!-- Original block lettering for the 2001 event. The blank corners show the underlying turf or wall. -->
+<g transform="translate(9 0) skewX(-15)">
+  <path fill="#f3eddb" d="M0 0H376V32H0Z"/>
+  <path fill="#c4202c" d="M2 2H154V30H2Z"/>
+  <path fill="#112e55" d="M156 2H374V30H156Z"/>
+  <path fill="#eab02e" d="M156 27H374V30H156Z"/>
+  <g fill="#fffbed" fill-rule="evenodd">
+    <path d="M12 6H29L35 11V21L29 26H12ZM19 11V21H26L28 19V13L26 11Z"/>
+    <path d="M39 6H61V11H46V14H59V18H46V21H61V26H39Z"/>
+    <path d="M65 6H72V21H86V26H65Z"/>
+    <path d="M90 6H109L113 10V16L109 20H97V26H90ZM97 11V15H106V11Z"/>
+    <path d="M117 6H124V13H133V6H140V26H133V18H124V26H117Z"/>
+    <path d="M144 6H150V26H144Z"/>
+    <path d="M167 5H174V24H167Z"/>
+    <path d="M178 5H186L196 16V5H203V24H195L185 13V24H178Z"/>
+    <path d="M207 5H225L231 10V19L225 24H207ZM214 10V19H221L224 17V12L221 10Z"/>
+    <path d="M233 5H241L247 12L253 5H261L250 18V24H243V18Z"/>
+    <path d="M274 5H295L299 9V12L296 14L299 16V20L295 24H274V19H291V16H279V12H291V10H274Z"/>
+    <path d="M307 5H324L328 9V20L324 24H307L303 20V9ZM310 10V19H321V10Z"/>
+    <path d="M336 5H353L357 9V20L353 24H336L332 20V9ZM339 10V19H350V10Z"/>
+  </g>
+</g>
+</svg>

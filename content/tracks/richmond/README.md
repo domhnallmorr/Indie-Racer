@@ -91,15 +91,17 @@ are not physical pavement edges. A 3.4 m passing-separation requirement prevents
 new attacks where a preferred alternative converges onto the racing groove.
 All generated paths use the existing source banking and road elevations.
 
-Richmond uses the Pikes Peak/Homestead profile settings: 15 Hz speed planning,
-30 Hz steering planning, the shared 1.5 draft multiplier, 3% maximum dirty-air
-speed loss, 20 m collision guard and the updated gradual
-returns through corners. Qualifying follows a single groove. F9 and Ctrl+F9
+Richmond uses 15 Hz speed planning, 30 Hz steering planning, the shared 1.5
+draft multiplier and 3% maximum dirty-air speed loss. The following reserve
+is 12 m. Qualifying follows a single groove. F9 and Ctrl+F9
 retain their shared comparison controls.
 Each corner complex has an authored commitment region. Alternate-lane speed
 caps account for their different radii, with braking/acceleration envelopes.
-Richmond uses 180 m lane blends to handle the wider move from a two-wide
-starting formation onto its NR2003-derived groove; the controller is shared.
+Richmond keeps a 180 m transition from the two-wide starting formation.
+In racing, a new inside pass needs room for a 100 m move out, one second
+at the current speed and a 110 m return. This opens a short opportunity off
+Turn 4 while keeping the 3.4 m separation check. See the
+[passing window tests](../../../docs/passing_windows.md).
 
 The 6 November 2026 recording `practice_2026-11-06T18-27-09_14720.csv`
 contains 21 complete clean laps through the ordered timing gates. The fastest

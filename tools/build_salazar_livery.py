@@ -38,8 +38,8 @@ logo=harrahs(WHITE)
 purple_logo=harrahs(PURPLE)
 cristal=panel('CRISTAL',INK,YELLOW,'Georgia')
 number=panel('14',INK,WHITE,'Arial',True)
-side=[(logo,.38,.295,1.22,.235),(purple_logo,.82,.745,.62,.13),
-      (cristal,1.05,.57,.42,.093),(number,.28,.565,.29,.17),
+side=[(logo,.36,.295,1.05,.19),(purple_logo,.79,.7,.46,.09),
+      (cristal,.91,.603,.34,.067),(number,.49,.818,.2,.135),
       (lettering('FIREHAWK',WHITE,True),1.23,.47,.28,.045),
       (lettering('SIMPSON',WHITE,True),1.39,.23,.27,.046)]
 
@@ -74,8 +74,8 @@ def paint(p,normal,name):
             overlay(c,art,(z-cz)/w*(-1 if normal[0]>0 else 1)+.5,.5-(y-cy)/h)
     if normal[1]>.40:
         if name=='Nose':
-            overlay(c,number,x/.24+.5,(z+1.58)/.29+.5)
-            overlay(c,purple_logo,x/.27+.5,(z+.98)/.27+.5)
+            overlay(c,number,.5 - x / .2, .5 - (z + 1.58) / .29)
+            overlay(c,purple_logo,.5 - x / .27, .5 - (z + .98) / .27)
             for cz,cx,size in [(-.45,.45,.14),(-.22,.51,.16),(.06,.55,.20),(.36,.58,.13),(.66,.59,.12),(.9,.57,.085)]:
                 overlay(c,star,(abs(x)-cx)/size+.5,(z-cz)/size+.5)
         if name=='RearWing': overlay(c,purple_logo,x/.84+.5,(z-2.20)/.12+.5)

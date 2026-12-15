@@ -1,9 +1,58 @@
-# Player pit-box crew
+# Animated pit crews
 
-`pit_marker.gd` creates five realistic photo-cutout Sprite3D figures using the same shaded, fixed-Y billboards as the canopy engineers: one standing guide with a raised hand and four kneeling tyre changers holding pneumatic wheel guns. Each axle has a changer on either side of the stopped car. Their sprites turn with the camera and mirror toward the car so their tools face inward.
+Each assigned pit box in race and practice has a guide, four tyre changers,
+a fueler and an air jack operator. The player also has a crew in solo sessions.
+The player's overalls match the blue and gold G-Force. AI crews use roster colours.
 
-`practice.gd` creates this visual crew in the player's assigned box for each loaded track/session. The guide remains 3.7 m ahead of the box centre and 1.7 m toward the infield. Changers sit at +/-1.95 m across the box and +/-1.55 m along it. All five figures are static scenery without collisions or servicing logic.
+## Timing and placement
 
-`crew_sprites.png` is a transparent atlas generated with the built-in image generation tool. Prompt: photorealistic red-overall pit crew with white helmets and gloves, one standing guide signalling with a raised hand and two opposing kneeling tyre changers holding wheel guns, isolated on transparency, no logos or text. The atlas is sampled with separate pixel regions; no image processing is needed.
+- `pit_marker.gd` places the crew at the box transform. It watches the car's
+  stall state and departure signal. `ai_pit_crew.gd` uses the AI's entry mode
+  to distinguish a planned stop from a drive through the lane.
+- `pit_service.gd` samples the existing service timers. The six-second tyre
+  sequence includes the run to the car, lift, removal, refit, lowering and
+  retreat. A tyre delay holds the final fastening step. Fuel and air work
+  have separate timelines. The crew clears the car before a restart delay.
+- The service pose follows the stopped car. The guide and cart remain in
+  stall coordinates. Wheel targets come from the actual mounted wheel nodes.
+  During the swap, copies share their meshes and materials while the live
+  wheels stay hidden in their suspension branches. The jack offset moves
+  the visual and cockpit only. The crew has no colliders.
+- Practice and qualifying retain their instant setup changes. The guide
+  still signals arrival and departure. Full service plays during timed stops.
+- Approaching cars, timed stops and the departure wave use the full rig at
+  every camera distance. Each rendered frame samples the current service
+  time. Camera changes preserve the lift, wheel exchange and hose positions.
+- Idle boxes switch to the detailed crew inside 48 m and back to a shared
+  static 3D mesh beyond 52 m. Nearby idle poses update less frequently
+  beyond 20 m, with shadows and staged wheels inside 26 m. The distant mesh
+  combines all seven figures and the cart into one surface per box. Standard
+  and compact stalls share their respective geometry across team colours.
 
-Run Godot with `--path . --script tools/capture_pit_crew.gd` to verify assignment, placement, sprite count and capture detail, approach and overhead views in `builds/`.
+## Authoring
+
+`mechanic.gd` drives 15 independent model-space bones with procedural poses
+and two-link arm and leg IK. The mesh faces local -Z. Tool origins mark
+the working tips. The shader uses vertex colours for fabric and equipment,
+UV.x for team/trim selection and UV.y for roughness.
+
+Run the following from the project root to regenerate the editable Blender
+source, runtime GLBs and synthesised wheel gun WAV. This overwrites the
+generated assets, including the Blender file. Append `-- --standby-only`
+to the Blender command to rebuild just `pit_standby.glb`.
+
+```sh
+blender -b --factory-startup --python tools/build_pit_crew.py
+godot --headless --path . --import
+```
+
+## Verification
+
+Run `godot --headless --path . --script tools/capture_pit_crew.gd -- --no-telemetry`
+to check assignments, tool alignment, wheel removal, fuel-only and tyre-only
+stops, off-centre parking, camera changes, release and a delayed AI stop.
+Omit `--headless` to capture cockpit and trackside PNGs under `builds/`.
+Run `godot --headless --path . --script tools/validate_kansas_pit_crews.gd -- --no-telemetry`
+to check all three broadcast camera sets across 27 spectator race pit boxes.
+The stall, pit fault, wheel visual and race pit stop validators cover the
+underlying game systems.

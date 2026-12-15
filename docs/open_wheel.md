@@ -1,4 +1,39 @@
-# Dallara IR-05 — Oval
+# Open-wheel cars
+
+## 2001 chassis
+
+`chassis_bodywork.gd` fits either the Dallara or the G-Force to the shared oval car. It swaps meshes on the existing nodes so both cars keep their wheel pivots, collision shapes, cockpit, paint atlas and detachable front wing. Select **2001 G-Force** in `Chassis Showroom.cmd` to inspect the #33.
+
+The G-Force uses the detailed 2001 Dallara panels as a starting point. Its lower wedge nose extends about 255 mm beyond the front wing. The paired blisters, swept endplates, upright mirrors, triangular intake, sidepod shoulders and engine cover follow period views of the [Ganassi #33 at Indianapolis](https://www.autosport.com/indycar/news/archive-when-nascars-original-crossover-star-tried-indy-500-double-duty/6517615/). These proportions are visual estimates. The changes do not affect handling or aerodynamic calculations.
+
+To rebuild `g_force_2001.glb`, run the following from the project root with Blender 5.1 and Godot 4.7.2. The generator reads `dallara_2001_nose.glb`, `dallara_nose.glb`, `g_force_nose.glb` and `open_wheel.glb` from the models folder. Keep the two original nose files for their matching intake geometry.
+
+```sh
+blender --background --factory-startup --python-exit-code 1 --python tools/build_g_force_2001.py
+blender --background --factory-startup --python-exit-code 1 --python tools/build_rear_wing.py
+godot --headless --path . --import
+godot --headless --path . --script res://tools/validate_indy_500_roster.gd
+```
+
+### Speedway rear wing
+
+The Dallara and G-Force share a single 1,080 × 360 mm main plane in `rear_wing_2001.glb`. The 6 mm endplates sit 55 mm lower than on the base car, leaving 15 mm above the highest point of the wing. These are visual estimates based on the [Penske #68](https://commons.wikimedia.org/wiki/File:Indy500winningcar2001.JPG) and the [Ganassi #33](https://www.autosport.com/indycar/news/archive-when-nascars-original-crossover-star-tried-indy-500-double-duty/6517615/). The outer faces retain the existing sponsor artwork. The inner faces use a plain paint sample from the same livery.
+
+Run `tools/build_rear_wing.py` after rebuilding either chassis. It generates the shared panels and fittings from `open_wheel.glb` and adjusts two cross-sections of each carbon support in `dallara_2001_nose.glb` and `g_force_2001.glb` in place. The mounting points, wing span and handling stay fixed. The two support profiles differ slightly in taper.
+
+### Roll-hoop camera
+
+Both chassis use `tcam_shroud.glb` on the existing `RollHoopFairing` node. The housing rises about 160 mm above the intake, estimated from [the #33 at Indianapolis](https://www.autoweek.com/racing/indycar/a1841581/85-nascar-star-tony-stewart-pulls-double-duty-indy-500-2001/). The foot and housing pick up their colours from the two end caps on the original paint atlas. The virtual T-cam sits above the modelled lens to preserve the view over the cockpit.
+
+To rebuild the shroud and check camera clearance, run the following from the project root.
+
+```sh
+blender --background --factory-startup --python-exit-code 1 --python tools/build_tcam_shroud.py
+godot --headless --path . --import
+godot --headless --path . --script res://tools/validate_onboard_cameras.gd
+```
+
+## Dallara IR-05 oval base
 
 The exterior is adapted from ccjr's Dallara IR-05 STL, supplied by the project owner. Attribution and licence-verification status are in `content/vehicles/open_wheel/ATTRIBUTION.md`.
 

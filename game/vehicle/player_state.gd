@@ -23,6 +23,12 @@ var stall_pose := Transform3D.IDENTITY
 var stopped_seconds := 0.0
 const US_GALLON_LITRES := 3.785411784
 const FUEL_STEP_GAL := 5.0
+const LOW_FUEL_LAPS := 3.0
+enum FuelMix { NORMAL, LEAN, EXTRA_LEAN }
+const MIX_NAMES := ["Normal", "Lean", "Extra Lean"]
+const MIX_BURN := [1.0, .97, .93]
+const MIX_POWER := [1.0, .98, .955]
+var fuel_mix := FuelMix.NORMAL
 var fuel_capacity_gal := 35.0
 var fuel_density_kg_l := 0.792
 var fuel_range_laps := 60.0
@@ -160,6 +166,7 @@ func replace_tyres() -> void:
 		incident_name = ""
 
 func configure_fuel(values: Dictionary, capacity_override: float = 0.0) -> void:
+	fuel_mix = FuelMix.NORMAL
 	fuel_capacity_gal = values.fuel_capacity_gal
 	fuel_density_kg_l = values.fuel_density_kg_l
 	fuel_range_laps = values.fuel_range_laps
@@ -170,6 +177,34 @@ func configure_fuel(values: Dictionary, capacity_override: float = 0.0) -> void:
 	selected_fuel_gal = fuel_capacity_gal
 	fuel_gal = fuel_capacity_gal
 	fuel_changed.emit()
+
+func adjust_fuel_mix(step: int) -> void:
+	if session == null or cooling_down:
+		return
+	var selected := clampi(fuel_mix+step,FuelMix.NORMAL,FuelMix.EXTRA_LEAN)
+	if selected != fuel_mix:
+		fuel_mix = selected as FuelMix
+		fuel_changed.emit()
+
+func active_fuel_mix() -> FuelMix:
+	if fuel_mix == FuelMix.NORMAL or is_in_pit_lane or is_in_pit_speed_zone or cooling_down:
+		return FuelMix.NORMAL
+	if session == null or session.status != session.Status.RUNNING:
+		return FuelMix.NORMAL
+	if fuel_burn_factor != 1.0 or (session.race_control != null and session.race_control.active()):
+		return FuelMix.NORMAL
+	return fuel_mix
+
+func fuel_power_scale() -> float:
+	return MIX_POWER[active_fuel_mix()]
+
+# Both cockpit displays project green pace at the selected mix, even under yellow.
+func green_fuel_per_lap_gal() -> float:
+	return fuel_per_lap_gal * MIX_BURN[fuel_mix]
+
+func green_laps_remaining() -> float:
+	var burn := green_fuel_per_lap_gal()
+	return fuel_gal / burn if burn > 0.0 else -1.0
 
 func set_selected_fuel(delta_gal: float) -> void:
 	if session != null and session.session_type == session.SessionType.QUALIFYING and session.qualifying_control != null:
@@ -185,7 +220,7 @@ func consume_distance(distance_m: float, wheel_distances: PackedFloat64Array = P
 	# A car can use its remaining race fuel to reach the flag and still get back to its stall.
 	if cooling_down or not engine_running or distance_m <= 0.0 or fuel_gal <= 0.0:
 		return
-	var burn_per_m := fuel_per_lap_gal/fuel_reference_lap_m*fuel_burn_factor
+	var burn_per_m: float = fuel_per_lap_gal/fuel_reference_lap_m*fuel_burn_factor*MIX_BURN[active_fuel_mix()]
 	var previous := fuel_gal
 	fuel_gal = maxf(0.0,fuel_gal-distance_m*burn_per_m)
 	if not is_equal_approx(previous,fuel_gal):

@@ -1,6 +1,10 @@
 @tool
 extends Node3D
-## Reference-inspired scoring landmark; displayed order is decorative.
+## Two-faced, 33-place scoring tower with paired rotating caution beacons.
+const ROWS := 33
+var captions: Array[Label3D] = []
+var places: Array[Label3D] = []
+var beacons: Array[Node3D] = []
 
 func _ready() -> void:
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/tracks/indianapolis/geometry.json"))
@@ -21,11 +25,56 @@ func _ready() -> void:
 		board.rotation_degrees.y = 0 if side > 0 else 180
 		add_child(board)
 		_label(board,"IMS",Vector3(0,28.8,.02),.012,Color("17374b"))
-		_label(board,"LAP  01",Vector3(0,26.9,.015),.007,Color("f1d58c"))
-		for i in range(33):
-			_label(board,"%02d  %02d" % [i+1,i+1],Vector3(0,26.05-i*.64,.015),.0065,Color("eeeece"))
+		captions.append(_label(board,"IMS",Vector3(0,26.9,.015),.007,Color("f1d58c")))
+		for i in range(ROWS):
+			places.append(_label(board,"%02d  --" % (i+1),Vector3(0,26.05-i*.64,.015),.0065,Color("eeeece")))
+		_box("LampBase",Vector3(.51,.15,.51),Vector3(side*.87,29.84,0),"444a50")
+		var rotor := Node3D.new()
+		rotor.position = Vector3(side*.87,30.13,0)
+		add_child(rotor)
+		var lamp := MeshInstance3D.new()
+		var lens := SphereMesh.new()
+		lens.radius = .24
+		lens.height = .46
+		lamp.mesh = lens
+		var amber := StandardMaterial3D.new()
+		amber.albedo_color = Color("ffac19")
+		amber.emission_enabled = true
+		amber.emission = Color("ff9800")
+		amber.emission_energy_multiplier = 3.2
+		lamp.material_override = amber
+		lamp.position.z = .14
+		rotor.add_child(lamp)
+		# Opaque back plate cuts the light off as the reflector turns away.
+		var plate := MeshInstance3D.new()
+		var cover := BoxMesh.new()
+		cover.size = Vector3(.53,.49,.09)
+		plate.mesh = cover
+		var steel := StandardMaterial3D.new()
+		steel.albedo_color = Color("49505a")
+		plate.material_override = steel
+		plate.position.z = -.13
+		rotor.add_child(plate)
+		rotor.rotation.y = side*.84
+		rotor.hide()
+		beacons.append(rotor)
 	_box("Flagpole",Vector3(.05,3,.05),Vector3(0,31.2,0),"bfc7c8")
-	_box("Flag",Vector3(.025,.65,1.1),Vector3(0,32.15,.55),"bf3430")
+	set_process(false)
+
+func show_order(caption: String,numbers: PackedStringArray) -> void:
+	for header in captions: header.text = caption
+	for i in range(ROWS):
+		var value := "%02d  %2s" % [i+1,numbers[i] if i < numbers.size() else "--"]
+		for row in [i,i+ROWS]:
+			if places[row].text != value: places[row].text = value
+
+func caution(on: bool) -> void:
+	for beacon in beacons: beacon.visible = on
+	set_process(on)
+
+func _process(delta: float) -> void:
+	for beacon in beacons:
+		beacon.rotate_y(delta*TAU*1.6)
 
 func _box(title: String, size: Vector3, at: Vector3, colour: String) -> void:
 	var instance := MeshInstance3D.new()
@@ -40,7 +89,7 @@ func _box(title: String, size: Vector3, at: Vector3, colour: String) -> void:
 	instance.material_override = material
 	add_child(instance)
 
-func _label(parent: Node3D, value: String, at: Vector3, scale: float, colour: Color) -> void:
+func _label(parent: Node3D, value: String, at: Vector3, scale: float, colour: Color) -> Label3D:
 	var label := Label3D.new()
 	label.text = value
 	label.position = at
@@ -50,3 +99,4 @@ func _label(parent: Node3D, value: String, at: Vector3, scale: float, colour: Co
 	label.outline_size = 0
 	label.no_depth_test = false
 	parent.add_child(label)
+	return label

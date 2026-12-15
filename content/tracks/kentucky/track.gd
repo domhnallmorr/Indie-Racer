@@ -14,6 +14,10 @@ var _track_environment: Environment
 var _sun: DirectionalLight3D
 var _previous_sun_energy := 1.2
 var _pit_grass: ShaderMaterial
+var _pit_wall: ShaderMaterial
+const Paving = preload("res://content/tracks/kansas/surface_materials.gd")
+var _pit_asphalt := Paving.paving()
+var _pit_concrete := Paving.paving(false,true)
 
 func _ready() -> void:
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/tracks/kentucky/geometry.json"))
@@ -94,19 +98,35 @@ func _build_strip(data: Dictionary) -> void:
 	var rows: Array = data.rows
 	var builder := SurfaceTool.new()
 	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var mat := _material(data.colour)
-	if data.get("double_sided",false):
-		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	builder.set_material(_pit_grass if data.get("surface_material","") == "grass" else mat)
-	for i in range(rows.size()-1):
-		for j in range(rows[i].size()-1):
-			var a := _v(rows[i][j])
-			var b := _v(rows[i+1][j])
-			var c := _v(rows[i+1][j+1])
-			var d := _v(rows[i][j+1])
-			for p in [a,c,b,a,d,c]:
-				builder.set_uv(Vector2(p.x,p.z))
-				builder.add_vertex(p)
+	if data.name in ["RacingSurface","OuterWall","Apron"] or str(data.name).begins_with("PitWall"):
+		var material: ShaderMaterial
+		match data.name:
+			"RacingSurface": material = Surfaces.paving(Vector3(.17,.175,.165),true)
+			"Apron": material = Surfaces.paving(Vector3(.218,.215,.198),false)
+			"OuterWall": material = Surfaces.painted_wall(Color(data.colour))
+			_:
+				if not _pit_wall: _pit_wall = Surfaces.painted_wall(Color(data.colour))
+				material = _pit_wall
+		Surfaces.build_strip(builder,data,"kentucky",material)
+	else:
+		var mat := _material(data.colour)
+		if data.get("double_sided",false):
+			mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		if data.get("surface_material","") == "grass":
+			builder.set_material(_pit_grass)
+		elif data.colour in ["#535451","#a3a398"]:
+			builder.set_material(_pit_concrete if data.colour == "#a3a398" else _pit_asphalt)
+		else:
+			builder.set_material(mat)
+		for i in range(rows.size()-1):
+			for j in range(rows[i].size()-1):
+				var a := _v(rows[i][j])
+				var b := _v(rows[i+1][j])
+				var c := _v(rows[i+1][j+1])
+				var d := _v(rows[i][j+1])
+				for p in [a,c,b,a,d,c]:
+					builder.set_uv(Vector2(p.x,p.z))
+					builder.add_vertex(p)
 	builder.generate_normals()
 	var instance := MeshInstance3D.new()
 	instance.name = data.name

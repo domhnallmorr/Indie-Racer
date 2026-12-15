@@ -12,6 +12,7 @@ from icr2_track import UNIT, read_archive
 from layout_texas_pits import apply_layout
 from texas_banking import BANK_TRANSITION, STRAIGHT_TRANSITION, STRAIGHT_BANK, bank_angle
 from texas_pace import calibrate
+from quad_oval import shape_quad_oval, quad_oval_tuning
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = ROOT / 'content/tracks/texas'
@@ -81,19 +82,30 @@ def build(archive):
             points.append(point(s,d))
         points.append(points[0])
         corridor[name] = points
+    shape_quad_oval(corridor, LAP, imported=True)
     speeds = [lp('race',s,0) for s in ss]
     reference_lap = sum(math.dist(race[i],race[i+1])/((speeds[i]+speeds[(i+1)%samples])*.5) for i in range(samples))
     write('ai/race_line.json',{'schema_version':1,'units':'metres','points':race})
     write('ai/racing_corridor.json',corridor)
+    corners_path = PACKAGE/'ai/corner_regions.json'
+    # Keep Texas's authored commitment windows tied to the rebuilt LP.
+    regions = [dict(id=name, entry_index=i, exit_index=j, entry_point=race[i], exit_point=race[j])
+               for name, i, j in [('turns_1_2', 153, 513), ('turns_3_4', 695, 1054)]]
+    corners = dict(schema_version=1, reference_point_count=samples,
+                   notes='Hold the selected groove from 20 m before each turn to 20 m beyond its exit. '
+                         'Indices and marker points reference race_line.json; exit indices are exclusive.',
+                   regions=regions, units='metres')
+    corners_path.write_text(json.dumps(corners, indent=2)+'\n')
     pace_profile = calibrate({'schema_version':1,'method':'ICR2','reference_points':race,
           'speed_mps':speeds,'reference_lap_s':reference_lap,
           'roster_reference_lap_s':22.05232549885755,
-          'source':'Supplied Texas RACE.LP, resampled onto TRK plan; imported speeds retained separately; active speeds calibrated for the player.'})
+          'source':'Supplied Texas RACE.LP, resampled onto TRK plan with smoothed quad-oval grooves; imported speeds retained separately; active speeds calibrated for the player.'})
     reference_lap = pace_profile['reference_lap_s']
     write('ai/race.lp.json',pace_profile)
     write('ai/pit_out.lp.json',{'schema_version':1,'departure_kph':55,'cruise_kph':140,'merge_acceleration_m':250})
     write('ai/profiles.json',json.loads((ROOT/'content/tracks/mile_oval/ai/profiles.json').read_text()))
-    write('ai/racecraft.json',{'schema_version':1,'overrides':{'passing_speed_factor':1.0,'lane_blend_distance_m':70}})
+    write('ai/racecraft.json',{'schema_version':1,'overrides':dict(quad_oval_tuning(70, 9, 8, 35),
+        inside_return_blend_distance_m=110, inside_pass_hold_s=.75)})
 
     pit_start, pit_end = 2120.0, LAP+860.0
     pit_ss = [pit_start+(pit_end-pit_start)*i/650 for i in range(651)]
@@ -111,7 +123,7 @@ def build(archive):
         return [[p[0],p[2]] for p in ([point(s,lateral('pit',s)+lo) for s in svalues]+
                    [point(s,lateral('pit',s)+hi) for s in reversed(svalues)])]
     limiter = pose(end_s,lateral('pit',end_s))
-    write('session.json',{'schema_version':1,'units':'metres','path_based_pits':True,
+    write('session.json',{'schema_version':1,'units':'metres','path_based_pits':True,'full_tank_range_laps':47.0,
           'race':{'laps':10,'pace_speed_kph':100,'grid':{'origin':point(grid_s,5,.025),
           'heading_deg':pose(grid_s,5)['heading_deg'],'row_spacing_m':9,'lane_spacing_m':6},
           'green_point':point(green_s,5),'green_normal':tangent(green_s)},

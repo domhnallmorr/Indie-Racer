@@ -453,6 +453,11 @@ rounded = true
 prefix = "Seed"
 tooltip_text = "Session seed for wind and driver variation. Enter -1 for a fresh seed."
 
+[node name="Spectator" type="CheckBox" parent="Center/WeekendSetup/Panel/Margin/Layout"]
+layout_mode = 2
+text = "Spectator mode"
+tooltip_text = "Watch AI-only practice, qualifying and races with the automatic Race Director. Private Testing is a driving session."
+
 [node name="Continue" type="Button" parent="Center/WeekendSetup/Panel/Margin/Layout"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 20

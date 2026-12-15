@@ -27,6 +27,24 @@ The full-field test exposed a pit-exit queue deadlock. AI still on the pit-exit 
 
 Paths must remain inside `res://content/`, without traversal. Invalid references, reversed/missing rating ranges, duplicate IDs, incompatible scenes and invalid physics fail explicitly before any AI spawn. The track must supply one pit box per entry plus the player: Mile Oval has 15 AI boxes plus the player box, spaced 9.888 metres apart. Add validated session pit boxes before authoring larger fields. AI spawning has no two-car limit; 6/7 cycle backwards/forwards through every AI, wrapping at the ends.
 
+## Driver helmets
+
+AI cars use the driver name to select a helmet from
+[`helmets.gd`](../content/vehicles/open_wheel/liveries/helmets.gd). Add alternate
+spellings to `ALIASES` and choose a pattern and four HTML colours in `DESIGNS`.
+Unlisted drivers get team colours with a repeatable pattern and accent.
+The shader paints the existing shell and leaves the visor separate.
+
+The 2001 field uses simplified designs inspired by references from several
+seasons. Examples include [Eddie Cheever's 2001 stars](https://hofcollection.com/products/2001-eddie-cheever-race-used-team-cheever-indycar-helmet),
+[Jimmy Vasser's orange bands](https://hofcollection.com/products/1989-90-jimmy-vasser-race-used-indycar-helmet)
+and [the Andretti family flag design](https://www.indycar.com/news/2016/08/08-17-driver-helmet-designs).
+Other schemes use original period-style colours and graphics.
+
+Run `godot --headless --script tools/validate_helmets.gd` to check roster coverage.
+Run `godot --script tools/validate_helmets.gd -- --preview` to render the historical
+field to `tmp/helmets.png`.
+
 ## Ratings
 
 The current ICR2 controller uses roster race pace plus the four layers described

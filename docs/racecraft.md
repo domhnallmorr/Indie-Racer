@@ -25,26 +25,73 @@ are `passing_losing_min_gap_m`, `passing_losing_gap_growth_m`, and
 `passing_losing_duration_s` in the shared tuning file. The existing 50-second
 no-progress timeout remains as a fallback.
 
-A committed attempt also reconsiders its lane after two seconds behind a
-same-lane car when its requested pace exceeds that car's speed by the configured
-closing threshold. From a passing groove it tries the racing line first, then
-the opposite groove. Every choice must have pull-out clearance and a clear swept
-path, including rear traffic in any lane it crosses. Current lane transitions
-and genuinely side-by-side attempts keep their existing commitment.
-`tools/validate_racecraft_queue.gd` covers these decisions and safety restrictions.
+On a straight, a car can get stuck behind a slower leader before choosing a
+passing lane. The AI checks for two continuous seconds behind the same car
+with a planned pace advantage above the closing threshold (normally 0.8 m/s).
+The follower must be within the collision guard gap plus the overlap distance
+(13.5 m with the shared settings), losing at most 0.2 m/s and still below or
+at the normal pull-out threshold. A faster approach can use the normal attack
+immediately. A clean-air profile alone cannot release a speed-matched follower.
+
+Changing leaders, losing the pace advantage, entering a corner or moving
+between lanes resets the wait. The driver can recognise a queue during a
+cooldown and act once it expires. A blocked exit is checked again on each
+traffic update. Pass forecasts, corner entry, overlap and traffic along the
+whole path still govern the choice. If an existing passing groove gets
+blocked, the driver checks RACE first, then the opposite groove.
+
+The lane planner preserves a new attack for two seconds, through the lane
+change and while the car is gaining more than 0.2 m/s. Safety checks stay
+active throughout. When a driver abandons an attack to regain the tow, the
+driver waits two seconds before retrying. A stalled or losing attempt keeps
+the four-second cooldown. Each new attempt starts with fresh progress timers.
+See `tools/validate_racecraft_queue.gd`, `tools/validate_indy_tow_release.gd`
+and `tools/validate_close_following.gd` for the queue and recovery scenarios.
 
 Completed passes no longer require a fixed 22 m lead. Rear clearance uses the
 actual collision-box rear/nose extents (4.35 m combined for two open-wheel cars),
 a 2 m bumper margin, and the distance the rear car could close during the remaining
-lane blend plus a 0.6 s settling allowance. Texas uses a 70 m blend: at 105 m/s a
-passing-groove-to-RACE move has 0.67 s of commanded blend, with physical following
-allowed to settle afterwards. The two-second minimum pass commitment remains.
-Equal-speed rear traffic therefore needs approximately 6.35 m between car origins,
-not 22–24 m. Faster rear traffic requires more clearance. The margin and settling
+lane blend plus a 0.6 s settling allowance. At 105 m/s, a return to RACE at
+Texas takes 0.67 s from the outside (70 m) or 2.10 s from the inside (220 m).
+The two-second minimum pass commitment remains. Equal-speed rear traffic
+needs approximately 6.35 m between car origins. Faster rear traffic requires
+more clearance. The margin and settling
 allowance are tunable as `rear_merge_bumper_margin_m` and `rear_merge_settle_s`.
 The same prediction governs rear lane-clear checks; side-room steering releases
 continuously as bumper clearance rises from zero to the margin. Other overlapping
 cars still block the return independently. Front-traffic planning is unchanged.
+
+## Lapped traffic
+
+Under green, an AI car can ease off briefly when the race leader catches it.
+The leader can be the player or an AI. The car ahead keeps its usual line
+and the leader still has to find a way past. The player's controls are
+unchanged. This behaviour does not depend on driver personality.
+
+The same car must be the nearest car behind from at least 50 m back to
+within 15 m, or the track's following reserve plus 3 m if that is larger.
+At Kansas this means 23 m. Timing progress must also put the pursuer about
+a lap or more ahead in the race. This accounts for a pair straddling the
+timing line, where completed lap counts alone can be misleading.
+
+A car that unlaps itself therefore keeps racing, even if the leader stays
+in its slipstream. Waiting longer does not trigger a lift. Another chance
+requires a new catch from at least 50 m away. When both AI drivers have
+a lap-time estimate, the quicker car ahead also keeps its pace.
+
+On a clear straight each eligible catch gets one seeded draw. There is a
+25% chance of no lift. Otherwise the AI picks a reduction between 0.2 and
+0.65 m/s (0.7 to 2.3 km/h), capped at 0.75% of the target. The lift lasts
+at most 2.5 seconds and ends early on overlap or corner entry. An existing
+braking or traffic limit takes priority. The advisory has its own random
+stream so it leaves pit strategy and other race events independent.
+
+The traffic reason is `blue_flag_lift` while the target is reduced.
+Run the seeded cases and the driven Indianapolis catch and unlap with
+
+```sh
+godot --headless --path . --fixed-fps 120 --script res://tools/validate_lapped_traffic.gd -- --live --no-telemetry
+```
 
 ## Tuning
 
@@ -213,13 +260,13 @@ Unser's late-move and live drafting regressions pass. The five-track arithmetic
 check covers 8,406 cases with zero speed/path error; native groove calculations
 also match the independent GDScript oracle.
 
-Corner entry commits RACE/inside until exit; outside is retained for actual
-side-by-side room or while a safe return is blocked.
-A safe lane blend already underway can finish; an unsafe blend still pauses.
-New passes, queue replanning and moves back into the tow wait until the corner
-ends. Completing or abandoning an attempt can release its target in the corner,
-but inside commitments retain that groove until exit. Collision braking, side-room
-steering, rear-traffic clearance and green-start release remain active.
+Drivers normally hold RACE or the committed inside groove through the corner.
+They keep the outside groove for side-by-side room or while a return is blocked.
+An existing lane change pauses if the path becomes unsafe. New passes, queue
+replanning and moves back into the tow wait until the corner ends. A driver
+who has completed or abandoned a pass can return to a clear racing line in
+the bend. Collision braking, side-room steering, rear-traffic clearance and
+green-start release remain active.
 Telemetry reports `corner_hold` when holding a corner lane without an active
 battle or a side-room status.
 
@@ -237,9 +284,9 @@ and next-corner indices.
 `tools/validate_corner_commitment.gd -- --live` covers Ward's recorded T4
 opportunity, exit reassessment, existing passes, blocked lane blends, braking,
 side room, queued attacks, all four authored tracks, stale-data fallback and
-lap-seam regions. Its seed-1967411212/105-strength live three-car fixture held
-RACE for all 268 T4 ticks, reassessed on exit, and recorded zero contacts and
-road departures over ten simulated seconds.
+lap-seam regions. In the three-car run with seed 1967411212 at 105 strength,
+Ward held RACE throughout T4 and reassessed on exit. The run recorded zero
+contacts and road departures.
 
 `tools/validate_indy_corner_approach.gd -- --live --no-telemetry` uses the saved
 Unser/Giaffone samples from 2026-10-15 (seed 1730605459, strength 110). At 96.0 s,
@@ -253,10 +300,9 @@ reached the exit with no contacts or departures, and maintained at least
 338.87 km/h. It reconstructs the recorded decision and initial traffic state;
 the telemetry is not a complete deterministic snapshot of the original field.
 
-An approaching faster car normally selects an inside or outside attempt 25â€“40
-metres behind a leader. A car already following inside that window may also pull
-out when its unguarded requested pace exceeds the leader's speed. The closest
-leader is considered first, so a further car cannot hide a nearer obstruction.
+An approaching faster car can pull out when it has enough measured closing
+speed or meets the sustained queue conditions above. The closest leader is
+considered first, so a further car cannot hide a nearer obstruction.
 On straights and corner exits, tow-enabled cars first follow the leader's
 established groove, delaying the pull-out according to closing speed and lane
 blend time. A stalled attempt can safely return behind the leader to regain the
@@ -293,24 +339,18 @@ safe pull-out, occupied/crossing lanes, fast closure and a completed live pass.
 Run `tools/validate_texas_racecraft.gd` with `--headless --fixed-fps 60` for the
 18-car formation and opening minute, checking passes, contacts and road bounds.
 
-A pass completes after the opponent falls 22 metres behind, with a two-second
-minimum commitment. An attempt without overlap aborts if the opponent gets 110
-metres ahead after that commitment, or if the gap has not improved for 50 seconds
-while the opponent remains more than 20 metres ahead. It waits four seconds before
-another attempt. These are prototype heuristics, not a strategic assessment of
-predicted lap-time gain.
-An already selected move remains `closing` until the opponent is within ten metres;
-only then does the HUD report `passing inside` or `passing outside`.
+With the shared settings, an established attack stalls after three continuous
+seconds on a straight with no overlap and at most 0.2 m/s of closing speed.
+The driver also abandons an attempt if the opponent gets more than 60 m ahead
+after the initial commitment, or if the gap has failed to improve for 50 seconds
+and the opponent is still more than 20 m ahead. The HUD uses `closing` until
+the opponent is within ten metres on a passing groove.
 
-Lane blends progress over approximately 30 metres per unit of blend (60 metres
-for a complete inside-to-outside transition). Steering lookahead and the curvature/
-banking braking envelope sample the same blended path. Cars only stop following a
-leader when both actual and intended lateral clearance are sufficient. A modest
-eight-percent tow benefit on a committed passing groove helps closely matched cars
-complete a move instead of remaining side by side indefinitely. Tracking
-error beyond seven metres from road centre also reduces speed to preserve the
-edge reserve without changing an established lane priority. Vehicle grip, engine
-power and position are never overridden by racecraft.
+The shared lane blend distance is 50 m per groove, with a longer 220 m return
+from the inside. Tracks can override these distances. Steering lookahead and
+the braking envelope sample the blended path. Cars keep following protection
+until actual and intended lateral clearance are sufficient. Racecraft leaves
+vehicle grip, engine power and position to the driving physics.
 
 Road normals use a bounded spatial cache because the planned paths now move.
 Clean-air driving retains the calibrated ideal line and vehicle-dependent speed

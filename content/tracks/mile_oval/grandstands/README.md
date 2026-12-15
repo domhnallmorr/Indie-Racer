@@ -1,6 +1,6 @@
 # Grandstand scenery
 
-Ten identical roofless triangular wedges, 32 m wide, 18 m deep, 9 m tall. Five run from the turn 4 exit to the existing main stand; five follow turn 1. Each is oriented toward the local track centreline. All share one mesh and material, with crowd UVs in the top half of the atlas and steel support UVs in the bottom half.
+Ten identical roofless triangular wedges, 32 m wide, 18 m deep, 9 m tall. Five run from the turn 4 exit to the existing main stand; five follow turn 1. Each is oriented toward the local track centreline. All share one mesh with separate surfaces for the shared spectator bank texture and the original steel supports.
 
 `grandstands.gd` builds the scenery in both the editor and the game. It also centres the seven original main-stand rows at the finish line (track-local X = 61.796 m). The Blender source generator uses this updated position too. The track GLB and driving geometry need no rebuild for this scenery addition.
 
@@ -16,6 +16,6 @@ Run Godot with `--path . --script res://tools/capture_grandstands.gd` to verify 
 
 ## Covered main grandstand
 
-main_grandstand.gd adds a 264 m shallow canopy, slender front/rear pillars with diagonal braces, ten crowd bays and aisles, and a central 76 m windowed booth enclosure. It uses the user's supplied 2002 race screenshot as a visual reference; proportions and booth function are approximations, not verified 1995 architecture. Existing finish-line alignment, seven underlying seating rows and the ten separate open stands are retained. Crowd texture reuses the existing atlas; roof, steelwork and windows use simple matte materials. No physics changes.
+main_grandstand.gd adds a 264 m shallow canopy, slender front/rear pillars with diagonal braces, ten crowd bays and aisles, and a central 76 m windowed booth enclosure. It uses the user's supplied 2002 race screenshot as a visual reference; proportions and booth function are approximations, not verified 1995 architecture. Existing finish-line alignment, seven underlying seating rows and the ten separate open stands are retained. Crowd bays use the same baked fan texture as the open stands and roof, steelwork and windows use simple matte materials. No physics changes.
 
 Validate and render with tools/capture_main_grandstand.gd. Previews: builds/main_grandstand_trackside.png and builds/main_grandstand_overview.png.

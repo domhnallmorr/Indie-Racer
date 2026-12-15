@@ -1,5 +1,6 @@
 @tool
 extends Node3D
+const Surfaces = preload("res://shared/materials/track/surfaces.gd")
 ## Surfaces and collisions share exactly the same imported sample geometry.
 ## Build visuals in the 3D editor too; physics is only needed during play.
 var camera_positions: Array = []
@@ -13,6 +14,7 @@ var _track_environment: Environment
 var _sun: DirectionalLight3D
 var _previous_sun_energy := 1.2
 const SurfaceMaterials = preload("res://content/tracks/kansas/surface_materials.gd")
+const NR2003_FENCE_SURFACE := 2053
 var _road_material: ShaderMaterial
 var _apron_material: ShaderMaterial
 var _pit_material: ShaderMaterial
@@ -29,8 +31,13 @@ func _ready() -> void:
 		tv_cameras = preload("res://game/camera/configured_track_tv_cameras.gd").new("res://content/tracks/kansas/tv_cameras.json", data)
 	bank_focus = _v(data.bank_focus)
 	pit_focus = _v(data.pit_focus)
+	var fence_strips := _infield_fence_strips()
+	var infield_fence: Array = []
 	for strip in data.strips:
-		_build_strip(strip)
+		var is_fence := fence_strips.has(strip.name)
+		if is_fence and fence_strips[strip.name]:
+			infield_fence.append(strip.rows)
+		_build_strip(strip, is_fence)
 	var ground := MeshInstance3D.new()
 	ground.name = "Ground"
 	var plane := PlaneMesh.new()
@@ -44,7 +51,7 @@ func _ready() -> void:
 	var scenery := preload("res://content/tracks/kansas/scenery.gd").new()
 	scenery.name = "Scenery"
 	add_child(scenery)
-	scenery.build(data)
+	scenery.build(data, infield_fence)
 	_apply_environment()
 	var session: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/tracks/kansas/session.json"))
 	var pit_stations := preload("res://content/tracks/kansas/pit_stations.gd").new()
@@ -112,8 +119,25 @@ func _prepare_materials(data: Dictionary) -> void:
 	_wall_material = ShaderMaterial.new()
 	_wall_material.shader = preload("res://content/tracks/kansas/outer_wall.gdshader")
 	_wall_material.set_shader_parameter("lap_length", _road_distances[-1])
+	_wall_material.set_shader_parameter("wall_grain", Surfaces.CONCRETE)
 
-func _build_strip(data: Dictionary) -> void:
+func _infield_fence_strips() -> Dictionary:
+	# The generated strips keep the source section and wall indices in their names.
+	var source: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/tracks/kansas/pit_source.json"))
+	var strips := {}
+	for section_index in range(source.segments.size()):
+		var walls: Array = source.segments[section_index].walls
+		for wall_index in range(walls.size()):
+			if walls[wall_index].surface == NR2003_FENCE_SURFACE:
+				var suffix := "%02d_%02d" % [section_index, wall_index]
+				strips["PitWall_" + suffix] = true
+				strips["PitWallCap_" + suffix + "_0"] = false
+				strips["PitWallCap_" + suffix + "_1"] = false
+	return strips
+
+func _build_strip(data: Dictionary, collision_only: bool) -> void:
+	if collision_only and Engine.is_editor_hint():
+		return
 	var rows: Array = data.rows
 	var builder := SurfaceTool.new()
 	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -132,6 +156,11 @@ func _build_strip(data: Dictionary) -> void:
 	if data.get("double_sided",false) and mat is StandardMaterial3D:
 		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	builder.set_material(mat)
+	var groove := Surfaces.groove_fractions(rows,"kansas") if data.name == "RacingSurface" else PackedFloat32Array()
+	var turns := PackedFloat32Array()
+	if data.name == "RacingSurface":
+		for i in range(rows.size()): turns.append(Surfaces.turn_weight(rows,i,195.0))
+	var wall_profile := Surfaces.wall_profile(rows,_wall_material) if data.name == "OuterWall" else PackedVector2Array()
 	for i in range(rows.size()-1):
 		for j in range(rows[i].size()-1):
 			var a := _v(rows[i][j])
@@ -144,15 +173,17 @@ func _build_strip(data: Dictionary) -> void:
 				var p: Vector3 = vertices[k]
 				var row_index: int = row_indices[k]
 				if data.name == "RacingSurface":
+					builder.set_color(Color(0,groove[row_index],0))
 					var inner := _v(rows[row_index][-1])
 					var across := _v(rows[row_index][0])-inner
 					across.y = 0
 					builder.set_uv(Vector2(_road_distances[row_index],(p-inner).dot(across.normalized())))
-					builder.set_uv2(Vector2(across.length(), 0.0))
+					builder.set_uv2(Vector2(across.length(), turns[row_index]))
 				elif data.name == "OuterWall":
 					# Only column pair 1–2 is the track-facing wall face.
 					var height := p.y - float(rows[row_index][1][1]) if j == 1 else -1.0
 					builder.set_uv(Vector2(_road_distances[row_index], height))
+					builder.set_uv2(wall_profile[row_index] if j == 1 else Vector2.ZERO)
 				else:
 					builder.set_uv(Vector2(p.x,p.z))
 				builder.add_vertex(p)
@@ -160,6 +191,7 @@ func _build_strip(data: Dictionary) -> void:
 	var instance := MeshInstance3D.new()
 	instance.name = data.name
 	instance.mesh = builder.commit()
+	instance.visible = not collision_only
 	add_child(instance)
 	if data.collision and not Engine.is_editor_hint():
 		instance.create_trimesh_collision()

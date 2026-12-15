@@ -3,13 +3,15 @@ extends RefCounted
 var values: Dictionary = {}
 var errors: Array[String] = []
 const ASSIST_STRENGTHS = ["assistance_strength","steering_assistance","stability_assistance","traction_control","anti_lock_brakes"]
+# Older components use their original torque and aerodynamic loads.
+const OPTIONAL_DEFAULTS := {"full_throttle_multiplier":1.0,"downforce_multiplier":1.0}
 const NUMERIC = {
 	"assists": ["assistance_strength","steering_assistance","stability_assistance","traction_control","anti_lock_brakes","steering_response_s","corner_grip_fraction","yaw_stability_rate_s","sideslip_damping_rate_s","traction_slip_limit","braking_slip_limit"],
 	"chassis": ["mass_kg","fuel_capacity_gal","fuel_density_kg_l","fuel_range_laps","fuel_reference_lap_m","wheelbase_m","front_weight_fraction","cg_height_m","front_track_m","rear_track_m","front_roll_stiffness_fraction","roll_transfer_response_s","yaw_inertia_kgm2","brake_force_n","front_brake_bias","steering_lock_deg","high_speed_lock_deg","steering_reduction_speed_mps","steering_rate_deg_s","surface_step_m"],
 	"tires": ["front_radius_m","rear_radius_m","front_cornering_stiffness_n_rad","rear_cornering_stiffness_n_rad","longitudinal_stiffness_n","reference_load_n","load_stiffness_exponent","friction_coefficient","sliding_grip_fraction","post_peak_falloff","rear_lateral_falloff_scale","grass_grip_multiplier","rolling_resistance","front_axle_inertia_kgm2","rear_axle_inertia_kgm2","slip_reference_speed_mps"],
-	"engine": ["idle_rpm","redline_rpm","inertia_kgm2","throttle_rate_s","throttle_release_rate_s","idle_control_gain","idle_control_max_nm"],
+	"engine": ["idle_rpm","redline_rpm","inertia_kgm2","throttle_rate_s","throttle_release_rate_s","idle_control_gain","idle_control_max_nm","full_throttle_multiplier"],
 	"gearbox": ["reverse_ratio","final_drive","efficiency","shift_time_s","automatic_upshift_rpm","automatic_downshift_rpm","launch_rpm","clutch_capacity_nm","clutch_stiffness_nm_s","clutch_engagement_rate_s","direction_change_max_mps","reverse_limit_kph"],
-	"aero": ["air_density_kg_m3","front_wing_deg","rear_wing_deg","coefficient_area_scale"]
+	"aero": ["air_density_kg_m3","front_wing_deg","rear_wing_deg","coefficient_area_scale","downforce_multiplier"]
 }
 
 func load_directory(directory: String) -> bool:
@@ -30,7 +32,7 @@ func load_components(files: Dictionary) -> bool:
 		if config.get_value("meta","schema_version",0) != 1:
 			errors.append("Unsupported schema in "+path)
 		for key in NUMERIC[section]:
-			var value = config.get_value(section,key,null)
+			var value = config.get_value(section,key,OPTIONAL_DEFAULTS.get(key))
 			if not (value is float or value is int) or not is_finite(float(value)) or float(value) < 0:
 				errors.append("Invalid/missing "+section+"."+key)
 			else:
@@ -90,4 +92,8 @@ func load_components(files: Dictionary) -> bool:
 		errors.append("RPM thresholds must increase: idle, launch, downshift, upshift, redline")
 	if values.surface_step_m > .2 or values.high_speed_lock_deg > values.steering_lock_deg or values.steering_lock_deg >= 60:
 		errors.append("Invalid step height or steering limits")
+	# Prepare the effective curve once, before the model interpolates throttle.
+	if errors.is_empty():
+		for i in range(curve.size()):
+			curve[i].z *= values.full_throttle_multiplier
 	return errors.is_empty()

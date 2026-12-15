@@ -11,6 +11,7 @@ var overview_distance := 1750.0
 var _grass_material: ShaderMaterial
 var _spectator_bank_material: ShaderMaterial
 var _road_material: ShaderMaterial
+var _wall_material: ShaderMaterial
 var _paving_materials: Dictionary = {}
 var _racing_line: Array = []
 var _sun: DirectionalLight3D
@@ -45,7 +46,13 @@ func _ready() -> void:
 	var mounds := SPECTATOR_BANK.turn_mounds(data)
 	for mound in mounds:
 		_build_strip(mound)
-	if not Engine.is_editor_hint() and str(get_tree().root.get_meta("roster_selection", {}).get("session_mode","practice")) == "race":
+	var mode := str(get_tree().root.get_meta("roster_selection",{}).get("session_mode","practice"))
+	if not Engine.is_editor_hint() and mode in ["practice","qualifying","race"]:
+		var weekend := preload("res://content/tracks/indianapolis/race_day.gd").new()
+		weekend.name = "RaceDay"
+		add_child(weekend)
+		weekend.build(bank,mode)
+	if not Engine.is_editor_hint() and mode == "race":
 		var spectators := SPECTATOR_GROUPS.new()
 		spectators.name = "InfieldSpectators"
 		spectators.build(bank)
@@ -97,6 +104,13 @@ func _ground_with_opening(opening: Rect2,half_size: Vector2) -> ArrayMesh:
 			mesh.add_vertex(vertex)
 	return mesh.commit()
 
+func configure_session_lighting(session: Node,timing: Node) -> void:
+	var signals := preload("res://content/tracks/indianapolis/race_signals.gd").new()
+	signals.name = "RaceSignals"
+	add_child(signals)
+	signals.configure(session,timing,_road_material,_wall_material)
+	if has_node("RaceDay"): $RaceDay.assign_numbers(timing.entries)
+
 func _apply_afternoon_light() -> void:
 	_sun = get_parent().get_node_or_null("Sun") as DirectionalLight3D
 	if _sun != null:
@@ -114,6 +128,7 @@ func _apply_afternoon_light() -> void:
 		var sky_material := ShaderMaterial.new()
 		sky_material.shader = SPEEDWAY_SKY
 		var sky := Sky.new()
+		sky.process_mode = Sky.PROCESS_MODE_REALTIME
 		sky.sky_material = sky_material
 		afternoon.sky = sky
 		_world.environment = afternoon
@@ -138,6 +153,7 @@ func _prepare_surface_materials() -> void:
 	_racing_line = racing.points
 	_road_material = ShaderMaterial.new()
 	_road_material.shader = ASPHALT
+	_road_material.set_shader_parameter("road_grain",Surfaces.STONE)
 	_road_material.set_shader_parameter("racing_surface",true)
 	var starts := Vector4.ZERO
 	var ends := Vector4.ZERO
@@ -176,44 +192,49 @@ func _build_strip(data: Dictionary) -> void:
 	var rows: Array = data.rows
 	var builder := SurfaceTool.new()
 	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
-	builder.set_material(_surface_material(data))
-	var racing_surface: bool = data.name == "RacingSurface"
-	var spectator_bank: bool = data.name == "InfieldSpectatorBank"
-	var bricks: bool = data.name == "YardOfBricks"
-	if bricks:
-		var brick_material := ShaderMaterial.new()
-		brick_material.shader = preload("res://content/tracks/indianapolis/bricks.gdshader")
-		builder.set_material(brick_material)
-	var uv_origin := _v(rows[0][0])
-	var uv_forward := (_v(rows[1][0])-uv_origin).normalized()
-	var uv_across := (_v(rows[0][-1])-uv_origin).normalized()
-	for i in range(rows.size()-1):
-		for j in range(rows[i].size()-1):
-			var a := _v(rows[i][j])
-			var b := _v(rows[i+1][j])
-			var c := _v(rows[i+1][j+1])
-			var d := _v(rows[i][j+1])
-			var vertices := [a,c,b,a,d,c]
-			var row_indices := [i,i+1,i+1,i,i,i+1]
-			for vertex_index in range(6):
-				var p: Vector3 = vertices[vertex_index]
-				builder.set_uv(Vector2(p.x,p.z))
-				if racing_surface:
-					var row_index: int = row_indices[vertex_index]
-					var edge := _v(rows[row_index][-1])
-					var outward := _v(rows[row_index][0])-edge
-					outward.y = 0
-					var width := outward.length()
-					outward /= width
-					builder.set_uv(Vector2(4023.36*row_index/(rows.size()-1),(p-edge).dot(outward)))
-					builder.set_uv2(Vector2((_v(_racing_line[row_index])-edge).dot(outward),width))
-				if spectator_bank:
-					var station := lerpf(data.start_m,data.end_m,float(row_indices[vertex_index])/(rows.size()-1))
-					var depth := j+int(vertex_index in [1,4,5])
-					builder.set_uv2((Vector2(station,depth)-SPECTATOR_BANK.PATH_ORIGIN)/SPECTATOR_BANK.PATH_AREA)
-				if bricks:
-					builder.set_uv(Vector2((p-uv_origin).dot(uv_forward),(p-uv_origin).dot(uv_across)))
-				builder.add_vertex(p)
+	if data.name in ["OuterWall","InnerWall","PitWall"]:
+		var wall := Surfaces.painted_wall(Color(data.colour))
+		if data.name == "OuterWall": _wall_material = wall
+		Surfaces.build_strip(builder,data,"indianapolis",wall)
+	else:
+		builder.set_material(_surface_material(data))
+		var racing_surface: bool = data.name == "RacingSurface"
+		var spectator_bank: bool = data.name == "InfieldSpectatorBank"
+		var bricks: bool = data.name == "YardOfBricks"
+		if bricks:
+			var brick_material := ShaderMaterial.new()
+			brick_material.shader = preload("res://content/tracks/indianapolis/bricks.gdshader")
+			builder.set_material(brick_material)
+		var uv_origin := _v(rows[0][0])
+		var uv_forward := (_v(rows[1][0])-uv_origin).normalized()
+		var uv_across := (_v(rows[0][-1])-uv_origin).normalized()
+		for i in range(rows.size()-1):
+			for j in range(rows[i].size()-1):
+				var a := _v(rows[i][j])
+				var b := _v(rows[i+1][j])
+				var c := _v(rows[i+1][j+1])
+				var d := _v(rows[i][j+1])
+				var vertices := [a,c,b,a,d,c]
+				var row_indices := [i,i+1,i+1,i,i,i+1]
+				for vertex_index in range(6):
+					var p: Vector3 = vertices[vertex_index]
+					builder.set_uv(Vector2(p.x,p.z))
+					if racing_surface:
+						var row_index: int = row_indices[vertex_index]
+						var edge := _v(rows[row_index][-1])
+						var outward := _v(rows[row_index][0])-edge
+						outward.y = 0
+						var width := outward.length()
+						outward /= width
+						builder.set_uv(Vector2(4023.36*row_index/(rows.size()-1),(p-edge).dot(outward)))
+						builder.set_uv2(Vector2((_v(_racing_line[row_index])-edge).dot(outward),width))
+					if spectator_bank:
+						var station := lerpf(data.start_m,data.end_m,float(row_indices[vertex_index])/(rows.size()-1))
+						var depth := j+int(vertex_index in [1,4,5])
+						builder.set_uv2((Vector2(station,depth)-SPECTATOR_BANK.PATH_ORIGIN)/SPECTATOR_BANK.PATH_AREA)
+					if bricks:
+						builder.set_uv(Vector2((p-uv_origin).dot(uv_forward),(p-uv_origin).dot(uv_across)))
+					builder.add_vertex(p)
 	builder.generate_normals()
 	var instance := MeshInstance3D.new()
 	instance.name = data.name

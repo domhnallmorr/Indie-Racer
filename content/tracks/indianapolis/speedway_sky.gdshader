@@ -4,19 +4,7 @@ render_mode use_debanding;
 uniform vec4 horizon_haze : source_color = vec4(.73, .81, .86, 1.0);
 uniform vec4 zenith : source_color = vec4(.29, .52, .75, 1.0);
 uniform vec4 distant_ground : source_color = vec4(.50, .58, .55, 1.0);
-
-float hash(vec2 p) {
-	vec3 value = fract(vec3(p.xyx) * .1031);
-	value += dot(value, value.yzx + 33.33);
-	return fract((value.x + value.y) * value.z);
-}
-
-float noise(vec2 p) {
-	vec2 cell = floor(p);
-	vec2 f = smoothstep(vec2(0.0), vec2(1.0), fract(p));
-	return mix(mix(hash(cell), hash(cell + vec2(1, 0)), f.x),
-		mix(hash(cell + vec2(0, 1)), hash(cell + vec2(1, 1)), f.x), f.y);
-}
+#include "res://shared/materials/weather/sky_clouds.gdshaderinc"
 
 float roof(float azimuth, float center, float width, float height, float edge) {
 	return height * (1.0 - smoothstep(width - edge, width + edge, abs(azimuth - center)));
@@ -41,11 +29,15 @@ void sky() {
 	float h = direction.y;
 	float elevation = max(h, 0.0);
 	vec3 air = mix(horizon_haze.rgb, zenith.rgb, pow(elevation, .46));
-	vec2 p = direction.xz / (elevation + .21);
-	p = vec2(p.x + p.y * .38, p.y * 1.28) * 2.45;
-	float cloud = noise(p) * .58 + noise(p * 2.18) * .29 + noise(p * 5.1) * .13;
-	float clouds = smoothstep(.56, .76, cloud) * smoothstep(.032, .23, elevation);
-	vec3 color = mix(air, vec3(.87, .89, .91), clouds * .64);
+	vec3 color = air;
+	if (h > .015) {
+		vec3 layers = sky_clouds(EYEDIR, POSITION, AT_CUBEMAP_PASS);
+		float body = layers.x;
+		color = mix(color, vec3(.91, .94, 1.0), layers.z * .18);
+		float cover = layers.y * smoothstep(.015, .18, h);
+		vec3 billow = mix(vec3(.56, .63, .73), vec3(1.0, .98, .93), smoothstep(.54, .77, body));
+		color = mix(color, billow, cover * .88);
+	}
 
 	float edge = max(fwidth(h) * .75, .00028);
 	// Local +X is south and -Z is east. Downtown is about 23 degrees south of east.
@@ -58,8 +50,8 @@ void sky() {
 	}
 
 	// The far canopy stays low. The closer trees and roofs are track scenery.
-	float canopy = .0015 + noise(direction.xz * 35.0) * .006
-		+ noise(direction.xz * 128.0) * .0028;
+	float canopy = .0015 + cloud_noise(direction.xz * 35.0) * .006
+		+ cloud_noise(direction.xz * 128.0) * .0028;
 	vec3 treeline = mix(horizon_haze.rgb, distant_ground.rgb, .78);
 	float soft_edge = max(edge, .0013);
 	color = mix(color, treeline, 1.0 - smoothstep(canopy - soft_edge, canopy + soft_edge, h));

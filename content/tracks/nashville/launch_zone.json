@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "units": "metres",
+  "start_point": [-40.79977, 1.28299, 424.67319],
+  "end_point": [142.79888, 2.48315, 295.42211],
+  "end_offset_m": 30.0,
+  "pace_pull_away_point": [-215.95425, 1.14452, -125.35976],
+  "instruction": "TURN 4 THROUGH EXIT"
+}

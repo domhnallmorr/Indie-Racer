@@ -71,11 +71,21 @@ func run() -> void:
 	main.player_state.fuel_gal = player_fuel
 	main.player_state.fuel_burn_factor = control.FUEL_FACTOR
 	var black_box = main.get_node("HUD/BlackBox")
-	black_box.active_page = 2
+	black_box.active_page = 3
 	black_box.refresh()
 	check(black_box.footer.text.contains("45%") and black_box.status.text.contains("YELLOW"),"Fuel panel explains yellow consumption and green range")
 	main._update_hud()
-	check(main.get_node("HUD/Panel/Label").text.contains("PITS CLOSED"),"HUD shows pit closure")
+	var hud = main.get_node("HUD/Panel")
+	check(hud.display.flag == "CAUTION" and hud.display.pits == "PITS CLOSED","HUD shows pit closure")
+	check(hud.notes.text.contains("Rules test") and not hud.display.has("pace"),"In-pit instructions retain the caution cause without an on-track pace target")
+	var tv = main.get_node("HUD/TVTiming")
+	tv.set_display(true,false)
+	tv._refresh()
+	check(tv.caution_heading.contains("PITS CLOSED") and tv.caution_status == "Rules test","Broadcast shows the cause and pit status")
+	main.lap_timing.clock = control.caution_started+76.0
+	control.elapsed = 76.0
+	tv._refresh()
+	check(tv.caution_heading.ends_with("1:16") and tv.caution_status.to_lower().contains("pace car"),"TV clock continues as the reason changes to pickup")
 	check(not control.may_service(lead),"Closed pits deny normal new service")
 	var saved: float = lead.player_state.fuel_gal
 	lead.player_state.fuel_gal = lead.player_state.fuel_per_lap_gal*.5
@@ -88,10 +98,16 @@ func run() -> void:
 	control.phase = control.Phase.ONE_TO_GREEN
 	check(not control.call_caution("Additional incident"),"Additional incident does not create duplicate caution")
 	check(control.phase == control.Phase.OPEN and control.caution_count == 1,"Additional incident cancels one-to-green")
+	check(control.caution_status().contains("Restart cancelled") and control.caution_status().contains("Additional incident"),"Explain the restart delay")
 	control.commit_pit(lapper)
 	check(control.queue == [lead,third] and control.may_service(lapper),"Pit commitment removes car from running train")
 	main.lap_timing.clock = 123.0
 	control._restart()
+	tv._refresh()
+	main._update_hud()
+	check(hud.display.flag == "GREEN FLAG" and not hud.display.has("pits"),"Restart clears caution rows from the driving HUD")
+	check(tv.caution_heading.is_empty() and tv.caution_status.is_empty(),"Green clears the broadcast message")
+	check(tv.caution_stops.is_empty() and control.caution_emergency_services.is_empty(),"Green clears that caution's emergency stop list")
 	check(main.lap_timing.clock == 123.0 and main.lap_timing.entries[2].laps == 4,"Restart preserves clock and lap scores")
 	check(lead.get_node("Driver").mode == 2,"Restart releases formation driver")
 	check(main.player_state.fuel_burn_factor == 1.0,"Restart restores player fuel burn")
@@ -124,9 +140,77 @@ func run() -> void:
 	main.session.finish_race()
 	check(not control.call_caution(),"Finished race rejects caution")
 	main.free()
+	check_spectator_status()
 	await check_homestead_rollout()
 	print("CAUTION RULES ","PASSED" if failures.is_empty() else failures)
 	quit(0 if failures.is_empty() else 1)
+
+func check_spectator_status() -> void:
+	root.set_meta("roster_selection",{"track_id":"kansas","session_mode":"race","spectator":true,"file":"res://content/rosters/icr2_test/manifest.json","seed":42,"incident_mode":"off","ai_telemetry":false,"player_telemetry":false})
+	var main = load("res://game/main/main.tscn").instantiate()
+	root.add_child(main)
+	main.process_mode = Node.PROCESS_MODE_DISABLED
+	main.session.show_green()
+	main.get_node("HUD/RaceUI")._update_driving_panels()
+	var tv = main.get_node("HUD/TVTiming")
+	var control = main.race_control
+	control.call_caution("Debris on track")
+	check(not control._pit_cycles_active() and not control.timing_entries.has(main.player),"Spectator has no pit cycle to wait for")
+	tv._refresh()
+	check(tv.show_broadcast and tv.caution_status == "Debris on track" and not main.get_node("HUD/Panel").visible,"Spectators see the cause without the driver HUD")
+	var pace = main.pace_car
+	pace.caution_picked_up = true
+	var pit_at: float = control.circuit.get_closest_offset(main.track_data.pit_path[0])
+	var notice: float = main.track_data.pace_speed_kph/3.6*control.RADIO_NOTICE_SECONDS
+	pace.caution_at = fposmod(pit_at-600.0,control.length)
+	var remaining: float = control._next_pull_away()-pace.caution_distance
+	check(remaining >= notice and remaining < 600.0,"Use the upcoming approach with radio notice")
+	pace.caution_at = fposmod(pit_at-50.0,control.length)
+	remaining = control._next_pull_away()-pace.caution_distance
+	check(remaining > control.length*.5 and remaining < control.length,"Too late to take this pit approach, use the next one")
+	control.phase = control.Phase.OPEN
+	control.phase_distance = pace.caution_distance-control.length*.5
+	tv._refresh()
+	check(tv.caution_status.contains("50%") and tv.caution_heading.contains("PITS OPEN"),"Spectators see how much of the open lap has elapsed")
+	var driver = main.ai_cars[1].get_node("Driver")
+	var ai = main.ai_cars[1]
+	ai.player_state.fuel_gal = ai.player_state.fuel_per_lap_gal*.5
+	control.phase = control.Phase.CLOSED
+	driver._begin_pit_entry()
+	check(control.emergency_fuel_stops.has(ai),"Kansas AI enters for emergency fuel")
+	tv._refresh()
+	check(tv.caution_stops.is_empty(),"Entering closed pits alone does not count as an emergency stop")
+	control.phase = control.Phase.OPEN
+	tv._refresh()
+	check(tv.caution_status.contains("1 still to finish"),"Live pit count takes priority over lap progress")
+	ai.global_transform = driver.pit_box_pose
+	ai.speed_mps = 0.0
+	driver._update_race_pits()
+	check(ai.player_state.pit_stall_state == ai.player_state.StallState.SERVICING and not ai.player_state.service_fuel_only and ai.player_state.service_target_fuel > 2.0*ai.player_state.fuel_per_lap_gal,"Kansas AI receives a normal stop if the pits open before reaching the box")
+	tv._refresh()
+	check(tv.caution_stops.is_empty(),"Normal service after pits open stays off the emergency list")
+	control.phase = control.Phase.WAVE_AROUND
+	control.wave_pending[main.ai_cars[0]] = true
+	tv._refresh()
+	check(tv.caution_heading.contains("PITS CLOSED") and tv.caution_status.contains("1 still to rejoin"),"Wave-around reports who is still catching up")
+	ai.player_state.start_race_service()
+	var puncture_car: Node3D = main.ai_cars[0]
+	puncture_car.player_state.punctured = true
+	puncture_car.player_state.start_race_service()
+	tv._refresh()
+	check(tv.caution_stops.size() == 2
+		and tv.caution_stops[0].name.contains(ai.get_meta("driver_name")) and tv.caution_stops[0].service == "Fuel"
+		and tv.caution_stops[1].name.contains(puncture_car.get_meta("driver_name")) and tv.caution_stops[1].service == "Puncture",
+		"Broadcast names both drivers who received emergency service and shows the reason")
+	control.phase = control.Phase.OPEN
+	control.emergency_fuel_stops.clear()
+	tv._refresh()
+	check(tv.caution_stops.size() == 2,"Emergency stops stay visible through the rest of the caution")
+	main.session.show_checkered(20.0)
+	tv._refresh()
+	check(tv.caution_heading.is_empty() and tv.caution_status.is_empty(),"Checkered flag also clears the message under yellow")
+	check(tv.caution_stops.is_empty() and control.caution_emergency_services.is_empty(),"Checkered clears the emergency stop list")
+	main.free()
 
 func check_yellow_traffic_rollout(follower: Node3D, ahead: Node3D) -> void:
 	var driver = follower.get_node("Driver")
@@ -260,10 +344,10 @@ func check_emergency_stops(main, lead: Node3D, lapper: Node3D, third: Node3D) ->
 	check(control.player_instruction().contains("EMERGENCY FUEL ONLY"),"Closed-pit entry tells the player to take fuel only and rejoin at the rear")
 	control.phase = control.Phase.OPEN
 	state._physics_process(.5)
-	var expected: float = 2.0*main.track_data.circuit_length_m*state.fuel_per_lap_gal/state.fuel_reference_lap_m
-	check(state.pit_stall_state == state.StallState.SERVICING and is_equal_approx(state.service_target_fuel,expected),"Pit opening during the approach keeps the player on the two-lap splash")
+	check(state.pit_stall_state == state.StallState.SERVICING and not state.service_fuel_only and state.service_change_tyres,"Opening on approach allows normal service")
+	check(control.player_instruction().contains("NORMAL SERVICE") and control.player_instruction().contains("REJOIN AT REAR"),"Normal service preserves the closed-entry rear slot")
 	state._physics_process(state.service_duration_seconds)
-	check(is_equal_approx(state.fuel_gal,expected) and state.punctured and player.front_wing_damage == player.FrontWingDamage.SEVERE,"Player receives fuel without tyres or wing repair")
+	check(not state.punctured and player.front_wing_damage != player.FrontWingDamage.SEVERE,"Player gets tyres and wing repair")
 
 	for car in [lead,third]:
 		var at: float = control.blend_at-(60.0 if car == lead else 85.0)
@@ -278,6 +362,9 @@ func check_emergency_stops(main, lead: Node3D, lapper: Node3D, third: Node3D) ->
 	check(control.player_instruction().contains("WAIT FOR THE REAR OF THE FIELD"),"The player gets a hold instruction on the exit apron")
 	state.is_in_pit_lane = false
 	check(control.queue == [lead,third,player] and control.target_speed(player) <= 3.0,"Player crossing ahead of the field takes the rear slot and yields")
+	main._update_hud()
+	var hud = main.get_node("HUD/Panel")
+	check(hud.display.action == "LET THROUGH" and hud.display.ahead.number == str(third.get_meta("roster_entry").number),"HUD identifies the correct assigned car after an illegal pass")
 
 	var driver = lapper.get_node("Driver")
 	var ai_state = lapper.player_state
@@ -291,7 +378,7 @@ func check_emergency_stops(main, lead: Node3D, lapper: Node3D, third: Node3D) ->
 	lapper.global_transform = driver.pit_box_pose
 	lapper.speed_mps = 0.0
 	driver._update_race_pits()
-	expected = 2.0*main.track_data.circuit_length_m*ai_state.fuel_per_lap_gal/ai_state.fuel_reference_lap_m
+	var expected: float = 2.0*main.track_data.circuit_length_m*ai_state.fuel_per_lap_gal/ai_state.fuel_reference_lap_m
 	check(ai_state.pit_stall_state == ai_state.StallState.SERVICING and not ai_state.service_change_tyres and is_equal_approx(ai_state.service_target_fuel,expected),"AI takes the same two-lap fuel-only service")
 	driver.mode = driver.Mode.PIT_EXIT
 	control.blend_previous[lapper] = control.blend_point-control.blend_heading

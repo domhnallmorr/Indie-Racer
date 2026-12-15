@@ -46,11 +46,11 @@ func validate() -> void:
 	condition = state.tyre_condition
 	var panel = main.get_node("HUD/BlackBox")
 	var key := InputEventKey.new()
-	key.keycode = KEY_F4
+	key.keycode = KEY_F5
 	key.pressed = true
 	panel.show()
 	panel._unhandled_input(key)
-	check(panel.active_page == 3 and panel.pages[3].visible,"F4 opens tyre page")
+	check(panel.active_page == 4 and panel.pages[4].visible,"F5 opens tyre page")
 	check(absf(panel.tyre_bar.value-condition*100.0) <= panel.tyre_bar.step and panel.tyre_bar.visible,"Tyre bar shows remaining practice condition within display precision")
 	check(not panel.fuel_values.has("Tyres"),"Fuel page no longer contains tyre indicator")
 	state.park_in_stall()
@@ -150,7 +150,14 @@ func validate() -> void:
 	check(state.tyre_conditions == PackedFloat64Array([1,1,1,1]),"Service replaces all four tyres")
 	var sim = preload("res://game/vehicle/bicycle_model.gd").new()
 	sim.configure(main.player.parameters.values.duplicate(true))
-	sim.wheel_loads = PackedFloat64Array([1000,3000,1000,3000])
+	var front: float = 4000.0*sim.p.front_weight_fraction
+	var rear: float = 4000.0-front
+	sim.wheel_loads = PackedFloat64Array([front,front,rear,rear])
+	sim._accumulate_tyre_wear(1.0,Vector4.ONE*50,Vector4.ZERO,Vector4.ONE*50)
+	for distance in sim.wheel_wear_distances:
+		check(is_equal_approx(distance,50.0),"Static weight distribution gives equal rolling wear")
+	sim.wheel_wear_distances.fill(0)
+	sim.wheel_loads = PackedFloat64Array([front*.5,front*1.5,rear*.5,rear*1.5])
 	sim.wheel_forces.fill(Vector2(0,-2000))
 	sim._accumulate_tyre_wear(1.0,Vector4(50,50,50,50),Vector4.ZERO,Vector4(50,50,50,50))
 	var rolling: PackedFloat64Array = sim.wheel_wear_distances.duplicate()
@@ -222,7 +229,9 @@ func validate() -> void:
 	# This extrapolates recorded driving to a full tank, not a new lap simulation.
 	var stint: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tools/fixtures/indy_tyre_stint_2026_10_16.json"))
 	for i in range(4):
-		var metres: float = lerpf(stint.plain_contact_m[i],stint.load_weighted_contact_m[i],sim.TYRE_ROLLING_LOAD_SENSITIVITY)+sim.TYRE_SCRUB_WEAR_SCALE*stint.post_peak_scrub_equivalent_m[i]
+		# The historical fixture uses a 25% reference load per wheel.
+		var axle_share: float = sim.p.front_weight_fraction if i < 2 else 1.0-sim.p.front_weight_fraction
+		var metres: float = lerpf(stint.plain_contact_m[i],stint.load_weighted_contact_m[i]/(2.0*axle_share),sim.TYRE_ROLLING_LOAD_SENSITIVITY)+sim.TYRE_SCRUB_WEAR_SCALE*stint.post_peak_scrub_equivalent_m[i]
 		var full_tank_metres: float = metres*stint.first.fuel_gal/stint.fuel_used_gal
 		var remaining: float = 1.0-full_tank_metres/state.TYRE_LIFE_M*1.15
 		check(remaining > .15,"Recorded Indy driving lasts a full fuel stint even at fastest configured wear, wheel "+str(i))
@@ -234,7 +243,7 @@ func validate() -> void:
 	sim.advance(.01,0,0,0)
 	check(sim.wheel_wear_distances[0] > 0 and sim.wheel_wear_distances[3] > 0,"Grounded simulation integrates wear through actual wheel contacts")
 	panel.refresh()
-	check(panel.tyre_rows.size() == 4 and panel.tyre_rows[0][1].text == "100.0%","F4 exposes individual tyre conditions")
+	check(panel.tyre_rows.size() == 4 and panel.tyre_rows[0][1].text == "100.0%","F5 exposes individual tyre conditions")
 	check_caution_wear(main,lap)
 	main.free()
 	root.set_meta("roster_selection", {"session_mode":"practice", "file":"res://content/rosters/icr2_test/manifest.json", "seed":1234,"player_telemetry":false,"ai_telemetry":false})

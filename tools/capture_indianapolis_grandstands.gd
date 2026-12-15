@@ -7,38 +7,72 @@ func _initialize() -> void:
 	call_deferred("capture")
 
 func capture() -> void:
-	var race_crowd := "--race-crowd" in OS.get_cmdline_user_args()
-	suffix = "_race" if race_crowd else ""
-	root.set_meta("roster_selection",{"track_id":"indianapolis","file":"res://content/rosters/irl_2001/manifest.json",
-		"session_mode":"race" if race_crowd else "practice"})
+	var args := OS.get_cmdline_user_args()
+	var mode := "practice"
+	if "--race-crowd" in args: mode = "race"
+	elif "--qualifying" in args: mode = "qualifying"
+	elif "--empty" in args: mode = "private_testing"
+	suffix = "_"+mode if mode != "practice" else ""
+	root.set_meta("roster_selection",{"track_id":"indianapolis","file":"res://content/rosters/irl_2001_indy500/manifest.json",
+		"session_mode":mode,"player_telemetry":false})
 	var main = load("res://game/main/main.tscn").instantiate()
 	main.ai_enabled = false
 	main.player_telemetry_enabled = false
+	main.get_node("SpotterAudio").enabled = false
 	root.add_child(main)
 	main.get_node("HUD").hide()
 	for canvas in main.player.find_children("*","CanvasLayer",true,false):
 		canvas.hide()
 	var stands: Node3D = main.get_node("MileOval/Grandstands")
 	assert(stands.get_child_count() == 17,"Missing Indianapolis stand sections")
+	var spectators := 0
 	for stand in stands.get_children():
 		assert(not stand.has_node("Spectators"),"Legacy crowd mesh at "+str(stand.name))
-		_check_crowd(stand,race_crowd and stand.name != &"CStand")
-	for name in ["NortheastVista","NorthVista","NorthwestVista"]:
+		spectators += _check_crowd(stand,mode)
+	assert(stands.get_node("SouthwestVista/Timber").get_aabb().has_volume())
+	assert(stands.get_node("Paddock/SuiteGlass").get_aabb().has_volume())
+	for name in ["SouthwestVista","SouthVista","SoutheastVista","NortheastVista","NorthVista","NorthwestVista"]:
 		var stand := stands.get_node(name)
 		assert(stand.get_node("Aluminum").get_aabb().has_volume())
 		_check_flags(stand)
 	var previous_end := -1.0
+	var previous_roof := INF
 	for name in ["Paddock","AStand","BStand","EStand"]:
 		var stand := stands.get_node(name)
 		assert(stand.get_meta("tiers") == 2)
 		_check_flags(stand)
 		var first: float = stand.get_meta("start_distance_m")
 		var end: float = stand.get_meta("end_distance_m")
+		assert(stand.get_meta("upper_rows") == {"Paddock":12,"AStand":12,"BStand":8,"EStand":5}[name])
+		var roof := float(stand.get_meta("roof_height_m"))
+		assert(stand.get_node("Girder").get_aabb().has_volume())
+		assert(stand.get_node("Eaves").get_aabb().has_volume())
+		assert(roof <= previous_roof if name == "AStand" else roof < previous_roof)
+		previous_roof = roof
+		var covered: float = stand.get_meta("upper_end_m")-first
+		assert(is_equal_approx(covered/(end-first),.75 if name == "EStand" else 1.0))
 		if previous_end > 0: assert(absf(first-previous_end) < .001,"Gap between covered stands")
 		previous_end = end
 	assert(absf(stands.get_node("Paddock").get_meta("start_distance_m")-3756.068591) < .001)
 	assert(absf(previous_end-4522.974597) < .001)
 	var c_stand := stands.get_node("CStand")
+	for name in ["CStand","Paddock","AStand","BStand","EStand"]:
+		var west := stands.get_node(name)
+		assert(west.get_meta("lower_rows")+west.get_meta("upper_rows") == west.get_meta("rows"))
+		assert(west.get_node("Gallery").get_aabb().has_volume())
+		assert(west.get_node("Soffit").get_aabb().has_volume())
+		if name != "EStand":
+			assert(west.get_node("Foundation").get_aabb().has_volume())
+			assert(west.get_node("Verge").get_aabb().size.z > 3.0)
+			# One rectangular landing per flight, with two triangles on top.
+			var vertices: PackedVector3Array = west.get_node("Foundation").mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+			var pad_y: float = -.09-west.position.y
+			var pad_triangles := 0
+			for i in range(0,vertices.size(),3):
+				if is_equal_approx(vertices[i].y,pad_y) and is_equal_approx(vertices[i+1].y,pad_y) and is_equal_approx(vertices[i+2].y,pad_y):
+					pad_triangles += 1
+			assert(pad_triangles == 2*{"CStand":9,"Paddock":18,"AStand":7,"BStand":7}[name])
+	assert(c_stand.get_meta("upper_rows") == 10 and not c_stand.get_meta("seating_canopy"))
 	assert(not c_stand.has_node("GrandstandFlags"))
 	assert(c_stand.get_meta("tiers") == 2 and c_stand.get_meta("enclosed_upper_rear"))
 	assert(absf(c_stand.get_meta("end_distance_m")-c_stand.get_meta("start_distance_m")-170) < .001)
@@ -50,11 +84,17 @@ func capture() -> void:
 	var upper_end := 0.0
 	for child in terrace.get_children():
 		if not child.name.begins_with("UpperSection"): continue
-		_check_crowd(child,race_crowd)
+		spectators += _check_crowd(child,mode)
 		var first: float = child.get_meta("start_distance_m")
 		if upper_count > 0: assert(absf(first-upper_end-7) < .001,"Upper terrace gap")
 		upper_end = child.get_meta("end_distance_m")
 		upper_count += 1
+	print("IMS spectators in ",mode,": ",spectators)
+	match mode:
+		"race": assert(spectators > 160000)
+		"qualifying": assert(spectators > 70000 and spectators < 115000)
+		"practice": assert(spectators > 15000 and spectators < 45000)
+		"private_testing": assert(spectators == 0)
 	assert(upper_count == 6)
 	assert(absf(upper_end-terrace.get_meta("end_distance_m")) < .001)
 	print("TOWER TERRACE: 380 m, six upper sections, five 7 m gaps, 20 m to Pagoda roof edge")
@@ -85,6 +125,7 @@ func capture() -> void:
 	camera.far = 6000
 	camera.make_current()
 	for view in [["frontstretch",3890.0,55.0,16.0],
+			["front_steps",3838.66,2.0,3.8],
 			["c_stand",3661.068591,45.0,5.0],
 			["c_stand_gap",3746.068591,65.0,17.0],
 			["south_vista",780.0,130.0,42.0],
@@ -99,7 +140,10 @@ func capture() -> void:
 		var inward := (inner-outer).normalized()
 		inward.y = 0
 		camera.position = outer+inward*float(view[2])+Vector3.UP*float(view[3])
-		camera.look_at(outer-inward*24+Vector3.UP*12)
+		if view[0] == "front_steps":
+			camera.look_at(outer-inward*6+Vector3.UP*1.65)
+		else:
+			camera.look_at(outer-inward*24+Vector3.UP*12)
 		for frame in range(3): await process_frame
 		await RenderingServer.frame_post_draw
 		_save_capture(str(view[0]))
@@ -185,13 +229,23 @@ func _capture_tower_terrace(main: Node3D, terrace: Node3D) -> void:
 	_save_capture("tower_terrace_overhead")
 	overhead.queue_free()
 
-func _check_crowd(stand: Node3D, expected: bool) -> void:
+func _check_crowd(stand: Node3D, mode: String) -> int:
+	var expected := mode != "private_testing"
+	var count := 0
 	var batches := stand.find_children("RaceCrowd*","MultiMeshInstance3D",false,false)
 	assert(batches.is_empty() != expected,"Unexpected crowd state at "+str(stand.name))
 	for batch in batches:
+		count += batch.multimesh.instance_count
+		if mode == "race":
+			var distant := batch.get_node(batch.visibility_parent) as MeshInstance3D
+			assert(distant != null and distant.visibility_range_begin > 0 and distant.mesh != null)
+		else:
+			assert(batch.visibility_parent.is_empty())
 		var material: ShaderMaterial = batch.multimesh.mesh.material
 		assert(batch.multimesh.instance_count > 0)
 		assert(material.shader.resource_path == "res://content/tracks/phoenix/crowd_sprite.gdshader")
+		assert(material.get_shader_parameter("shade_from_instance_alpha") == true)
+	return count
 
 func _check_flags(stand: Node3D) -> void:
 	var flags: MultiMesh = stand.get_node("GrandstandFlags").multimesh

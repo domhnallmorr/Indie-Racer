@@ -143,6 +143,7 @@ func _build_strip(data: Dictionary) -> void:
 		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	builder.set_material(mat)
 	var wall_distance := 0.0
+	var wall_profile := Surfaces.wall_profile(rows,mat) if data.name == "OuterWall" else PackedVector2Array()
 	for i in range(rows.size()-1):
 		var segment := _v(rows[i][0]).distance_to(_v(rows[i+1][0]))
 		var cross_distance := 0.0
@@ -161,7 +162,9 @@ func _build_strip(data: Dictionary) -> void:
 				if data.name == "OuterWall":
 					builder.set_smooth_group(j)
 					builder.set_uv(Vector2(wall_distance + (segment if next_row else 0.0), cross_distance + (face_width if column > j else 0.0)))
-					builder.set_uv2(Vector2(0.0, p.y - float(rows[row_index][1][1])))
+					# Keep UV for the wraparound scan. Alpha encodes height in [-.5, 1.5] m.
+					builder.set_color(Color(0,0,0,(p.y - float(rows[row_index][1][1])+.5)/2.0))
+					builder.set_uv2(wall_profile[row_index] if j == 1 else Vector2.ZERO)
 				else:
 					builder.set_uv(Vector2(p.x,p.z))
 				if data.name == "RacingSurface":

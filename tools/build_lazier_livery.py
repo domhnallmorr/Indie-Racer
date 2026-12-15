@@ -28,11 +28,11 @@ nose_number=outline('91',SILVER,'Impact',INK)
 taebo=lettering('TAEBO',SILVER)
 coors_logo=coors()
 fitness=lettering('Life Fitness',(108,19,34),True,'Segoe Script')
-side=[(taebo,.39,.30,1.35,.23),
-      (coors_logo,.75,.535,.90,.105),
-      (number,.40,.82,.23,.16),
-      (fitness,.86,.745,.57,.095),
-      (lettering('Oldsmobile',SILVER),.72,.855,.39,.043),
+side=[(taebo,.36,.295,1.05,.19),
+      (coors_logo,.92,.595,.39,.047),
+      (number,.49,.818,.21,.135),
+      (fitness,.79,.688,.42,.061),
+      (lettering('Oldsmobile',SILVER),.77,.786,.32,.034),
       (lettering('DELTA',(99,103,110)), -.25,.55,.36,.075),
       (lettering('HEMELGARN',INK,True),-.57,.51,.39,.045),
       (lettering('FIREHAWK',INK,True),-.43,.432,.34,.046),
@@ -65,7 +65,7 @@ def paint(p,normal,name):
         c[(z< -2.15)]=LIME
         # Dark fin cap and slim purple sweep under the Life Fitness wordmark.
         c[(z>.2)&(y>.94-.22*(z-.3))]=PURPLE
-        sweep=.685-.095*(z-.7)
+        sweep=.633-.04*(z-.7)
         c[(z>.54)&(y>sweep)&(y<sweep+.022)]=PURPLE
         if name=='RollHoopFairing': c[:]=LIME
     if abs(normal[0])>.65 and 'Wing' not in name:
@@ -73,7 +73,7 @@ def paint(p,normal,name):
         for art,cz,cy,w,h in decals:
             overlay(c,art,(z-cz)/w*(-1 if normal[0]>0 else 1)+.5,.5-(y-cy)/h)
     if normal[1]>.45:
-        if name=='Nose': overlay(c,nose_number,x/.25+.5,(z+1.62)/.29+.5)
+        if name=='Nose': overlay(c,nose_number,.5 - x / .2, .5 - (z + 1.62) / .29)
         if name=='FrontWing':
             overlay(c,fitness,(abs(x)-.51)/.46+.5,(z+2.035)/.19+.5)
         if name=='RearWing': overlay(c,taebo,x/.90+.5,(z-2.30)/.21+.5)

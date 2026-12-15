@@ -13,7 +13,8 @@ func validate() -> void:
 	var leader = main.get_node("AI_Boat")
 	var rear = main.get_node("AI_Dare")
 	var driver = car.get_node("Driver")
-	driver.set_profile_planner_mode("off") # First assert the legacy approach gate.
+	# Isolate the ordinary approach gate before attaching the active planner.
+	driver._close_profile_planner()
 	var rival = leader.get_node("Driver")
 	var craft = driver.racecraft
 	var fixture = load("res://tools/validate_racecraft.gd").new()
@@ -34,7 +35,7 @@ func validate() -> void:
 	craft.green_launch_lane_hold_remaining_s = 0
 	check(craft._outside_corner_approach(driver),"Fixture must be inside the existing six-second approach zone")
 	check(not craft._lane_change_fits_before_corner(driver,1),"Existing planner keeps its original approach gate")
-	check(driver.set_profile_planner_mode("active","res://tmp/indy_racecraft_validation"),"Active mode must configure")
+	check(driver.set_profile_planner_mode("active"),"Active mode must configure")
 	var observer = driver.profile_planner
 	if observer != null:
 		check(observer.outside_approach_allowed(driver),"Earned closing speed with blend/clearance/settle room may finish before entry")
@@ -72,6 +73,16 @@ func validate() -> void:
 		check(observer.active_choice(driver,0,.01) == -1,"Existing accepted lane should continue despite a different legacy recommendation")
 		var history := [craft.committed_s,craft.no_progress_s,craft.losing_attempt_s,craft.stalled_attempt_s,craft.best_opponent_gap,craft.attempts]
 		check(history == [2.5,1.2,.3,.4,10.0,attempts],"Continuing an accepted pass must preserve all timers/progress/attempt counts: "+str(history)+" "+str(observer.last_outcome))
+		observer.control_elapsed = 0
+		observer.last_decision = {"valid":true,"chosen_lane":0.0,"reason":"lowest_predicted_time"}
+		check(observer.active_choice(driver,-1,.01) == -1 and craft.opponent == leader,"A cached return must not cancel a gaining attack")
+		craft.lane = 0
+		craft.target_lane = 0
+		car.speed_mps = leader.speed_mps
+		craft.begin_pass(leader,20)
+		observer.control_elapsed = 0
+		check(observer.active_choice(driver,-1,.01) == -1 and craft.opponent == leader,"A stale RACE score must not undo the initial pull-out")
+		check(craft.stalled_attempt_s == 0 and craft.attempts == attempts+1,"New attack must reset old stall time and count once")
 		craft.lane = 0
 		craft.target_lane = 0
 		craft.opponent = null
@@ -112,9 +123,9 @@ func validate() -> void:
 	check(outside_separation < 3.2,"Fixture must expose the near-overlap of OUTSIDE and RACE")
 	check(craft.target_lane == 0 and observer.last_outcome.reason == "no_eligible_profile_choice","Approach permission must retain following when neither separate passing route is clear")
 	resetter.free()
-	driver.set_profile_planner_mode("off")
-	check(not driver.profile_outside_approach_allowed(),"Off must remove the extra permission immediately")
-	check(not craft._lane_change_fits_before_corner(driver,1),"Off must restore the legacy approach restriction")
+	driver._close_profile_planner()
+	check(not driver.profile_outside_approach_allowed(),"Closing the planner must remove the extra permission immediately")
+	check(not craft._lane_change_fits_before_corner(driver,1),"An unavailable planner must restore the ordinary approach restriction")
 	fixture.free()
 	main.free()
 	for failure in failures: push_error(failure)

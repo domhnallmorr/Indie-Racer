@@ -33,7 +33,7 @@ func place(main, lead_at: float) -> void:
 func run() -> void:
 	check_homestead_blend()
 	for track_id in ["mile_oval","texas"]:
-		root.set_meta("roster_selection",{"track_id":track_id,"session_mode":"race","race_laps":80,"file":"res://content/rosters/icr2_full/manifest.json","seed":42})
+		root.set_meta("roster_selection",{"track_id":track_id,"session_mode":"race","race_laps":80,"file":"res://content/rosters/icr2_full/manifest.json","seed":42,"player_telemetry":false,"ai_telemetry":false})
 		var main = load("res://game/main/main.tscn").instantiate()
 		root.add_child(main)
 		main.process_mode = Node.PROCESS_MODE_DISABLED
@@ -51,12 +51,23 @@ func run() -> void:
 		check(not control._pit_opening_safe(),track_id+": leader needs advance notice before the decision window")
 		place(main,entry_at-150.0)
 		check(control._pit_opening_safe(),track_id+": opening before the whole train reaches entry is allowed")
+		var required := ceili(control.queue.size()*.75)
+		control.elapsed = 20.0
+		# The leading group can open the pits while the last few are closing up.
+		for i in range(required,control.queue.size()):
+			control.progress[control.queue[i]] -= 100.0
+		check(control._opening_ready() and not control._gathered(),track_id+": a detached tail only holds up the restart")
+		control.progress[control.queue[required-1]] -= 90.0
+		check(not control._opening_ready() and control.caution_status().contains("in line"),track_id+": too few cars in the leading group")
+		control.progress[control.queue[required-1]] += 90.0
+		control.progress[control.queue[-1]] = control.progress[control.queue[-2]]+2.0
+		check(not control._opening_ready(),track_id+": an out-of-order tail blocks opening")
 		var lead_at: float = entry_at+125.0
 		place(main,lead_at)
-		control.elapsed = 20.0
 		check(control._gathered(),track_id+": seeded field is gathered")
 		control._update_caution(0.0)
 		check(control.phase == control.Phase.CLOSED,track_id+": pits stay closed with leaders past decision point")
+		check(control.caution_status().contains("clear pit entry"),track_id+": pit entry delay is explained")
 		# Advance the complete queue until opening is fair; no natural physics
 		# or timing variability can hide the original mid-queue opening bug.
 		var opened := false

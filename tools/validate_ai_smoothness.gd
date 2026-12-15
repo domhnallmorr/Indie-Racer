@@ -67,14 +67,18 @@ func validate() -> void:
 	craft.target_lane = 0.0
 	check(craft.ahead(driver,22).distance_to(after) < .001,"Changing a tactical destination must not snap the committed path")
 	var fixture = load("res://tools/validate_racecraft.gd").new()
-	fixture.place(car,130,0,65)
-	fixture.place(other,138,.5,65)
+	# Start just past Turn 4. At 130 m the Turn 1 approach cancels the
+	# outside pass before the blocked-lane timer can be exercised.
+	var start: float = driver.race_distances[1070]
+	fixture.place(car,start,0,65)
+	fixture.place(other,start+8,.5,65)
 	driver.rivals.assign([other])
 	craft.opponent = other
+	craft.committed_s = 0.0
 	craft.target_lane = 1
 	craft.update(driver,DT)
-	check(craft.lane_change_blocked,"An occupied corridor must block immediately")
-	fixture.place(other,180,0,65)
+	check(craft.lane_change_blocked and craft.opponent == other,"An occupied corridor must pause the pending pass immediately")
+	fixture.place(other,start+50,0,65)
 	for tick in range(10):
 		craft.update(driver,DT)
 	check(craft.lane_change_blocked and craft.lane == 0,"Brief clearance must not restart a paused lane change")

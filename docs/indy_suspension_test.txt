@@ -9,7 +9,7 @@ While parked at the pit stall, open Edit Car Setup -> Roll Balance. Uncheck
 Dynamic roll and pitch and apply to compare with the previous transfer filters.
 This preference saves per track in user://mechanical_setups.cfg; enabling or
 disabling resets vehicle dynamics while parked. Existing roll balance remains
-independently adjustable. F5 shows the body angles; telemetry adds active state,
+independently adjustable. F6 shows the body angles; telemetry adds active state,
 angles, rates and reaction moments. The sidecar records the exact modal rates.
 
 Verified source data

@@ -71,11 +71,11 @@ func validate() -> void:
 	state.adjust_race_fuel(-5)
 	check(state.planned_race_fuel() == 30 and state.fuel_gal == 10,"Next-stop selection does not change live fuel")
 	var box = main.get_node("HUD/BlackBox")
-	box.select_page(2)
+	box.select_page(3)
 	box.race_service_controls.get_child(0).pressed.emit()
-	check(state.planned_race_fuel() == 29,"F3 minus button reduces next-stop target")
+	check(state.planned_race_fuel() == 29,"F4 minus button reduces next-stop target")
 	box.race_service_controls.get_child(1).pressed.emit()
-	check(state.planned_race_fuel() == 30,"F3 plus button increases next-stop target")
+	check(state.planned_race_fuel() == 30,"F4 plus button increases next-stop target")
 	main.session.race_laps = 10
 	var entry: Dictionary = main.lap_timing.entries[0]
 	var line: Array = main.lap_timing.gates[0].point
@@ -85,7 +85,7 @@ func validate() -> void:
 	var final_target: float = 5.0*state.fuel_per_lap_gal*main.track_data.circuit_length_m/state.fuel_reference_lap_m
 	check(is_equal_approx(state.planned_race_fuel(),final_target),"Final stop budgets three green laps plus two reserve laps under yellow")
 	box.refresh()
-	check(box.race_service_controls.get_child(0).disabled and not box.race_tyres_button.disabled,"F3 shows automatic fuel and keeps tyre controls available")
+	check(box.race_service_controls.get_child(0).disabled and not box.race_tyres_button.disabled,"F4 shows automatic fuel and keeps tyre controls available")
 	state._physics_process(.36)
 	check(is_equal_approx(state.service_target_fuel,final_target),"Player stall starts service at the automatic target")
 	state._physics_process(state.service_duration_seconds+.01)

@@ -1,4 +1,7 @@
 shader_type spatial;
+#include "res://shared/materials/track/road_wear.gdshaderinc"
+#include "res://content/tracks/kansas/surface_detail.gdshaderinc"
+uniform sampler2D road_grain : filter_linear_mipmap_anisotropic, repeat_enable;
 // UV: lap metres / metres outward from inner edge. UV2: racing-groove offset / road width.
 uniform bool racing_surface = true;
 uniform vec4 turn_limits = vec4(327.558,1004.833,1409.868,2084.773);
@@ -18,11 +21,11 @@ void vertex() { local_position=VERTEX.xz; }
 void fragment() {
  vec2 p=local_position;
  float footprint=max(length(dFdx(p)),length(dFdy(p)));
- float aggregate=mix(noise(p*85.0),0.5,smoothstep(.006,.055,footprint));
+ float aggregate=road_stone(road_grain,p);
  float mottling=noise(p*.25)*.6+noise(p*1.8)*.4;
  // The oval is darker than the faded pavement shared by the apron and pit road.
  vec3 base_color=racing_surface ? vec3(.225,.216,.204) : vec3(.36,.343,.315);
- vec3 asphalt=base_color+vec3((mottling-.5)*.045+(aggregate-.5)*.10);
+ vec3 asphalt=base_color*(1.0+.95*(aggregate-.30)+.18*(mottling-.5));
  float rubber=0.0;
  float paint=0.0;
  if (racing_surface) {
@@ -42,6 +45,8 @@ void fragment() {
   float streak=mix(noise(vec2(s*.12,across*9.0)),.5,smoothstep(.03,.25,footprint));
   rubber=mix(groove,core,.34*turn)*mix(.26,1.0,turn)*mix(.66,1.0,streak);
   rubber*=smoothstep(.2,1.0,lateral)*(1.0-smoothstep(UV2.y-1.0,UV2.y-.2,lateral));
+  rubber=mix(rubber,racing_groove(UV,across,turn,mottling),.34);
+  asphalt*=1.0-loose_rubber(p,across,turn);
   // Two parallel separators on the front tri-oval and backstraight only.
   float straight=1.0;
   if ((s>turn_limits.x && s<turn_limits.y)||(s>turn_limits.z && s<turn_limits.w)) { straight=0.0; }
@@ -56,6 +61,7 @@ void fragment() {
  asphalt*=1.0-rubber_strength*rubber;
  float wear=.90+.10*noise(p*18.0);
  ALBEDO=mix(asphalt,vec3(.82,.81,.77)*wear,paint);
- ROUGHNESS=mix(.95-.10*rubber,.84,paint);
+ NORMAL=surface_bump(VERTEX,NORMAL,aggregate,.005*(1.0-.55*rubber));
+ ROUGHNESS=mix(.95-.21*rubber,.84,paint);
  SPECULAR=.16;
 }

@@ -80,9 +80,9 @@ def build(number_text, driver_name, filename):
             elif 'FrontEndplate' in name:
                 decals = [(bosch, -2.035, .16, .24, .055)]
             else:
-                decals = [(mobil, .70, .675, .58, .10),
-                          (united, .82, .765, .45, .050),
-                          (number, .40, .855, .20, .18),
+                decals = [(mobil, .7, .66, .53, .095),
+                          (united, .78, .745, .34, .042),
+                          (number, .49, .818, .2, .135),
                           (roof, .17, .60, .13, .10),
                           (driver, -.40, .51, .40, .028),
                           (shell, 1.39, .33, .20, .045),
@@ -91,7 +91,7 @@ def build(number_text, driver_name, filename):
                 overlay(c, art, (z - cz) / w * (-1 if normal[0] > 0 else 1) + .5, .5 - (y - cy) / h)
         if normal[1] > .45:
             if name == 'Nose':
-                overlay(c, number, .5 - x / .22, .5 - (z + 1.82) / .24)
+                overlay(c, number, .5 - x / .172, .5 - (z + 1.74) / .215)
             if name == 'RearWing':
                 overlay(c, penske, x / .89 + .5, (z - 2.33) / .22 + .5)
         return c

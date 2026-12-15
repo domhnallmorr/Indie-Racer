@@ -24,6 +24,10 @@ func _ready() -> void:
 	$Shell/Layout/Navigation/Buttons/Timing.pressed.connect(open_page.bind("timing"))
 	$Shell/Layout/Navigation/Buttons/Controls.pressed.connect(open_page.bind("controls"))
 	$Shell/Layout/Navigation/Buttons/Diagnostics.pressed.connect(open_page.bind("diagnostics"))
+	if practice.spectator_mode:
+		$Shell/Layout/Navigation/Buttons/Drive.text = "RESUME VIEWING"
+		$Shell/Layout/Navigation/Buttons/Diagnostics.hide()
+		$Shell/Layout/Navigation/Buttons/Hint.text = "F12  Session\n9       Timing\nF10   Controls\nIns    Race Director\nEsc   Resume"
 	for page in pages.values():
 		page.hide()
 	hide()
@@ -33,11 +37,16 @@ func _process(_delta: float) -> void:
 
 func _update_driving_panels() -> void:
 	var show_driving_hud := not visible and driving_panels_visible
-	var show_tv: bool = show_driving_hud and inspection_camera.current and (inspection_camera.tv_mode or inspection_camera.onboard_mode)
+	var directed: bool = practice.race_director != null and practice.race_director.enabled
+	var watching: bool = practice.spectator_mode or directed
+	var show_tv: bool = show_driving_hud and (watching or (inspection_camera.current and (inspection_camera.tv_mode or inspection_camera.onboard_mode)))
 	var show_live_lap: bool = show_driving_hud and timing.has_live_lap_timing() and timing.session.status == timing.session.Status.RUNNING
 	tv_timing.set_display(show_tv, show_live_lap)
+	tv_timing.director_graphics = show_tv and directed
+	tv_timing.spectator_view = practice.spectator_mode
 	compact_hud.visible = show_driving_hud and not show_tv
-	black_box.visible = show_driving_hud
+	black_box.visible = show_driving_hud and not watching
+	practice.get_node("HUD/FPSCounter").visible = not watching
 
 func open_page(page_name: String) -> void:
 	if not pages.has(page_name):
@@ -87,7 +96,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_F12: page_name = "session"
 		KEY_F10: page_name = "controls"
 		KEY_8:
-			if not visible and practice.player.get_node("Cockpit").active:
+			if practice.spectator_mode or (not visible and practice.player.get_node("Cockpit").active):
 				return
 			page_name = "diagnostics"
 		KEY_9: page_name = "timing"

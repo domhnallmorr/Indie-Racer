@@ -20,8 +20,7 @@ func build(data: Dictionary) -> void:
 	if not Engine.is_editor_hint() and get_tree().root.get_meta("roster_selection", {}).get("session_mode", "practice") == "race":
 		_spectator_quad = QuadMesh.new()
 		_spectator_quad.size = Vector2(0.66, 1.24)
-		var spectator_material := ShaderMaterial.new()
-		spectator_material.shader = preload("res://content/tracks/phoenix/crowd_sprite.gdshader")
+		var spectator_material := preload("res://shared/materials/grandstand_crowd.gd").create()
 		spectator_material.set_shader_parameter("light_level", 0.88)
 		_spectator_quad.material = spectator_material
 	var apron: Array = []

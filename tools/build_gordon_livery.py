@@ -73,8 +73,8 @@ def paint(p, normal, name):
         elif 'FrontEndplate' in name:
             decals = [(logo, -2.035, .16, .27, .07)]
         else:
-            decals = [(logo, .40, .305, 1.40, .25),
-                      (number, .42, .83, .26, .19),
+            decals = [(logo, .36, .295, 1.05, .19),
+                      (number, .49, .818, .21, .135),
                       (be_cool, .65, .65, .57, .115),
                       (gordon, -.43, .52, .38, .035),
                       (red_mark, -1.15, .28, .25, .07),
@@ -83,8 +83,8 @@ def paint(p, normal, name):
             overlay(c, art, (z - cz) / w * (-1 if normal[0] > 0 else 1) + .5, .5 - (y - cy) / h)
     if normal[1] > .45:
         if name == 'Nose':
-            overlay(c, number, x / .24 + .5, (z + 1.6) / .30 + .5)
-            overlay(c, logo, x / .32 + .5, (z + 1.04) / .24 + .5)
+            overlay(c, number, .5 - x / .2, .5 - (z + 1.6) / .30)
+            overlay(c, logo, .5 - x / .32, .5 - (z + 1.04) / .24)
         if name == 'FrontWing':
             overlay(c, logo, (abs(x) - .53) / .48 + .5, (z + 2.035) / .23 + .5)
         if name == 'RearWing':

@@ -23,6 +23,7 @@ func build(data: Dictionary, verge_material: Material, turf_blades: Node3D) -> v
 	wall.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var paint := ShaderMaterial.new()
 	paint.shader = preload("res://content/tracks/homestead/wall.gdshader")
+	paint.set_shader_parameter("concrete",preload("res://content/tracks/kansas/textures/concrete.png"))
 	wall.set_material(paint)
 	var grass := SurfaceTool.new()
 	grass.begin(Mesh.PRIMITIVE_TRIANGLES)

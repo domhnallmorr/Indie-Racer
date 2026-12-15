@@ -37,9 +37,9 @@ num=Image.new('RGBA',(raw.width+18,raw.height+12),(*WHITE,255));num.alpha_compos
 number=np.asarray(num)
 logo=excite();symbol=excitement(INK);brand=infiniti_logo(INK);wing_brand=infiniti_logo(WHITE)
 home_dark=home(INK);home_light=home(WHITE)
-side=[(logo,.38,.315,1.20,.28),(symbol,.88,.735,.32,.32),
-      (brand,.42,.84,.32,.15),(number,.42,.64,.25,.16),
-      (home_dark,.69,.60,.33,.062),
+side=[(logo,.36,.295,1.05,.19),(symbol,.87,.692,.195,.16),
+      (brand,.48,.68,.22,.11),(number,.49,.818,.2,.135),
+      (home_dark,.87,.58,.28,.046),
       (lettering('Firestone',WHITE,True),-.35,.445,.32,.046),
       (lettering('BOSCH',WHITE,True),1.36,.285,.23,.043),
       (lettering('STANLEY',WHITE,True),1.37,.22,.22,.034)]
@@ -74,9 +74,9 @@ def paint(p,normal,name):
             overlay(c,art,(z-cz)/w*(-1 if normal[0]>0 else 1)+.5,.5-(y-cy)/h)
     if normal[1]>.45:
         if name=='Nose':
-            overlay(c,number,x/.23+.5,(z+1.60)/.29+.5)
-            overlay(c,brand,x/.23+.5,(z+1.94)/.22+.5)
-            overlay(c,symbol,x/.28+.5,(z+1.02)/.36+.5)
+            overlay(c,number,.5 - x / .2, .5 - (z + 1.60) / .29)
+            overlay(c,brand,.5 - x / .155, .5 - (z + 1.94) / .22)
+            overlay(c,symbol,.5 - x / .28, .5 - (z + 1.02) / .36)
             # Black shoulder decks carry the Home name, like the reference.
             for sign in [-1,1]:
                 hit=(abs(x-sign*.52)<.19)&(z>-.42)&(z<.95)&(y>.45)&(y<.66)

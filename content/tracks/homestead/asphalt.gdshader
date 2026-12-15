@@ -1,4 +1,7 @@
 shader_type spatial;
+#include "res://shared/materials/track/road_wear.gdshaderinc"
+#include "res://content/tracks/kansas/surface_detail.gdshaderinc"
+uniform sampler2D road_grain : filter_linear_mipmap_anisotropic, repeat_enable;
 // Racing and apron UVs are lap distance / metres across the strip.
 // UV2 carries measured plan curvature (0 straight, 1 turn) and road width.
 uniform bool racing_surface = true;
@@ -31,10 +34,9 @@ float repair_mask(vec2 uv, vec4 repair) {
 void vertex() { position_xz = VERTEX.xz; }
 void fragment() {
  vec2 p=position_xz;
- float footprint=max(length(dFdx(p)),length(dFdy(p)));
- float grain=mix(noise(p*90.0),.5,smoothstep(.006,.07,footprint));
+ float grain=road_stone(road_grain,p);
  float patches=.6*noise(p*.18)+.4*noise(p*1.4);
- vec3 asphalt=pavement_color+vec3((grain-.5)*.13+(patches-.5)*.055);
+ vec3 asphalt=pavement_color*(1.0+.95*(grain-.30)+.18*(patches-.5));
  float rubber=0.0;
  if (racing_surface) {
   float s=UV.x, lateral=UV.y, turn=smoothstep(.08,.8,UV2.x);
@@ -45,13 +47,11 @@ void fragment() {
   asphalt*=1.0-.12*seam;
   float feather=(noise(vec2(s*.065,lateral*.8))-.5)*.7;
   float high_line=1.0-smoothstep(1.4,4.2,abs(lateral-UV2.y*.73)+feather);
-  float low_line=1.0-smoothstep(.8,3.5,abs(lateral-UV2.y*.32)+feather);
-  float streak=mix(noise(vec2(s*.045,lateral*12.0)),.5,smoothstep(.03,.35,footprint));
-  rubber=max(high_line*.86,low_line*.67)*(.10+.90*turn)*(.75+.25*streak);
+  // Retain the alternate high groove alongside the reference lap.
+  float offset=lateral-COLOR.g*UV2.y;
+  rubber=max(high_line*.65*turn,racing_groove(UV,offset,turn,patches));
+  asphalt*=1.0-loose_rubber(p,offset,turn);
   rubber*=smoothstep(.25,1.2,lateral)*(1.0-smoothstep(UV2.y-1.0,UV2.y-.15,lateral));
-  // Small irregular deposits outside the polished grooves, strongest in turns.
-  float marbles=step(.81,noise(vec2(s*6.0,lateral*19.0)))*smoothstep(UV2.y-3.0,UV2.y-.6,lateral);
-  asphalt*=1.0-.17*turn*marbles*(1.0-smoothstep(.04,.25,footprint));
  }
  if (apron_repairs) {
   float repair=0.0;
@@ -61,10 +61,11 @@ void fragment() {
  if (stall_paint) {
   // Thin, uneven pigment over the same asphalt as the stalls below.
   float wear=noise(p*1.7)*.58+noise(p*7.0)*.42;
-  float coverage=mix(.42,.72,smoothstep(.18,.82,wear))+(grain-.5)*.09;
+  float coverage=mix(.42,.72,smoothstep(.18,.82,wear))+(grain-.30)*.09;
   asphalt=mix(asphalt,vec3(.84,.79,.68),coverage);
  }
  ALBEDO=asphalt*(1.0-.43*rubber);
- ROUGHNESS=.95-.13*rubber;
+ NORMAL=surface_bump(VERTEX,NORMAL,grain,.005*(1.0-.55*rubber));
+ ROUGHNESS=.95-.21*rubber;
  SPECULAR=.16;
 }

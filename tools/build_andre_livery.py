@@ -33,9 +33,9 @@ number = number_panel()
 ps_black = lettering('PlayStation 2', INK, False, 'Arial Narrow')
 ps_white = lettering('PlayStation 2', PEARL, False, 'Arial Narrow')
 small_badge = badge()
-side = [(ps_black, .40, .325, 1.12, .16),
-        (number, .39, .805, .26, .205),
-        (ps_white, .92, .785, .65, .064),
+side = [(ps_black, .36, .31, 1.05, .16),
+        (number, .49, .818, .21, .135),
+        (ps_white, .788, .75, .36, .043),
         (lettering('DIDIER ANDRE', INK, True), -.12, .565, .29, .026),
         (lettering('FIREHAWK', INK, True), 1.28, .285, .28, .034),
         (lettering('G RACING', INK, True), -1.49, .275, .29, .044)]
@@ -83,7 +83,7 @@ def paint(p, normal, name):
         for art, cz, cy, w, h in decals:
             overlay(c, art, (z - cz) / w * np.where(x > 0, -1, 1) + .5, .5 - (y - cy) / h)
     if normal[1] > .45 and name == 'Nose':
-        overlay(c, number, x / .20 + .5, (z + 1.52) / .25 + .5)
+        overlay(c, number, .5 - x / .20, .5 - (z + 1.52) / .25)
     return c
 
 

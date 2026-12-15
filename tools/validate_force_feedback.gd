@@ -11,6 +11,8 @@ class FakeBackend extends RefCounted:
 	var fail_open := false
 	var axes := PackedFloat32Array([0,1,1])
 	var buttons := PackedByteArray([0,0])
+	var pov := -1
+	var events := PackedByteArray()
 	func open_device(_guid: String, _window: int) -> bool:
 		opens += 1
 		return not fail_open
@@ -22,7 +24,9 @@ class FakeBackend extends RefCounted:
 	func status() -> String:
 		return "mock wheel"
 	func input_state() -> Dictionary:
-		return {} if fail_poll else {"axes":axes,"buttons":buttons.duplicate()}
+		var pending := events
+		events = PackedByteArray()
+		return {} if fail_poll else {"axes":axes,"buttons":buttons.duplicate(),"pov":pov,"button_events":pending}
 
 class TestFeedback extends Feedback:
 	var focused := true
@@ -36,6 +40,10 @@ class TestFeedback extends Feedback:
 		return {"raw_name":"mock wheel" if device == 0 else "separate USB pedals","vendor_id":1133 if device == 0 else 1234,"product_id":49743 if device == 0 else 5678}
 
 class TestWheel extends Wheel:
+	var actions: Array[String] = []
+	func apply_button(control: String) -> void:
+		actions.append(control)
+		super.apply_button(control)
 	var connected := true
 	var axis := 0.0
 	var native_axes := false
@@ -138,6 +146,23 @@ func check_lifecycle() -> void:
 	event.button_index = 1
 	fake._input(event)
 	assert(black_box.active_page == 1,"SDL cannot duplicate native screen navigation")
+	fake.bindings.screen_up = {"name":"mock wheel","button":11}
+	fake.bindings.screen_down = {"name":"mock wheel","button":12}
+	fake.actions.clear()
+	for angle in [0,0,-1,18000,18000,-1]:
+		feedback.backend.pov = angle
+		feedback.poll_inputs()
+	assert(fake.actions == ["screen_up","screen_down"],"G29 D-pad scrolls once per press")
+	feedback.backend.buttons.resize(25)
+	feedback.poll_inputs()
+	fake.bindings.fuel_richer = {"name":"mock wheel","button":21}
+	fake.bindings.fuel_leaner = {"name":"mock wheel","button":22}
+	fake.actions.clear()
+	feedback.backend.events = PackedByteArray([128+22,22,128+22,22,128+21])
+	feedback.backend.buttons[21] = 1
+	feedback.poll_inputs()
+	feedback.poll_inputs()
+	assert(fake.actions == ["fuel_leaner","fuel_leaner","fuel_richer"],"Short rotary pulses survive polling and held buttons never double-fire")
 	feedback.backend.buttons[1] = 0
 	feedback.poll_inputs()
 	feedback.backend.buttons[1] = 1

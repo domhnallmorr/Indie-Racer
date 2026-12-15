@@ -18,7 +18,6 @@ const CROWD_FIRST := START + (END - START) * .15
 const CROWD_LAST := END - (END - START) * .15
 const CROWD_FILL := .60
 const CROWD_BAYS_PER_BATCH := 4
-const SPECTATOR_SHADER = preload("res://content/tracks/phoenix/crowd_sprite.gdshader")
 const SHIRT_COLORS := ["5393b1", "c4c0ae", "873e45", "b79569", "6e794e", "586982", "b77a4e", "aaa9a1"]
 var _road: Array = []
 var _builders: Dictionary = {}
@@ -242,8 +241,7 @@ func _is_cross_aisle(row: int) -> bool:
 func _build_crowd(bay_length: float) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20010609
-	var material := ShaderMaterial.new()
-	material.shader = SPECTATOR_SHADER
+	var material := preload("res://shared/materials/grandstand_crowd.gd").create()
 	var quad := QuadMesh.new()
 	quad.size = Vector2(.66, 1.24)
 	quad.material = material

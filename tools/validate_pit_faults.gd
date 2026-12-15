@@ -81,6 +81,7 @@ func validate() -> void:
 	# Match the player's sampled clean time before comparing identical incident rolls.
 	var clean_time: float = player.service_duration_seconds-player.service_fault_seconds
 	ai.start_refuelling(clean_time,35.0,true,true)
+	driver.mode = driver.Mode.WAITING
 	driver.service_duration_seconds = ai.service_duration_seconds
 	driver.service_started = driver.elapsed
 	check(player.service_fault == Fault.RESTART and is_equal_approx(player.service_duration_seconds,ai.service_duration_seconds),"Player and AI get identical restart delays for the same roll")
@@ -92,7 +93,13 @@ func validate() -> void:
 	check(dashboard.sample_readouts().pit_service_call == "ENGINE STALLED, RESTARTING","Cockpit reports the stall during the restart")
 	driver.elapsed += ai.service_remaining+.01
 	player._physics_process(player.service_remaining+.01)
+	var blocking_car = main.ai_cars[1]
+	var blocker_driver = blocking_car.get_node("Driver")
+	blocking_car.global_position = driver.car.global_position + driver.car.global_basis * Vector3(5,0,10)
+	blocker_driver.mode = blocker_driver.Mode.PIT_ENTRY
+	check(not driver._departure_clear(),"Pit-lane traffic occupies the pull-out")
 	check(not driver._update_race_service() and driver.completed_fuel_stops == 1,"AI completes the stop after restart")
+	check(driver.mode == driver.Mode.PIT_EXIT and ai.pit_stall_state == ai.StallState.RELEASING and ai.engine_running,"AI releases on service completion with traffic in the pit lane")
 	check(player.pit_stall_state == player.StallState.RELEASING and player.engine_running and player.tyre_set_id == tyre_set+1,"Player resumes with one tyre change")
 	check(dashboard.sample_readouts().pit_service_call.is_empty(),"Cockpit call clears at release")
 	dashboard.free()

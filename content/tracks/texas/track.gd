@@ -29,6 +29,7 @@ func _ready() -> void:
 	_lap_length = reference.reference_length_m
 	_road_material = ShaderMaterial.new()
 	_road_material.shader = preload("res://content/tracks/texas/asphalt.gdshader")
+	_road_material.set_shader_parameter("road_grain",Surfaces.STONE)
 	var turns: Array = reference.bank_turn_sections
 	_road_material.set_shader_parameter("turn_limits",Vector4(turns[0][0],turns[0][1],turns[1][0],turns[1][1]))
 	_road_material.set_shader_parameter("lap_length",_lap_length)
@@ -108,6 +109,7 @@ func _material(colour: String) -> StandardMaterial3D:
 	return mat
 
 func _build_strip(data: Dictionary) -> void:
+	var wall_profile := PackedVector2Array()
 	var rows: Array = data.rows
 	var builder := SurfaceTool.new()
 	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -125,6 +127,8 @@ func _build_strip(data: Dictionary) -> void:
 		wall.set_shader_parameter("concrete", Color(data.colour))
 		wall.set_shader_parameter("lap_length", _lap_length)
 		builder.set_material(wall)
+		wall_profile = Surfaces.wall_profile(rows,wall)
+		wall.set_shader_parameter("wall_grain",Surfaces.CONCRETE)
 	if data.name == "PitSeparationGrass":
 		var turf := ShaderMaterial.new()
 		turf.shader = preload("res://content/tracks/texas/infield_surface.gdshader")
@@ -156,6 +160,7 @@ func _build_strip(data: Dictionary) -> void:
 					var row_index: int = row_indices[vertex_index]
 					var height := p.y - float(rows[row_index][1][1]) if j == 1 else -1.0
 					builder.set_uv(Vector2(_lap_length * row_index / (rows.size() - 1), height))
+					builder.set_uv2(wall_profile[row_index] if j == 1 else Vector2.ZERO)
 				else:
 					builder.set_uv(Vector2(p.x,p.z))
 				builder.add_vertex(p)

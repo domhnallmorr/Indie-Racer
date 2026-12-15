@@ -30,7 +30,7 @@ def infiniti():
 wordmark=curb()
 number=slanted('98','Impact')
 brand=infiniti()
-side=[(wordmark,.38,.30,1.10,.245),(brand,.49,.82,.33,.17),
+side=[(wordmark,.36,.295,1.05,.19),(brand,.49,.8,.24,.14),
       (lettering('FIREHAWK',PEARL,True),1.03,.49,.34,.048),
       (lettering('BILLY BOAT',BLUE,True),-.35,.55,.29,.038),
       (lettering('CURB RECORDS',BLUE,True),-.28,.50,.38,.038),
@@ -68,7 +68,7 @@ def paint(p,normal,name):
         for art,cz,cy,w,h in decals:
             overlay(c,art,(z-cz)/w*(-1 if normal[0]>0 else 1)+.5,.5-(y-cy)/h)
     if normal[1]>.45:
-        if name=='Nose': overlay(c,number,x/.24+.5,(z+1.72)/.31+.5)
+        if name=='Nose': overlay(c,number,.5 - x / .2, .5 - (z + 1.72) / .31)
         if name=='FrontWing': overlay(c,wordmark,(abs(x)-.53)/.43+.5,(z+2.035)/.21+.5)
     return c
 

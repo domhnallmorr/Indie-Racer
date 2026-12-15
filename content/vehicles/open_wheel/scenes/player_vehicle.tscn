@@ -1,11 +1,17 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="PackedScene" path="res://content/vehicles/open_wheel/scenes/vehicle.tscn" id="1"]
 [ext_resource type="Script" path="res://game/vehicle/player_bicycle.gd" id="2"]
 [ext_resource type="Material" path="res://content/vehicles/open_wheel/materials/slick_surface.tres" id="3_rubber"]
+[ext_resource type="Texture2D" path="res://content/vehicles/open_wheel/liveries/tipperary_player_2001.png" id="4_livery"]
 
 [node name="PlayerVehicle" instance=ExtResource("1")]
 script = ExtResource("2")
+player_livery = ExtResource("4_livery")
+
+[node name="Visual" parent="." index="1"]
+chassis = "g_force"
+metadata/cockpit_trim_colour = Color(0.078431375, 0.18039216, 0.47843137, 1)
 
 [node name="WheelVisuals" parent="." index="3"]
 tyre_material = ExtResource("3_rubber")

@@ -1,6 +1,7 @@
 extends SceneTree
 const Model = preload("res://game/vehicle/bicycle_model.gd")
 const Config = preload("res://game/vehicle/physics_config.gd")
+const Aero = preload("res://game/vehicle/aero_model.gd")
 var failures: Array[String] = []
 
 func _initialize() -> void:
@@ -21,9 +22,23 @@ func validate() -> void:
 	# These checks exercise the underlying physics, including deliberate wheel lock.
 	config.values.assistance_strength = 0.0
 	model.configure(config.values)
-	check(is_equal_approx(model.torque_at(10000,1),472),"Peak torque")
-	check(is_equal_approx(model.torque_at(9500,1),467),"Curve interpolation")
-	check(model.torque_at(10000,0) < 0,"Closed throttle engine braking")
+	var multiplier: float = config.values.full_throttle_multiplier
+	check(is_equal_approx(model.torque_at(10000,1),472*multiplier),"Peak torque")
+	check(is_equal_approx(model.torque_at(9500,1),467*multiplier),"Curve interpolation")
+	check(is_equal_approx(model.torque_at(10000,0),-118),"Closed throttle engine braking unchanged")
+	var hp := 0.0
+	for rpm in range(2500,13801,10):
+		hp = maxf(hp,model.torque_at(rpm,1)*rpm*TAU/60.0/745.7)
+	check(is_equal_approx(hp,750.3254*multiplier),"Scaled peak horsepower")
+	var setup: Dictionary = config.values.duplicate(true)
+	var original := Aero.areas("speedway",5.0,4.8,setup.coefficient_area_scale)
+	for pass_index in range(2):
+		Aero.apply(setup,"speedway",5.0,4.8)
+		for key in ["downforce_area_m2","front_wing_downforce_area_m2","rear_wing_downforce_area_m2"]:
+			check(is_equal_approx(setup[key],original[key]*setup.downforce_multiplier),key+" scaled once")
+		for key in ["drag_area_m2","front_wing_drag_area_m2","front_downforce_fraction"]:
+			check(is_equal_approx(setup[key],original[key]),key+" unchanged")
+	print("Peak %.2f hp, downforce %.2f%%, drag area %.5f m²" % [hp,100.0*setup.downforce_area_m2/original.downforce_area_m2,setup.drag_area_m2])
 	var seen_gears: Array = []
 	for i in range(3600):
 		model.advance(1.0/60,1,0,0)

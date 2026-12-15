@@ -87,6 +87,7 @@ const Slipstream = preload("res://game/vehicle/slipstream.gd")
 var slipstream_target := 0.0
 var slipstream_strength := 0.0
 var slipstream_drag_reduction := 0.0
+var fuel_power_scale := 1.0
 var dirty_air_target := 0.0
 var dirty_air_strength := 0.0
 var downforce_n := 0.0
@@ -437,6 +438,8 @@ func _integrate(dt: float, gas: float, brake: float, steering_input: float, gx: 
 		if rpm() < p.redline_rpm:
 			engine_opening = maxf(engine_opening,blip)
 	var engine_torque := torque_at(rpm(),engine_opening)
+	if engine_torque > 0.0:
+		engine_torque *= fuel_power_scale
 	engine_torque += clampf((p.idle_rpm*RPM_TO_RAD-engine_omega)*p.idle_control_gain,0,p.idle_control_max_nm)
 	engine_omega = maxf(p.idle_rpm*RPM_TO_RAD*.8,engine_omega+(engine_torque-clutch_torque)/p.inertia_kgm2*dt)
 	var drive_torque: float = clutch_torque*ratio_value*p.efficiency
@@ -651,11 +654,12 @@ func _accumulate_tyre_wear(dt: float, longitudinal: Vector4, lateral: Vector4, s
 	for i in range(4):
 		if wheel_loads[i] <= 0.0:
 			continue
-		# Normalize baseline by total support so aero does not multiply rolling wear.
-		var load_ratio: float = 4.0*wheel_loads[i]/maxf(total_load,.001)
+		# Static balance is neutral. Aero balance and load transfer still change wear.
+		var wheel_share: float = .5*(p.front_weight_fraction if i < 2 else 1.0-p.front_weight_fraction)
+		var load_ratio: float = wheel_loads[i]/maxf(total_load*wheel_share,.001)
 		var rolling: float = Vector2(longitudinal[i],lateral[i]).length()*lerpf(1.0,load_ratio,TYRE_ROLLING_LOAD_SENSITIVITY)
 		var work_rate: float = absf(wheel_forces[i].x*(spin[i]-longitudinal[i]))+absf(wheel_forces[i].y*lateral[i])
-		var static_load: float = vehicle_mass_kg*9.81*(p.front_weight_fraction if i < 2 else 1.0-p.front_weight_fraction)*.5
+		var static_load: float = vehicle_mass_kg*9.81*wheel_share
 		wheel_wear_distances[i] += dt*(rolling+TYRE_SCRUB_WEAR_SCALE*work_rate*tyre_slide_wear_multiplier(wheel_demand[i])/maxf(static_load,1.0))
 
 func _wheel_force(index: int, slip: float, angle: float, axle_stiffness: float, grip: float) -> Vector2:

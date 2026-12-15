@@ -13,15 +13,19 @@ const VISTA_TREAD := .78
 const VISTA_RISE := .35
 const VISTA_BASE := 2.45
 # Front setback, paired seating sections, first bay with an upper deck.
-const NORTH_VISTAS := {
-	"Northeast Vista": [14.0,25,20],
+const NE_START := 2130.0
+const VISTAS := {
+	"Southwest Vista": [10.0,9,0],
+	"South Vista": [10.5,9,0],
+	"Southeast Vista": [11.0,11,0],
+	"Northeast Vista": [14.0,25,15],
 	"North Vista": [12.0,8,8],
 	"Northwest Vista": [18.0,10,0],
 }
-const CROWD_SHADER = preload("res://content/tracks/phoenix/crowd_sprite.gdshader")
-const CROWD_SHIRTS := ["aa5650","476c88","c7bc9f","8e999b","c7a361","527361","a3a29b"]
-const CROWD_SEAT_SPACING := .63
-const CROWD_FILL := .58
+const CROWD_SEAT_SPACING := .60
+const CROWD_DISTANCE := 245.0
+# A failed draw leaves one to three consecutive seats free.
+const FILL_BY_SESSION := {"race":.956,"qualifying":.65,"practice":.26}
 const CROWD_BAYS_PER_BATCH := 4
 const FLAG_SHADER = preload("res://content/tracks/indianapolis/grandstand_flags.gdshader")
 const FLAG_COLORS := ["168342","f1f0e9","1556a5","eeeeee","c32a32","272830","eebd23"]
@@ -33,25 +37,34 @@ const GasolineAlley = preload("res://content/tracks/indianapolis/gasoline_alley.
 # Name, start/end distance, rows, canopy, infield side. Unwrapped frontstretch
 # intervals cross start/finish; the long east backstretch intentionally stays open.
 const STANDS := [
-	["Paddock",MAIN_START,LAP+65.0,44,true,false],
-	["A Stand",LAP+65.0,LAP+190.0,44,true,false],
-	["B Stand",LAP+190.0,LAP+298.3028649329201,44,true,false],
-	["E Stand",LAP+298.3028649329201,MAIN_END,44,true,false],
-	["Southwest Vista",515.0,690.0,32,false,false],
-	["South Vista",705.0,890.0,32,false,false],
+	["Paddock",MAIN_START,LAP+103.0,50,true,false],
+	["A Stand",LAP+103.0,LAP+200.0,50,true,false],
+	["B Stand",LAP+200.0,LAP+298.3028649329201,44,true,false],
+	["E Stand",LAP+298.3028649329201,MAIN_END,21,true,false],
+	["Southwest Vista",515.0,690.0,35,false,false],
+	["South Vista",705.0,890.0,33,false,false],
 	["G Stand",905.0,995.0,24,false,false],
 	# Leave the Turn 2 exit footprint for the VIP suites and a clearance gap.
-	["Southeast Vista",1010.0,1220.0,32,false,false],
-	["Northeast Vista",2240.0,2700.0,34,false,false],
+	["Southeast Vista",1010.0,1220.0,39,false,false],
+	["Northeast Vista",NE_START,2700.0,38,false,false],
 	["North Vista",2715.0,2895.0,32,false,false],
 	["Northwest Vista",2910.0,3270.0,34,false,false],
-	["J Stand",3285.0,3385.0,30,false,false],
-	["H Stand",3400.0,3490.0,30,false,false],
-	["C Stand",MAIN_START-180.0,MAIN_START-10.0,34,true,false],
+	["J Stand",3285.0,3385.0,34,false,false],
+	["H Stand",3400.0,3546.0,36,false,false],
+	["C Stand",MAIN_START-180.0,MAIN_START-10.0,42,true,false],
 	["Tower Terrace",TERRACE_END-TERRACE_LENGTH,TERRACE_END,40,false,true],
 	["Pit Road Terrace",LAP+70.0,LAP+235.0,18,false,true],
 	["First Turn Terrace",421.0,518.0,8,false,true],
 ]
+# May 2001 estimates. Lower bowl has a cross aisle between boxes and rear rows.
+# The penthouses predate the three extra rows and high roof of 2016.
+const WEST_STANDS := {
+	"Paddock": { "upper":12, "split":18, "rise":.29, "deck":14.7, "front":14.8, "back":37.0, "roof":22.0, "bays":18, "boxes":69 },
+	"A Stand": { "upper":12, "split":18, "rise":.28, "deck":14.7, "front":14.8, "back":36.5, "roof":22.0, "bays":7, "boxes":31 },
+	"B Stand": { "upper":8, "split":20, "rise":.27, "deck":13.6, "front":14.3, "back":35.0, "roof":19.6, "bays":7, "boxes":25 },
+	"E Stand": { "upper":5, "split":0, "rise":.38, "deck":10.1, "front":14.0, "back":23.0, "roof":15.6, "bays":16, "boxes":32 },
+	"C Stand": { "upper":10, "split":16, "rise":.27, "deck":12.8, "front":17.4, "back":35.0, "roof":18.4, "bays":9, "boxes":18 },
+}
 var _road: Array = []
 var _outer_wall: Array = []
 var _paving_material: ShaderMaterial
@@ -64,6 +77,9 @@ var _level_seating := false
 var _lateral_shift := 0.0
 var _container: Node3D
 var _show_crowd := false
+var _fill := 0.0
+var _distant_material: StandardMaterial3D
+var _distant_rows: SurfaceTool
 var _crowd_rng := RandomNumberGenerator.new()
 var _crowd_quad: QuadMesh
 var _flag_material: ShaderMaterial
@@ -82,21 +98,35 @@ func _ready() -> void:
 	_paving_material.shader = ASPHALT
 	_paving_material.set_shader_parameter("asphalt_tone",Color("8b8981"))
 	_paving_material.set_shader_parameter("concrete_panel_m",8.0)
-	for pair in [["Concrete","969b98"],["Benches","c9cfce"],["Steel","566564"],
+	for pair in [["Concrete","818582"],["Benches","afb4b2"],["Steel","475754"],
 			["Roof","cbd1ce"],["Fascia","eeeae0"],["Underside","4e5b59"]]:
 		_materials[pair[0]] = _material(pair[1])
 	_materials["SuiteGlass"] = _material("263c44")
 	_materials["RedSeats"] = _material("96524b")
 	_materials["CreamSeats"] = _material("d7d0b7")
-	var aluminum := _material("8c9495")
+	_materials["Timber"] = _material("af9774")
+	_materials["Shadow"] = _material("465052")
+	var aluminum := _material("969d9a")
 	aluminum.metallic_specular = .10
 	_materials["Aluminum"] = aluminum
-	_show_crowd = not Engine.is_editor_hint() and str(get_tree().root.get_meta("roster_selection", {}).get("session_mode","practice")) == "race"
+	# Baked shade keeps the deep galleries legible without real-time shadows.
+	for pair in [["Gallery","252d30"],["Deck","676c69"],["Soffit","394344"],
+			["Seats","969991"],["Trim","c3c4b8"],["Recess","141b20"],["Alloy","c7c5b8"],["Girder","85868a"],["Eaves","292b32"]]:
+		var finish := _material(pair[1])
+		finish.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_materials[pair[0]] = finish
+	var mode := str(get_tree().root.get_meta("roster_selection",{}).get("session_mode","practice"))
+	_fill = 0.0 if Engine.is_editor_hint() else FILL_BY_SESSION.get(mode,0.0)
+	_show_crowd = _fill > 0
+	if _show_crowd and mode == "race":
+		_distant_material = _make_distant_crowd()
 	if _show_crowd:
-		var material := ShaderMaterial.new()
-		material.shader = CROWD_SHADER
+		var material := preload("res://shared/materials/grandstand_crowd.gd").create()
+		material.set_shader_parameter("distance_softening",.6)
+		material.set_shader_parameter("standing_fraction",{"practice":.02,"qualifying":.04,"race":.07}.get(mode,.0))
+		material.set_shader_parameter("shade_from_instance_alpha",true)
 		_crowd_quad = QuadMesh.new()
-		_crowd_quad.size = Vector2(.64,1.22)
+		_crowd_quad.size = Vector2(.72,1.24)
 		_crowd_quad.material = material
 	_flag_material = ShaderMaterial.new()
 	_flag_material.shader = FLAG_SHADER
@@ -114,7 +144,7 @@ func _build_stand(spec: Array) -> void:
 	var rows := int(spec[3])
 	var roofed := bool(spec[4])
 	_inside = bool(spec[5])
-	_level_seating = NORTH_VISTAS.has(stand_name)
+	_level_seating = not _inside
 	_lateral_shift = -TERRACE_SHIFT if stand_name == "Tower Terrace" else 0.0
 	_frames.clear()
 	_container = Node3D.new()
@@ -132,24 +162,14 @@ func _build_stand(spec: Array) -> void:
 	if stand_name == "First Turn Terrace":
 		_build_first_turn_terrace(first,end,rows)
 		return
-	if _level_seating:
-		_build_north_vista(first,end,rows,NORTH_VISTAS[stand_name])
+	if VISTAS.has(stand_name):
+		_build_vista(first,end,rows,VISTAS[stand_name])
 		return
-	var enclosed := stand_name == "C Stand"
-	for key in _materials:
-		if key == "Aluminum": continue
-		if not enclosed and key in ["SuiteGlass","RedSeats","CreamSeats"]: continue
-		if not roofed and key in ["Roof","Underside"]:
-			continue
-		var builder := SurfaceTool.new()
-		builder.begin(Mesh.PRIMITIVE_TRIANGLES)
-		builder.set_material(_materials[key])
-		_builders[key] = builder
 	if roofed:
-		_build_double_tier(first,end,enclosed)
-		_commit_meshes()
-		_builders.clear()
+		_build_double_tier(first,end,stand_name)
 		return
+	var bench := "Aluminum" if stand_name in ["H Stand","J Stand"] else "Benches"
+	_begin_batches(["Concrete","Steel",bench,"Fascia"])
 	var sections := [Vector2(first,end)]
 	var section_ends: Array[float] = [first,end]
 	if stand_name == "Pit Road Terrace":
@@ -166,7 +186,7 @@ func _build_stand(spec: Array) -> void:
 	var front := 8.0 if not _inside else 43.0
 	var tread := .86
 	var rise := .46
-	var base := 3.0 if roofed else 1.8
+	var base := 1.8
 	var rear := front+rows*tread
 	var top := base+(rows-1)*rise
 	_build_paving(sections,front-2.0,rear+8.0)
@@ -181,7 +201,9 @@ func _build_stand(spec: Array) -> void:
 			var h := base+row*rise
 			_ribbon("Concrete",a,b,d,h,d+tread,h)
 			_ribbon("Concrete",a,b,d,h-rise,d,h)
-			_ribbon("Benches",a+1,b-1,d+.38,h+.30,d+.73,h+.30)
+			_ribbon(bench,a+1,b-1,d+.38,h+.30,d+.73,h+.30)
+			if bench == "Aluminum":
+				_ribbon(bench,a+1,b-1,d+.38,h+.24,d+.38,h+.30)
 			if _show_crowd:
 				_append_crowd_row(crowd_seats,a,b,d+.51,h+.60,row)
 			# Half-steps through a 2 m aisle between seating blocks.
@@ -204,21 +226,12 @@ func _build_stand(spec: Array) -> void:
 			var d := front+row*tread
 			var h := base+row*rise
 			_beam(_point(a+.18,d,h),_point(a+.18,d,h+1),.055)
-		# Light-coloured cantilever canopy over the upper/penthouse seating.
-		if roofed:
-			var lip := front+12
-			var ceiling := top+5.5
-			_ribbon("Roof",a,b,lip,ceiling,rear+4,ceiling+1.5)
-			_ribbon("Underside",a,b,lip,ceiling-.22,rear+4,ceiling+1.28)
-			_box("Fascia",a,b,lip-.15,lip+.15,ceiling-.7,ceiling+.12)
-			_box("Fascia",a,b,rear+3.7,rear+4,ceiling+.6,ceiling+1.5)
-			_beam(_point(a+.25,rear+2,0),_point(a+.25,rear+2,ceiling+1.2),.35)
-			_beam(_point(a+.25,lip,ceiling-.4),_point(a+.25,rear+2,ceiling+1.2),.25)
-			_beam(_point(a+.25,lip+3,ceiling-.3),_point(a+.25,rear+2,top+1),.18)
 		# High rear fascia and periodic stair towers break up the long sections.
 		_ribbon("Fascia",a,b,rear+2.5,top-.8,rear+2.5,top+.2)
-		if bay%4 == 1:
-			_box("Concrete",a+2,a+6,rear+2.5,rear+6.5,0,top)
+		if not _inside and bay%3 == 1:
+			_vista_rear_stair(a+2,b-2,rear+2.5,top)
+		if not _inside:
+			_section_marker(a+.7,front-.1,base-.66,bay*2+1)
 	for s in section_ends:
 		_beam(_point(s,front,base+1),_point(s,rear,top+1),.07)
 		for row in range(rows):
@@ -234,25 +247,29 @@ func _build_stand(spec: Array) -> void:
 	sign.outline_size = 0
 	sign.modulate = Color("233834")
 	var middle := (first+end)*.5
-	var sign_d := front+11.75 if roofed else front-.15
-	var sign_h := top+5.3 if roofed else base-.65
+	var sign_d := front-.15
+	var sign_h := base-.65
 	sign.position = _point(middle,sign_d,sign_h)-_origin
 	_container.add_child(sign)
 	var outward := (_point(middle,1,1)-_point(middle,0,1)).normalized()
 	sign.look_at(sign.global_position-outward,Vector3.UP,true)
 	_builders.clear()
 
-func _build_north_vista(first: float,end: float,rows: int,layout: Array) -> void:
+func _build_vista(first: float,end: float,rows: int,layout: Array) -> void:
 	var front := float(layout[0])
 	var bays := int(layout[1])
 	var first_deck_bay := int(layout[2])
 	var rear := front+rows*VISTA_TREAD
-	_build_paving([Vector2(first,end)],front-2.0,rear+7.0)
+	_build_paving([Vector2(first,end)],front-2.0,rear+10.2)
 	var top := VISTA_BASE+(rows-1)*VISTA_RISE
 	var bay_length := (end-first)/bays
 	var crowd_seats := PackedVector3Array()
 	var flag_positions := PackedVector3Array()
-	_begin_batches(["Concrete","Aluminum","Steel"])
+	var timber := _container.name == &"SouthwestVista"
+	var keys := ["Concrete","Aluminum","Steel","Shadow"]
+	if _container.name == &"NortheastVista": keys.append("Fascia")
+	if timber: keys.append("Timber")
+	_begin_batches(keys)
 	for bay in range(bays):
 		var a := first+bay*bay_length
 		var b := a+bay_length
@@ -263,6 +280,8 @@ func _build_north_vista(first: float,end: float,rows: int,layout: Array) -> void
 		if after_deck_gap:
 			a += 1.65
 		var middle := (a+b)*.5
+		var bench := "Timber" if timber and bay < 7 else "Aluminum"
+		_section_marker(a+1.4,front-1.98,VISTA_BASE+.55,(bays-bay)*2-1)
 		# The front walkway is raised, with daylight between its columns.
 		_box("Concrete",a,b,front-2.0,front,VISTA_BASE-.22,VISTA_BASE)
 		_vista_guardrail(a,b,front-1.95,VISTA_BASE)
@@ -274,21 +293,20 @@ func _build_north_vista(first: float,end: float,rows: int,layout: Array) -> void
 				_ribbon("Aluminum",a,b,d,h-VISTA_RISE,d,h)
 			# Narrow central joints distinguish the two numbered sections.
 			for section in [[a+.85,middle-.07],[middle+.07,b-.85]]:
-				_ribbon("Aluminum",section[0],section[1],d+.39,h+.31,d+.73,h+.31)
-				_ribbon("Aluminum",section[0],section[1],d+.39,h+.26,d+.39,h+.31)
+				_ribbon(bench,section[0],section[1],d+.39,h+.31,d+.73,h+.31)
+				_ribbon(bench,section[0],section[1],d+.39,h+.26,d+.39,h+.31)
 			if bay > 0 and row < rows-1:
 				_box("Concrete",a-.66,a+.66,d+VISTA_TREAD*.5,d+VISTA_TREAD,h,h+VISTA_RISE*.5)
-			if _show_crowd:
-				for seat in range(floori((b-a-2.2)/CROWD_SEAT_SPACING)):
-					var s := a+1.1+(seat+.5)*CROWD_SEAT_SPACING
-					if absf(s-middle) > .28 and _crowd_rng.randf() < CROWD_FILL:
-						crowd_seats.append(Vector3(s,d+.51,h+.60))
+			_append_crowd_row(crowd_seats,a,b,d+.51,h+.60,row)
 		_box("Concrete",a,b,rear,rear+1.65,top-.24,top)
+		var has_deck := bay >= first_deck_bay
+		var perch := _container.name == &"NortheastVista" and bay in [9,19,23]
+		var stairs := bay%3 == 1 and not perch
 		var rail_start := a
-		if bay >= first_deck_bay:
+		if has_deck:
 			_vista_guardrail(a,a+3.0,rear+1.6,top)
 			rail_start = a+4.65
-		if bay%3 == 1:
+		elif stairs:
 			var stair := _vista_rear_stair(a+2.0,b-2.0,rear+1.55,top)
 			_vista_guardrail(rail_start,stair,rear+1.6,top)
 			rail_start = stair+1.8
@@ -311,9 +329,12 @@ func _build_north_vista(first: float,end: float,rows: int,layout: Array) -> void
 		if before_deck_gap:
 			_vista_aisle(b-.12,front,rows)
 			_beam(_point(b,rear+1.45,.15),_point(b,rear+1.45,top),.25)
-		var has_deck := bay >= first_deck_bay
 		if has_deck:
-			_vista_deck(a,b,rear,top,bay == first_deck_bay,bay == bays-1)
+			_vista_deck(a,b,rear,top,bay == first_deck_bay,bay == bays-1,stairs,crowd_seats)
+		if perch:
+			_camera_perch(middle,rear,top)
+		if _container.name == &"NortheastVista" and bay in [6,17]:
+			_kiosk(middle,rear+10)
 		var flag_count := ceili((b-a)/FLAG_SPACING)
 		var flag_spacing := (b-a)/flag_count
 		var pole_depth := rear+5.51 if has_deck else rear+1.57
@@ -351,24 +372,29 @@ func _make_flag_mesh() -> ArrayMesh:
 	return cloth.commit()
 
 func _add_flags(positions: PackedVector3Array,first_flag: int) -> void:
+	_flag_batch(_container,positions,first_flag,false)
+
+func add_event_flags(parent: Node3D,points: PackedVector3Array) -> void:
+	_flag_batch(parent,points,0,true)
+
+func _flag_batch(parent: Node3D,points: PackedVector3Array,first: int,national: bool) -> void:
 	var cloth := MultiMesh.new()
 	cloth.transform_format = MultiMesh.TRANSFORM_3D
 	cloth.use_colors = true
 	cloth.use_custom_data = true
 	cloth.mesh = _flag_mesh
-	cloth.instance_count = positions.size()
-	# IMS's racing-flag mix. The pole positions and sequence are fitted to the scenery.
-	for i in range(positions.size()):
-		var kind := (first_flag+i)%FLAG_COLORS.size()
-		cloth.set_instance_transform(i,Transform3D(Basis.IDENTITY,positions[i]))
-		cloth.set_instance_color(i,Color(FLAG_COLORS[kind]))
-		cloth.set_instance_custom_data(i,Color(kind/8.0,fposmod(i*.618,1.0),0,1))
-	var flags := MultiMeshInstance3D.new()
-	flags.name = "GrandstandFlags"
-	flags.multimesh = cloth
-	flags.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	flags.extra_cull_margin = 2.0
-	_container.add_child(flags)
+	cloth.instance_count = points.size()
+	for i in range(points.size()):
+		var design := 7 if national else (first+i)%FLAG_COLORS.size()
+		cloth.set_instance_transform(i,Transform3D(Basis.IDENTITY,points[i]))
+		cloth.set_instance_color(i,Color("f6f1dc") if national else Color(FLAG_COLORS[design]))
+		cloth.set_instance_custom_data(i,Color(design/8.0,fposmod(.618*i,1),0,1))
+	var batch := MultiMeshInstance3D.new()
+	batch.name = "EventFlags" if national else "GrandstandFlags"
+	batch.multimesh = cloth
+	batch.extra_cull_margin = 2
+	batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(batch)
 
 func set_track_wind(world_mps: Vector3) -> void:
 	# Keep a light local flutter at the top of the stands during calm sessions.
@@ -378,11 +404,62 @@ func set_track_wind(world_mps: Vector3) -> void:
 	_flag_material.set_shader_parameter("wind_direction",breeze/speed if speed >= .1 else Vector2(.707107,.707107))
 	_flag_material.set_shader_parameter("wind_strength",minf(speed/10.0,1.0) if speed >= .1 else .22)
 
-func _append_crowd_row(seats: PackedVector3Array,a: float,b: float,d: float,h: float,row: int) -> void:
-	var stagger := .08 if row%2 == 0 else -.08
-	for seat in range(floori((b-a-2.2)/CROWD_SEAT_SPACING)):
-		if _crowd_rng.randf() < CROWD_FILL:
-			seats.append(Vector3(a+1.1+(seat+.5)*CROWD_SEAT_SPACING+stagger,d,h))
+func _append_crowd_row(seats: PackedVector3Array,a: float,b: float,d: float,h: float,row: int,margin := 1.1) -> void:
+	if not _show_crowd: return
+	var stagger := .055 if row%2 == 0 else -.055
+	var count := floori((b-a-2*margin)/CROWD_SEAT_SPACING)
+	var vacant := 0
+	var occupied := 0
+	var start := (a+b-count*CROWD_SEAT_SPACING)*.5+stagger
+	for seat in range(count):
+		if vacant == 0 and _crowd_rng.randf() > _fill:
+			vacant = _crowd_rng.randi_range(1,3)
+		if vacant > 0:
+			vacant -= 1
+			continue
+		seats.append(Vector3(start+(seat+.5)*CROWD_SEAT_SPACING,d,h))
+		occupied += 1
+	if _distant_material != null and occupied > 0:
+		_distant_row(start,count,d,h)
+
+func _crowd_shade(depth: float,station: float,height: float) -> float:
+	if _container.name == &"EStand" and station >= _container.get_meta("upper_end_m"):
+		return 1.0
+	if _container.name in [&"Paddock",&"AStand",&"BStand",&"EStand"]:
+		var upper := height >= float(_container.get_meta("deck_height_m"))
+		return lerpf(1.0,.34,smoothstep(16.0,22.0,depth)) if upper else lerpf(1.0,.29,smoothstep(16.0,26.0,depth))
+	if _container.name == &"CStand":
+		return lerpf(1.0,.48,smoothstep(13,20,depth)) if height < 12.8 else 1.0
+	return 1.0
+
+# A repeating row of small silhouettes replaces individual quads in distant race shots.
+# Keep the gangways clear and use mipmaps to settle subpixel detail.
+func _make_distant_crowd() -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_texture = preload("res://shared/textures/race_fans_row.png")
+	material.vertex_color_use_as_albedo = true
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	material.alpha_scissor_threshold = .38
+	return material
+
+func _distant_row(start: float,count: int,d: float,h: float) -> void:
+	if _distant_rows == null:
+		_distant_rows = SurfaceTool.new()
+		_distant_rows.begin(Mesh.PRIMITIVE_TRIANGLES)
+		_distant_rows.set_material(_distant_material)
+	var offset := posmod(roundi(start*9+h*21),64)
+	var tint := Color.WHITE*_crowd_shade(d,start,h)*.87
+	tint.a = 1
+	for i in range(0,count,12):
+		var last := mini(i+12,count)
+		for corner in [0,1,2,0,2,3]:
+			var seat := i if corner < 2 else last
+			var v := 1 if corner in [0,3] else 0
+			_distant_rows.set_color(tint)
+			_distant_rows.set_uv(Vector2((offset+seat)/64.0,v))
+			_distant_rows.add_vertex(_point(start+seat*CROWD_SEAT_SPACING,d,h+.62-v*1.14)-_origin)
 
 func _flush_crowd_batch(seats: PackedVector3Array,bay: int,bays: int) -> void:
 	if seats.is_empty() or ((bay+1)%CROWD_BAYS_PER_BATCH != 0 and bay != bays-1):
@@ -393,6 +470,7 @@ func _flush_crowd_batch(seats: PackedVector3Array,bay: int,bays: int) -> void:
 	sprites.use_custom_data = true
 	sprites.mesh = _crowd_quad
 	sprites.instance_count = seats.size()
+	var previous := -1
 	for i in range(seats.size()):
 		var seat := seats[i]
 		var position := _point(seat.x,seat.y,seat.z)
@@ -400,13 +478,29 @@ func _flush_crowd_batch(seats: PackedVector3Array,bay: int,bays: int) -> void:
 		var basis := Basis(Vector3.UP.cross(outward),Vector3.UP,outward)
 		basis = basis.scaled(Vector3.ONE*_crowd_rng.randf_range(.92,1.06))
 		sprites.set_instance_transform(i,Transform3D(basis,position-_origin))
-		sprites.set_instance_color(i,Color(CROWD_SHIRTS[_crowd_rng.randi_range(0,CROWD_SHIRTS.size()-1)]))
-		sprites.set_instance_custom_data(i,Color(_crowd_rng.randf(),_crowd_rng.randf(),_crowd_rng.randf(),_crowd_rng.randf()))
+		var fan := _crowd_rng.randi_range(0,55)
+		if fan == previous: fan = (fan+17)%56
+		previous = fan
+		var light := _crowd_shade(seat.y,seat.x,seat.z)
+		sprites.set_instance_color(i,Color(1,1,1,light))
+		# Stay within the same cell even with reduced precision instance data.
+		var variant := (fan+_crowd_rng.randf_range(.27,.73))/56.0
+		sprites.set_instance_custom_data(i,Color(variant,_crowd_rng.randf(),_crowd_rng.randf(),_crowd_rng.randf()))
 	var crowd := MultiMeshInstance3D.new()
 	crowd.name = "RaceCrowd%d" % _container.get_child_count()
 	crowd.multimesh = sprites
 	crowd.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_container.add_child(crowd)
+	if _distant_rows != null:
+		var far_rows := MeshInstance3D.new()
+		far_rows.name = "Distant"+str(crowd.name)
+		far_rows.mesh = _distant_rows.commit()
+		far_rows.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		far_rows.visibility_range_begin = CROWD_DISTANCE
+		far_rows.visibility_range_begin_margin = 8.0
+		_container.add_child(far_rows)
+		crowd.visibility_parent = crowd.get_path_to(far_rows)
+		_distant_rows = null
 	seats.clear()
 
 func _vista_aisle(s: float,front: float,rows: int) -> void:
@@ -417,9 +511,10 @@ func _vista_aisle(s: float,front: float,rows: int) -> void:
 		_beam(_point(s,d,h),_point(s,d,h+.98),.055)
 
 func _vista_guardrail(a: float,b: float,d: float,h: float) -> void:
+	if b <= a+.01: return
 	for level in [.48,1.04]:
 		_ribbon("Steel",a,b,d-.03,h+level,d+.03,h+level+.06)
-	var posts := ceili((b-a)/2.8)
+	var posts := maxi(1,ceili((b-a)/2.8))
 	for i in range(posts+1):
 		var s := lerpf(a,b,float(i)/posts)
 		_beam(_point(s,d,h),_point(s,d,h+1.1),.065)
@@ -454,14 +549,19 @@ func _vista_rear_stair(a: float,b: float,rear: float,top: float) -> float:
 	_beam(_point(high_end+1.65,rear+1.9,.12),_point(high_end+1.65,rear+1.9,top),.18)
 	return high_end
 
-func _vista_deck(a: float,b: float,rear: float,top: float,starts: bool,ends: bool) -> void:
+func _vista_deck(a: float,b: float,rear: float,top: float,starts: bool,ends: bool,stairs: bool,crowd_seats: PackedVector3Array) -> void:
 	var front := rear+1.65
 	var back := rear+5.55
 	var floor_height := top+1.05
 	_box("Concrete",a,b,front,back,floor_height-.23,floor_height)
 	_vista_guardrail(a,a+3.0,front,floor_height)
 	_vista_guardrail(a+4.65,b,front,floor_height)
-	_vista_guardrail(a,b,back,floor_height)
+	if stairs:
+		var landing := _vista_rear_stair(a+2,b-2,back,floor_height)
+		_vista_guardrail(a,landing,back,floor_height)
+		_vista_guardrail(landing+1.8,b,back,floor_height)
+	else:
+		_vista_guardrail(a,b,back,floor_height)
 	for step in range(6):
 		var d := front-(6-step)*.24
 		var h := top+(step+1)*.175
@@ -472,6 +572,7 @@ func _vista_deck(a: float,b: float,rear: float,top: float,starts: bool,ends: boo
 		var d := front+.75+row*1.11
 		var h := floor_height+.34+row*.17
 		for section in [[a+.8,a+2.85],[a+4.8,b-.8]]:
+			_append_crowd_row(crowd_seats,section[0],section[1],d+.18,h+.3,row,.2)
 			_ribbon("Aluminum",section[0],section[1],d,h,d+.40,h)
 			_ribbon("Aluminum",section[0],section[1],d+.40,h+.10,d+.46,h+.49)
 	for s in [(a+b)*.5,a]:
@@ -551,6 +652,13 @@ func _build_tower_terrace(first: float,end: float) -> void:
 		var a := lerpf(first,end,float(bay)/lower_bays)
 		var b := lerpf(first,end,float(bay+1)/lower_bays)
 		_terrace_seating(a,b,43.0,1.5,32,.34,crowd_seats)
+		# Enclosed bays below the rear rows alternate with open access tunnels.
+		if bay%3 != 1:
+			var mid := (a+b)*.5
+			_box("Concrete",a,b,65,68.85,.04,9.85)
+			_box("Steel",mid-2.1,mid+2.1,68.84,68.95,.06,3.8)
+			_box("Benches",mid-2.5,mid+2.5,68.9,69.8,3.8,4.0)
+			_ribbon("Steel",a,b,68.9,7.5,68.9,8.5)
 		_flush_crowd_batch(crowd_seats,bay,lower_bays)
 		for s in [a,(a+b)*.5]:
 			_beam(_point(s,69,0),_point(s,69,12),.24)
@@ -607,120 +715,391 @@ func _build_first_turn_terrace(first: float,end: float,rows: int) -> void:
 	_commit_meshes()
 	_builders.clear()
 
-func _build_double_tier(first: float,end: float,enclosed: bool = false) -> void:
-	# Photo-inspired Paddock/Penthouse: a low bowl and a separate upper deck,
-	# with daylight and exposed lattice steel between them. No solid infill.
+func _section_marker(s: float,d: float,h: float,number: int) -> void:
+	var plate := "Gallery" if _builders.has("Foundation") else ("Shadow" if _builders.has("Shadow") else "Steel")
+	var scale_factor := .58 if _builders.has("Foundation") and h < 3.0 else 1.0
+	_box(plate,s-.53*scale_factor,s+.53*scale_factor,d-.05,d+.06,h-.32*scale_factor,h+.32*scale_factor)
+	var label := Label3D.new()
+	label.text = str(number)
+	label.font_size = 48
+	label.pixel_size = .012*scale_factor
+	label.modulate = Color("fff5d5")
+	label.outline_size = 0
+	label.alpha_cut = Label3D.ALPHA_CUT_DISCARD
+	label.visibility_range_end = 145
+	label.position = _point(s,d-.09,h)-_origin
+	_container.add_child(label)
+	label.look_at(label.global_position+(_point(s,d-1,h)-_point(s,d,h)),Vector3.UP,true)
+
+func _camera_perch(s: float,rear: float,top: float) -> void:
+	var d := rear+7.6
+	var floor_y := top+3.1
+	for side in [-1,1]:
+		var station: float = s+side*2
+		for z in [d-1.6,d+1.6]:
+			_beam(_point(station,z,0),_point(station,z,floor_y+2.6),.14)
+			_beam(_point(station,z,.3),_point(s-side*2,z,floor_y),.10)
+	_box("Steel",s-2.2,s+2.2,d-1.75,d+1.75,floor_y-.25,floor_y)
+	_box("Fascia",s-2.4,s+2.4,d-1.95,d+1.95,floor_y+2.6,floor_y+2.84)
+	_vista_guardrail(s-2,s+2,d-1.65,floor_y)
+	for side in [-1,1]:
+		_beam(_point(s+side*.65,d,floor_y),_point(s,d-.46,floor_y+1.35),.08)
+	_box("Shadow",s-.31,s+.31,d-1.65,d+.18,floor_y+1.29,floor_y+1.89)
+
+func _kiosk(s: float,d: float) -> void:
+	_box("Concrete",s-6,s+6,d-2.7,d+2.7,0,3.55)
+	_box("Steel",s-6.5,s+6.5,d-3.4,d+3.4,3.55,3.83)
+	for side in [-1,1]:
+		for offset in [-4,0,4]:
+			var x: float = s+offset
+			_box("Shadow",x-1.45,x+1.45,d+side*2.7-.1,d+side*2.7+.1,1,2.7)
+			_box("Fascia",x-1.65,x+1.65,d+side*2.7-.4,d+side*2.7+.4,.91,1.02)
+
+func _build_double_tier(first: float,end: float,stand: String) -> void:
+	var enclosed := stand == "C Stand"
+	var turn := stand == "E Stand"
+	var profile: Dictionary = WEST_STANDS[stand]
+	var upper_rows := int(profile.upper)
+	var lower_rows := int(_container.get_meta("rows"))-upper_rows
+	var upper_base := float(profile.deck)
+	var roof := float(profile.roof)
+	var upper_front := float(profile.front)
+	var back := float(profile.back)
+	var bays := int(profile.bays)
+	var length := (end-first)/bays
+	var split := int(profile.split)
+	var upper_rise := .30 if enclosed else (.39 if turn else .455)
+	var reverse_numbers := enclosed or stand in ["Paddock","A Stand"]
+	# E's final eight sections are a single open bowl. Two sections share an aisle.
+	var covered_bays := 12 if turn else bays
+	var covered_end := first+covered_bays*length
 	_container.set_meta("tiers",2)
 	_container.set_meta("start_distance_m",first)
 	_container.set_meta("end_distance_m",end)
+	_container.set_meta("upper_end_m",covered_end)
+	_container.set_meta("deck_height_m",upper_base)
+	_container.set_meta("lower_rows",lower_rows)
+	_container.set_meta("roof_height_m",roof)
 	_container.set_meta("enclosed_upper_rear",enclosed)
-	_container.set_meta("upper_rows",10 if enclosed else 20)
+	_container.set_meta("upper_rows",upper_rows)
 	_container.set_meta("seating_canopy",not enclosed)
-	_build_paving([Vector2(first,end)],6.0,34.0 if enclosed else 42.0)
-	var bays := maxi(1,ceili((end-first)/22.0))
-	var length := (end-first)/bays
+	# Finish the banking transition before the foot of the straight's stairs.
+	_build_paving([Vector2(first,end)],6.0 if turn else 3.0,back+7.0)
+	var keys := ["Concrete","Steel","Roof","Fascia","Gallery","Deck","Soffit","Seats","Trim","Recess"]
+	if not turn:
+		var verge := ShaderMaterial.new()
+		verge.shader = preload("res://content/tracks/indianapolis/grass.gdshader")
+		verge.set_shader_parameter("turf_detail",preload("res://shared/materials/track/surfaces.gd").GRASS)
+		verge.set_shader_parameter("atlas",preload("res://content/tracks/mile_oval/backstraight/material_atlas.png"))
+		_materials["Verge"] = verge
+		_materials["Foundation"] = _material("888782")
+		keys.append_array(["Verge","Foundation"])
+	if not enclosed: keys.append_array(["Alloy","Girder","Eaves"])
+	if enclosed or stand == "Paddock": keys.append_array(["SuiteGlass","Shadow"])
+	if enclosed: keys.append_array(["RedSeats","CreamSeats","Underside"])
+	_begin_batches(keys)
 	var crowd_seats := PackedVector3Array()
 	for bay in range(bays):
 		var a := first+bay*length
 		var b := a+length
-		for tier in [[8.0,1.5,24,.82,.34],[18.0,12.8,10 if enclosed else 20,.82,.30 if enclosed else .42]]:
+		var tiers := [[8.0,1.5,lower_rows,.78 if turn else .68,profile.rise]]
+		if bay < covered_bays:
+			tiers.append([upper_front,upper_base,upper_rows,.82,upper_rise])
+		for tier in tiers:
 			var front := float(tier[0])
 			var base := float(tier[1])
 			var count := int(tier[2])
 			var tread := float(tier[3])
 			var rise := float(tier[4])
-			var rear := front+count*tread
+			var lower := base < 10
+			var aisle := 1.35 if lower and split > 0 else 0.0
+			var rear := front+count*tread+aisle
 			var top := base+(count-1)*rise
+			if aisle > 0:
+				var cross_depth := front+split*tread
+				var level := base+(split-1)*rise
+				_ribbon("Deck",a,b,cross_depth,level,cross_depth+aisle,level)
+				_vista_guardrail(a+1.1,b-.9,cross_depth+aisle-.08,level)
 			for row in range(count):
-				var d := front+row*tread
+				var d := front+row*tread+(aisle if row >= split else 0.0)
 				var h := base+row*rise
-				_ribbon("Concrete",a,b,d,h,d+tread,h)
-				_ribbon("Concrete",a,b,d,h-rise,d,h)
+				var shaded := bay < covered_bays and d >= upper_front+(0.0 if enclosed else 3.2) and (not enclosed or lower)
+				var floor_key := "Soffit" if shaded else ("Deck" if enclosed else "Seats")
+				_ribbon(floor_key,a,b,d,h,d+tread,h)
+				_ribbon("Deck" if lower and not turn and not shaded else floor_key,a,b,d,h-rise,d,h)
 				if enclosed and base > 10:
-					# Alternating pale/red individual upper seats from the reference.
-					var seats := floori((b-a-2)/.55)
-					for seat in range(seats):
+					for seat in range(floori((b-a-2)/.55)):
 						var s := a+1+seat*.55
 						var material := "RedSeats" if (bay*3+seat/10)%5 == 0 else "CreamSeats"
 						_ribbon(material,s,s+.46,d+.30,h+.32,d+.70,h+.32)
 						_ribbon(material,s,s+.46,d+.70,h+.32,d+.73,h+.75)
 				else:
-					_ribbon("Benches",a+1,b-1,d+.30,h+.32,d+.70,h+.32)
-					_ribbon("Benches",a+1,b-1,d+.70,h+.32,d+.73,h+.65)
-				if _show_crowd and not enclosed:
-					_append_crowd_row(crowd_seats,a,b,d+.51,h+.60,row)
-				_box("Concrete",a,a+1,d,d+tread*.5,h-rise*.5,h)
+					var bench := "Gallery" if shaded else ("Seats" if enclosed else "Alloy")
+					_ribbon(bench,a+1,b-1,d+.30,h+.32,d+.64,h+.32)
+					if lower and not turn and not shaded:
+						_ribbon("Trim",a+1,b-1,d+.30,h+.245,d+.30,h+.32)
+						_ribbon("Soffit",a+1,b-1,d+.30,h+.21,d+.30,h+.245)
+					if not lower or row >= split or stand != "Paddock":
+						_ribbon(bench,a+1,b-1,d+.64,h+.32,d+.67,h+.65)
+				_append_crowd_row(crowd_seats,a,b,d+.51,h+.60,row)
+				_box("Deck",a,a+1,d,d+tread*.5,h-rise*.5,h)
 				if row%4 == 0:
-					_beam(_point(a+.65,d,h),_point(a+.65,d,h+1),.045)
-			_beam(_point(a+.65,front,base+1),_point(a+.65,rear,top+1),.045)
-			_ribbon("Concrete",a,b,rear,top,rear+1.8,top)
-			for d in [front,rear+1.7]:
-				var h := base if d == front else top
-				for height in [.55,1.05]:
-					_ribbon("Steel",a,b,d,h+height,d+.05,h+height+.045)
-				for s in [a+.6,(a+b)*.5,b-.6]:
-					_beam(_point(s,d,h),_point(s,d,h+1.05),.05)
+					_beam(_point(a+.65,d,h),_point(a+.65,d,h+1),.055)
+			_beam(_point(a+.65,front,base+1),_point(a+.65,rear,top+1),.055)
+			_ribbon("Deck",a,b,rear,top,rear+1.8,top)
+			if not lower and enclosed:
+				# Continuous floor below the stepped Penthouse, with a steel edge channel.
+				_ribbon("Soffit",a,b,front,base-.42,rear+1.8,top-.42)
+				_ribbon("Trim",a,b,front-.05,base-.38,front-.05,base+.14)
+			elif lower and enclosed:
+				_west_gallery(a,b,rear+1.8,top,upper_base,back)
+				# Close the exposed gallery ends where the next stand steps down.
+				if bay == covered_bays-1 or bay == 0:
+					var edge := a if bay == 0 else b
+					var screen := lerpf(upper_front,rear,.45)
+					var sill := base+(screen-front-aisle)*rise/tread
+					_quad("Gallery",_point(edge,screen,sill),_point(edge,rear+1.8,top),
+						_point(edge,rear+1.8,upper_base+.45),_point(edge,screen,upper_base))
+					for post in range(5):
+						var t := post*.25
+						var depth := lerpf(screen,rear+1.8,t)
+						_beam(_point(edge,depth,lerpf(sill,top,t)),_point(edge,depth,upper_base+.45*t),.17)
+					_beam(_point(edge,screen,sill),_point(edge,upper_front,upper_base-.42),.2)
+					_beam(_point(edge,upper_front,0),_point(edge,upper_front,upper_base if enclosed else roof),.33)
+					_beam(_point(edge,upper_front,upper_base-.42),_point(edge,rear+1.8,upper_base+.45),.23)
+			if not lower or turn:
+				_vista_guardrail(a,b,front,base)
+			if base > 10 and bay%3 == 1:
+				var access := a+2+minf(13.5,b-a-6.6)
+				_vista_guardrail(a,access,rear+1.7,top)
+				_vista_guardrail(access+1.8,b,rear+1.7,top)
+			else:
+				_vista_guardrail(a,b,rear+1.7,top)
+			if not lower and not enclosed:
+				_balcony(a,b,front,base,rear,top,back)
+				continue
 			for s in [a,(a+b)*.5]:
-				_beam(_point(s,front,base-.25),_point(s,rear,top-.25),.22)
-				_beam(_point(s,front,base-1.05),_point(s,rear,top-1.05),.14)
+				_beam(_point(s,front,base-.25),_point(s,rear,top-.25),.25)
+				_beam(_point(s,front,base-1.05),_point(s,rear,top-1.05),.16)
+				_beam(_point(s,rear,0),_point(s,rear,top-.25),.24)
 				for segment in range(8):
 					var d0 := lerpf(front,rear,segment/8.0)
 					var d1 := lerpf(front,rear,(segment+1)/8.0)
 					var h0 := lerpf(base,top,segment/8.0)
 					var h1 := lerpf(base,top,(segment+1)/8.0)
-					_beam(_point(s,d0,h0-.25),_point(s,d1,h1-1.05),.075)
-		if enclosed:
-			# Uncovered shallow upper tier. Only the rear gallery has a roof;
-			# its 0.6 m eave ends behind the seats (rear seating edge is 26.2 m).
-			_ribbon("Roof",a,b,27.4,18.25,30.5,18.4)
-			_ribbon("Underside",a,b,27.4,18.1,30.5,18.25)
-			_box("Fascia",a,b,27.35,27.5,18.05,18.3)
-			_ribbon("Fascia",a,b,28.0,15.5,28.0,16.2)
-			_ribbon("SuiteGlass",a,b,28.0,16.2,28.0,18.05)
-			_ribbon("Fascia",a,b,28.0,18.05,28.0,18.2)
-			for window in range(9):
-				var s := a+(b-a)*window/8.0
-				_box("Fascia",s-.045,s+.045,27.9,28.1,16.15,18.1)
-			if bay%3 == 1:
-				_box("Concrete",a+2,a+4,28.2,30.2,0,15.5)
-			for s in [a,(a+b)*.5]:
-				_beam(_point(s,18,0),_point(s,18,12.5),.24)
-				_beam(_point(s,28,0),_point(s,28,18.1),.24)
-		else:
-			# The adjoining main grandstand retains its full seating canopy.
-			_ribbon("Roof",a,b,16.0,25.0,38.0,26.1)
-			_ribbon("Underside",a,b,16.0,24.78,38.0,25.88)
-			_box("Fascia",a,b,15.9,16.1,24.65,25.05)
-			_box("Fascia",a,b,37.8,38.0,25.65,26.1)
-			for d in range(18,38,3):
-				var h := 24.65+(d-16)*.05
-				_ribbon("Steel",a,b,d,h,d+.09,h+.12)
-			for s in [a,(a+b)*.5]:
-				for d in [18.0,36.0]:
-					var roof_h: float = 24.65+(d-16)*.05
-					_beam(_point(s,d,0),_point(s,d,roof_h),.24)
-					_beam(_point(s,d,21.8),_point(s,d+(-3 if d == 36 else 3),roof_h),.13)
-				_beam(_point(s,16,24.65),_point(s,38,25.75),.18)
-				_beam(_point(s,16,23.9),_point(s,38,25.0),.12)
-				for j in range(7):
-					var d := 16+j*3.0
-					_beam(_point(s,d,24.65+(d-16)*.05),_point(s,d+3,23.9+(d+3-16)*.05),.07)
+					_beam(_point(s,d0,h0-.25),_point(s,d1,h1-1.05),.095)
 		_flush_crowd_batch(crowd_seats,bay,bays)
-		# Longitudinal floor girders and diagonal bracing in the open gap.
-		for h in [11.55,12.5]:
-			_ribbon("Steel",a,b,18.0,h,18.15,h+.12)
-		for j in range(4):
-			var s0 := a+j*length/4
-			var s1 := a+(j+1)*length/4
-			_beam(_point(s0,18,11.55),_point(s1,18,12.5),.09)
-		var brace_rear := 28.0 if enclosed else 36.0
-		var brace_top := 15.2 if enclosed else 19.0
-		_beam(_point(a,brace_rear,2),_point(b,brace_rear,brace_top),.13)
-		_beam(_point(b,brace_rear,2),_point(a,brace_rear,brace_top),.13)
+		if turn:
+			_box("Steel",a,b,8,8.35,.04,1.2)
+		else:
+			_front_access(a,b,bay,bays)
+		var index := bays-1-bay if reverse_numbers else bay
+		var first_box := roundi(index*float(profile.boxes)/bays)
+		var boxes := roundi((index+1)*float(profile.boxes)/bays)-first_box
+		for box in range(boxes):
+			var center := a+1.0+(box+.5)*(length-2.0)/boxes
+			_section_marker(center,7.92 if turn else 6.1,.76 if turn else 2.14,
+				first_box+(boxes-box if reverse_numbers else box+1))
+			if box > 0 and split > 0 and not enclosed:
+				var divider := a+1.0+box*(length-2.0)/boxes
+				var high := 2.26+(split-1)*float(profile.rise)
+				_beam(_point(divider,8,2.26),_point(divider,8+split*.68,high),.07)
+				for row in range(0,split,4):
+					var h := 1.5+row*float(profile.rise)
+					_beam(_point(divider,8+row*.68,h),_point(divider,8+row*.68,h+.78),.065)
+		if bay >= covered_bays: continue
+		_section_marker(a+1.2,upper_front-.32,upper_base-.8,index*2+1)
+		if enclosed:
+			_hulman_suite(a,b)
+			for h in [upper_base-1.28,upper_base-.31]:
+				_box("Steel",a,b,upper_front-.24,upper_front+.26,h-.11,h+.11)
+			for j in range(8):
+				var s0 := a+j*length/8
+				var s1 := a+(j+1)*length/8
+				var heights := Vector2(upper_base-1.28,upper_base-.31)
+				if j%2: heights = Vector2(heights.y,heights.x)
+				_beam(_point(s0,upper_front,heights.x),_point(s1,upper_front,heights.y),.145)
+		else:
+			_penthouse_roof(a,b,upper_front,back,roof,upper_base)
+			if stand == "Paddock" and absf((a+b)*.5-LAP) < 48.0:
+				_press_box(a,b,upper_base)
+		for s in [a,(a+b)*.5]:
+			if enclosed:
+				_beam(_point(s,upper_front,0),_point(s,upper_front,upper_base),.32)
+			var high := upper_base if enclosed else roof+minf(back-upper_front,15.0)*.05
+			_beam(_point(s,back,0),_point(s,back,high),.23)
+			if not enclosed and back > upper_front+15:
+				_beam(_point(s,back,high-2.4),_point(s,upper_front+15,high-.12),.19)
+				_beam(_point(s,back,high-.12),_point(s,upper_front+15,high-.12),.18)
+		_beam(_point(a,back,1),_point(b,back,upper_base-3),.15)
+		_beam(_point(b,back,1),_point(a,back,upper_base-3),.15)
+		if bay%3 == 1:
+			var landing := upper_base+upper_rise*(upper_rows-1)
+			var stair := _vista_rear_stair(a+2,b-2,back+.4,landing)
+			var walkway := upper_front+upper_rows*.82+1.8
+			_box("Concrete",stair,stair+1.8,walkway,back+.24,landing-.22,landing)
+			for s in [stair,stair+1.8]:
+				_beam(_point(s,walkway,landing+1),_point(s,back+.24,landing+1),.065)
 	if not enclosed:
-		_build_canopy_flags(first,end)
+		_build_canopy_flags(first,covered_end,upper_front,roof)
+	_commit_meshes()
+	_builders.clear()
 
-func _build_canopy_flags(first: float,end: float) -> void:
+# Level pedestrian walk between the wall and the first seating row.
+# Keep the opening at each aisle clear of railings and the lower seats.
+func _front_access(a: float,b: float,bay: int,bays: int) -> void:
+	const WALK := 6.2
+	const DECK := 1.5
+	const FOOT := 3.5
+	const PAD := -.09
+	const STEPS := 10
+	const RUN := (WALK-FOOT)/(STEPS-1)
+	const RISE := (DECK-PAD)/STEPS
+	# Recess the frame above the concrete and let the deck overhang it.
+	_box("Foundation",a,b,6.45,8.4,-.23,.69)
+	_ribbon("Deck",a,b,6.45,.70,8.4,.70)
+	_ribbon("Recess",a,b,7.65,.69,7.65,1.32)
+	_box("Soffit",a,b,WALK,8.0,1.27,1.46)
+	_box("Seats",a,b,WALK-.03,8.0,1.46,DECK)
+	var supports := ceili((b-a)/2.65)
+	for i in range(supports):
+		var s := lerpf(a,b,float(i)/supports)
+		_box("Deck",s,s+.11,6.57,6.75,.69,1.28)
+		_beam(_point(s,6.28,1.26),_point(s,7.64,1.26),.12)
+	# A flight straddles the boundary between two seating bays. Inset the
+	# first flight so the end of each freestanding platform remains closed.
+	var center := a+(.99 if bay == 0 else .30)
+	var left := center-.82
+	var right := center+.82
+	var end := b if bay == bays-1 else b-.52
+	if bay == 0:
+		_front_rail(a,left,WALK,DECK)
+	_front_rail(right,end,WALK,DECK)
+	for side in [a,b]:
+		if (side == a and bay == 0) or (side == b and bay == bays-1):
+			for y in [DECK+.52,DECK+1.07]:
+				_beam(_point(side,WALK,y),_point(side,8,y),.06)
+			_beam(_point(side,8,DECK),_point(side,8,DECK+1.1),.065)
+	# The turf shader culls back faces. Wind the top toward the sky.
+	_ribbon("Verge",right+.22,end-.22,6.45,-.105,3.32,-.105)
+	_box("Foundation",left-.22,right+.22,3.04,4.05,-.16,PAD)
+	for i in range(STEPS):
+		var d := FOOT+i*RUN
+		var y := PAD+(i+1)*RISE
+		_ribbon("Deck",left,right,d,y-RISE,d,y)
+		if i < STEPS-1:
+			_ribbon("Trim",left,right,d,y,d+RUN,y)
+			_ribbon("Seats",left,right,d-.015,y-.035,d-.015,y)
+	for s in [left,right]:
+		_beam(_point(s,FOOT,PAD),_point(s,WALK,DECK-.12),.15)
+		for i in [0,3,6,9]:
+			var d: float = FOOT+i*RUN
+			var y: float = PAD+(i+1)*RISE
+			_beam(_point(s,d,y-.16),_point(s,d,y+1.07),.065)
+		for height in [.36,.71,1.07]:
+			_beam(_point(s,FOOT,PAD+RISE+height),_point(s,WALK,DECK+height),.055)
+
+func _front_rail(a: float,b: float,d: float,h: float) -> void:
+	var posts := ceili((b-a)/2.45)
+	for i in range(posts+1):
+		var s := lerpf(a,b,float(i)/posts)
+		_beam(_point(s,d,h-.13),_point(s,d,h+1.07),.065)
+	for level in [.36,.71,1.07]:
+		_box("Soffit",a,b,d-.03,d+.03,h+level-.03,h+level+.03)
+
+# Behind the lower rows, the concourse is visible through the gap between decks.
+func _west_gallery(a: float,b: float,d: float,h: float,deck: float,back: float) -> void:
+	var ceiling := deck+.45
+	_ribbon("Gallery",a,b,d,h-.22,d,ceiling)
+	_ribbon("Soffit",a,b,d,ceiling,back,ceiling)
+	_ribbon("Deck",a,b,d-.04,h-.08,d-.04,h+.82)
+	_ribbon("Trim",a,b,d-.05,h+.82,d-.05,h+.91)
+	for s in [a,(a+b)*.5]:
+		_box("Steel",s,s+.24,d-.22,d+.05,h,ceiling)
+		_ribbon("Recess",s+.6,s+2.55,d-.09,h,d-.09,h+2.25)
+		_box("Soffit",s+.48,s+2.67,d-.3,d,h+2.25,h+2.46)
+
+# Trackside the deck reads as three horizontal bands. The column line sits
+# behind the projecting beam, independent of the much closer roof posts.
+func _balcony(a: float,b: float,front: float,base: float,rear: float,top: float,back: float) -> void:
+	var lip := front-.25
+	var bottom := base-1.48
+	_box("Deck",a,b,lip,front+.48,base-.27,base+.04)
+	_ribbon("Recess",a,b,front+.12,base-.28,front+.12,base-.79)
+	_box("Girder",a,b,lip,front+.78,bottom,base-.78)
+	_box("Eaves",a,b,lip-.05,front+.82,bottom-.12,bottom)
+	_ribbon("Soffit",a,b,front+.78,bottom,rear,base-.45)
+	# Deeper service beams shade the last rows while retaining the open rear.
+	_ribbon("Gallery",a,b,rear,base-.46,rear,base-.82)
+	_ribbon("Eaves",a,b,rear,base-.82,back,base-.38)
+	_ribbon("Deck",a,b,back,base-.65,back,base-.38)
+	_ribbon("Trim",a,b,lip-.02,base-.08,lip-.02,base+.02)
+	_ribbon("Deck",a,b,lip-.02,bottom,lip-.02,bottom+.08)
+	_ribbon("Gallery",a,b,rear,base-.45,rear+1.8,top-.24)
+	_ribbon("Deck",a,b,rear+1.8,top-.24,back,top-.24)
+	_ribbon("Soffit",a,b,back,top-.24,back,top+.48)
+	var support := front+4.1
+	_beam(_point(a,support,0),_point(a,support,base-.65),.28)
+	_beam(_point(a,support,base-3.1),_point(a,lip,bottom),.2)
+	_beam(_point(a,support,base-3.1),_point(a,rear,base-.45),.18)
+	for s in [a,(a+b)*.5]:
+		_beam(_point(s,lip,bottom),_point(s,rear,base-.45),.18)
+		_beam(_point(s,rear,base-.9),_point(s,back,base-.46),.18)
+		_beam(_point(s,rear,base-.85),_point(s,back,base-2.2),.12)
+		_box("Steel",s-.055,s+.055,lip-.09,front+.18,bottom,base)
+		_beam(_point(s,rear,base-.5),_point(s,back,top-.24),.2)
+
+func _penthouse_roof(a: float,b: float,front: float,back: float,h: float,base: float) -> void:
+	var lip := front-2.0
+	var rear := minf(back+1.8,front+15.0)
+	var rise := (rear-lip)*.05
+	_ribbon("Roof",a,b,lip,h,rear,h+rise)
+	_ribbon("Eaves",a,b,lip,h-.18,rear,h+rise-.18)
+	_box("Trim",a,b,lip-.06,lip+.06,h-.17,h+.04)
+	_box("Fascia",a,b,rear-.1,rear+.1,h+rise-.35,h+rise)
+	for j in range(1,8):
+		var d := lerpf(lip,rear,j/8.0)
+		var y := h+(d-lip)*.05
+		_ribbon("Soffit",a,b,d,y-.34,d+.08,y-.17)
+	var posts := maxi(2,roundi((b-a)/5.2))
+	for j in range(posts):
+		var s := lerpf(a,b,float(j)/posts)
+		var d := front+1.5
+		var fork := _point(s,d,h-1.75)
+		_beam(_point(s,d,base),fork,.125)
+		_beam(_point(s,lip,h-.22),_point(s,rear,h+rise-.22),.16)
+		_beam(fork,_point(s,lip+.6,h-.23),.115)
+		_beam(fork,_point(s,d+2.6,h+.06),.115)
+		if rear >= back:
+			_beam(_point(s,back,h-1.8),_point(s,back-2.8,h+.35),.13)
+
+func _press_box(a: float,b: float,upper_base: float) -> void:
+	# Enclosed former press rooms between decks opposite the bricks.
+	_box("Shadow",a,b,18.3,22.8,upper_base-4.1,upper_base-1.19)
+	_box("Fascia",a,b,18.18,18.36,upper_base-4.1,upper_base-3.32)
+	_box("SuiteGlass",a,b,18.20,18.31,upper_base-3.32,upper_base-1.30)
+	for window in range(9):
+		var s := lerpf(a,b,window/8.0)
+		if window%2 == 0:
+			_box("Trim",s-.14,s+.14,17.96,18.3,upper_base-4.1,upper_base-1.19)
+		_box("Fascia",s-.065,s+.065,18.1,18.29,upper_base-3.32,upper_base-1.30)
+
+func _hulman_suite(a: float,b: float) -> void:
+	# The suite roof stops behind the open rows of chairs.
+	_box("Shadow",a,b,28,34.8,15.46,18.29)
+	_box("Fascia",a,b,27.85,28.05,15.46,16.2)
+	_box("SuiteGlass",a,b,27.91,28.03,16.2,18.08)
+	_box("Roof",a,b,27.4,35.35,18.1,18.4)
+	_ribbon("Underside",a,b,27.4,18.09,35.35,18.09)
+	_box("Fascia",a,b,27.35,27.5,18.05,18.4)
+	for window in range(9):
+		var s := lerpf(a,b,window/8.0)
+		_box("Fascia",s-.055,s+.055,27.8,28.1,16.12,18.12)
+	for s in [a,(a+b)*.5]:
+		_beam(_point(s,28,0),_point(s,28,16),.32)
+		_beam(_point(s,34,0),_point(s,34,16),.32)
+
+func _build_canopy_flags(first: float,end: float,front: float,roof: float) -> void:
 	# Follow the same spacing and colour sequence across all four adjoining roofs.
 	var first_flag := ceili((first-MAIN_START)/FLAG_SPACING-.5)
 	var end_flag := ceili((end-MAIN_START)/FLAG_SPACING-.5)
@@ -728,7 +1107,7 @@ func _build_canopy_flags(first: float,end: float) -> void:
 	for i in range(first_flag,end_flag):
 		var s := MAIN_START+(i+.5)*FLAG_SPACING
 		# Mount just behind the front fascia on the sloped canopy.
-		positions.append(_flag_pole(s,18.0,25.1))
+		positions.append(_flag_pole(s,front,roof+.1))
 	_add_flags(positions,first_flag)
 
 func _build_paving(sections: Array,front: float,rear: float) -> void:

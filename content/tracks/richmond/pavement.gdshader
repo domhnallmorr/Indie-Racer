@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://shared/materials/track/road_wear.gdshaderinc"
 
 uniform sampler2D asphalt_texture : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform bool racing_surface = false;
@@ -37,6 +38,7 @@ void fragment() {
 	vec3 blended_aggregate=texture(asphalt_texture,asphalt_uv,2.4).rgb;
 	vec3 base=mix(blended_aggregate,aggregate,0.46);
 	float asphalt_height=dot(base,vec3(0.333333));
+	base=racing_surface ? mix(vec3(.16,.155,.145),base,.34) : service_asphalt(base);
 	float weather=surface_noise(p*0.065)*0.65+surface_noise(p*0.4)*0.35;
 	base*=brightness*(0.91+0.18*weather);
 	float rubber=0.0;
@@ -54,20 +56,10 @@ void fragment() {
 		base*=1.0-max(seam*0.17,crack*0.26);
 		base*=1.0+resurfacing(UV,p,UV2.y);
 
-		// Entry and exit rubber fans out from the low groove at each apex.
-		float first_turn=smoothstep(182.0,236.0,s)*(1.0-smoothstep(535.0,585.0,s));
-		float second_turn=smoothstep(758.0,816.0,s)*(1.0-smoothstep(1110.0,1164.0,s));
-		float first_line=mix(0.69,0.12,smoothstep(206.0,358.0,s))+0.55*smoothstep(466.0,569.0,s);
-		float second_line=mix(0.58,0.12,smoothstep(760.0,885.0,s))+0.54*smoothstep(1008.0,1140.0,s);
-		float curve_coverage=first_turn+second_turn;
-		float groove_fraction=0.46*(1.0-curve_coverage)+first_turn*first_line+second_turn*second_line;
-		float meander=(surface_noise(vec2(s*0.031,9.3))-0.5)*0.66;
-		float groove_distance=abs(lateral-UV2.y*groove_fraction+meander);
-		float feather=mix(2.9,4.6,curve_coverage*(1.0-UV2.x*0.5));
-		float buildup=1.0-smoothstep(0.7,feather+aa,groove_distance);
-		float tire_lines=1.0-smoothstep(0.14,0.55+aa,abs(groove_distance-0.82));
-		float variation=surface_noise(vec2(s*0.09,lateral*2.7));
-		rubber=(0.79*buildup+0.21*tire_lines)*(0.10+0.90*curve_coverage)*(0.74+0.26*variation);
+		float offset=lateral-UV2.y*COLOR.a;
+		float turn=smoothstep(.12,.8,UV2.x);
+		rubber=racing_groove(UV,offset,turn,weather);
+		base*=1.0-loose_rubber(p,offset,turn);
 		// Paint is in the road material, so it follows every bank and cannot z-fight.
 		float divider=min(abs(lateral-UV2.y*0.25),min(abs(lateral-UV2.y*0.5),abs(lateral-UV2.y*0.75)));
 		vec2 chips=vec2(s*7.0,lateral*18.0);
@@ -90,6 +82,6 @@ void fragment() {
 	ALBEDO=mix(base,vec3(0.73,0.72,0.66),paint);
 	EMISSION=ALBEDO*richmond_floodlight(COLOR.rgb)*0.82;
 	NORMAL=surface_bump(VERTEX,NORMAL,asphalt_height,0.008);
-	ROUGHNESS=0.97-0.11*rubber;
+	ROUGHNESS=0.97-0.20*rubber;
 	SPECULAR=0.12;
 }

@@ -5,11 +5,26 @@ var vehicle: Node3D
 @export var tyre_material: Material
 var wheels: Array[Dictionary] = []
 static var branding: StandardMaterial3D
-static var inner_rim: CylinderMesh
-static var brake_finish: StandardMaterial3D
+const RIMS := preload("res://content/vehicles/open_wheel/models/rims_2001.glb")
+const RIM_FINISH := preload("res://content/vehicles/open_wheel/materials/indy_rim.tres")
+static var rim_meshes: Dictionary[String, Mesh] = {}
+static var shade_mesh: PlaneMesh
+var contact_shade: MeshInstance3D
 
 func _ready() -> void:
 	vehicle = get_parent()
+	wheels = fit_wheels(vehicle.get_node("Visual"), tyre_material)
+	if wheels.size() == 4:
+		_add_contact_shade()
+
+## The showroom uses the same rims and sidewalls without a driving simulation.
+static func fit_wheels(visual: Node3D, rubber: Material = null) -> Array[Dictionary]:
+	var fitted: Array[Dictionary] = []
+	if rim_meshes.is_empty():
+		var rims := RIMS.instantiate()
+		for axle in ["Front", "Rear"]:
+			rim_meshes[axle] = (rims.get_node(axle) as MeshInstance3D).mesh
+		rims.free()
 	if branding == null:
 		branding = StandardMaterial3D.new()
 		branding.albedo_texture = preload("res://content/vehicles/open_wheel/liveries/tyre_firestone.png")
@@ -17,60 +32,65 @@ func _ready() -> void:
 		branding.alpha_scissor_threshold = .3
 		branding.roughness = 1.0
 		branding.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	if inner_rim == null:
-		# The recessed barrel closes the gap between the imported rim and the tyre bead.
-		inner_rim = CylinderMesh.new()
-		inner_rim.top_radius = .220
-		inner_rim.bottom_radius = .220
-		inner_rim.height = .17
-		inner_rim.radial_segments = 48
-		inner_rim.rings = 0
-		var barrel_finish := StandardMaterial3D.new()
-		barrel_finish.albedo_color = Color("151619")
-		barrel_finish.roughness = .78
-		inner_rim.material = barrel_finish
+	var lettering := branding
+	if rubber != null:
+		# Subdue the bright sidewall ink on the player's worn slicks only.
+		lettering = branding.duplicate()
+		lettering.albedo_color = Color("c2bfb4")
+		lettering.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	for axle in ["Front", "Rear"]:
 		for side in ["Left", "Right"]:
-			var wheel := vehicle.get_node("Visual").find_child("Wheel" + axle + side, true, false) as MeshInstance3D
+			var wheel := visual.find_child("Wheel" + axle + side, true, false) as MeshInstance3D
 			if wheel == null:
 				continue
-			if tyre_material != null:
-				wheel.set_surface_override_material(0, tyre_material)
-			var barrel := MeshInstance3D.new()
-			barrel.name = "InnerRim"
-			barrel.mesh = inner_rim
-			barrel.rotation.z = PI * .5
-			barrel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			wheel.add_child(barrel)
+			if rubber != null:
+				wheel.set_surface_override_material(0, rubber)
 			var rim := wheel.get_node_or_null("RimAssembly" + axle + side) as MeshInstance3D
 			if rim != null:
-				for surface in range(rim.mesh.get_surface_count()):
-					var finish := rim.get_active_material(surface) as StandardMaterial3D
-					if finish == null or finish.resource_name != "SuspensionMetal":
-						continue
-					if brake_finish == null:
-						# A dull brake rotor avoids a sharp sky reflection behind the spokes.
-						brake_finish = finish.duplicate()
-						brake_finish.roughness = .70
-						brake_finish.metallic = .42
-					rim.set_surface_override_material(surface, brake_finish)
+				# Preserve the handed assembly transform and the existing hub pivot.
+				rim.mesh = rim_meshes[axle]
+				rim.material_override = RIM_FINISH
 			var bounds := wheel.mesh.get_aabb()
 			var radius := bounds.size.y * .5
-			wheels.append({"node":wheel, "basis":wheel.basis, "radius":radius, "angle":0.0})
+			fitted.append({"node":wheel, "basis":wheel.basis, "radius":radius, "angle":0.0})
 			for face in [-1.0, 1.0]:
 				var marking := MeshInstance3D.new()
 				marking.name = "FirestoneInner" if (face > 0) == (side == "Left") else "FirestoneOuter"
 				var quad := QuadMesh.new()
 				quad.size = Vector2.ONE * radius * 2.0
 				marking.mesh = quad
-				marking.material_override = branding
+				marking.material_override = lettering
 				marking.position.x = (bounds.end.x if face > 0 else bounds.position.x) + face * .0025
 				marking.rotation.y = face * PI / 2.0
 				marking.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				wheel.add_child(marking)
+	return fitted
+
+func _add_contact_shade() -> void:
+	if shade_mesh == null:
+		var shade := ShaderMaterial.new()
+		shade.shader = preload("res://content/vehicles/open_wheel/materials/contact_shade.gdshader")
+		shade_mesh = PlaneMesh.new()
+		shade_mesh.size = Vector2(2.4,4.3)
+		shade_mesh.material = shade
+	contact_shade = MeshInstance3D.new()
+	# Stay with the wheels when the suspension reparents the bodywork.
+	contact_shade.name = "WheelContactShade"
+	contact_shade.mesh = shade_mesh
+	contact_shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	contact_shade.visibility_range_end = 65.0
+	contact_shade.position = Vector3(0,.012,(wheels[0].node.position.z + wheels[2].node.position.z)*.5)
+	vehicle.get_node("Visual").add_child(contact_shade)
 
 func _process(delta: float) -> void:
-	if not vehicle.human_controlled:
+	if tyre_material != null and contact_shade != null:
+		# The player's suspension moves the wheel centres relative to Visual.
+		var height := 0.0
+		for wheel in wheels:
+			height += wheel.node.position.y - wheel.radius
+		contact_shade.position.y = height * .25 + .012
+	# The standalone vehicle scene has no driver flag. Only AI cars use the clock.
+	if vehicle.get("human_controlled") == false:
 		delta = ai_clock.advance(delta)
 		if delta <= 0.0: return
 	advance_distance(float(vehicle.get("speed_mps")) * delta)

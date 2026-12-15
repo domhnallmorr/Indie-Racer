@@ -87,14 +87,14 @@ def paint(p, normal, name):
         elif 'FrontEndplate' in name:
             decals = [(klein_white, -2.035, .16, .28, .05)]
         else:
-            decals = [(motorola, .38, .31, 1.25, .19),
+            decals = [(motorola, .36, .295, 1.05, .19),
                       (arch_white, .77, .64, .76, .095),
                       (arch_blue, -.30, .54, .46, .06),
-                      (symbol, .76, .82, .19, .15),
-                      (number, .40, .86, .22, .17),
+                      (symbol, .74, .762, .14, .11),
+                      (number, .49, .818, .21, .135),
                       (driver, -.40, .465, .37, .024),
                       (firehawk, 1.18, .49, .28, .028),
-                      (oldsmobile, .61, .96, .27, .025)]
+                      (oldsmobile, .92, .724, .19, .023)]
         for art, cz, cy, w, h in decals:
             overlay(c, art, (z - cz) / w * (-1 if normal[0] > 0 else 1) + .5, .5 - (y - cy) / h)
     if normal[1] > .45:

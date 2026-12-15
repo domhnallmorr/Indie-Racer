@@ -215,9 +215,13 @@ class Layout:
             f = (lateral-ds[j])/(ds[j+1]-ds[j])
             p = mix(rows[j], rows[j+1], f)
             return [round(p[0],5),round(p[1]+lift,5),round(p[2],5)]
-        else:
-            blend = smooth((d-APRON_EDGE)/HEIGHT_BLEND)
-            y = apron[1]*(1-blend)+(PIT_DATUM+self.native_height(s,d))*blend
+        # The PTF lifts the whole backstretch about 3 m relative to pit road.
+        # Anchor that section to the retained apron or its longitudinal rise
+        # becomes a ramp *across* the grass. Shift the entire cross-section
+        # together, preserving the local grade and the lower pit-road datum.
+        datum = min(PIT_DATUM, apron[1]-self.native_height(s, APRON_EDGE))
+        blend = smooth((d-APRON_EDGE)/HEIGHT_BLEND)
+        y = apron[1]*(1-blend)+(datum+self.native_height(s,d))*blend
         return [round(x,5),round(y+lift,5),round(z,5)]
 
     def boundary(self, s, a, b, mode=0):
@@ -387,7 +391,7 @@ def build(source_folder=None):
     provenance=read('source.json')
     provenance['changes']='Native TRK plan and elevations including banking transitions and longitudinal undulations. Uniform vertical translation only on the oval. Authored constant-width road, outer wall and timing; NR2003-adapted pit geometry and access, detailed in pit_geometry. Original textures, scenery and stock-car speed profiles excluded.'
     provenance['pit_geometry']={'source':'pit_source.json','sha256':hashlib.sha256((PACKAGE/'pit_source.json').read_bytes()).hexdigest(),
-                                'changes':'NR2003 PTF pit surface/material boundaries, grass islands and positive-lateral ground walls; PIT0 route and 43 track.ini stalls. Rigid fit plus local reference correction to retained ICR2 oval; 28 m lateral height blend into NR pit heights translated to a +0.25 m floor. NR road datum offset by 5.1844 m to match retained ICR2 road edges. Original art and LP speeds excluded.'}
+                                'changes':'NR2003 PTF pit surface/material boundaries, grass islands and positive-lateral ground walls; PIT0 route and 43 track.ini stalls. Rigid fit plus local reference correction to retained ICR2 oval; 28 m lateral blend to +0.25 m pit datum, lowering elevated PTF cross-sections to match the local apron. NR road datum offset by 5.1844 m to match retained ICR2 road edges. Original art and LP speeds excluded.'}
     for name,data in [('geometry.json',geometry),('ai/reference_paths.json',paths),('session.json',session),('manifest.json',manifest),('source.json',provenance)]:write(name,data)
     print(f'Chicagoland NR2003 pits: {len(boxes)} stalls; {len(paths["pit_path"])} route samples; rigid fit RMS {layout.fit_rms:.3f} m; retained ICR2 road/apron.')
 

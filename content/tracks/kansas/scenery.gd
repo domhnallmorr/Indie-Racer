@@ -11,11 +11,9 @@ var _group: Node3D
 var _stand_offset := 12.0
 var _stand_lift := 0.0
 const SurfaceMaterials = preload("res://content/tracks/kansas/surface_materials.gd")
-const SPECTATOR_SHADER = preload("res://content/tracks/phoenix/crowd_sprite.gdshader")
-const CROWD_FILL := 0.74
 const CROWD_BAYS_PER_BATCH := 5
-const SHIRT_COLORS := ["7890a2", "c5bc9f", "a7a8a2", "476c86",
-	"987c62", "8c554b", "576b55", "d3c6af"]
+const SHIRT_COLORS := ["768795", "aaa28c", "939387", "526779",
+	"876f5e", "795344", "586851", "b3a68e"]
 const BACKSTRETCH_ACCESS := [995.0, 1202.0, 1408.0]
 const ACCESS_HALF_WIDTH := 5.0
 const ACCESS_SHOULDER := 17.0
@@ -25,8 +23,9 @@ const BANK_OFFSETS := [0.0, 6.0, 12.0, 28.0, 48.0, 62.0, 69.0, 85.0, 100.0,
 	107.0, 135.0, 180.0, 210.0]
 var _crowd_quad: QuadMesh
 var _crowd_random := RandomNumberGenerator.new()
+var _wheel_mesh: CylinderMesh
 
-func build(data: Dictionary) -> void:
+func build(data: Dictionary, infield_fence: Array) -> void:
 	var apron: Array = []
 	var pits: Array = []
 	for strip in data.strips:
@@ -44,12 +43,24 @@ func build(data: Dictionary) -> void:
 		["Roof","477db7"],["Glass","243843"],["White","d6d4c6"],
 		["Blue","3567af"],["Gold","c7b772"],["Asphalt","464b48"],
 		["Red","8d4340"],["Rubber","282e30"],["CampGravel","817a69"],
+		["RVWhite","e3e1d4"],["RVSand","c1b29a"],["RVSilver","aeb3b1"],
+		["RVTeal","416767"],["RVMaroon","744449"],["VehicleTrim","3e4242"],
+		["WheelHub","9a9d96"],["Door","858984"],["BayInterior","333b3d"],
+		["RoadPaint","afab96"],["GaragePaint","b29b58"],["SignalAmber","e7ae65"],
 		["Foliage","354e33"],["Leaves","4c6341"],["Bark","615747"]]:
 		var material := StandardMaterial3D.new()
 		material.albedo_color = Color(pair[1])
 		material.roughness = 1.0
 		material.metallic_specular = 0.05
 		_materials[pair[0]] = material
+	_materials["Glass"].roughness = 0.46
+	_materials["Glass"].metallic_specular = 0.25
+	_wheel_mesh = CylinderMesh.new()
+	_wheel_mesh.top_radius = 1.0
+	_wheel_mesh.bottom_radius = 1.0
+	_wheel_mesh.height = 1.0
+	_wheel_mesh.radial_segments = 12
+	_wheel_mesh.rings = 0
 	var bleachers := ShaderMaterial.new()
 	bleachers.shader = preload("res://content/tracks/kansas/bleachers.gdshader")
 	bleachers.set_shader_parameter("lettering",preload("res://content/tracks/kansas/seat_lettering.svg"))
@@ -64,8 +75,8 @@ func build(data: Dictionary) -> void:
 	_build_paddock()
 	if not Engine.is_editor_hint() and get_tree().root.get_meta("roster_selection", {}).get("session_mode") == "race":
 		_crowd_random.seed = 20010708
-		var material := ShaderMaterial.new()
-		material.shader = SPECTATOR_SHADER
+		var material := preload("res://shared/materials/grandstand_crowd.gd").create()
+		material.set_shader_parameter("distance_softening", 0.7)
 		_crowd_quad = QuadMesh.new()
 		_crowd_quad.size = Vector2(0.66, 1.24)
 		_crowd_quad.material = material
@@ -77,10 +88,12 @@ func build(data: Dictionary) -> void:
 	_build_stand("TurnFourEnd",-540.0,-482.0,42,10.0)
 	_build_press_box()
 	_build_fence()
+	_build_infield_fence(infield_fence)
 	_build_frontstretch()
 	_build_lights()
 	_build_scoreboard()
 	_build_camping()
+	_build_venue_approaches()
 	_build_trees()
 	_builders.clear()
 	_wall.clear()
@@ -278,12 +291,15 @@ func _build_crowd_batch(start: float, bay_width: float, first_bay: int, end_bay:
 	var seat_width := bay_width - 1.2
 	var seats_per_row := floori(seat_width / 0.68)
 	var capacity := (end_bay - first_bay) * seats_per_row * rows
+	var section_position := absf(start + (first_bay + end_bay) * 0.5 * bay_width)
+	var fill := lerpf(0.82, 0.44, smoothstep(120.0, 545.0, section_position))
+	fill += 0.07 * sin(section_position * 0.054)
 	var sprites := MultiMesh.new()
 	sprites.transform_format = MultiMesh.TRANSFORM_3D
 	sprites.use_colors = true
 	sprites.use_custom_data = true
 	sprites.mesh = _crowd_quad
-	sprites.instance_count = roundi(capacity * CROWD_FILL)
+	sprites.instance_count = roundi(capacity * fill)
 	var seats_left := capacity
 	var spectator := 0
 	for bay in range(first_bay, end_bay):
@@ -355,6 +371,34 @@ func _build_fence() -> void:
 	_commit()
 	caution_lights.build(_group)
 
+func _build_infield_fence(strips: Array) -> void:
+	_begin_group("InfieldCatchFence")
+	var distance := 0.0
+	var next_post := 0.0
+	var previous_end := Vector3.INF
+	for rows in strips:
+		var start := (_v(rows[0][0]) + _v(rows[0][3])) * 0.5
+		if not start.is_equal_approx(previous_end):
+			distance = 0.0
+			next_post = 0.0
+		for i in range(rows.size() - 1):
+			var a := (_v(rows[i][0]) + _v(rows[i][3])) * 0.5
+			var b := (_v(rows[i + 1][0]) + _v(rows[i + 1][3])) * 0.5
+			var top_a := (_v(rows[i][1]) + _v(rows[i][2])) * 0.5
+			var top_b := (_v(rows[i + 1][1]) + _v(rows[i + 1][2])) * 0.5
+			var length := a.distance_to(b)
+			if length <= 0.001:
+				continue
+			_quad("Wire", a, b, top_b, top_a, Vector2(distance, 0), Vector2(distance + length, top_b.y - b.y))
+			_beam("Steel", top_a, top_b, 0.022)
+			while next_post < distance + length:
+				var t := (next_post - distance) / length
+				_beam("Steel", a.lerp(b, t), top_a.lerp(top_b, t), 0.055)
+				next_post += 4.0
+			distance += length
+		previous_end = (_v(rows[-1][0]) + _v(rows[-1][3])) * 0.5
+	_commit()
+
 func _nearest_row(rows: Array, point: Vector3) -> int:
 	var best := 0
 	var distance := INF
@@ -398,7 +442,14 @@ func _build_infield(apron: Array, pits: Array, imported_boundary: Array = []) ->
 	_commit("Grass")
 
 func _garage(base: Vector3, width: float, depth: float) -> void:
-	_box("Cream",base+Vector3.UP*2.2,Vector3(width,4.4,depth))
+	_box("BayInterior", base + Vector3.UP * 2.2, Vector3(width - 0.68, 4.4, depth - 3.8))
+	for x in [-width * 0.5 + 0.18, width * 0.5 - 0.18]:
+		_box("Cream", base + Vector3(x, 2.2, 0), Vector3(0.36, 4.4, depth))
+		var gable_x: float = base.x + x + signf(x) * 0.181
+		_triangle("Cream", Vector3(gable_x, base.y + 4.4, base.z + signf(x) * depth * 0.5),
+			Vector3(gable_x, base.y + 5.48, base.z), Vector3(gable_x, base.y + 4.4, base.z - signf(x) * depth * 0.5))
+	for x in range(-48, 49, 24):
+		_box("RVSilver", base + Vector3(x, 5.59, 0), Vector3(2.2, 0.35, 1.1))
 	for side in [-1.0,1.0]:
 		var a := base+Vector3(-width*0.5-0.6,4.55,side*(depth*0.5+0.6))
 		var b := base+Vector3(width*0.5+0.6,4.55,side*(depth*0.5+0.6))
@@ -406,10 +457,25 @@ func _garage(base: Vector3, width: float, depth: float) -> void:
 		var d := base+Vector3(-width*0.5-0.6,5.5,0)
 		if side < 0: _quad("Roof",a,d,c,b)
 		else: _quad("Roof",a,b,c,d)
-		_box("DarkSteel",base+Vector3(0,4.2,side*(depth*0.5+0.05)),Vector3(width,0.5,0.16))
-		for i in range(int(width/6)):
-			var x := -width*0.5+3+i*6
-			_box("Glass",base+Vector3(x,1.65,side*(depth*0.5+0.025)),Vector3(4.3,3.3,0.06))
+		var facade: float = side * depth * 0.5
+		_box("Cream", base + Vector3(0, 3.98, facade), Vector3(width, 1.0, 0.28))
+		_box("DarkSteel", base + Vector3(0, 4.44, facade + side * 0.18), Vector3(width, 0.19, 0.3))
+		var bays := floori(width / 6.0)
+		var bay_width := width / bays
+		for i in range(bays):
+			var x := -width * 0.5 + (i + 0.5) * bay_width
+			var is_open := posmod(i + roundi(base.z) + int(side), 8) in [0, 3]
+			_box("Cream", base + Vector3(x - bay_width * 0.5 + 0.42, 1.75, facade), Vector3(0.84, 3.5, 0.28))
+			var door_bottom := 2.72 if is_open else 0.04
+			_box("Door", base + Vector3(x + 0.42, (3.53 + door_bottom) * 0.5, facade - side * 0.15),
+				Vector3(bay_width - 0.83, 3.53 - door_bottom, 0.11))
+			for height in [0.65, 1.19, 1.73, 2.27, 2.81, 3.35]:
+				if height > door_bottom:
+					_box("DarkSteel", base + Vector3(x + 0.42, height, facade - side * 0.089), Vector3(bay_width - 0.91, 0.032, 0.014))
+			if is_open:
+				_box("Red", base + Vector3(x - 1.29, 0.58, facade + side * 0.85), Vector3(0.72, 1.16, 0.53))
+				_box("DarkSteel", base + Vector3(x - 1.29, 1.17, facade + side * 0.85), Vector3(0.75, 0.08, 0.56))
+				_box("GaragePaint", base + Vector3(x + 2.4, 0.025, facade + side * 1.85), Vector3(0.11, 0.016, 2.9))
 
 # Broad earthwork slopes, not a flat plane with green colouring. The profile
 # follows the outside wall but never changes the source road or wall heights.
@@ -514,6 +580,13 @@ func _build_press_box() -> void:
 			_arc_box("Glass",s-6.8,s+6.8,85.97,86.10,h+0.8,h+3.2)
 			_arc_box("Gold",s-7.0,s+7.0,69.8,70.1,h,h+0.8)
 			_arc_box("Gold",s-7.0,s+7.0,85.9,86.2,h,h+0.8)
+			for mullion in [-4.6, 0.0, 4.6]:
+				_arc_box("Steel", s + mullion - 0.095, s + mullion + 0.095, 69.78, 70.0, h + 0.78, h + 3.25)
+				_arc_box("Steel", s + mullion - 0.095, s + mullion + 0.095, 85.94, 86.17, h + 0.78, h + 3.25)
+			_arc_box("Cream", s - 6.95, s + 6.95, 69.52, 70.05, h + 0.71, h + 0.89)
+		if i % 4 == 0:
+			_arc_box("DarkSteel", s - 1.55, s + 1.55, 85.96, 86.12, 29.12, 31.7)
+			_arc_box("Cream", s - 1.9, s + 1.9, 85.93, 87.6, 31.68, 31.9)
 		_arc_box("Gold",s-7.0,s+7.0,68.8,87.2,40.4,41.1)
 		for d in [-6.0,6.0]:
 			var foot := _bank_point(s,78.0+d)
@@ -539,15 +612,70 @@ func _build_press_box() -> void:
 	_label("KANSAS SPEEDWAY",sign_base,0.047,PI)
 	_commit()
 
-func _hauler(center: Vector3, index: int) -> void:
-	var colour: String = ["White","Blue","White","Red"][index%4]
-	_box(colour,center+Vector3.UP*2.0,Vector3(3.1,3.8,15.0))
-	_box("White",center+Vector3.UP*3.96,Vector3(3.15,0.13,15.1))
-	_box(colour,center+Vector3(0,1.6,10),Vector3(2.8,2.8,4.4))
-	_box("Glass",center+Vector3(0,2.2,12.24),Vector3(2.4,0.85,0.06))
-	for z in [-5.0,5.0,10.0]:
-		for side in [-1.0,1.0]:
-			_box("Rubber",center+Vector3(side*1.52,0.55,z),Vector3(0.25,1.0,1.1))
+func _vehicle_box(material: String, origin: Vector3, basis: Basis, offset: Vector3, size: Vector3) -> void:
+	_box(material, origin + basis * offset, size, basis)
+
+func _vehicle_shell(material: String, origin: Vector3, basis: Basis, width: float,
+		length: float, sill: float, roof: float, bevel: float) -> void:
+	# A short roof chamfer catches light across the body and rounds the corners.
+	var half_width := width * 0.5
+	var half_length := length * 0.5
+	var outline := [Vector2(-half_width, -half_length + bevel), Vector2(-half_width, half_length - bevel),
+		Vector2(-half_width + bevel, half_length), Vector2(half_width - bevel, half_length),
+		Vector2(half_width, half_length - bevel), Vector2(half_width, -half_length + bevel),
+		Vector2(half_width - bevel, -half_length), Vector2(-half_width + bevel, -half_length)]
+	var rails: Array[PackedVector3Array] = []
+	for height in [sill, roof - bevel, roof]:
+		var rail := PackedVector3Array()
+		var inset := 0.89 if height == roof else 1.0
+		for point in outline:
+			rail.append(origin + basis * Vector3(point.x * inset, height, point.y * (0.985 if height == roof else 1.0)))
+		rails.append(rail)
+	for i in range(outline.size()):
+		var next := (i + 1) % outline.size()
+		_quad(material, rails[0][next], rails[1][next], rails[1][i], rails[0][i])
+		_quad(material, rails[1][next], rails[2][next], rails[2][i], rails[1][i])
+	for i in range(1, outline.size() - 1):
+		_triangle(material, rails[2][0], rails[2][i], rails[2][i + 1])
+	var floor_rail := rails[0]
+	_quad(material, floor_rail[0], floor_rail[5], floor_rail[4], floor_rail[1])
+	_quad(material, floor_rail[1], floor_rail[4], floor_rail[3], floor_rail[2])
+	_quad(material, floor_rail[5], floor_rail[0], floor_rail[7], floor_rail[6])
+
+func _vehicle_axle(origin: Vector3, basis: Basis, lateral: float, z: float, radius: float) -> void:
+	var axle := basis * Basis(Vector3.FORWARD, PI * 0.5)
+	var tire_basis := axle * Basis.from_scale(Vector3(radius, 0.28, radius))
+	var hub_basis := axle * Basis.from_scale(Vector3(radius * 0.52, 0.05, radius * 0.52))
+	for side in [-1.0, 1.0]:
+		var wheel := origin + basis * Vector3(side * lateral, radius, z)
+		_builder("Rubber").append_from(_wheel_mesh, 0, Transform3D(tire_basis, wheel))
+		_builder("WheelHub").append_from(_wheel_mesh, 0, Transform3D(hub_basis, wheel + basis.x * side * 0.146))
+
+func _hauler(center: Vector3, index: int, occupied: bool) -> void:
+	var colour: String = ["RVWhite", "Blue", "RVSilver", "RVMaroon"][index % 4]
+	_vehicle_shell(colour, center, Basis.IDENTITY, 2.59, 14.6, 0.97, 3.95, 0.15)
+	_vehicle_box("RVWhite", center, Basis.IDENTITY, Vector3(0, 3.95, 0), Vector3(2.33, 0.05, 14.25))
+	_vehicle_box("VehicleTrim", center, Basis.IDENTITY, Vector3(0, 0.8, 0.7), Vector3(2.35, 0.32, 13.6))
+	_vehicle_box("Door", center, Basis.IDENTITY, Vector3(0, 2.31, -7.31), Vector3(2.22, 2.47, 0.06))
+	for side in [-1.0, 1.0]:
+		_vehicle_box("RVSilver", center, Basis.IDENTITY, Vector3(side * 1.3, 1.35, -0.5), Vector3(0.025, 0.18, 12.35))
+		_vehicle_box("Red", center, Basis.IDENTITY, Vector3(side * 0.98, 1.05, -7.35), Vector3(0.27, 0.15, 0.06))
+	for z in [-5.35, -4.11]:
+		_vehicle_axle(center, Basis.IDENTITY, 1.03, z, 0.50)
+	if occupied:
+		var cab := center + Vector3(0, 0, 7.8)
+		_vehicle_shell(colour, cab, Basis.IDENTITY, 2.48, 3.1, 0.75, 3.28, 0.21)
+		_vehicle_shell(colour, cab + Vector3(0, 0, 2.05), Basis.IDENTITY, 2.06, 1.65, 0.72, 1.78, 0.18)
+		_vehicle_box("Glass", cab, Basis.IDENTITY, Vector3(0, 2.25, 1.56), Vector3(2.12, 0.82, 0.035))
+		_vehicle_box("VehicleTrim", cab, Basis.IDENTITY, Vector3(0, 1.18, 2.89), Vector3(1.42, 0.72, 0.06))
+		for side in [-1.0, 1.0]:
+			_vehicle_box("Glass", cab, Basis.IDENTITY, Vector3(side * 1.25, 2.25, 0.64), Vector3(0.035, 0.75, 1.08))
+			_vehicle_box("RVWhite", cab, Basis.IDENTITY, Vector3(side * 0.86, 1.39, 2.88), Vector3(0.28, 0.24, 0.075))
+		for z in [-1.45, 1.82]:
+			_vehicle_axle(cab, Basis.IDENTITY, 1.02, z, 0.50)
+	else:
+		for side in [-1.0, 1.0]:
+			_vehicle_box("DarkSteel", center, Basis.IDENTITY, Vector3(side * 0.81, 0.48, 4.77), Vector3(0.16, 0.96, 0.16))
 
 func _build_paddock() -> void:
 	_begin_group("Paddock")
@@ -558,7 +686,11 @@ func _build_paddock() -> void:
 	for row in range(3):
 		for side in [-1.0,1.0]:
 			for i in range(15):
-				_hauler(Vector3(side*(82.0+i*14.0),0.12,48.0-row*90.0),i+row)
+				var slot := i + row * 15 + (45 if side > 0 else 0)
+				if slot % 11 in [2, 8]:
+					continue
+				var z := 48.0 - row * 90.0 + 1.5 * sin(slot * 2.71)
+				_hauler(Vector3(side * (82.0 + i * 14.0), 0.12, z), slot, slot % 4 != 0)
 	# Low sandstone-coloured race-control/media buildings on the central axis.
 	_box("Cream",Vector3(0,3.0,83),Vector3(50,5.8,25))
 	_box("Gold",Vector3(0,6.1,83),Vector3(52,0.4,27))
@@ -583,17 +715,80 @@ func _build_paddock() -> void:
 			_beam("Blue",Vector3(x,0.12,z),Vector3(x,4.7,z),0.11)
 	for x in [-55.0,-50.0,-45.0]:
 		_box("White",Vector3(x,1.25,112),Vector3(1.2,2.2,0.8))
+	# Mark the central service lane and protect the walkway at the canopy ends.
+	for z in range(-133, 71, 13):
+		_box("GaragePaint", Vector3(0, 0.145, z), Vector3(0.17, 0.018, 6.0))
+	for side in [-1.0, 1.0]:
+		_box("Concrete", Vector3(side * 44.6, 0.21, -7.0), Vector3(0.38, 0.18, 194.0))
+		for z in [-22.0, 35.0, 68.0]:
+			for x in [9.6, 12.2, 14.8]:
+				_box("GaragePaint", Vector3(side * x, 0.145, z), Vector3(0.62, 0.018, 4.0))
+			_box("Gold", Vector3(side * 16.8, 0.55, z), Vector3(0.16, 0.86, 0.16))
 	_commit()
 
-func _camper(center: Vector3, basis: Basis, index: int) -> void:
-	_box("White",center+Vector3.UP*1.9,Vector3(3.2,3.2,10.0),basis)
-	_box("Cream",center+Vector3.UP*0.7,Vector3(3.25,0.7,10.1),basis)
-	_box("Glass",center+basis.z*5.05+Vector3.UP*2.3,Vector3(2.65,1.0,0.08),basis)
-	for side in [-1.0,1.0]:
-		_box("Blue" if index%3 == 0 else "Glass",center+basis.x*side*1.64+Vector3.UP*2.1,Vector3(0.06,0.8,7),basis)
-	for z in [-3.1,3.1]:
-		for side in [-1.0,1.0]:
-			_box("Rubber",center+basis.x*side*1.6+basis.z*z+Vector3.UP*0.55,Vector3(0.24,1.0,1.1),basis)
+func _camper(center: Vector3, basis: Basis, index: int, hitched := false) -> void:
+	var style := index % 3
+	var paint: String = ["RVWhite", "RVSand", "RVWhite", "RVSilver"][index % 4]
+	var stripe: String = ["RVTeal", "RVMaroon", "Blue", "DarkSteel"][floori(index / 3.0) % 4]
+	var length: float = [10.6, 8.6, 7.8][style]
+	var roof: float = [3.38, 3.16, 2.94][style]
+	var width: float = [2.59, 2.54, 2.43][style]
+	var nose := length * 0.5
+	var cab_forward := 0.0
+	if style == 1:
+		# The cab-over bunk projects above a narrower van cab and hood.
+		_vehicle_shell(paint, center, basis, width, length - 1.55, 0.64, roof, 0.25)
+		_vehicle_shell(paint, center + basis.z * (nose - 0.9), basis, width, 1.95, 2.24, roof - 0.07, 0.24)
+		cab_forward = nose - 0.51
+		_vehicle_shell(paint, center + basis.z * cab_forward, basis, 1.98, 1.9, 0.58, 2.23, 0.16)
+		_vehicle_shell(paint, center + basis.z * (cab_forward + 1.05), basis, 1.85, 0.94, 0.58, 1.25, 0.12)
+		_vehicle_box("Glass", center, basis, Vector3(0, 1.82, cab_forward + 0.96), Vector3(1.71, 0.59, 0.06))
+		_vehicle_box("VehicleTrim", center, basis, Vector3(0, 0.8, cab_forward + 1.54), Vector3(1.64, 0.25, 0.06))
+		for side in [-1.0, 1.0]:
+			_vehicle_box("Glass", center, basis, Vector3(side * 1.0, 1.83, cab_forward + 0.34), Vector3(0.04, 0.56, 1.0))
+			_vehicle_box("RVWhite", center, basis, Vector3(side * 0.71, 0.97, cab_forward + 1.54), Vector3(0.24, 0.17, 0.06))
+	else:
+		_vehicle_shell(paint, center, basis, width, length, 0.63, roof, 0.26)
+	if style == 0:
+		for side in [-1.0, 1.0]:
+			_vehicle_box("Glass", center, basis, Vector3(side * 0.51, 2.44, nose + 0.018), Vector3(0.95, 0.87, 0.04))
+			_vehicle_box("RVWhite", center, basis, Vector3(side * 0.87, 1.04, nose + 0.045), Vector3(0.34, 0.19, 0.07))
+			_vehicle_box("VehicleTrim", center, basis, Vector3(side * 1.42, 2.32, nose - 0.28), Vector3(0.19, 0.28, 0.22))
+		_vehicle_box("VehicleTrim", center, basis, Vector3(0, 0.78, nose + 0.07), Vector3(2.12, 0.22, 0.18))
+	if style == 2:
+		_vehicle_box("RVSilver", center, basis, Vector3(0, 0.53, nose + 0.51), Vector3(0.7, 0.14, 1.28))
+		_vehicle_box("Glass", center, basis, Vector3(0, 1.98, nose + 0.02), Vector3(1.31, 0.59, 0.06))
+		if hitched:
+			var truck := center + basis.z * (nose + 3.75)
+			_vehicle_shell(stripe, truck, basis, 1.94, 5.18, 0.41, 1.18, 0.13)
+			_vehicle_shell(stripe, truck + basis.z * 0.25, basis, 1.84, 2.08, 1.03, 1.94, 0.13)
+			_vehicle_box("Glass", truck, basis, Vector3(0, 1.49, 1.3), Vector3(1.53, 0.55, 0.05))
+			_vehicle_box("VehicleTrim", truck, basis, Vector3(0, 1.18, -1.67), Vector3(1.6, 0.055, 1.36))
+			for side in [-1.0, 1.0]:
+				_vehicle_box("Glass", truck, basis, Vector3(side * 0.93, 1.52, 0.34), Vector3(0.04, 0.48, 1.53))
+				_vehicle_box("RVWhite", truck, basis, Vector3(side * 0.72, 0.89, 2.61), Vector3(0.29, 0.17, 0.06))
+			for z in [-1.68, 1.71]:
+				_vehicle_axle(truck, basis, 0.83, z, 0.40)
+		else:
+			_vehicle_box("DarkSteel", center, basis, Vector3(0, 0.27, nose + 0.82), Vector3(0.15, 0.54, 0.15))
+	var rear := nose - (0.775 if style == 1 else 0.0)
+	_vehicle_box("Glass", center, basis, Vector3(0, roof - 0.87, -rear - 0.02), Vector3(1.23, 0.58, 0.05))
+	_vehicle_box("RVWhite", center, basis, Vector3(0, roof + 0.13, -1.26), Vector3(0.85, 0.28, 1.1))
+	_vehicle_box("RVSilver", center, basis, Vector3(0.35, roof + 0.06, 0.65), Vector3(0.58, 0.14, 0.55))
+	var body_side := width * 0.5
+	for side in [-1.0, 1.0]:
+		_vehicle_box(stripe, center, basis, Vector3(side * (body_side + 0.012), 1.41, 0), Vector3(0.026, 0.29, length - (2.1 if style == 1 else 0.64)))
+		for z in [-rear + 1.12, -0.85, 0.67]:
+			_vehicle_box("VehicleTrim", center, basis, Vector3(side * (body_side + 0.013), roof - 1.0, z), Vector3(0.027, 0.72, 1.30))
+			_vehicle_box("Glass", center, basis, Vector3(side * (body_side + 0.028), roof - 0.99, z), Vector3(0.026, 0.59, 1.16))
+		_vehicle_box("Red", center, basis, Vector3(side * (body_side - 0.32), 0.97, -rear - 0.026), Vector3(0.27, 0.16, 0.06))
+		_vehicle_box("SignalAmber", center, basis, Vector3(side * (body_side + 0.016), 0.87, -rear + 0.65), Vector3(0.04, 0.12, 0.21))
+	_vehicle_box("Door", center, basis, Vector3(body_side + 0.019, 1.51, 1.78), Vector3(0.045, 1.76, 0.78))
+	_vehicle_box("Glass", center, basis, Vector3(body_side + 0.045, 1.99, 1.78), Vector3(0.028, 0.51, 0.58))
+	_vehicle_box("VehicleTrim", center, basis, Vector3(body_side + 0.085, 0.57, 1.78), Vector3(0.25, 0.13, 0.71))
+	var axle_positions: Array = [[-3.20, 3.26], [-2.46, 3.73], [-0.86, 0.16]][style]
+	for z in axle_positions:
+		_vehicle_axle(center, basis, body_side - 0.17 if style != 1 or z < 0 else 0.82, z, 0.43)
 
 func _build_camping() -> void:
 	_begin_group("BackstretchCamping")
@@ -611,32 +806,51 @@ func _build_camping() -> void:
 				var center := _bank_point(s, 74.0 + row * 7.3)
 				var out: Vector3 = _frame(s).out
 				var basis := Basis(Vector3.UP.cross(out), Vector3.UP, out) * Basis(Vector3.UP, PI * 0.5)
-				var length_scale: float = [0.83, 1.0, 0.9, 0.98][(i + row + cluster) % 4]
-				_camper(center, basis * Basis.from_scale(Vector3(0.94, 1.0, length_scale)), i + row + cluster)
-				var trim: String = ["Blue", "Gold", "Red"][(i + cluster) % 3]
-				for side in [-1.0, 1.0]:
-					_box(trim, center + basis.x * side * 1.54 + Vector3.UP * 1.49,
-						Vector3(0.06, 0.24, 8.6 * length_scale), basis)
+				_camper(center, basis * Basis.from_scale(Vector3(0.95, 1.0, 0.87)), i + 2 * row + cluster)
 				if row == 0 and (i + cluster) % 3 == 0:
-					var awning := center + out * 2.55 + Vector3.UP * 2.62
-					_box(trim, awning, Vector3(2.16, 0.09, 4.6), basis)
-					for along in [-2.1, 2.1]:
-						var end: Vector3 = awning + out * 1.04 + basis.z * along
-						_beam("Steel", end - Vector3.UP * 2.60, end, 0.027)
-	# A few motorhomes inside the backstretch give scale to the broad grass verge.
-	for i in range(27):
-		_camper(Vector3(-280.0+i*21.0,0.12,-190.0),Basis.IDENTITY,i)
+					_camper_awning(center, basis, "RVTeal" if cluster % 2 == 0 else "RVSand")
+	# Small groups leave open sightlines and gaps between the campsite entrances.
+	for cluster in range(5):
+		var cluster_x: float = [-249.0, -146.0, -69.0, 89.0, 203.0][cluster]
+		for i in range([5, 4, 4, 5, 6][cluster]):
+			var index := cluster * 5 + i
+			var center := Vector3(cluster_x + i * 9.5 + 0.65 * sin(index * 2.0), 0.12, -195.0 + 1.25 * sin(index * 2.7))
+			var yaw := PI if index % 4 == 1 else 0.0
+			var basis := Basis(Vector3.UP, yaw + 0.065 * cos(index * 2.2))
+			_vehicle_box("CampGravel", center, basis, Vector3(0, 0.012, 0), Vector3(3.2, 0.026, 11.6))
+			_camper(center + Vector3.UP * 0.025, basis, index, yaw == 0.0 and index % 2 == 0)
+			if index % 3 != 2 and index % 4 != 0:
+				_camper_awning(center, basis, "RVMaroon" if cluster % 2 == 0 else "RVTeal")
+			if i == 0 or i == 3:
+				_vehicle_box("Door", center, basis, Vector3(2.5, 0.42, 3.8), Vector3(0.32, 0.84, 0.27))
 	_commit()
+
+func _camper_awning(center: Vector3, basis: Basis, cloth: String) -> void:
+	var inner_a := center + basis * Vector3(1.25, 2.75, -1.72)
+	var inner_b := center + basis * Vector3(1.25, 2.75, 2.22)
+	var outer_a := center + basis * Vector3(3.13, 2.34, -1.72)
+	var outer_b := center + basis * Vector3(3.13, 2.34, 2.22)
+	_quad(cloth, inner_a, outer_a, outer_b, inner_b)
+	_quad(cloth, inner_b - Vector3.UP * 0.025, outer_b - Vector3.UP * 0.025,
+		outer_a - Vector3.UP * 0.025, inner_a - Vector3.UP * 0.025)
+	_beam("RVSilver", outer_a, outer_b, 0.027)
+	for point in [outer_a, outer_b]:
+		_beam("RVSilver", point - Vector3.UP * 2.34, point, 0.025)
 
 func _build_scoreboard() -> void:
 	_begin_group("ScoringPylon")
 	var base := Vector3(0,0.12,-148)
 	_box("DarkSteel",base+Vector3.UP*23.0,Vector3(3.2,46.0,3.2))
 	_box("Blue",base+Vector3.UP*43.0,Vector3(9,5,6))
+	_box("Concrete", base + Vector3.UP * 0.17, Vector3(6.7, 0.34, 5.8))
 	for side in [-1.0,1.0]:
 		var yaw := 0.0 if side > 0 else PI
 		_label("KANSAS",base+Vector3(0,43.0,side*3.06),0.019,yaw)
-		_label("LAP\n001\n\n01  01\n02  04\n03  08\n04  12\n05  21",base+Vector3(0,27.0,side*1.65),0.020,yaw)
+		for row in range(6):
+			var height := 39.0 - row * 3.35
+			_box("BayInterior", base + Vector3(0.0, height, side * 1.65), Vector3(3.1, 2.65, 0.18))
+			var text: String = ["LAP 001", "01   01", "02   04", "03   08", "04   12", "05   21"][row]
+			_label(text, base + Vector3(0, height, side * 1.76), 0.012, yaw)
 	# Small repeated venue boards along the open backstretch crest.
 	for s in [940.0, 1110.0, 1330.0, 1505.0]:
 		var frame := _frame(s)
@@ -644,6 +858,9 @@ func _build_scoreboard() -> void:
 		var basis := Basis(Vector3(out.z,0,-out.x),Vector3.UP,out)
 		var center := _bank_point(s,58.0)+Vector3.UP*2.0
 		_box("Blue",center,Vector3(29,3.5,0.35),basis)
+		for offset in [-10.0, 10.0]:
+			var mount: Vector3 = center + basis.x * offset + out * 0.36
+			_beam("DarkSteel", mount - Vector3.UP * 2.03, mount + Vector3.UP * 1.5, 0.105)
 		_label("KANSAS SPEEDWAY",center-out*0.22,0.018,atan2(-out.x,-out.z))
 	_commit()
 
@@ -667,6 +884,34 @@ func _build_lights() -> void:
 				_box("White",lamp-out*0.34,Vector3(0.65,0.45,0.06),basis)
 	_commit()
 
+func _build_venue_approaches() -> void:
+	_begin_group("VenueApproaches")
+	# Keep exterior paving outside the graded banks and link to their far edge.
+	_box("Asphalt", Vector3(0, -0.184, 532), Vector3(1100, 0.06, 9.5))
+	for s in [-210.0, 210.0]:
+		var entrance := _bank_point(s, 210.0)
+		var junction := Vector3(entrance.x * 1.15, -0.154, 532)
+		var heading := (junction - Vector3(entrance.x, junction.y, entrance.z)).normalized()
+		var shoulder := heading.cross(Vector3.UP) * 4.1
+		entrance.y = junction.y
+		_quad("Asphalt", entrance - shoulder, junction - shoulder, junction + shoulder, entrance + shoulder)
+	for side in [-1.0, 1.0]:
+		var lot_x: float = side * 331.0
+		for z in [574.0, 625.0]:
+			_box("CampGravel", Vector3(lot_x, -0.187, z), Vector3(175, 0.058, 33))
+			_box("Asphalt", Vector3(lot_x, -0.183, z), Vector3(175, 0.064, 7.5))
+			for lane_side in [-1.0, 1.0]:
+				for x in range(-80, 81, 5):
+					_box("RoadPaint", Vector3(lot_x + x, -0.143, z + lane_side * 7.8), Vector3(0.13, 0.014, 5.3))
+		_box("Asphalt", Vector3(lot_x + side * 82, -0.178, 579), Vector3(9, 0.064, 96))
+		# Gravel and steel at the ends of the terrace access tracks.
+		for access in BACKSTRETCH_ACCESS:
+			var foot := _bank_point(access + side * 5.4, 17.0)
+			_box("Concrete", foot + Vector3.UP * 0.08, Vector3(0.53, 0.24, 0.53))
+			_box("DarkSteel", foot + Vector3.UP * 0.76, Vector3(0.14, 1.45, 0.14))
+			_box("SignalAmber", foot + Vector3.UP * 1.48, Vector3(0.16, 0.16, 0.16))
+	_commit()
+
 func _build_trees() -> void:
 	var forest := Node3D.new()
 	forest.name = "DistantTrees"
@@ -674,14 +919,21 @@ func _build_trees() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 2001
 	var poses: Array[Transform3D] = []
-	for i in range(700):
-		var angle := rng.randf_range(-PI,PI)
-		var spread := rng.randf_range(1.0,1.65)
-		var p := Vector3(cos(angle)*880*spread,-0.15,sin(angle)*680*spread)
-		# The front of the facility is open grass parking, not woodland.
-		if p.z > 370: continue
-		var height := rng.randf_range(9.0,18.0)
-		poses.append(Transform3D(Basis.IDENTITY.scaled(Vector3(height*0.53,height,height*0.53)),p))
+	# Loosely spaced groves leave broad uninterrupted fields near the oval.
+	for grove in [Vector4(-920, -180, 125, 210), Vector4(-715, -525, 162, 85),
+			Vector4(-230, -668, 189, 70), Vector4(301, -650, 144, 116),
+			Vector4(730, -583, 154, 128), Vector4(937, -246, 115, 177),
+			Vector4(974, 231, 141, 112), Vector4(-936, 405, 109, 155),
+			Vector4(676, 718, 143, 104), Vector4(-608, 796, 150, 128)]:
+		for i in range(56):
+			var angle := rng.randf_range(-PI, PI)
+			var spread := sqrt(rng.randf())
+			var p := Vector3(grove.x + cos(angle) * grove.z * spread, -0.19,
+				grove.y + sin(angle) * grove.w * spread)
+			var height := rng.randf_range(6.5, 16.0)
+			var width := height * rng.randf_range(0.48, 0.86)
+			var basis := Basis(Vector3.UP, angle) * Basis.from_scale(Vector3(width, height, width * rng.randf_range(0.76, 1.12)))
+			poses.append(Transform3D(basis, p))
 	for layer in range(3):
 		var mesh: PrimitiveMesh
 		if layer == 0:

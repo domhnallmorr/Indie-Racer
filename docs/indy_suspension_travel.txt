@@ -31,7 +31,7 @@ travel at its own axle. Adjusting one bar leaves the other bar and corner
 springs unchanged. The existing symmetric axle roll damping scales with
 sqrt(physical bar scale). This is an authored
 dissipative roll channel, not a reconstruction of physical bar friction.
-F5 and telemetry report the resulting front share of total roll stiffness.
+F6 and telemetry report the resulting front share of total roll stiffness.
 
 Shocks range from 0 to 100, higher meaning stiffer. The reference FL/FR/RL/RR
 values are 85/70/75/65 from the supplied Indy setup. Each corner's effective
@@ -340,7 +340,7 @@ apply to return to the accepted stage-2 roll/pitch model. Uncheck Dynamic
 suspension to compare with the original transfer filters. Both preferences
 save per track in user://mechanical_setups.cfg. Other tracks and AI retain
 their existing support. Changing these settings resets dynamics while parked.
-F5 shows body angles and FL/FR/RL/RR compression relative to loaded ride height.
+F6 shows body angles and FL/FR/RL/RR compression relative to loaded ride height.
 Telemetry records active travel, heave velocity, corner compression/rate,
 actual contact and bump-stop force. The sidecar records profile v6 and rates.
 

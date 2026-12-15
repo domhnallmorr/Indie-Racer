@@ -1,5 +1,6 @@
 @tool
 extends Node3D
+const Surfaces = preload("res://shared/materials/track/surfaces.gd")
 ## Surfaces and collisions share exactly the same imported sample geometry.
 ## Build visuals in the 3D editor too; physics is only needed during play.
 var camera_positions: Array = []
@@ -17,8 +18,9 @@ var _paved_material: ShaderMaterial
 var _wall_material: ShaderMaterial
 var _road_distances := PackedFloat32Array()
 var _corner_weights := PackedFloat32Array()
+var _groove_fractions := PackedFloat32Array()
 var _environment: Environment
-var _sky_material: ProceduralSkyMaterial
+var _sky_material: ShaderMaterial
 var _sun: DirectionalLight3D
 var _floodlights: Node3D
 var _main_grandstand: Node3D
@@ -107,9 +109,16 @@ func _configure_environment() -> void:
 	world.environment = _environment
 	var sky := Sky.new()
 	sky.radiance_size = Sky.RADIANCE_SIZE_32
-	_sky_material = ProceduralSkyMaterial.new()
+	_sky_material = ShaderMaterial.new()
+	_sky_material.shader = preload("res://content/tracks/atlanta/georgia_sky.gdshader")
 	sky.sky_material = _sky_material
 	_environment.sky = sky
+	_environment.fog_enabled = true
+	_environment.fog_mode = Environment.FOG_MODE_DEPTH
+	_environment.fog_depth_begin = 160.0
+	_environment.fog_depth_end = 2100.0
+	_environment.fog_density = .82
+	_environment.fog_sky_affect = 0.0
 	_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	_sun = get_parent().get_node_or_null("Sun") as DirectionalLight3D
 	_apply_lighting(0.0)
@@ -149,17 +158,20 @@ func _apply_lighting(progress: float) -> void:
 	_lighting_progress = progress
 	var sunset := smoothstep(0.0, 0.48, progress)
 	var night := smoothstep(0.40, NIGHT_PROGRESS, progress)
-	_sky_material.sky_top_color = Color("5786af").lerp(Color("52668e"), sunset).lerp(Color("080e22"), night)
-	_sky_material.sky_horizon_color = Color("becbd0").lerp(Color("ed9b69"), sunset).lerp(Color("242e46"), night)
-	_sky_material.ground_bottom_color = Color("2c3029").lerp(Color("101523"), night)
-	_sky_material.ground_horizon_color = _sky_material.sky_horizon_color
-	_sky_material.sun_angle_max = lerpf(30.0, 12.0, sunset)
-	_environment.ambient_light_color = Color("e1e5e7").lerp(Color("a5b4db"), night)
-	_environment.ambient_light_energy = lerpf(0.55, 0.16, night)
+	var horizon := Color("d3e2ea").lerp(Color("ffb57d"), sunset).lerp(Color("293654"), night)
+	_sky_material.set_shader_parameter("horizon",horizon)
+	_sky_material.set_shader_parameter("zenith",Color("326fb0").lerp(Color("445986"), sunset).lerp(Color("080e22"), night))
+	_sky_material.set_shader_parameter("ground",Color("2c3029").lerp(Color("101523"), night))
+	_sky_material.set_shader_parameter("cloud_base",Color("acbfce").lerp(Color("977583"),sunset).lerp(Color("1d2943"),night))
+	_sky_material.set_shader_parameter("cloud_top",Color("fffdfa").lerp(Color("ffd1a0"),sunset).lerp(Color("384460"),night))
+	_environment.fog_light_color = horizon
+	_environment.fog_light_energy = lerpf(.76,.44,night)
+	_environment.ambient_light_color = Color("cedff6").lerp(Color("b2c5e9"), night)
+	_environment.ambient_light_energy = lerpf(0.48, 0.18, night)
 	if _sun != null:
 		_sun.rotation_degrees = Vector3(lerpf(-40.0, 2.0, sunset), lerpf(155.0, 180.0, sunset), 0.0)
-		_sun.light_color = Color.WHITE.lerp(Color("ffad70"), sunset)
-		_sun.light_energy = lerpf(0.85, 0.38, sunset) * (1.0 - night)
+		_sun.light_color = Color("fff3df").lerp(Color("ffad70"), sunset)
+		_sun.light_energy = lerpf(1.05, 0.44, sunset) * (1.0 - night)
 		_sun.visible = night < 1.0
 	if _main_grandstand != null:
 		_main_grandstand.set_night_lighting(smoothstep(0.43, 0.69, progress), night)
@@ -172,13 +184,17 @@ func _apply_lighting(progress: float) -> void:
 func _prepare_materials(data: Dictionary) -> void:
 	_road_material = ShaderMaterial.new()
 	_road_material.shader = preload("res://content/tracks/atlanta/asphalt.gdshader")
+	_road_material.set_shader_parameter("aggregate",preload("res://content/tracks/kansas/textures/asphalt.png"))
 	_paved_material = _road_material.duplicate()
 	_paved_material.set_shader_parameter("racing_surface",false)
 	_wall_material = ShaderMaterial.new()
 	_wall_material.shader = preload("res://content/tracks/atlanta/wall.gdshader")
+	_wall_material.set_shader_parameter("concrete",preload("res://content/tracks/kansas/textures/concrete.png"))
 	var rows: Array = data.strips[0].rows
+	_groove_fractions = Surfaces.groove_fractions(rows,"atlanta")
 	var centers: Array[Vector3] = []
-	for row in rows: centers.append((_v(row[0])+_v(row[-1]))*.5)
+	for row in rows:
+		centers.append((_v(row[0])+_v(row[-1]))*.5)
 	_road_distances.append(0)
 	for i in range(1,centers.size()):
 		_road_distances.append(_road_distances[-1]+centers[i].distance_to(centers[i-1]))
@@ -275,19 +291,24 @@ func _build_strip(data: Dictionary, mat: Material = null) -> void:
 	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
 	builder.set_material(mat)
 	for i in range(rows.size() - 1):
-		for j in range(rows[i].size()-1):
-			var a := _v(rows[i][j])
-			var b := _v(rows[i+1][j])
-			var c := _v(rows[i+1][j+1])
-			var d := _v(rows[i][j+1])
-			var vertices := [a,c,b,a,d,c]
+		# Fan the rounded apron into the single edge of the flat strip at
+		# each end. Both collision meshes then share the exact same edge.
+		var count_a: int = rows[i].size()-1
+		var count_b: int = rows[i+1].size()-1
+		var segments := maxi(count_a,count_b)
+		for j in range(segments):
+			var a := maxi(0,j+count_a-segments)
+			var b := maxi(0,j+count_b-segments)
+			var c := maxi(0,j+1+count_b-segments)
+			var d := maxi(0,j+1+count_a-segments)
 			var row_indices := [i,i+1,i+1,i,i,i+1]
-			var column_indices := [j,j+1,j,j,j+1,j+1]
-			for k in range(6):
-				var p: Vector3 = vertices[k]
+			var column_indices := [a,c,b,a,d,c]
+			for k in range(3 if b == c else 0,3 if a == d else 6):
 				var row_index: int = row_indices[k]
+				var p := _v(rows[row_index][column_indices[k]])
 				if baked_lighting:
-					builder.set_color(Color(light_rows[row_index][column_indices[k]], 0.0, 0.0))
+					var groove := _groove_fractions[row_index] if data.name == "RacingSurface" else 0.0
+					builder.set_color(Color(light_rows[row_index][column_indices[k]], groove, 0.0))
 				if data.name == "RacingSurface":
 					var inner := _v(rows[row_index][-1])
 					var across := _v(rows[row_index][0])-inner
@@ -298,6 +319,10 @@ func _build_strip(data: Dictionary, mat: Material = null) -> void:
 				elif data.name in ["OuterWall","InnerWall","InnerPitWall"]:
 					var distance: float = wall_distances[row_index] if data.name in ["InnerWall","InnerPitWall"] else _road_distances[row_index]
 					builder.set_uv(Vector2(distance,p.y-float(rows[row_index][1][1])))
+					# Columns 1 and 2 form the outer wall's road-facing panel.
+					# Zero on the cap, rear and pit walls keeps them free of rubber.
+					var contact_face: bool = data.name == "OuterWall" and j == 1
+					builder.set_uv2(Vector2(distance/_road_distances[-1],1.0+_corner_weights[row_index]) if contact_face else Vector2.ZERO)
 				else:
 					builder.set_uv(Vector2(p.x,p.z))
 				builder.add_vertex(p)

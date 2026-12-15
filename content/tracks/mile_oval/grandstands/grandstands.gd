@@ -63,15 +63,22 @@ func _stand_mesh() -> ArrayMesh:
 	var d := Vector3(16, 9, 18)
 	var e := Vector3(-16, 0, 18)
 	var f := Vector3(16, 0, 18)
-	# Crowd rows run across the slope; heads face uphill in the texture.
-	_triangle(surface, [a, c, b], [Vector2(0, .495), Vector2(0, .003), Vector2(1, .495)])
-	_triangle(surface, [b, c, d], [Vector2(1, .495), Vector2(0, .003), Vector2(1, .003)])
 	_triangle(surface, [a, e, c], [Vector2(0, .997), Vector2(1, .997), Vector2(1, .505)])
 	_triangle(surface, [b, d, f], [Vector2(0, .997), Vector2(1, .505), Vector2(1, .997)])
 	_triangle(surface, [e, f, c], [Vector2(0, .997), Vector2(1, .997), Vector2(0, .505)])
 	_triangle(surface, [f, d, c], [Vector2(1, .997), Vector2(1, .505), Vector2(0, .505)])
 	surface.generate_normals()
-	return surface.commit()
+	var mesh := surface.commit()
+	var fans := StandardMaterial3D.new()
+	fans.albedo_texture = preload("res://shared/textures/race_fans_bank.png")
+	fans.cull_mode = BaseMaterial3D.CULL_DISABLED
+	fans.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	surface.set_material(fans)
+	_triangle(surface, [a,c,b], [Vector2(0,1),Vector2.ZERO,Vector2.ONE])
+	_triangle(surface, [b,c,d], [Vector2.ONE,Vector2.ZERO,Vector2(1,0)])
+	surface.generate_normals()
+	return surface.commit(mesh)
 
 func _triangle(surface: SurfaceTool, vertices: Array, uvs: Array) -> void:
 	for i in range(3):

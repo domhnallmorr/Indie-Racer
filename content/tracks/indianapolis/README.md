@@ -1,5 +1,26 @@
 # Indianapolis Motor Speedway
 
+The Turn 4 exit has an 8.84 × 6.70 m video board about 99 m down the
+straight opposite H Stand, angled back towards J Stand. Two more boards
+stand over Tower Terrace, two over the Grand Prix garages and one over the
+Media Center. The
+[first installation announcement](https://au.motorsport.com/f1/news/irl-indy-installs-seven-large-screen-video-displays/1734060/)
+gives the screen dimensions. The
+[2000 expansion announcement](https://au.motorsport.com/indycar/news/irl-indianapolis-motor-speedway-installs-more-large-video-screens/1785307/)
+describes the rooftop installations. Locations and supports are estimates.
+All six share a four-second, 16 fps replay of the project's cars from
+two Indianapolis TV positions. The video shader samples a single 8 × 8
+frame atlas without rendering extra views during play. To regenerate it,
+run `godot --path . --script tools/render_indianapolis_replay.gd` with a
+graphical renderer and reimport the WebP.
+
+`turn_four_infield.gd` also builds a TV scaffold, red and white tyre stacks,
+grass lettering, PA speakers and a gated service road to a recovery post
+with a pickup, tow truck, ambulance and crew. These are decorative and add
+no collision bodies. `tools/capture_indianapolis_turn_four.gd` checks the
+displays, paving and wall clearance. With rendering enabled it also saves
+cockpit, trackside and aerial views as `tmp/indianapolis_turn_four_*.png`.
+
 A starter's flag stand sits on the outside wall at the start/finish bricks,
 based on the user's photograph. The approximate 6.3 m-high rounded platform
 has pale tubular rails, a single flanged support column, cantilever braces,
@@ -187,41 +208,107 @@ geometry without rebuilding AI/session data; the full generator also applies it.
 `tools/capture_indianapolis_slow_lane.gd` checks surface/wall collisions and,
 when run with rendering, saves north-end overview and entry images in `tmp`.
 A roughly 30 m scoring pylon sits on the divider 75 m after start/finish.
-Its two faces show decorative position numbers, not live race standings.
-These placements use the supplied photograph as an approximate visual reference.
-Grandstands now include 17 approximate IMS sections: covered Paddock/A/B/E/C
-stands, open H/J stands, the southwest/south/southeast and
-northeast/north/northwest vistas, plus Tower Terrace, Pit Road Terrace and First Turn Terrace.
-They have stepped seating, aisle steps, railings, open steel supports and
-canopy trusses. Populated stands use the same race-day spectator sprites as
-Homestead and Phoenix. The east backstretch retains
-the large gap shown on the reference map. Pit Road Terrace sits 43 m inside
-the racing edge; Tower Terrace sits 32.525 m inside, clear of pit road and boxes.
+Both faces display the first 33 places, with the top eight repeated on the
+Pagoda. The model keeps its original location and uses the game's timing order.
+In races it shows the grid, then the current lap and car numbers. In practice
+and qualifying it shows only classified times. A player without a roster
+number appears as P. The 34th entry in a full field appears on the pylon
+when it reaches the top 33. Two amber reflectors rotate during formation
+and cautions. The starter signals green at starts and restarts, yellow for
+cautions, white on the final lap and chequered at the finish.
+[IMS pylon history](https://www.indianapolismotorspeedway.com/news-multimedia/news/2014/07/22/new-ims-scoring-pylon-combines-old-and-new)
+· [Original caution lights](https://www.indianapolismotorspeedway.com/news-multimedia/news/2014/06/30/new-scoring-pylon-ready-for-new-home-at-ims)
 
-The main covered stand begins 440 m after the geometric Turn 4 exit and runs
-continuously to the midpoint/apex of Turn 1 (766.906 m along the track reference).
-Paddock/A/B/E retain their section names but share exact endpoints, a continuous
-roof and matching tier profiles. The supplied street-view photo guides a 24-row
-lower bowl and separate 20-row upper deck with an open gap, exposed lattice
-girders, columns, knee braces, roof trusses/purlins, pale benches and aisle rails.
-Southwest Vista starts beyond the extended covered stand to avoid overlap.
-Dimensions and steel details are visual approximations. The capture tool checks
-two tiers in each covered section, exact extent/continuity and no scenery collisions.
+### Race weekend scenery
 
-The C Stand placeholder is now a separate 170 m double-tier stand immediately
-upstream of the Paddock, toward Turn 4, with a 10 m gap to the main grandstand.
-The supplied second street-view photo guides its pale lower benches, individual
-cream/red upper seats, glazed upper rear gallery and exposed steel frame.
-The upper tier has 10 rows at 0.30 m rise, half the previous seating depth,
-and is uncovered. Only the rear gallery has a narrow roof with a 0.6 m eave;
-it stops behind the seats. The adjoining main grandstand retains its canopy.
-It occupies reference distances 3576.069–3746.069 m. The capture tool verifies
-the length and gap and saves `indianapolis_stands_c_stand.png` and
-`indianapolis_stands_c_stand_gap.png` in `tmp` for visual review.
+The Turn 3 field has 952 parked vehicles for the race, 571 for qualifying
+and 212 for practice. These are deterministic scenery counts. The rows have
+cross aisles, canopies, folding tables, coolers, food trailers and portable
+toilets. Shared meshes populate the viewing hill alongside the original
+picnic groups. Additional lots, trees, houses and service buildings extend
+the scenery beyond the short chutes.
+
+Pit boards use assigned car numbers. Timing staff and equipment carts use
+the same team colours as the canopies. Photographers and TV crews stand
+behind the pit wall. The garage compound has 24 transporters, support cars
+and May 2001 banners. The wind animation also drives the US flags. A stationary
+broadcast blimp appears over the south end on race day. Private testing omits
+the event crowds, temporary parking, pit boards, officials and airship.
+
+The surface shader layers repaired panels, paired tyre streaks and stronger
+corner-exit wear over the existing groove. Completed laps across the field
+increase the intensity of the rubber, marbles and wall marks. The wear is
+visual and does not change grip or record individual impacts.
+
+Run `godot --path . --script tools/capture_indianapolis_race_day.gd` to
+exercise the timing, flag changes and wear with controlled session events.
+The graphical run saves `tmp/ims_event_*.jpg`. Use `--headless` for assertions
+alone. Add `-- --practice`, `-- --qualifying` or `-- --private_testing` to
+verify the other session types.
+
+### Grandstands for May 2001
+
+The 17 groups use the imported oval as their baseline. The outside front
+straight uses the lower roofline that preceded the 2016 rebuild. The table
+records model dimensions. Row counts, heights and boundaries are estimates
+based on seating guides and period accounts. Distances run from the bricks
+toward Turn 1, with negative values on the approach.
+
+| Stand | Start to end (m) | Lower rows | Upper rows | Roof lip (m) |
+|---|---:|---:|---:|---:|
+| [C](https://indymotorspeedway.com/standmap_c.html) | -447 to -277 | 32 | 10 | 18.4 (suites only) |
+| [Paddock](https://indymotorspeedway.com/standmap_paddock.html) | -267 to 103 | 38 | 12 | 22.0 |
+| [A](https://indymotorspeedway.com/standmap_a.html) | 103 to 200 | 38 | 12 | 22.0 |
+| [B](https://indymotorspeedway.com/standmap_b.html) | 200 to 298 | 36 | 8 | 19.6 |
+| E | 298 to 500 | 16 | 5 | 15.6 |
+
+The trackside reference supplied for the front straight guides the projecting
+penthouse beam, recessed supports, open gallery and forked canopy posts.
+The image is undated. The model retains the pre-2016 seating layout and
+the enclosed press rooms at the bricks. Seat depth controls the shade on
+each spectator and the corresponding distant crowd strip.
+
+The front aisles of C, Paddock, A and B lead onto a 1.8 m wide walkway
+above a concrete base and recessed steel frame. The model has 41 flights
+of ten steps with paired rails and paved landings beside the outer wall.
+The dimensions and spacing are estimates from the supplied trackside photo.
+E retains its separate banked approach. The grandstand capture script
+includes a Paddock stair view and checks the landing geometry.
+
+The [IMS seating guide](https://www.indianapolismotorspeedway.com/-/media/IMS/pdf/seasonalstaff/STANDS--MOUNDS.pdf?la=en)
+informs the box numbering, direction and landmarks. Individual box widths
+and aisle locations are approximate. The [former press rooms](https://indymotorspeedway.com/j/01/01qual3.htm)
+occupy the gap between the Paddock tiers opposite the bricks. The shorter
+[E Stand](https://www.indymotorspeedway.com/standmap_e.html) has 16 lower
+rows. Its five-row penthouse covers 24 of the 32 sections. The last eight
+continue around Turn 1 in the open. C Stand spans 170 m, ending 10 m before
+the Paddock. The ten uncovered upper rows have cream and red chairs with
+glazed suites behind them.
+
+The southern Vistas have raised two-row rear decks, stairs and racing flags.
+Most Southwest Vista sections still have timber benches. H and J have
+galvanised benches, following the [grandstand refurbishment history](https://au.motorsport.com/automotive/news/irl-indianapolis-motor-speedway-refurbishes-grandstands/1941508/).
+The longer Northeast Vista starts at lap distance 2,130 m, preserving the
+open middle of the backstretch. Its camera platforms and kiosks draw on the
+[1996 extension](https://au.motorsport.com/indycar/news/irl-indianapolis-practice-notes-96-05-08/1668617/)
+and [opening day in 2001](https://indymotorspeedway.com/j2001-05-06.html).
+
+Spectators occupy all stand groups in practice, qualifying and races.
+Deterministic clusters of vacant seats vary with session. Nearby spectators
+use the shared mipmapped fan atlas with 128 × 192 pixel cells. A small
+fraction of fans move subtly. A race start temporarily raises the standing
+fraction and the finish holds it high. Beyond about 245 m, race crowds switch to
+mipmapped rows that preserve the aisles. Private testing and the editor
+leave the stands empty. The counts are visual targets for the model.
+Run `tools/bake_crowd_rows.gd` after changing the atlas to regenerate
+the distant row and the flat grandstand texture. Run
+`tools/validate_grandstand_crowd.gd` to check the atlas and flag reactions.
+Run `tools/capture_indianapolis_grandstands.gd` for practice, or add
+`-- --race-crowd`, `-- --qualifying` or `-- --empty` to check each mode.
 
 Tower Terrace on the infield/Turn 4 side of the Pagoda is now 380 m long,
 ending 20 m before the nearest edge of the Pagoda's widest roof. Its continuous
-32-row lower seating supports six separate shallow eight-row upper sections,
+32-row lower seating has partially enclosed bays underneath and supports six separate shallow eight-row upper sections,
 each 57.5 m long with five 7 m gaps. The upper gaps also separate the glazed
 rear rooms and their short eaves. Pale benches, aisles, rails and exposed steel
 rakers follow the supplied street-view reference; structural details and the
@@ -255,9 +342,9 @@ opening-day descriptions and the original road-course construction record.
 · [IMS construction timeline](https://au.motorsport.com/f1/news/us-gp-construction-timeline/1838071/)
 
 Placement and canopy grouping are reference-inspired approximations, not a
-surveyed replica or an exact reconstruction of the 2000 seating configuration.
+surveyed replica or an exact reconstruction of the 2001 seating configuration.
 Row counts, heights and individual bay dimensions are authored for this project.
-References consulted on 29 September 2026:
+Modern maps provide additional context for the placement of the stands.
 
 - [IMS official race-day map](https://www.indianapolismotorspeedway.com/-/media/IMS/maps/gate-stands/2026/pdf/9_I500_Race-Day_Gate.pdf)
 - [IMS official stand guide](https://www.indianapolismotorspeedway.com/-/media/IMS/pdf/2025/Seasonal_staff/power_point/2025_stands_mounds.pdf)
@@ -278,8 +365,15 @@ and mortar detail comes from `bricks.gdshader`; the overlay adds no physical bum
 `gasoline_alley.gd` depicts the 2001-era garage compound on the Turn 1 side of
 the Pagoda. A signed opening passes beneath Pit Road Terrace into the paved
 paddock, with three 32-bay concrete garage blocks, Legends Row, a supplier
-building and a transporter lot. The footprint is approximate and fitted to the
-oval. The compound is scenery and uses the existing infield ground collision.
+building and a transporter lot. Pit Road Terrace sits 43 m inside the racing edge, in front of
+36 Grand Prix garage doors and 12 hospitality suites. The two runs leave a
+clear passage to Gasoline Alley. Legends Row sits farther into the paddock
+to make room. A compact four-storey Media Center fills the space between
+Tower Terrace and the Pagoda. Building proportions are fitted to the oval.
+[2000 Speedway changes](https://au.motorsport.com/indycar/news/irl-indianapolis-motor-speedway-sports-new-look-in-2000/1779895/)
+· [Grand Prix construction timeline](https://au.motorsport.com/f1/news/us-gp-construction-timeline/1838071/)
+
+The compound is scenery and uses the existing infield ground collision.
 `tools/capture_indianapolis_pits.gd` checks the terrace opening and numbered
 bays and renders the pit-side entrance, garage lanes and overhead layout.
 [2001 aerial photograph](https://commons.wikimedia.org/wiki/File:Ims_aerial.jpg)
@@ -316,9 +410,9 @@ and [exterior/balcony photos](https://www.indymotorspeedway.com/standmap_T2_Suit
 (consulted 30 September 2026). `capture_indianapolis_pits.gd` also checks the
 scenery batches and saves `tmp/indianapolis_suites*.png` from infield/track level.
 
-`backstretch_trees.gd` places 51 golf-course trees outside the backstraight,
-between the Turn 2 suites and Northeast Vista. Trunks sit roughly 30 m behind
-the outer wall (27–33 m, with occasional companions 6 m farther back).
+`backstretch_trees.gd` places 88 trees outside the backstraight and across
+the adjoining golf course. Planting alongside the track is typically 27–33 m
+behind the wall, moved back near the workshop and Northeast Vista.
 Deterministic spacing, rotations and sizes vary ten shared tree types from the
 mile-oval tree library, rendered in ten MultiMesh batches without collisions.
 The capture script verifies the tree count and saves
@@ -353,7 +447,7 @@ The runtime check covers formation, two AI cars completing laps, pit service,
 and rejoin; the banking preview was rendered and visually reviewed.
 
 Grandstand validation: rendered the integrated scene with static batching,
-checked all 16 sections and absence of added collision bodies, and visually
+checked all 17 sections and absence of added collision bodies, and visually
 reviewed frontstretch, track-level, north/south vista and overview captures.
 Images are saved as `tmp/indianapolis_stands_*.png`.
 

@@ -51,14 +51,22 @@ func validate() -> void:
 	craft.update(driver,1.0/60)
 	check(craft.opponent == null and craft.target_lane == 0,"Distant failed catch must release the passing lane promptly")
 	craft.aborted = 0
-	# A traffic-limited faster car must still be able to initiate a pass from
-	# the following equilibrium, even though both measured speeds are equal.
+	# A high requested pace alone cannot break a developing tow at distance.
 	fixture.place(fast,100,0,65)
 	fixture.place(slow,130,0,65)
+	driver.car_ghost = false
 	driver.desired_speed_kph = 72*3.6
 	craft.cooldown_s = 0
-	craft.update(driver,1.0/60)
+	for tick in range(150): craft.update(driver,1.0/60)
+	check(craft.opponent == null and craft.queue_seconds == 0,"Do not launch on requested pace from 30 m")
+	# At the following reserve both cars now have the same measured pace.
+	# The persistent queue must release without a manufactured speed gain.
+	fixture.place(slow,112,0,65)
+	for tick in range(90): craft.update(driver,1.0/60)
+	check(craft.opponent == null and craft.queue_seconds > 1,"Brief queue must not trigger a pull-out")
+	for tick in range(36): craft.update(driver,1.0/60)
 	check(craft.opponent == slow and craft.target_lane != 0,"Traffic-limited pace advantage must allow escape from a queue")
+	check(craft.draft_leader == null and craft.queue_car == null,"Clear the old tow and queue on commitment")
 	driver.desired_speed_kph = 0
 	# A leader should leave room only when a committed attacker is near enough
 	# to reach overlap within one second, not defend a straight ten car lengths

@@ -24,6 +24,7 @@ func _ready() -> void:
 			var setback := rng.randf_range(27,33)+member*6
 			# Keep the workshop and its forecourt clear; retain planting behind it.
 			if absf(distance-building_distance) < 52.0: setback += 35.0
+			if distance > 2115.0: setback += 32.0 # Behind the extended Northeast Vista.
 			var variant := (site+member*3)%10
 			var scale_factor := rng.randf_range(.9,1.2)
 			var transform := Transform3D(Basis(Vector3.UP,rng.randf_range(0,TAU)).scaled(Vector3.ONE*scale_factor),_position(distance,setback))

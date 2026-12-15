@@ -18,15 +18,17 @@ var dashboard_view: SubViewport
 var dashboard: DASH
 var virtual_mirror: PanelContainer
 var gear_lever: Node3D
+var fuel_mix_dial: Node3D
 var last_gear := ""
 var shift_pulse := 0.0
 var shift_direction := 1.0
 
 func _ready() -> void:
-	position = get_parent().get_node("Visual").get_meta("cockpit_offset",Vector3.ZERO)
+	var visual = get_parent().get_node("Visual")
+	position = visual.get_meta("cockpit_offset",Vector3.ZERO)
 	interior = load("res://content/vehicles/open_wheel/models/cockpit.glb").instantiate()
 	add_child(interior)
-	var exterior_nose = get_parent().get_node("Visual").find_child("Nose",true,false)
+	var exterior_nose := visual.find_child("Nose",true,false) as MeshInstance3D
 	for mesh in interior.find_children("*", "MeshInstance3D", true, false):
 		mesh.layers = 4
 		if mesh.name.begins_with("Mirror"):
@@ -35,18 +37,60 @@ func _ready() -> void:
 			var original := mesh.get_active_material(surface) as StandardMaterial3D
 			if original == null:
 				continue
-			# Preserve the weave at shallow viewing angles along the sidewalls and visor.
-			original.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-			if exterior_nose != null and original.resource_name == "CockpitRed":
-				var paint = original.duplicate()
-				paint.albedo_color = exterior_nose.get_active_material(0).albedo_color
-				mesh.set_surface_override_material(surface,paint)
+			# Tune only the interior. Several surfaces share imported resources.
+			var finish := original.duplicate() as StandardMaterial3D
+			finish.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			finish.vertex_color_use_as_albedo = (mesh.mesh.surface_get_format(surface) & Mesh.ARRAY_FORMAT_COLOR) != 0
+			finish.vertex_color_is_srgb = true
+			match original.resource_name:
+				"WindDeflector", "PolishedEdge":
+					finish.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+					finish.cull_mode = BaseMaterial3D.CULL_DISABLED
+					mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				"CockpitRed":
+					var body := exterior_nose.get_active_material(0) as StandardMaterial3D if exterior_nose else null
+					if visual.has_meta("cockpit_trim_colour"):
+						finish.albedo_color = visual.get_meta("cockpit_trim_colour")
+					elif body != null:
+						finish.albedo_color = body.albedo_color * Color(.91,.59,.56)
+					finish.roughness = .36
+					finish.clearcoat_enabled = true
+					finish.clearcoat = .26
+					finish.clearcoat_roughness = .3
+					finish.metallic_specular *= .62
+				"CockpitCarbon":
+					finish.albedo_color *= Color(.98,.97,.95)
+					finish.metallic_specular *= .72
+				"SatinAluminium":
+					finish.albedo_color *= Color(1,.95,.9)
+					finish.metallic = .54
+					finish.roughness = .4
+				"GreyBraidedLoom":
+					finish.metallic = .37
+					finish.metallic_specular = .62
+				_:
+					finish.albedo_color *= Color(.90,.86,.81)
+					finish.metallic_specular *= .69
+			mesh.set_surface_override_material(surface,finish)
 	gear_lever = interior.find_child("GearLeverPivot", true, false)
+	fuel_mix_dial = interior.get_node("FuelMixMount/FuelMixPivot")
 	# Hide the exterior driver and small placeholder cockpit parts only from this camera.
-	for mesh in get_parent().get_node("Visual").find_children("*", "MeshInstance3D", true, false):
+	for mesh in visual.find_children("*", "MeshInstance3D", true, false):
 		mesh.layers = 2
 		if mesh.name.begins_with("Driver") or mesh.name.begins_with("Helmet") or mesh.name.begins_with("Mirror") or mesh.name.begins_with("SteeringWheel") or mesh.name.begins_with("CockpitRim") or mesh.name.begins_with("CockpitLining"):
 			mesh.layers = 16
+	var nose_mesh: ArrayMesh = visual.cockpit_nose_mesh()
+	if nose_mesh != null:
+		# Parent both views together so the player livery and suspension apply
+		# to both. Only the complete exterior casts a shadow.
+		var nose := MeshInstance3D.new()
+		nose.name = "CockpitNose"
+		nose.mesh = nose_mesh
+		nose.set_surface_override_material(0, exterior_nose.get_active_material(0))
+		nose.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		nose.layers = 4
+		exterior_nose.layers = 16
+		exterior_nose.add_child(nose)
 	camera = Camera3D.new()
 	camera.name = "DriverEye"
 	camera.doppler_tracking = Camera3D.DOPPLER_TRACKING_IDLE_STEP
@@ -66,7 +110,7 @@ func _ready() -> void:
 	dashboard = DASH.new()
 	dashboard.player = get_parent()
 	display.add_child(dashboard)
-	_surface("Dashboard", Vector3(0,.58,-.181), Vector2(.374,.172), display, false)
+	_surface("Dashboard", Vector3(0,.58,-.181), Vector2(.358,.172), display, false)
 	var mirror := SubViewport.new()
 	mirror.name = "VirtualMirrorView"
 	mirror.size = Vector2i(960, 180)
@@ -158,6 +202,11 @@ func _process(delta: float) -> void:
 	shift_pulse = maxf(0.0, shift_pulse - delta)
 	if gear_lever != null:
 		gear_lever.rotation.x = sin(shift_pulse / .24 * PI) * .09 * shift_direction
+	# The selector stays put when saving is suspended under yellow or in the pits.
+	var state = get_parent().player_state
+	if state != null:
+		var target := deg_to_rad(60.0 * (state.FuelMix.LEAN - state.fuel_mix))
+		fuel_mix_dial.rotation.z = move_toward(fuel_mix_dial.rotation.z, target, deg_to_rad(600.0) * delta)
 
 func _surface(label: String, pos: Vector3, dimensions: Vector2, viewport: SubViewport, flip: bool) -> void:
 	var panel := MeshInstance3D.new()
@@ -221,7 +270,27 @@ func deactivate() -> void:
 	for mirror in mirror_views:
 		mirror.render_target_update_mode = SubViewport.UPDATE_DISABLED
 
+func _select_mix_at(pixel: Vector2) -> bool:
+	# Hit the fixed face in mount space, independent of seat position and dial angle.
+	var mount: Node3D = fuel_mix_dial.get_parent()
+	var origin := mount.to_local(camera.project_ray_origin(pixel))
+	var direction := mount.global_basis.inverse() * camera.project_ray_normal(pixel)
+	var hit = Plane(Vector3.BACK, 0).intersects_ray(origin, direction)
+	if hit == null or hit.length() > .0185:
+		return false
+	var state = get_parent().player_state
+	var selection: int = state.FuelMix.LEAN
+	if hit.x < -.006:
+		selection = state.FuelMix.NORMAL
+	elif hit.x > .006:
+		selection = state.FuelMix.EXTRA_LEAN
+	return get_parent().adjust_live_mix(selection - state.fuel_mix)
+
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and active and camera.current and get_parent().driving_enabled:
+		if _select_mix_at(event.position):
+			get_viewport().set_input_as_handled()
+		return
 	if event is InputEventKey and event.pressed and active and camera.current and get_parent().driving_enabled:
 		var seat_key: Key = event.keycode if event.keycode != 0 else event.physical_keycode
 		if seat_key in [KEY_2, KEY_KP_2, KEY_4, KEY_KP_4, KEY_6, KEY_KP_6, KEY_8, KEY_KP_8]:

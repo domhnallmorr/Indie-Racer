@@ -3,7 +3,6 @@ extends Node3D
 ## Early-2000s Gateway: silver stands, original roval, drag strip and flat industrial setting.
 ## Seating dimensions are authored; infield grading follows the pit perimeter.
 const StarterStand = preload("res://content/tracks/kansas/frontstretch.gd")
-const SpectatorShader = preload("res://content/tracks/phoenix/crowd_sprite.gdshader")
 const Floodlights = preload("res://content/tracks/gateway/floodlights.gd")
 const SHIRT_COLOURS := ["7890a2", "c5bc9f", "a7a8a2", "476c86", "987c62", "8c554b", "576b55", "d3c6af"]
 
@@ -222,8 +221,7 @@ func _build_stand(title: String, start: float, end: float, rows: int,
 func show_race_crowd() -> void:
 	if _crowd_material != null:
 		return
-	_crowd_material = ShaderMaterial.new()
-	_crowd_material.shader = SpectatorShader
+	_crowd_material = preload("res://shared/materials/grandstand_crowd.gd").create()
 	var person := QuadMesh.new()
 	person.size = Vector2(0.66, 1.24)
 	person.material = _crowd_material

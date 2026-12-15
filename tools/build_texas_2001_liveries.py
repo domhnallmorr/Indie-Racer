@@ -43,7 +43,7 @@ def build_cheever(filename="eddie_cheever_2001_texas_june.png", paint_top=None, 
             for art, centre_z, centre_y, width, height in [
                 (team, .26, .286, 1.02, .082),
                 (menards, .72, .210, .41, .042),
-                (number, .34, .833, .24, .148),
+                (number, .49, .818, .21, .135),
             ]:
                 u = .5 + (z - centre_z) * facing / width
                 overlay(colours, art, np.where(exterior, u, -1), .5 - (y - centre_y) / height)
@@ -89,7 +89,7 @@ if __name__ == "__main__":
     build_tristar("JERET SCHROEDER", "jeret_schroeder_2001_texas_june.png")
     bake_car("brandon_erwin_2001_texas_june.png", "30", NAVY, NAVY, WHITE, WHITE,
              erwin_paint, ("TEAM CALCIUM", WHITE, True), [
-                 (("McCORMACK MOTORSPORTS", WHITE, True), (.48, .237, .74, .039)),
+                 (("McCORMACK MOTORSPORTS", WHITE, True), (.4, .229, .72, .037)),
                  (("Oldsmobile", WHITE), (.79, .715, .39, .041)),
              ])
     bake_car("billy_roe_2001_texas_june.png", "81", WHITE, INK, WHITE, WHITE,

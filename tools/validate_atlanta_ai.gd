@@ -137,23 +137,57 @@ func validate() -> void:
 	check(max_pit_error < 3.0,"Pit route tracking")
 	check(max_race_error < (9.0 if field else 4.0),"Racing path tracking")
 	if not clean: check(min_road_clearance > 1.0,"Car body stays within racing surface")
-	if mode != "race" and not clean: check(limiter_ticks > 0 and min_join_kph > 190,"Pit departure and merge pace")
+	if mode != "race" and not clean:
+		check(limiter_ticks > 0,"Pit departure uses the limiter")
+		if mode == "qualifying":
+			# Qualifying releases one car at a time for an unobstructed pit exit.
+			check(min_join_kph > 250,"Clear pit exits reach player-like merge pace")
+		else:
+			# Practice cars may have only 115 m to accelerate from the hold point.
+			check(min_join_kph > 145,"Cars regain speed after yielding at the merge")
 	var pit_rejoined = null
 	if mode == "race":
 		check(main.session.status == main.session.Status.RUNNING,"Formation reaches green")
 	if mode == "race" and not start_only:
 		var driver = main.ai_cars[0].get_node("Driver")
-		driver._begin_pit_entry()
+		# Request a real fuel stop so this exercises the decision point as
+		# well as the generated route and its backstretch connector.
+		var requested := false
+		var on_apron := false
+		var reached_turn_four := false
+		var reached_limiter := false
 		var served := false
 		var rejoined := false
 		for tick in range(10800):
 			await physics_frame
+			if not requested and driver.mode == driver.Mode.RACING and posmod(driver.pit_entry_index-driver.index,driver.race.size()) < 30:
+				driver.car.player_state.fuel_gal = driver.pit_fuel_trigger_gal*.9
+				requested = true
+			if driver.mode == driver.Mode.PIT_ENTRY and not reached_limiter:
+				var pos: Vector3 = driver.car.global_position
+				var probe := PhysicsRayQueryParameters3D.create(pos+Vector3.UP*2,pos-Vector3.UP,1)
+				probe.exclude = [driver.car.get_rid()]
+				var hit := root.world_3d.direct_space_state.intersect_ray(probe)
+				var surface := "" if hit.is_empty() else str(hit.collider.get_parent().name)
+				if not on_apron and surface == "Apron":
+					var local: Vector3 = driver.car.track.to_local(pos)
+					check(local.z < -240 and local.x > -150,"Cross onto the apron before Turn 3")
+					on_apron = true
+				if on_apron:
+					check(surface in ["Apron","Turn4Apron","FrontstretchApron","PitRoad"],"Stay off the racing surface through pit entry")
+					check(driver.car.has_road_support(),"Continuous support on the apron")
+				if surface == "Turn4Apron":
+					reached_turn_four = true
+				if driver.car.player_state.is_in_pit_speed_zone:
+					reached_limiter = true
+					check(driver.car.speed_mps*3.6 <= main.track_data.speed_limit_kph+.1,"Reach pit speed at the limiter")
 			if tick%3600 == 3599:
 				print("ATLANTA PIT seconds=",(tick+1)/60," mode=",driver.mode," index=",driver.index," stops=",driver.completed_fuel_stops," speed=",driver.car.speed_mps," position=",driver.car.global_position," target=",driver.route[-1])
 			served = served or driver.completed_fuel_stops > 0
 			if served and driver.mode == driver.Mode.RACING:
 				rejoined = true
 				break
+		check(on_apron and reached_turn_four and reached_limiter,"Follow both turns of the apron to the limiter")
 		check(rejoined,"Pit entry, service and rejoin")
 		pit_rejoined = rejoined
 	var report := {"mode":mode,"field":field,"results":results,"joined":joined,"contacts":contacts,"contact_events":contact_events,"unsupported_samples":unsupported,"max_pit_error_m":max_pit_error,"max_race_error_m":max_race_error,"min_road_clearance_m":min_road_clearance if not clean else null,"min_join_kph":min_join_kph,"pit_rejoined":pit_rejoined,"errors":failures}

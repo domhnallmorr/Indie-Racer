@@ -80,13 +80,17 @@ func validate() -> void:
 	state.fuel_gal = 32.0
 	state.park_in_stall()
 	check(is_equal_approx(state.fuel_gal,30.0),"Qualifying arrival also restores load, including removing excess")
+	# Restore the timed session for the practice release and expiry checks.
+	state.session.session_type = state.session.SessionType.PRACTICE
 	for ai in main.ai_cars:
 		check(not ai.player_state.engine_running,"AI starts with engine off")
 		var driver = ai.get_node("Driver")
 		driver.release_delay = 0
 		driver.rivals.clear()
-		driver._physics_process(.016)
+		driver._physics_process(1.0/driver.simulation_hz())
 		check(ai.player_state.engine_running,"AI scheduled release starts engine")
+		var marker = main.get_node("MileOval/AIPitCrew%d" % (main.ai_cars.find(ai)+1))
+		check(marker.wave_remaining > 0.0,"AI guide signals the scheduled release")
 	main.session.advance(3600)
 	check(not state.request_departure(),"No departure after expiry")
 	main.free()

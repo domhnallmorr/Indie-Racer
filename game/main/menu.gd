@@ -20,6 +20,7 @@ const WeekendQualifyingTable = preload("res://game/main/weekend_qualifying_table
 @onready var fuel_select: SpinBox = $Center/WeekendSetup/Panel/Margin/Layout/RaceLimits/Fuel/FuelSelect
 @onready var incident_select: OptionButton = $Center/WeekendSetup/Panel/Margin/Layout/IncidentRow/IncidentSelect
 @onready var incident_scale: CheckBox = $Center/WeekendSetup/Panel/Margin/Layout/IncidentScale
+@onready var spectator: CheckBox = $Center/WeekendSetup/Panel/Margin/Layout/Spectator
 @onready var strength_select: HSlider = $Center/WeekendSetup/Panel/Margin/Layout/StrengthRow/StrengthSelect
 @onready var strength_label: Label = $Center/WeekendSetup/Panel/Margin/Layout/StrengthRow/StrengthLabel
 @onready var wind_row: HBoxContainer = $Center/WeekendSetup/Panel/Margin/Layout/WindRow
@@ -65,6 +66,7 @@ func _ready() -> void:
 	var incident_index := INCIDENT_MODES.find(selection.incident_mode)
 	incident_select.select(incident_index if incident_index >= 0 else INCIDENT_MODES.find(WeekendPreferences.DEFAULTS.incident_mode))
 	incident_scale.button_pressed = selection.scale_incidents_with_race_length
+	spectator.button_pressed = selection.spectator
 	track_select.item_selected.connect(func(_index: int): _update_incident_scale())
 	laps_select.value_changed.connect(func(_value: float): _update_incident_scale())
 	incident_scale.toggled.connect(func(_enabled: bool): _update_incident_scale())
@@ -92,6 +94,7 @@ func _ready() -> void:
 	for control: Range in [laps_select, fuel_select, strength_select, wind_speed, wind_seed]:
 		control.value_changed.connect(func(_value: float): _on_weekend_choice_changed())
 	incident_scale.toggled.connect(func(_enabled: bool): _on_weekend_choice_changed())
+	spectator.toggled.connect(func(_enabled: bool): _on_weekend_choice_changed())
 	if get_tree().root.get_meta("return_to_weekend", false):
 		get_tree().root.set_meta("return_to_weekend", false)
 		_show_screen(Screen.WEEKEND)
@@ -177,6 +180,7 @@ func _refresh_session_board() -> void:
 		detail.text = "UNAVAILABLE" if button.disabled else session[2] + "   ›"
 		detail.modulate = Color("#99a6b5") if button.disabled else Color.WHITE
 		if session[1] != "private_testing":
+			button.text = ("Watch " if spectator.button_pressed else "") + str(session[1]).capitalize()
 			button.tooltip_text = "This track does not support this session." if button.disabled else ""
 	var results: Array = get_tree().root.get_meta("roster_selection", {}).get("qualifying_results", [])
 	qualifying_table.visible = not session_board.get_node("Qualifying").disabled
@@ -216,7 +220,8 @@ func _refresh_weekend_preview() -> void:
 	if not ContentCatalog.supports_session(track_id, "practice"):
 		lines.append("[color=#ffbd70]Private Testing only[/color]")
 	elif track.get("limit_roster_to_pit_boxes", false):
-		lines.append("Up to %d opponents (pit stall capacity)" % (int(track.pit_boxes) - 1))
+		var reserved := 0 if spectator.button_pressed else 1
+		lines.append("Up to %d AI drivers (pit stall capacity)" % (int(track.pit_boxes) - reserved))
 	race_summary.text = "\n".join(lines)
 
 func _on_race_weekend_pressed() -> void:
@@ -239,6 +244,7 @@ func _weekend_choices() -> Dictionary:
 		"seed": int(wind_seed.value),
 		"track_id": track_select.get_item_metadata(track_select.selected),
 		"race_laps": int(laps_select.value),
+		"spectator": spectator.button_pressed,
 		"max_fuel_capacity_gal": fuel_select.value,
 		"ai_strength": int(strength_select.value),
 		"incident_mode": INCIDENT_MODES[incident_select.selected],
@@ -299,7 +305,7 @@ func _on_start_session(mode: String) -> void:
 	var selection: Dictionary = get_tree().root.get_meta("roster_selection", {}).duplicate(true)
 	selection.merge(_weekend_choices(), true)
 	selection["session_mode"] = mode
-	selection["race_pit_start"] = mode == "race"
+	selection["race_pit_start"] = mode == "race" and not selection.spectator
 	selection.erase("race_car_setup")
 	if mode == "qualifying":
 		selection.erase("qualifying_grid")

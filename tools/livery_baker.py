@@ -29,7 +29,7 @@ def lettering(text, colour=WHITE, bold=False, family='Arial'):
     target = ROOT / 'builds' / ('lettering_'+text.replace("'", '_')+'.png')
     target.parent.mkdir(exist_ok=True)
     script = f"""Add-Type -AssemblyName System.Drawing
-$bmp = New-Object System.Drawing.Bitmap 1800,240
+$bmp = New-Object System.Drawing.Bitmap {max(1800, 180 * len(text))},240
 $graphics = [System.Drawing.Graphics]::FromImage($bmp)
 $graphics.TextRenderingHint = [System.Drawing.Text.TextRenderingHint]::AntiAliasGridFit
 $font = New-Object System.Drawing.Font '{family}',140,([System.Drawing.FontStyle]::{'Bold' if bold else 'Regular'}),([System.Drawing.GraphicsUnit]::Pixel)

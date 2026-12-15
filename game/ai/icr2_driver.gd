@@ -88,10 +88,9 @@ func configure(vehicle: Node3D, race_data: Dictionary, delay: float, record_tele
 	car.ai_max_dirty_air_speed_loss = ai_max_dirty_air_speed_loss
 	# race.lp remains the clean-air pace reference.  The aligned PASS1/PASS2
 	# geometry from the corridor supplies tactical alternatives while racing.
-	# The reference controller's calibrated clean-air path reaches about 7.2 m
-	# from centre on this 8 m car-centre corridor.  Preserve that proven margin;
-	# the general bicycle driver keeps its more conservative 7 m response.
-	racecraft.road_edge_speed_start_m = 8.0
+	# Legacy oval profiles use the full car-centre corridor. A fixed 8 m
+	# limit would brake on Michigan's low racing line after centring it.
+	racecraft.road_edge_speed_start_m = 8.0 if racecraft.physical_corridor_width else INF
 	var path: String = race_data.profile_directory
 	for argument in OS.get_cmdline_user_args():
 		if argument == "--ai-draft-line-seeking=on": racecraft.draft_line_seeking_enabled = true
@@ -310,6 +309,7 @@ func _drive_step(delta: float) -> void:
 		profile_speed *= clampf(1-(current_line_error-3)*.12,.3,1)
 	desired_speed_kph = profile_speed*3.6
 	requested_speed = _scheduled_traffic_speed(profile_speed)
+	requested_speed = lapped_traffic.apply(self,requested_speed,delta)
 	if mode == Mode.PIT_EXIT and not merge_blocker.is_empty():
 		traffic_reason = "merge_yield_"+merge_blocker
 	car.reference_step(delta,requested_speed,driving_curvature)
@@ -470,11 +470,14 @@ func _planned_speed() -> float:
 	if NativeAi.verify and lane_speed_profiles.is_empty():
 		var expected: float = NativeAi.verification_reference.planned_speed(self,planner_tow)
 		NativeAi.check_speed(result,expected)
-	if wind_speed_delta < 0.0:
+	var power: float = car.player_state.fuel_power_scale()
+	if wind_speed_delta < 0.0 or power < 1.0:
 		var straight_weight := lerpf(tow_straight_weights[index],tow_straight_weights[next],fraction)
 		var straight_target := _scaled_reference_speed(reference)*racecraft.speed_factor()
-		var wind_cap := straight_target*(1.0+planner_tow*straight_weight)+wind_speed_delta*straight_weight
-		result = minf(result,maxf(0.0,wind_cap))
+		# Drag-limited speed scales with the cube root of engine power.
+		var power_delta := pow(power,1.0/3.0)-1.0
+		var straight_cap := straight_target*(1.0+(planner_tow+power_delta)*straight_weight)+minf(wind_speed_delta,0.0)*straight_weight
+		result = minf(result,maxf(0.0,straight_cap))
 	if groove_speed.enabled and mode == Mode.RACING:
 		var choice: float = groove_speed.effective_choice(self)
 		var cap: float = groove_speed.limit(self,fraction,choice)
@@ -512,7 +515,12 @@ func _cache_tow_profile() -> void:
 			var weights := PackedFloat64Array()
 			for value in samples: weights.append(_reference_straight_weight(value))
 			var planner: RefCounted = NativeAi.create_speed_profile()
-			assert(planner != null and planner.configure(reference_speeds,samples,tow_straight_weights,tow_pace_weights,weights,tow_segment_lengths,driver_speed_weighting == "profile_range",reference_min_speed,reference_peak_speed),"Native lane profile rejected track data")
+			# Release builds skip assertions. Configure both lanes unconditionally,
+			# falling back to the shared tactical cap if either lane is invalid.
+			if planner == null or not planner.configure(reference_speeds,samples,tow_straight_weights,tow_pace_weights,weights,tow_segment_lengths,driver_speed_weighting == "profile_range",reference_min_speed,reference_peak_speed):
+				lane_speed_profiles.clear()
+				push_error("Native speed profile rejected the %s lane" % side)
+				return
 			lane_speed_profiles[side] = planner
 
 func _tow_straight_weight(at: int) -> float:
@@ -581,10 +589,6 @@ func effective_pace_scale() -> float:
 
 func _merge_route_speed(at_index: int, remaining: float) -> float:
 	var join_speed := _scaled_reference_speed(reference_speeds[route_join_index])
-	# Anchor acceleration to the original backstraight, even if traffic
-	# moves the join farther ahead. The car supplies the acceleration limit.
-	if route_distances[-1]-remaining >= atlanta_apron_end_m-float(pit_profile.merge_acceleration_m):
-		return join_speed
 	var request := lerpf(float(pit_profile.cruise_kph)/3.6,join_speed,clampf(1-remaining/float(pit_profile.merge_acceleration_m),0,1))
 	var curve: Array = pit_profile.get("exit_speed_by_remaining_m",[])
 	if not curve.is_empty():

@@ -1,83 +1,89 @@
 extends Node3D
-## Photographic, camera-facing crew for an assigned pit box.
-const CREW_TEXTURE := preload("res://content/vehicles/open_wheel/pit_crew/crew_sprites.png")
-const CREW_SHADER := preload("res://content/vehicles/open_wheel/pit_crew/pit_crew.gdshader")
-const GUIDE_OFFSET := Vector3(-1.7, 0, -3.7)
-const GUIDE_REGION := Rect2(35, 0, 480, 840)
-const CHANGER_REGIONS := [Rect2(570, 325, 570, 515), Rect2(1230, 325, 520, 515)]
+## Distance only affects idle boxes. A TV cut must never interrupt a stop.
+const Service := preload("res://content/vehicles/open_wheel/pit_crew/pit_service.gd")
 const WAVE_SECONDS := 1.25
+const DETAIL_DISTANCE := 48.0
 
-var guide: Sprite3D
-var tyre_changers: Array[Sprite3D] = []
+var compact_stall := false
+var state: Node
 var wave_remaining := 0.0
-var wave_material: ShaderMaterial
-var crew_material: ShaderMaterial
+var colour := Color("142e7a")
+var trim := Color("f2a514")
+var distant := MeshInstance3D.new()
+var detail: Service
+var clock := 0.0
+var next_pose := 0.0
 
 func configure(pit_pose: Transform3D, box_id: String, overall_colour := Color.TRANSPARENT) -> void:
-	transform = pit_pose * Transform3D(Basis.IDENTITY, GUIDE_OFFSET)
+	transform = pit_pose
 	set_meta("pit_box_id", box_id)
-	wave_material = ShaderMaterial.new()
-	wave_material.shader = CREW_SHADER
-	wave_material.set_shader_parameter("crew_texture", CREW_TEXTURE)
-	wave_material.set_shader_parameter("overall_colour", overall_colour)
+	clock = fposmod(float(box_id.hash()), 17.0)
 	if overall_colour.a > 0.0:
-		crew_material = wave_material.duplicate()
+		colour = overall_colour
+		trim = Color("192437") if colour.get_luminance() > .68 else Color("eeeae2")
 
 func _ready() -> void:
-	guide = _add_figure("StandingGuide", GUIDE_REGION, 1.88, Vector3.ZERO)
-	# Local pit coordinates: the car points along -Z, front axle ahead of centre.
-	for axle in range(2):
-		for side in [-1.0, 1.0]:
-			var slot := axle * 2 + (0 if side < 0 else 1)
-			var wheel_z := -1.55 if axle == 0 else 1.55
-			var figure := _add_figure("TyreChanger%d" % (slot + 1), CHANGER_REGIONS[slot % 2],
-				1.15, Vector3(side * 1.95, 0, wheel_z) - GUIDE_OFFSET)
-			figure.set_meta("faces_right", slot % 2 == 0)
-			tyre_changers.append(figure)
-	_update_facing()
+	var finish := ShaderMaterial.new()
+	finish.shader = preload("res://content/vehicles/open_wheel/pit_crew/mechanic.gdshader")
+	finish.set_shader_parameter("team_colour",colour)
+	finish.set_shader_parameter("trim_colour",trim)
+	distant.name = "StandbyCrew"
+	distant.mesh = Service.standby_mesh(compact_stall)
+	distant.material_override = finish
+	distant.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(distant)
 
-func watch_departure(state: Node) -> void:
-	state.pit_stall_changed.connect(_on_pit_stall_changed.bind(state))
+func watch_departure(player_state: Node) -> void:
+	state = player_state
+	state.pit_stall_changed.connect(_on_pit_stall_changed)
+	state.pit_service_started.connect(_on_pit_stall_changed)
 
-func _on_pit_stall_changed(state: Node) -> void:
+func _on_pit_stall_changed() -> void:
+	next_pose = 0.0
 	if state.pit_stall_state == state.StallState.RELEASING:
 		wave_remaining = WAVE_SECONDS
 	elif state.pit_stall_state != state.StallState.NONE:
 		wave_remaining = 0.0
+	if detail:
+		detail.clear_service()
+
+func _approaching() -> bool:
+	return state.is_in_pit_lane
 
 func _process(delta: float) -> void:
-	if wave_remaining > 0.0:
-		var elapsed := WAVE_SECONDS - wave_remaining
-		var sweep := sin(elapsed * TAU * 2.4) * smoothstep(0.0, 0.16, wave_remaining)
-		wave_material.set_shader_parameter("wave_angle", deg_to_rad(26.0) * sweep)
-		guide.material_override = wave_material
-		wave_remaining = maxf(0.0, wave_remaining - delta)
-	elif guide.material_override != crew_material:
-		guide.material_override = crew_material
-	_update_facing()
-
-func _update_facing() -> void:
-	var camera := get_viewport().get_camera_3d()
-	if camera == null:
+	clock += delta
+	wave_remaining = maxf(0.0,wave_remaining-delta)
+	if state == null or not is_instance_valid(state.car):
+		if detail:
+			detail.clear_service()
 		return
-	var car_centre := to_global(-GUIDE_OFFSET)
-	for figure in tyre_changers:
-		# Keep the tools directed toward the car as the camera moves around it.
-		var toward_car := camera.global_basis.x.dot(car_centre - figure.global_position) > 0
-		figure.flip_h = toward_car != bool(figure.get_meta("faces_right"))
+	var active: bool = state.pit_stall_state == state.StallState.SERVICING and not state.car.get_meta("retired",false)
+	var parked: bool = state.pit_stall_state == state.StallState.STOPPED
+	var approach := 0.0
+	if active or parked:
+		approach = 1.0
+	elif wave_remaining > 0:
+		approach = smoothstep(0.0,.38,wave_remaining)
+	elif state.pit_stall_state == state.StallState.NONE and _approaching():
+		approach = 1.0-smoothstep(7.0,24.0,state.car.global_position.distance_to(global_position))
 
-func _add_figure(label: String, region: Rect2, height: float, foot: Vector3) -> Sprite3D:
-	var sprite := Sprite3D.new()
-	sprite.name = label
-	sprite.texture = CREW_TEXTURE
-	sprite.region_enabled = true
-	sprite.region_rect = region
-	sprite.pixel_size = height / region.size.y
-	sprite.position = foot + Vector3.UP * height * .5
-	sprite.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
-	sprite.shaded = true
-	sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
-	sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	sprite.material_override = crew_material
-	add_child(sprite)
-	return sprite
+	var camera := get_viewport().get_camera_3d()
+	var distance := camera.global_position.distance_to(global_position) if camera else INF
+	var performing := active or wave_remaining > 0.0 or (approach > 0.0 and not parked)
+	var near := distance < DETAIL_DISTANCE + (4.0 if detail and detail.visible else 0.0)
+	distant.visible = not performing and not near
+	if distant.visible:
+		if detail and detail.visible:
+			detail.clear_service()
+			detail.hide()
+		return
+	if detail == null:
+		detail = Service.new()
+		detail.name = "ServiceCrew"
+		add_child(detail)
+		detail.setup(state.car,distant.material_override,compact_stall)
+	if not performing and detail.visible and not detail.servicing and clock < next_pose:
+		return
+	detail.show()
+	next_pose = clock if performing else clock + (.05 if distance < 20.0 else .18)
+	detail.pose(state,clock,active,approach,wave_remaining,performing or distance < 26.0)

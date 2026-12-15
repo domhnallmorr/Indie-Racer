@@ -35,9 +35,24 @@ func run() -> void:
 		other.global_position = car.track.to_global(driver.route[-1])
 		rival.index = driver.route_join_index
 		other.speed_mps = 0
-		if track_id != "atlanta":
-			check(driver._pit_exit_speed() == 0 and not driver.merge_committed,track_id+": occupied join must block")
+		check(driver._pit_exit_speed() == 0 and not driver.merge_committed,track_id+": occupied join must block")
 		if track_id == "atlanta":
+			var backstretch_start: int = driver.route_join_index
+			var backstretch_end: int = backstretch_start
+			var regions: PackedStringArray = driver.racecraft.corner_regions
+			while backstretch_start > 0 and regions[backstretch_start-1].is_empty():
+				backstretch_start -= 1
+			while backstretch_end < regions.size()-1 and regions[backstretch_end].is_empty():
+				backstretch_end += 1
+			var crossing := Vector2.ZERO
+			for i in range(driver.index,driver.route.size()):
+				car.global_position = car.track.to_global(driver.route[i])
+				crossing = driver.racecraft.coordinates(driver,car)
+				# The corridor edge is inset 1.7 m from the pavement edge.
+				if crossing.y >= -9.7: break
+			car.global_position = car.track.to_global(driver.route[driver.index])
+			var fraction := inverse_lerp(driver.race_distances[backstretch_start],driver.race_distances[backstretch_end],crossing.x)
+			check(fraction >= .4 and fraction <= .6,"Atlanta: cross the apron edge near mid-backstretch")
 			other.global_position = car.track.to_global(driver.racecraft.outside[rival.index])
 			rival.racecraft.lane = 1.0
 			rival.racecraft.target_lane = 1.0
@@ -60,7 +75,7 @@ func run() -> void:
 				driver.index -= 1
 			car.global_position = car.track.to_global(driver._sample_path(driver.route,driver.route_distances,stopped_at))
 			other.speed_mps = 90.0
-			for back in [850.0,790.0]:
+			for back in [850.0,400.0]:
 				var arc: float = fposmod(driver.race_distances[driver.route_join_index]-back,driver.race_length_m)
 				var local: Vector3 = driver._sample_path(driver.racecraft.inside,driver.race_distances,arc)
 				other.global_position = car.track.to_global(local)
@@ -119,18 +134,16 @@ func run() -> void:
 		check(driver._merge_clear(),track_id+": trailing merge car cannot create circular wait")
 		if track_id == "atlanta":
 			car.speed_mps = 60.0
+			var gate: float = driver.merge_gate_m
+			var join_index: int = driver.route_join_index
+			var route_length: float = driver.route_distances[-1]
+			other.global_position = car.track.to_global(driver.route[-1])
+			rival.index = join_index
 			for attempt in range(4):
-				var gate: float = driver.merge_gate_m
-				other.global_position = car.track.to_global(driver.route[-1])
-				rival.index = driver.route_join_index
-				var pace: float = driver._scaled_reference_speed(driver.reference_speeds[driver.route_join_index])
-				check(is_equal_approx(driver._pit_exit_speed(),pace) and not driver.merge_committed,"Atlanta: accelerate toward racing pace under an occupied groove")
-				check(driver.merge_gate_m > gate+60,"Atlanta: move crossing down the apron")
-				while driver.route_distances[driver.index] < driver.merge_gate_m:
-					driver.index += 1
-				car.global_position = car.track.to_global(driver.route[driver.index])
+				check(driver._pit_exit_speed() < car.speed_mps and not driver.merge_committed,"Atlanta: yield to an occupied inside groove")
+				check(driver.merge_gate_m == gate and driver.route_join_index == join_index and driver.route_distances[-1] == route_length,"Atlanta: repeated traffic leaves the crossing at the same spot")
 			driver.rivals.clear()
-			check(driver._pit_exit_speed() > 0 and driver.merge_committed,"Atlanta: take the first clear crossing")
+			check(driver._pit_exit_speed() > car.speed_mps and driver.merge_committed,"Atlanta: accelerate through the first clear gap")
 		print("MERGE TRACK ",track_id," complete")
 		main.free()
 		await process_frame

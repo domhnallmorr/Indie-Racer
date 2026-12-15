@@ -8,12 +8,13 @@ The player uses the current dynamic suspension profile shared with Indianapolis
 and Texas, including wheel travel, live anti-roll bars and pit suspension setup.
 Mechanical settings are saved separately for Phoenix.
 
-The three open main-straight grandstands have a seated 2D sprite crowd in race
+The three open main-straight grandstands have a 2D sprite crowd in race
 sessions only; private testing, practice and qualifying leave these stands empty.
 Each stand fills 66% of its available bench positions with deterministic random
 gaps, keeping the stair aisles clear. Three MultiMeshes batch the transparent
-silhouette cards, with shirt, skin, cap and size variation supplied per spectator.
-`crowd_sprite.gdshader` draws the retro sprites directly on the quads; there is
+cards. The shared material in `shared/materials/grandstand_crowd.gd` binds
+56 seated and 16 standing cutouts to `crowd_sprite.gdshader`. The green and
+checkered flags increase the proportion of standing fans. There is
 no crowd collision. Check session gating and occupancy with
 `tools/validate_phoenix_crowd.gd`; add `-- --capture` in a rendered run to save
 overview and close-up images under `tmp/`.

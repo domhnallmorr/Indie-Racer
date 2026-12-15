@@ -1,1 +1,1 @@
-{"schema_version":1,"departure_kph":30,"cruise_kph":175,"merge_acceleration_m":320}
+{"schema_version":1,"departure_kph":30,"cruise_kph":175,"merge_acceleration_m":320,"exit_speed_by_remaining_m":[[1,285],[57,271],[215,242],[339,217],[486,204],[635,195],[782,184],[930,150],[1036,96.56064],[1100,96.56064]],"speed_curve_source":"Player Atlanta practice pit exit on 11 Dec 2026, 68.14-86.54 s. Speeds rounded at apron landmarks, with the final 57 m carried forward to the AI join."}

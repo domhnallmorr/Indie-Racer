@@ -77,9 +77,9 @@ def paint(p, normal, name):
             # Team lettering is an inferred substitute for unreadable sponsors.
             decals = [(pdm, .42, .32, .54, .13),
                       (racing, .42, .22, .40, .035),
-                      (number, .40, .85, .18, .16),
+                      (number, .49, .818, .18, .135),
                       (driver, -.37, .53, .37, .024),
-                      (oldsmobile, .83, .73, .38, .04),
+                      (oldsmobile, .83, .725, .38, .04),
                       (firestone, -.27, .45, .32, .045),
                       (bosch, 1.33, .29, .19, .035)]
         for art, cz, cy, w, h in decals:

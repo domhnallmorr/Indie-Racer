@@ -13,11 +13,11 @@ def plate():
 logo=lettering('EPSON',WHITE,True)
 number=plate()
 nose_number=lettering('55',INK,True,'Impact')
-side=[(logo,.38,.32,1.10,.24),
-      (lettering('IBARAKI TOYOPET',BLUE,True,'Georgia'),.77,.61,.79,.09),
-      (lettering('BELL MARE',INK),.65,.755,.48,.05),
-      (number,.38,.84,.24,.16),
-      (lettering('TOYO',WHITE,True),.68,.872,.24,.047),
+side=[(logo,.36,.295,1.05,.19),
+      (lettering('IBARAKI TOYOPET',BLUE,True,'Georgia'),.75,.628,.67,.056),
+      (lettering('BELL MARE',INK),.82,.711,.48,.05),
+      (number,.49,.818,.21,.135),
+      (lettering('TOYO',WHITE,True),.7,.767,.24,.047),
       (lettering('www.epson.com',INK),.45,.125,.89,.034),
       (lettering('Shigeaki Hattori',INK),-.31,.545,.33,.029)]
 
@@ -50,7 +50,7 @@ def paint(p,normal,name):
         for art,cz,cy,w,h in side:
             overlay(c,art,(z-cz)/w*(-1 if normal[0]>0 else 1)+.5,.5-(y-cy)/h)
     if normal[1]>.45 and name=='Nose':
-        overlay(c,nose_number,x/.21+.5,(z+1.67)/.28+.5)
+        overlay(c,nose_number,.5 - x / .2, .5 - (z + 1.67) / .28)
     return c
 
 bake(paint,'shigeaki_hattori_2001.png')

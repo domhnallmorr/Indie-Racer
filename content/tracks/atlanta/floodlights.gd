@@ -20,7 +20,7 @@ func prepare_lighting(data: Dictionary) -> void:
 			_build_light_row(strip.rows, true, 32.0)
 
 func build(data: Dictionary, track: Node3D) -> void:
-	for pair in [["GroundPoles","697579",.6],["RoofBrackets","697579",.6],["LampHousings","8c9698",.5],["LampFaces","d5dad4",.05],["ConcreteBases","999b91",.0]]:
+	for pair in [["GroundPoles","697579",.6],["RoofBrackets","697579",.6],["LampHousings","8c9698",.5],["LampFaces","d5dad4",.05],["ConcreteBases","999b91",.0],["ReflectorBoxes","303b42",.45]]:
 		var material := StandardMaterial3D.new()
 		material.albedo_color = Color(pair[1])
 		material.metallic = pair[2]
@@ -44,6 +44,7 @@ func build(data: Dictionary, track: Node3D) -> void:
 	var wall: Array = []
 	for strip in data.strips:
 		if strip.name == "OuterWall": wall = strip.rows
+		elif strip.name == "InnerWall": _wall_reflectors(strip.rows)
 	for source in _sources:
 		if source.pit_road:
 			_fixture(source.base, source.outward, source.head.y - source.base.y, "pit")
@@ -75,6 +76,30 @@ func build(data: Dictionary, track: Node3D) -> void:
 		mesh.mesh = _builders[key].commit()
 		add_child(mesh)
 	_builders.clear()
+
+func _wall_reflectors(rows: Array) -> void:
+	const SPACING_M := 13.5
+	var remaining := SPACING_M * .5
+	for i in range(rows.size()-1):
+		# Top corners 2 and 3 are the infield and track edges respectively.
+		var a := _v(rows[i][2])
+		var b := _v(rows[i+1][2])
+		var length_m := a.distance_to(b)
+		while remaining < length_m:
+			var t := remaining / length_m
+			var back := a.lerp(b,t)
+			var front := _v(rows[i][3]).lerp(_v(rows[i+1][3]),t)
+			var facing := (front-back).normalized()
+			var pose := Transform3D(Basis(Vector3.UP.cross(facing),Vector3.UP,facing),back-facing*.24)
+			_box("GroundPoles",pose,Vector3(0,-.52,0),Vector3(.12,1.66,.12))
+			_box("ReflectorBoxes",pose,Vector3(0,.77,-.06),Vector3(.94,1.0,.24))
+			for side in [-1,1]:
+				_box("ReflectorBoxes",pose,Vector3(.42*side,.77,.13),Vector3(.10,1,.14))
+				_box("ReflectorBoxes",pose,Vector3(0,.77+.44*side,.13),Vector3(.74,.12,.14))
+				_box("LampHousings",pose,Vector3(0,.77+.18*side,.075),Vector3(.68,.32,.03))
+			_box("LampFaces",pose,Vector3(0,.77,.10),Vector3(.49,.12,.04))
+			remaining += SPACING_M
+		remaining -= length_m
 
 func set_intensity(intensity: float) -> void:
 	_lamp_faces.emission_energy_multiplier = 1.6 * intensity

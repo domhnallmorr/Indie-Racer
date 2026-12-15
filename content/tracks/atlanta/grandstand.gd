@@ -8,7 +8,6 @@ const BENCH_WIDTH := 12.6
 const SEATS_PER_ROW := 20
 const CROWD_FILL := .60
 const CROWD_BAYS_PER_BATCH := 5
-const SPECTATOR_SHADER = preload("res://content/tracks/phoenix/crowd_sprite.gdshader")
 const SHIRT_COLORS := ["7890a2", "c5bc9f", "a7a8a2", "476c86",
 	"987c62", "8c554b", "576b55", "d3c6af"]
 var floodlight_mounts: Array[Transform3D] = []
@@ -141,8 +140,7 @@ func _row_origin(row: int) -> Vector3:
 func _build_crowd(bay_frames: Array[Transform3D]) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20010428
-	_crowd_material = ShaderMaterial.new()
-	_crowd_material.shader = SPECTATOR_SHADER
+	_crowd_material = preload("res://shared/materials/grandstand_crowd.gd").create()
 	var quad := QuadMesh.new()
 	quad.size = Vector2(.66, 1.32)
 	quad.material = _crowd_material

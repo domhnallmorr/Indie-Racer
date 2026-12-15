@@ -12,7 +12,11 @@ The player and bicycle physics use each wheel's contact load and slip velocities
 Each physics substep accumulates effective wear metres:
 
 - Rolling wear = contact speed * time * (0.75 + 0.25 * load ratio), where
-  load ratio = 4 * wheel load / total contact load.
+  load ratio = wheel load / (total contact load * static wheel share).
+  Each wheel's reference share is half the configured axle weight fraction.
+  At 43% front weight the references are 21.5% per front and 28.5% per rear.
+  The static split gives equal rolling wear at equal speeds. Changes in aero
+  balance and longitudinal or lateral load transfer still affect wear.
   Loaded outside tyres wear faster; unloaded tyres do not wear. Normalizing by
   total load keeps downforce from multiplying the baseline rolling wear.
 - Extra scrub wear = 0.5 * slip work / static wheel load * slide multiplier. Slip work sums absolute
@@ -63,7 +67,10 @@ Initial tuning lives in `game/vehicle/player_state.gd`:
   measured equivalence to the player's grip loss.
 
 Both player and AI get fresh tyres when their existing 10–13 second fuel service
-completes. There is no additional service time. F4's tyre page shows four corner percentages, plus an average percentage and decreasing bar (green above 50%, amber above 25%, red at 25% or below). Practice pit-box arrivals restore fresh tyres for the next stint.
+completes. There is no additional service time. F5 shows average condition in the
+header and a percentage and bar beside each wheel on the car diagram. The wheels
+and bars show green above 50%, amber above 25% and red at 25% or below.
+Practice pit-box arrivals restore fresh tyres for the next stint.
 At zero condition the penalty stays capped; there are no punctures or retirements.
 AI pit decisions remain fuel-driven. Compounds, flat spots and tyre-driven pit strategy are future
 extensions. Telemetry appends `fl_condition`, `fr_condition`, `rl_condition`, and
@@ -101,7 +108,7 @@ Pit-lane completions earn no heat. Formation does not heat
 tyres; valid caution laps do. There is no cooling, overheating or speed-dependent
 heating. Qualifying retains its existing fixed grip and disabled tyre wear.
 
-F4 displays cold/warming/at-temperature status, completed warm-up laps and the
+F5 displays cold/warming/at-temperature status, completed warm-up laps and the
 temperature grip factor alongside tyre condition. Telemetry appends
 `tyre_warmup_laps`, `tyre_temperature_fraction` (0-1), and
 `tyre_temperature_grip`, with warm-up constants in the run metadata.
@@ -145,10 +152,33 @@ integrals for the wear regression. Telemetry metadata now records the wear
 multiplier, coefficients and grip curve to support further comparisons.
 
 Post-peak calibration: a controlled 90 m/s, 2000 N front contact test produces
-about 2.66x total wear at twice peak demand versus peak demand, including the
+about 2.60x total wear at twice peak demand versus peak demand, including the
 real tyre curve's force falloff. This is an illustrative test, not a fixed total
 wear multiplier: actual total wear depends on contact load, force and slip speed.
 The recorded Indy fixture includes post-peak weighted scrub integrals; its
 full-tank projection still leaves more than 15% on each tyre at 1.15 wear rate.
-Telemetry wear metadata identifies this model as `load_scrub_v3` and records
+Telemetry wear metadata identifies this model as `load_scrub_v4` and records
 its post-peak gain and cap.
+
+## Rolling wear comparison, 15 December 2026
+
+Rear excess is total rear wear divided by total front wear, minus one.
+These estimates hold driving and scrub fixed. They exclude feedback from
+changes in grip. The right rear remained the most worn tyre in every sample.
+
+| Recording | Set | v3 rear excess | v4 rear excess |
+|---|---:|---:|---:|
+| Atlanta, 14 Dec, 15-40-56 | 1 | 11.7% | 4.7% |
+| Indianapolis, 13 Dec, 13-19-07 | 1 | 9.7% | 3.7% |
+| Indianapolis, 13 Dec, 13-19-07 | 2 | 11.6% | 4.5% |
+| Indianapolis, 13 Dec, 13-19-07 | 3 | 11.6% | 4.5% |
+| Indianapolis, 16 Oct fixture, replaying both formulas | 1 | 11.8% | 4.8% |
+
+For December v3 CSVs, use `python tools/analyse_tyre_stint.py path/to/practice.csv --stint 1 --life-m 192084.39375`
+for Atlanta or use `--life-m 260773.333333` for Indy. The recorded metadata
+contains base life, so these values include the circuit's fuel range adjustment
+and Indy's player discount. Compare `last.conditions` with `v4_conditions`.
+The analyser applies the rolling difference on frames with recorded wear.
+The historical `load_weighted_contact_m` integral uses a 25% reference per
+wheel. Divide it by twice the static axle fraction before blending it with
+plain distance for v4.

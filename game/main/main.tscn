@@ -9,14 +9,18 @@
 [ext_resource type="Script" uid="uid://lwoa7eqptu6b" path="res://game/vehicle/player_state.gd" id="7"]
 [ext_resource type="Sky" uid="uid://dsx66hg5a2bx0" path="res://content/environments/retro_city/sky.tres" id="8_sky"]
 [ext_resource type="Script" path="res://game/race/spotter_audio.gd" id="9_spotter"]
+[ext_resource type="Script" path="res://game/ui/race_status.gd" id="10_status"]
 
 [sub_resource type="Environment" id="Environment"]
 background_mode = 2
 background_color = Color(0.39, 0.55, 0.69, 1)
 sky = ExtResource("8_sky")
 ambient_light_source = 3
-ambient_light_color = Color(0.8, 0.86, 1, 1)
-ambient_light_energy = 0.65
+ambient_light_color = Color(0.84, 0.9, 1, 1)
+ambient_light_energy = 0.58
+tonemap_mode = 1
+tonemap_exposure = 1.08
+tonemap_white = 1.65
 
 [sub_resource type="StyleBoxFlat" id="Panel"]
 content_margin_left = 16.0
@@ -51,8 +55,11 @@ environment = SubResource("Environment")
 
 [node name="Sun" type="DirectionalLight3D" parent="." unique_id=2037260286]
 transform = Transform3D(0.8660254, 0.40957603, -0.28678823, 0, 0.57357645, 0.81915206, 0.5, -0.7094065, 0.49673176, 0, 0, 0)
-light_energy = 1.2
+light_color = Color(1, 0.965, 0.91, 1)
+light_energy = 1.15
 shadow_enabled = true
+shadow_normal_bias = 1.35
+directional_shadow_blend_splits = true
 directional_shadow_max_distance = 1200.0
 
 [node name="InspectionCamera" type="Camera3D" parent="." unique_id=658471081]
@@ -61,21 +68,21 @@ script = ExtResource("2")
 
 [node name="HUD" type="CanvasLayer" parent="." unique_id=1456139346]
 
-[node name="Panel" type="PanelContainer" parent="HUD" unique_id=2131635361]
+[node name="Panel" type="Control" parent="HUD" unique_id=2131635361]
 offset_left = 18.0
 offset_top = 18.0
+offset_right = 266.0
+offset_bottom = 86.0
 mouse_filter = 2
-theme_override_styles/panel = SubResource("Panel")
+script = ExtResource("10_status")
 
 [node name="Label" type="Label" parent="HUD/Panel" unique_id=2108220139]
-layout_mode = 2
-text = "OVAL 95  |  Static cockpit preview
-1–4: exterior views   5: cockpit
-Cockpit: [ / ] FOV   PgUp / PgDn seat   Home reset
-Exterior: right drag orbit / wheel zoom
-Standalone window: Alt+Enter fullscreen   Esc: windowed
-Godot editor: Game menu → Stretch to Fit
-Dashboard readings are placeholders"
+offset_left = 15.0
+offset_top = 5.0
+offset_right = 233.0
+mouse_filter = 2
+theme_override_font_sizes/font_size = 13
+autowrap_mode = 3
 
 [node name="CooldownPrompt" type="PanelContainer" parent="HUD"]
 visible = false

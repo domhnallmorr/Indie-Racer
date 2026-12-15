@@ -38,7 +38,6 @@ func _restore_race(main: Node, checkpoint: Dictionary) -> bool:
 	# The normal green signal resets lap timing and starts formation release.
 	# This session is already green, with its pace car back in the garage.
 	main.session.status = main.session.Status.RUNNING
-	main.green_banner_seconds = 0.0
 	if main.rolling_start != null:
 		main.rolling_start.complete = true
 		main.rolling_start.green_shown = true

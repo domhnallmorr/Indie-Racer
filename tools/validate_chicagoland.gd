@@ -44,6 +44,9 @@ func run() -> void:
 		quit(1)
 		return
 	check(not track.has_node("Scenery/TrackLighting"),"Post-2008 track floodlights absent")
+	check(track.find_children("RaceCrowd*","MultiMeshInstance3D",true,false).is_empty(),"No grandstand crowd in private testing")
+	check(not track.has_node("Scenery/StartFinish/Flagstand/Officials"),"No race starter in private testing")
+	check_campsites(track)
 	for profile in track.get_node("Scenery/GrassBanks").get_meta("validation_profiles",[]):
 		check(profile[1].y-profile[0].y > 5.0,"Backstretch camping ridge rises above verge")
 		for point in profile:
@@ -55,6 +58,18 @@ func run() -> void:
 	var banking: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/tracks/chicagoland/banking.json"))
 	for i in range(0, banking.samples.size()-1, 7):
 		var sample: Dictionary = banking.samples[i]
+		# From Turn 2 to Turn 3 the grass and its service crossings follow
+		# the local apron. The narrowest gap to the inner wall is about 31 m.
+		if sample.distance_m >= 850 and sample.distance_m <= 1550:
+			var edge := vec(sample.inner)
+			var inward := edge-vec(sample.outer)
+			inward.y = 0
+			inward = inward.normalized()
+			for offset in [2, 10, 18, 26, 30]:
+				var p := track.to_global(edge+inward*(7.5+offset))
+				var hit := root.world_3d.direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(p+Vector3.UP*5,p-Vector3.UP*5,1))
+				check(not hit.is_empty() and absf(hit.position.y-p.y)<.12,
+					"Backstretch runoff differs from apron at %.1f m, %d m onto grass" % [sample.distance_m,offset])
 		for band in sample.bands:
 			var outer := vec(band.outer)
 			var inner := vec(band.inner)
@@ -97,6 +112,77 @@ func run() -> void:
 	check(is_equal_approx(main.get_node("Sun").light_energy,original_sun_energy),"Shared sunlight restored")
 	track.free()
 	main.free()
+	await check_race()
 	for failure in failures: push_error(failure)
 	print("CHICAGOLAND VALIDATION: ", "PASS" if failures.is_empty() else failures)
 	quit(0 if failures.is_empty() else 1)
+
+func check_campsites(track: Node3D) -> void:
+	var infield := 0
+	var ridge := 0
+	var space := root.world_3d.direct_space_state
+	const models = preload("res://content/tracks/mile_oval/camping/rvs.gd")
+	for key in models.MODEL_NAMES:
+		var batch := track.get_node("Scenery/Weekend/"+key) as MultiMeshInstance3D
+		var bounds := batch.multimesh.mesh.get_aabb()
+		var placements: Array = batch.get_meta("placements")
+		check(placements.size()==batch.multimesh.instance_count, "All campsites included in "+key)
+		for i in placements.size():
+			var pose: Transform3D = placements[i]
+			var inside := pose.origin.y < 1.0
+			if inside: infield += 1
+			else: ridge += 1
+			for x in [bounds.position.x,bounds.end.x]:
+				for z in [bounds.position.z,bounds.end.z]:
+					var p := batch.to_global(pose*Vector3(x,0,z))
+					var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(p+Vector3.UP*6,p-Vector3.UP*6,1))
+					var expected := "Scenery/Infield/Grass" if inside else "Scenery/GrassBanks/Grass"
+					check(not hit.is_empty() and hit.collider.get_parent() == track.get_node(expected)
+						and absf(hit.position.y-p.y)<.2, "%s %d footprint is off its campsite at %s" % [key,i,p])
+	check(infield >= 60 and ridge >= 50, "Both camping areas populated")
+	print("Campsites checked: ",infield," infield, ",ridge," on ridge")
+
+func check_race() -> void:
+	root.set_meta("roster_selection",{"track_id":"chicagoland","session_mode":"race",
+		"file":"res://content/rosters/irl_2001_chicagoland/manifest.json","seed":42,
+		"incident_mode":"off","race_laps":10,"ai_telemetry":false,"player_telemetry":false})
+	var main = load("res://game/main/main.tscn").instantiate()
+	root.add_child(main)
+	await process_frame
+	await physics_frame
+	var track = main.get_node("MileOval")
+	check_campsites(track)
+	var tower = track.get_node("Scenery/ScoringPylon")
+	var starter = track.get_node("Scenery/StartFinish/Flagstand/Officials")
+	var spectators := 0
+	for batch in track.find_children("RaceCrowd*","MultiMeshInstance3D",true,false):
+		spectators += batch.multimesh.instance_count
+	check(spectators>25000,"Race crowd includes upper sections")
+	check(tower._caption=="GRID" and tower._faces.size()==4, "Formation order on all four faces")
+	check(starter.flag=="yellow","Formation flag")
+	main.session.show_green()
+	check(starter.flag=="green" and starter.cloth.visible,"Green flag shown")
+	var leader: Dictionary = main.lap_timing.entries[-1]
+	leader.laps = 2
+	tower._refresh()
+	check(tower._caption=="LAP  003","Leader lap on pylon")
+	for face in tower._faces:
+		check(face.numbers[0].text==str(leader.car.get_meta("roster_entry").number),"Live leader on pylon")
+	track._process(6.1)
+	check(starter.flag=="" and not starter.cloth.visible,"Green flag put away")
+	var control = main.session.race_control
+	check(control.call_caution("Starter test") and starter.flag=="yellow","Caution flag")
+	control.phase = control.Phase.GREEN
+	control.green_flag.emit()
+	check(starter.flag=="green","Restart flag")
+	track._process(6.1)
+	leader.laps = 9
+	track._process(.1)
+	check(starter.flag=="white","Final lap flag")
+	main.session.show_checkered(main.lap_timing.clock)
+	check(starter.flag=="checkered","Chequered flag")
+	main.queue_free()
+	await process_frame
+	# Allow the just-triggered race audio to release its playback objects even
+	# when headless frames run much faster than the audio thread.
+	await create_timer(.1).timeout

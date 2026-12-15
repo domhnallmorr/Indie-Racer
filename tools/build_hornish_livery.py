@@ -51,9 +51,9 @@ def panther():
 
 wordmark=outlined('PENNZOIL')
 number=outlined('4')
-side=[(wordmark,.38,.32,1.19,.24), (bowtie(),.44,.835,.44,.15),
-      (panther(),.96,.68,.95,.31),
-      (lettering('FIREHAWK',INK,True),1.20,.52,.41,.052),
+side=[(wordmark,.36,.295,1.05,.19), (bowtie(),.47,.81,.26,.14),
+      (panther(),.85,.686,.45,.16),
+      (lettering('FIREHAWK',INK,True),1.05,.58,.32,.04),
       (lettering('Firestone',INK,True),-.52,.54,.29,.045),
       (lettering('BOSCH',INK,True),-.37,.35,.18,.044),
       (lettering('DELCO',INK,True),-.37,.285,.17,.038),
@@ -82,7 +82,7 @@ def paint(p, normal, name):
             for art,cz,cy,w,h in decals:
                 overlay(c,art,(z-cz)/w*(-1 if normal[0]>0 else 1)+.5,.5-(y-cy)/h)
     if normal[1]>.45 and name=='Nose':
-        overlay(c,number,x/.19+.5,(z+1.54)/.32+.5)
+        overlay(c,number,.5 - x / .19, .5 - (z + 1.54) / .32)
     return c
 
 bake(paint,'sam_hornish_2001.png')

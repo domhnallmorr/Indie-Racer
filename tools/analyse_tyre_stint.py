@@ -13,6 +13,8 @@ from pathlib import Path
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("csv", type=Path)
 parser.add_argument("--output", type=Path)
+parser.add_argument("--stint", type=int, help="Select a tyre set, starting at 1")
+parser.add_argument("--life-m", type=float, help="Track-adjusted tyre life for v3/v4 comparison")
 args = parser.parse_args()
 metadata = args.csv.with_suffix(".cfg").read_text(encoding="utf-8")
 
@@ -36,6 +38,7 @@ post_peak_seconds = [0.0] * 4
 first_zero = {}
 first = last = None
 previous = None
+stint = 1
 with args.csv.open(encoding="utf-8", newline="") as handle:
     for row in csv.DictReader(handle):
         # Ignore a partially flushed last row in a running game's file.
@@ -43,16 +46,27 @@ with args.csv.open(encoding="utf-8", newline="") as handle:
             continue
         conditions = [float(row[c + "_condition"]) for c in corners]
         fuel = float(row["fuel_gal"])
+        wearing = previous is not None and sum(conditions) < sum(previous[1])
+        if previous and (fuel > previous[0] + .01 or any(a > b + .01 for a, b in zip(conditions, previous[1]))):
+            if args.stint is None:
+                raise ValueError("Select a single stint with --stint")
+            stint += 1
+            wearing = False
+        previous = fuel, conditions
+        if args.stint is not None and stint != args.stint:
+            if stint > args.stint:
+                break
+            continue
         if first is None:
             first = {"fuel_gal": fuel, "conditions": conditions}
-        if previous and (fuel > previous[0] + .01 or any(a > b + .01 for a, b in zip(conditions, previous[1]))):
-            raise ValueError("Select a single stint; telemetry contains refuelling or tyre replacement")
-        previous = fuel, conditions
         last = {"time_s": float(row["time_s"]), "fuel_gal": fuel, "conditions": conditions}
         for corner, condition in zip(corners, conditions):
             if condition <= 0 and corner not in first_zero:
                 first_zero[corner] = last.copy()
-        if float(row["pit_limit"]) or fuel >= first["fuel_gal"] - .001:
+        if args.life_m is not None:
+            if not wearing:
+                continue
+        elif float(row["pit_limit"]) or fuel >= first["fuel_gal"] - .001:
             continue
         dt = float(row["dt_s"])
         u, v = float(row["u_mps"]), float(row["v_left_mps"])
@@ -79,16 +93,27 @@ with args.csv.open(encoding="utf-8", newline="") as handle:
             scrub[i] += equivalent
             demand = float(row[corner + "_demand"])
             excess = min(max(demand - 1, 0), 1)
-            # Mirrors load_scrub_v3; these integrals replay that tuning explicitly.
+            # v3 and v4 share the same scrub model.
             post_peak_scrub[i] += equivalent * min(9, 1 + 8 * excess * excess)
             if demand > 1:
                 post_peak_seconds[i] += dt
 
+if first is None:
+    parser.error("No data for the requested stint")
 result = {"source": args.csv.name, "first": first, "last": last, "first_zero": first_zero,
           "plain_contact_m": plain, "load_weighted_contact_m": rolling, "scrub_work_equivalent_m": scrub,
           "fuel_used_gal": first["fuel_gal"] - last["fuel_gal"],
           "post_peak_scrub_equivalent_m": post_peak_scrub, "post_peak_seconds": post_peak_seconds,
           "post_peak_replay": {"gain": 8.0, "max_multiplier": 9.0}}
+if args.life_m is not None:
+    if args.life_m <= 0 or first_zero or '"model": "load_scrub_v3"' not in metadata:
+        parser.error("Comparison needs positive tyre life and v3 telemetry without exhausted tyres")
+    # Apply only the rolling delta to recorded wear, preserving substep scrub.
+    scale = parameter("wear_rate") * parameter("rolling_load_sensitivity") / args.life_m
+    result["v4_conditions"] = [
+        max(0, condition - scale * rolling[i] * (.5 / fraction - 1))
+        for i, (condition, fraction) in enumerate(zip(last["conditions"], [front_fraction]*2 + [1-front_fraction]*2))
+    ]
 encoded = json.dumps(result, indent=2)
 print(encoded)
 if args.output:

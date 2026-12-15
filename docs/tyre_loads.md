@@ -11,17 +11,17 @@ transfer filters described below. With **Heave and wheel travel** enabled,
 four road contacts supply the tyre loads directly through spring/damper forces.
 Uncheck travel in **Edit Car Setup → Suspension / Roll Balance** to compare with the accepted
 roll/pitch-only stage, or disable dynamic suspension for the original filters.
-F5 adds body angles and corner travel. See [travel notes](indy_suspension_travel.txt)
+F6 adds body angles and corner travel. See [travel notes](indy_suspension_travel.txt)
 and [earlier Indy test results](indy_suspension_test.txt).
 
 ## Driving and setup
 
-Press **F5** for the live **Tyre Loads** panel. FL/FR/RL/RR mean front left/front
+Press **F6** for the live **Tyre Loads** panel. FL/FR/RL/RR mean front left/front
 right/rear left/rear right. Loads are in newtons; grip usage is delivered combined
 force divided by that tyre's current load-sensitive peak. **SLIDING** means the
 tyre is beyond its force peak, even if the usage number has fallen below 100%.
 **UNLOADED** identifies a wheel with less than 1 N of normal load. The display
-does not pause or capture driving controls; F4 retains tyre condition.
+does not pause or capture driving controls; F5 retains tyre condition.
 
 While parked in a practice, qualifying or Private Testing pit stall, open the pit
 monitor and select **Edit Car Setup → Suspension / Roll Balance**. Indy travel
@@ -90,7 +90,7 @@ support approximation remains. Tyre condition is still one value for the car.
 - [Load tests](../tools/validate_tyre_loads.gd): conservation, signs, wheel lift,
   force limits, load sensitivity, roll balance, bank gravity and reset.
 - [Setup/display tests](../tools/validate_roll_setup.gd): pit controls, per-track
-  persistence, invalid data, restrictions, unchanged steering and F5 diagnostics.
+  persistence, invalid data, restrictions, unchanged steering and F6 diagnostics.
 - [Lift tests](../tools/validate_lift_off.gd) compare 60/120 Hz. In the historical
   polynomial trial, the Texas entry/exit/late steering replays exceeded their
   old slide bounds. Their peak sideslip is approximately 65/56/18 degrees;

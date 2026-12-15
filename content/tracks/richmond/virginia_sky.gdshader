@@ -12,14 +12,15 @@ float noise(vec2 p) {
 	f=f*f*(3.0-2.0*f);
 	return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);
 }
+#include "res://shared/materials/weather/sky_clouds.gdshaderinc"
+
 void sky() {
 	vec3 d=normalize(EYEDIR);
 	float h=asin(clamp(d.y,-1.0,1.0));
 	float vertical=pow(clamp(h/1.4,0.0,1.0),0.5);
 	vec3 colour=mix(vec3(0.73,0.79,0.80),vec3(0.25,0.45,0.66),vertical);
-	vec2 uv=d.xz/max(d.y+0.15,0.09);
-	float cloud=noise(uv*3.0)*0.65+noise(uv*8.0)*0.35;
-	float cloud_cover=smoothstep(0.63,0.84,cloud)*smoothstep(0.04,0.35,h);
+	vec3 layers = sky_clouds(EYEDIR, POSITION, AT_CUBEMAP_PASS);
+	float cloud_cover = max(layers.y * smoothstep(.04,.35,h), layers.z * .24);
 	colour=mix(colour,vec3(0.88,0.89,0.86),cloud_cover*0.5);
 	float west=pow(max(0.0,dot(d,normalize(vec3(-0.88,0.0,-0.48)))),3.0);
 	vec3 dusk=mix(vec3(0.25,0.33,0.52),vec3(0.74,0.40,0.28),west);

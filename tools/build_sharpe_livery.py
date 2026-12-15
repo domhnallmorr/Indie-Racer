@@ -32,7 +32,7 @@ def paint(p, normal, name, decals, number_art, dismore, rear_wing_colour):
             radius=((z-cz)/.045)**2+((y-cy)/.026)**2
             c[radius<1]=YELLOW
             c[radius<.48]=BLACK
-        c[(abs(z-.9)<.14)&(abs(y-.56)<.04)] = (174,20,29)
+        c[(abs(z-.85)<.13)&(abs(y-.594)<.026)] = (174,20,29)
         for art, cz, cy, w, h in decals:
             u = (z-cz)/w * (-1 if normal[0] > 0 else 1) + .5
             v = .5-(y-cy)/h
@@ -43,7 +43,7 @@ def paint(p, normal, name, decals, number_art, dismore, rear_wing_colour):
     # Number on the nose, facing the front of the car.
     if normal[1] > .45 and name == 'Nose':
         art = number_art
-        u,v = x/(.24 if dismore else .18)+.5, (z+1.56)/.29+.5
+        u,v = .5 - x/(.21 if dismore else .18), .5 - (z+1.56)/.26
         hit=(u>=0)&(u<1)&(v>=0)&(v<1)
         rgba=art[(v[hit]*art.shape[0]).astype(int),(u[hit]*art.shape[1]).astype(int)]
         alpha=rgba[:,3:4]/255
@@ -54,12 +54,12 @@ def build(filename, car_number, surname, rear_wing_colour=None):
     dismore = car_number == '28'
     number_art = lettering(car_number, WHITE, True)
     # Dimensions and positions in the car's coordinate system, in metres.
-    decals = [(lettering('DELPHI'), .36, .31, 1.23, .16),
-              (lettering('Futaba', YELLOW, True), .72, .715, .55, .11),
-              (number_art, .36, .84, .24 if dismore else .17, .18),
+    decals = [(lettering('DELPHI'), .36, .31, 1.05, .16),
+              (lettering('Futaba', YELLOW, True), .72, .696, .55, .11),
+              (number_art, .49, .818, .21 if dismore else .17, .135),
               (lettering('BOMBARDIER', WHITE, True), -1.64, .27, .47, .062),
               (lettering('AEROSPACE', WHITE, True), -1.64, .205, .38, .052),
-              (lettering('BRYANT', WHITE, True), .90, .56, .25, .065),
+              (lettering('BRYANT', WHITE, True), .85, .594, .22, .039),
               (lettering('Firestone', WHITE, True), -.62, .55, .31, .053),
               (lettering(surname, BLACK, True), 1.39, .27, .25, .05)]
     bake(lambda points, normal, panel: paint(

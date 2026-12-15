@@ -18,7 +18,8 @@ unsafe extern "C" {
     fn indy_ffb_close(context: *mut c_void);
     fn indy_ffb_status(context: *mut c_void) -> *const c_char;
     fn indy_ffb_poll(context: *mut c_void, axes: *mut f32, axis_count: *mut i32,
-                     buttons: *mut u8, button_count: *mut i32) -> bool;
+                     buttons: *mut u8, button_count: *mut i32, pov: *mut i32,
+                     events: *mut u8, event_count: *mut i32) -> bool;
 }
 
 #[derive(GodotClass)]
@@ -84,11 +85,17 @@ impl IndyForceFeedback {
     fn input_state(&mut self) -> VarDictionary {
         let mut axes = [0.0f32; 8];
         let mut buttons = [0u8; 128];
+        let mut events = [0u8; 128];
+        let mut event_count = 0;
+        let mut pov = -1;
         let mut axis_count = 0;
         let mut button_count = 0;
         let mut result = VarDictionary::new();
         if unsafe { indy_ffb_poll(self.context, axes.as_mut_ptr(), &mut axis_count,
-                                 buttons.as_mut_ptr(), &mut button_count) } {
+                                 buttons.as_mut_ptr(), &mut button_count, &mut pov,
+                                 events.as_mut_ptr(), &mut event_count) } {
+            result.set("pov", pov);
+            result.set("button_events", &PackedByteArray::from(&events[..event_count as usize]));
             result.set("axes", &PackedFloat32Array::from(&axes[..axis_count as usize]));
             result.set("buttons", &PackedByteArray::from(&buttons[..button_count as usize]));
         }

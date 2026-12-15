@@ -9,7 +9,13 @@ varying float tread;
 
 void vertex() {
 	wheel_point = VERTEX;
-	tread = 1.0 - smoothstep(0.2, 0.9, abs(NORMAL.x));
+	// Blend across the shoulder rings of the 348 mm section slick.
+	float shoulder = smoothstep(0.115, 0.174, abs(VERTEX.x));
+	tread = 1.0 - shoulder;
+	if (length(VERTEX.yz) > 0.275) {
+		vec3 radial = vec3(0.0, normalize(VERTEX.yz));
+		NORMAL = normalize(mix(radial, vec3(sign(VERTEX.x), 0.0, 0.0), shoulder));
+	}
 }
 
 void fragment() {
@@ -18,7 +24,9 @@ void fragment() {
 	float strip = texture(rubber_grain, vec2(wheel_point.x * 11.0, turn * 4.0)).r;
 	float grain = texture(rubber_grain, vec2(wheel_point.x * 18.0, turn * 36.0)).r;
 	float scrub = tread * (strip - 0.5);
-	ALBEDO = compound.rgb * (0.90 + tread * 0.22 + scrub * 0.33 + (grain - 0.5) * 0.12);
-	ROUGHNESS = 0.78 - tread * 0.17 + scrub * 0.13;
-	SPECULAR = 0.21;
+	float wear = texture(rubber_grain, vec2(wheel_point.x * 2.8, turn)).r;
+	float polish = tread * smoothstep(0.24, 0.78, wear);
+	ALBEDO = compound.rgb * (0.88 + tread * 0.25 + scrub * 0.48 + (grain - 0.5) * 0.21 + polish * 0.15);
+	ROUGHNESS = 0.82 - tread * 0.19 + scrub * 0.07 - polish * 0.055;
+	SPECULAR = 0.17 + 0.10 * tread;
 }

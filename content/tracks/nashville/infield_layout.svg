@@ -1,13 +1,38 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1800" height="2100" viewBox="-600 -700 1200 1400">
-<!-- Authored material mask in track x/z: red paving, green hauler bays, blue concrete. -->
+<!-- Track x/z material mask: red paving, blue concrete, green access roads, yellow grandstand tarmac.
+     Service lots use magenta asphalt and the garage rows use cyan slabs. -->
 <path fill="#000" d="M-600-700H600V700H-600Z"/>
 <path fill="#f00" d="M-135-283H110Q130-283 130-260V260Q130 283 110 283H-135Z"/>
-<path fill="#f00" d="M-180-305H-167V305H-180ZM-175-289H130V-277H-175ZM-175 277H130V289H-175Z"/>
+<path fill="#f00" d="M-175-289H130V-277H-175ZM-175 277H130V289H-175Z"/>
 <path fill="#f00" d="M-175-280Q-230-340-85-370L-84-357Q-211-335-163-280ZM-175 280Q-230 340-85 370L-84 357Q-211 335-163 280Z"/>
 <path fill="#00f" d="M-90-20H140V30H-90Z"/>
-<g fill="#0f0"><path d="M-118 70H-84V263H-118ZM-64 70H-30V263H-64ZM-10 70H24V263H-10ZM1-261H35V-49H1Z"/></g>
+<path fill="#f0f" d="M35 68H63V242H35L26 233V77ZM35-242H63V-68H35L26-77V-233Z
+ M-47-237H-12L0-225V-85L-12-73H-47Z M43 22H72V63H43Z"/>
+<path fill="#0ff" d="M63 68H97L99 70V240L97 242H63ZM63-242H97L99-240V-70L97-68H63Z
+ M-80-237H-47V-73H-80L-82-75V-235Z"/>
 <path fill="#f00" d="M120-10H185V20H120ZM110 260H130V288H110Z"/>
-<!-- Outer parking/concourse: period grass parking and access lanes. -->
-<path fill="#f00" d="M292-155H332V160H292ZM330-155H342V160H330ZM310-160L430-300L440-292L322-150ZM310 160L430 300L440 292L322 150Z"/>
+<!-- Continuous camper lane with one smooth connection to each retained backstretch access road. -->
+<path fill="#0f0" d="M-180-305H-167V305H-180Z"/>
+<path fill="#0f0" d="M-200.16-221.8L-191.86-221.8 C-191.5-207-187-195-174-194 L-174-181
+ C-184-183-191-190-196-200 Q-200-209-200.16-221.8Z"/>
+<path fill="#0f0" d="M-200.47 221.8L-192.14 220.8 C-191.5 207-187 195-174 194 L-174 181
+ C-184 183-191 190-196 200 Q-200 209-200.47 221.8Z"/>
+<!-- Access lanes outside the perimeter road. -->
+<path fill="#f00" d="M306-135L430-300L440-292L315-130ZM307 145L430 300L440 292L316 140Z"/>
+<!-- Continuous concourse under the seating, flared toward the perimeter road behind the wings. -->
+<path fill="#ff0" d="
+ M237-75
+ C236-102 223-129 209-150
+ L191-194 177-233 162-271 150-308 142-335
+ Q140-345 151-351 L165-357 Q175-361 182-348
+ C196-329 222-310 244-295 Q252-289 258-276
+ C277-234 293-186 303-148
+ C317-109 327-67 330-25 Q333 6 330 38
+ C326 82 316 124 302 163
+ C288 202 274 244 259 280 Q254 294 242 301
+ C219 317 191 342 177 364 Q172 371 161 366
+ L144 356 Q137 351 143 341
+ L154 307 169 273 181 237 194 201 207 166
+ C219 143 234 120 237 89 Z"/>
 <path fill="#f00" d="M-375-260H-350V275H-375Z"/>
 </svg>

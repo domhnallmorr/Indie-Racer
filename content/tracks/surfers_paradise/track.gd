@@ -86,11 +86,8 @@ func _configure_daylight() -> void:
 		return
 	var environment := Environment.new()
 	var sky := Sky.new()
-	var sky_material := ProceduralSkyMaterial.new()
-	sky_material.sky_top_color = Color("#4d86b0")
-	sky_material.sky_horizon_color = Color("#c0d7db")
-	sky_material.ground_bottom_color = Color("#849485")
-	sky_material.ground_horizon_color = Color("#c0d7db")
+	var sky_material := ShaderMaterial.new()
+	sky_material.shader = preload("res://content/tracks/surfers_paradise/coastal_sky.gdshader")
 	sky.sky_material = sky_material
 	environment.background_mode = Environment.BG_SKY
 	environment.sky = sky

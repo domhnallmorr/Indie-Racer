@@ -44,10 +44,9 @@ func validate() -> void:
 	root.set_meta("roster_selection",{"track_id":"indianapolis","file":"res://content/rosters/irl_2001/manifest.json","seed":860551894,"ai_telemetry":false})
 	var main = load("res://game/main/main.tscn").instantiate()
 	root.add_child(main)
-	# This fixture isolates legacy tow thresholds, lane clearance and recovery.
-	# The attack-forecast fixture separately checks the new launch decision.
+	# Keep the active planner. The attack-forecast fixture separately checks
+	# the forecast gate on the launch decision.
 	for vehicle in main.ai_cars:
-		vehicle.get_node("Driver").set_profile_planner_mode("off") # Isolate legacy tow thresholds.
 		check(not vehicle.get_node("Driver").racecraft.draft_line_seeking_enabled,"Indianapolis trial defaults to no line changes for tow seeking")
 		vehicle.get_node("Driver").racecraft.draft_line_seeking_enabled = true # Legacy behaviour fixtures below.
 		vehicle.get_node("Driver").groove_speed.attack_forecast_enabled = false

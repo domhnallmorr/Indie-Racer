@@ -35,7 +35,13 @@ func capture() -> void:
 	assert(cockpit.virtual_mirror.visible)
 	assert(cockpit.virtual_mirror.get_child(0).flip_h)
 	assert(cockpit.gear_lever != null)
+	assert(is_equal_approx(cockpit.fuel_mix_dial.rotation_degrees.z,60.0))
 	assert(cockpit.interior.to_local(cockpit.gear_lever.global_position).x > 0)
+	var deflector: MeshInstance3D = cockpit.interior.get_node("WindDeflector")
+	assert(deflector.layers == 4 and deflector.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	assert(deflector.get_active_material(0).transparency == BaseMaterial3D.TRANSPARENCY_ALPHA)
+	var tub: MeshInstance3D = cockpit.interior.get_node("CockpitCarbonAssembly")
+	assert(tub.get_active_material(0).vertex_color_use_as_albedo, "Missing baked cockpit shadows")
 	for item in cockpit.interior.find_children("*","MeshInstance3D",true,false):
 		assert(not "Steering" in item.name)
 	for key in [KEY_1,KEY_2,KEY_3,KEY_4,KEY_5]:
@@ -84,6 +90,7 @@ func capture() -> void:
 	assert(data.current == "0:13.478" and data.last == "0:29.471" and data.best == "0:29.125")
 	assert(is_equal_approx(data.fuel,21.5))
 	assert(data.session == "PRIVATE TESTING")
+	assert(data.race_laps == 0)
 	# Accepted shifts animate; the lever returns to its neutral pose.
 	cockpit.set_process(false)
 	cockpit.last_gear = "5"
@@ -107,7 +114,24 @@ func capture() -> void:
 			var projected: Vector2 = cockpit.camera.unproject_position(screen.to_global(corner))
 			assert(root.get_visible_rect().has_point(projected),"LCD cropped at seat height %.2f" % height)
 		await frame("cockpit_seat_%d" % int(height*100))
+		check_dial_clearance(cockpit.camera,screen)
 	cockpit.camera.position.y = .80
+	for side in [-1,1]:
+		cockpit.camera.position.x = side*cockpit.MAX_SIDE_OFFSET
+		await frame("cockpit_seat_left" if side < 0 else "cockpit_seat_right")
+		check_dial_clearance(cockpit.camera,screen)
+	cockpit.camera.position.x = 0
+	# Inspect the cable runs and controls from the same eye point.
+	var driving_pose: Transform3D = cockpit.camera.transform
+	cockpit.virtual_mirror.hide()
+	cockpit.camera.fov = 20
+	for side in [-1,1]:
+		var target := Vector3(side*.175,.594,-.071)
+		cockpit.camera.look_at(cockpit.to_global(target),cockpit.global_basis.y)
+		await frame("cockpit_switches" if side < 0 else "cockpit_shifter")
+	cockpit.camera.transform = driving_pose
+	cockpit.camera.fov = cockpit.DEFAULT_FOV
+	cockpit.virtual_mirror.show()
 	# Check service and out-lap states without inventing engine sensor readings.
 	entry.armed = false
 	assert(dashboard.sample_readouts().current == "--:--.---")
@@ -120,6 +144,13 @@ func capture() -> void:
 	preview.session.start_race(4)
 	assert(dashboard.sample_readouts().lap == "--")
 	preview.session.show_green()
+	assert(dashboard.sample_readouts().race_laps == 4)
+	player.player_state.adjust_fuel_mix(1)
+	cockpit._process(.15)
+	assert(is_zero_approx(cockpit.fuel_mix_dial.rotation.z))
+	await frame("cockpit_race")
+	player.player_state.adjust_fuel_mix(-1)
+	cockpit._process(.15)
 	entry.laps = 4
 	preview.session.finish_race()
 	assert(dashboard.sample_readouts().lap == "4")
@@ -143,6 +174,18 @@ func capture() -> void:
 			assert(root.get_visible_rect().has_point(cockpit.camera.unproject_position(screen.to_global(corner))),"LCD cropped at "+str(size))
 	print("COCKPIT CHECK PASSED: rendered pit/track/service, dash fit, live timing/fuel, lever shift, wheel-free mesh, five cameras and mirror states.")
 	quit()
+
+func check_dial_clearance(camera: Camera3D, screen: MeshInstance3D) -> void:
+	# Frustum checks alone miss the lever and switch plate crossing the LCD.
+	# Both unprinted side margins stay green even when the scene is in shadow.
+	var image := root.get_texture().get_image()
+	var scale := Vector2(image.get_size()) / root.get_visible_rect().size
+	var half := screen.mesh.get_aabb().size * .5
+	for side in [-1,1]:
+		for row in range(-8,10):
+			var point := Vector3(side*half.x*.96,half.y*row*.1,0)
+			var pixel := camera.unproject_position(screen.to_global(point))*scale
+			assert(image.get_pixelv(Vector2i(pixel)).g > .3, "LCD margin obscured at seat %s, pixel %s" % [camera.position,pixel])
 
 func frame(label: String) -> void:
 	for i in range(5):

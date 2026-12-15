@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://shared/materials/track/road_wear.gdshaderinc"
 uniform bool racing_surface = false;
 uniform float lap_length = 1610.0;
 // Use scan luminance as aggregate contrast in the track's existing asphalt palette.
@@ -60,9 +61,8 @@ void fragment() {
 		NORMAL_MAP_DEPTH = mix(0.44, 0.16, rubber);
 		surface_roughness = clamp(texture(aggregate_roughness, scan_uv).r + 0.08, 0.0, 1.0);
 		asphalt = mix(asphalt,vec3(0.085,0.087,0.09),rubber);
-		// Fine parallel rubber streaks and scattered marbles above the groove.
-		float marbles = step(0.975,hash(floor(UV*15.0)))*detail*load_weight;
-		asphalt *= 1.0-marbles*0.25*(1.0-smoothstep(0.15,0.5,UV2.y));
+		// Phoenix measures laterally inward from the wall.
+		asphalt *= 1.0-loose_rubber(UV,-lateral,load_weight);
 	}
 	ALBEDO = asphalt;
 	ROUGHNESS = surface_roughness-rubber*0.15;

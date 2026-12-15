@@ -14,7 +14,6 @@ const CROWD_FILL := .60
 const SEATS_PER_BAY := 20
 const CROWD_BAYS_PER_BATCH := 5
 const SEATING_SHADER = preload("res://content/tracks/homestead/grandstand_seating.gdshader")
-const SPECTATOR_SHADER = preload("res://content/tracks/phoenix/crowd_sprite.gdshader")
 const SHIRT_COLORS := ["7890a2", "c5bc9f", "a7a8a2", "476c86", "987c62", "8c554b", "576b55", "d3c6af"]
 
 func build() -> void:
@@ -128,8 +127,7 @@ func _crowd(length: float) -> void:
 	rng.seed = 20010408
 	var quad := QuadMesh.new()
 	quad.size = Vector2(.66, 1.32)
-	var material := ShaderMaterial.new()
-	material.shader = SPECTATOR_SHADER
+	var material := preload("res://shared/materials/grandstand_crowd.gd").create()
 	quad.material = material
 	var seat_spacing := (BAY_WIDTH - AISLE_WIDTH) / SEATS_PER_BAY
 	# Short batches let camera frustum culling skip bays outside the view.

@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "units": "metres",
+  "start_point": [-176.31779, 1.69494, 243.04845],
+  "end_point": [-86.52458, 1.37064, 269.55153],
+  "end_offset_m": 0.0,
+  "pace_pull_away_point": [-22.88064, 0.98479, -280.50777],
+  "pace_use_pit_entry_approach": true,
+  "instruction": "TURN 4 EXIT ONTO THE TRI-OVAL"
+}

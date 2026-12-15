@@ -6,7 +6,7 @@ uniform vec4 concrete_tint : source_color;
 uniform float lap_length;
 
 varying vec3 world_position;
-#include "res://content/tracks/kansas/surface_detail.gdshaderinc"
+#include "res://shared/materials/track/wall_wear.gdshaderinc"
 #include "res://content/tracks/gateway/floodlight_fill.gdshaderinc"
 
 void vertex() {
@@ -31,11 +31,9 @@ void fragment() {
 		float joint = surface_line(joint_distance, 0.026, fwidth(station));
 		float panel = surface_hash(vec2(mod(floor(panel_station + 0.5), panels), 1.0));
 		float dirt = (1.0 - smoothstep(0.05, 0.38, height)) * (1.0 - smoothstep(0.65, 0.92, abs(face_normal.y)));
-		float contact = 0.36 + 0.16 * surface_lap_noise(station, lap_length, 0.07, 9.0);
-		float scuff = (1.0 - smoothstep(0.022, 0.16, abs(height - contact)))
-			* smoothstep(0.44, 0.78, surface_lap_noise(station, lap_length, 0.30, height * 8.0));
-		colour *= 0.96 + 0.08 * panel - 0.22 * joint - 0.21 * dirt - 0.37 * scuff;
+		colour *= 0.96 + 0.08 * panel - 0.22 * joint - 0.21 * dirt;
 	}
+	colour *= 1.-.94*wall_rubber(UV,UV2,concrete.g+.25);
 	ALBEDO = colour;
 	EMISSION = colour * gateway_floodlight(COLOR.rg) * 0.46;
 	ROUGHNESS = 0.97;

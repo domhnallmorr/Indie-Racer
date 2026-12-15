@@ -38,8 +38,14 @@ func run() -> void:
 	check(not panel.start.disabled, "Solo restart works without a roster")
 	var reference: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/tracks/nashville/ai/reference_paths.json"))
 	var track: Node3D = main.get_node("MileOval")
-	for path in ["MainFrontstretch/Seats","TurnOneWing/Seats","TurnFourWing/Seats","ControlTower/Glass","Paddock/Roof","CatchFencing/Wire","Infield/Grass","GrassSlopes/Grass","WaterTower","DistantTrees"]:
+	for path in ["MainFrontstretch/Seats","TurnFourExitStand/Seats","TurnFourWing/Seats","ControlTower/Glass","Paddock/Roof","CatchFencing/Wire","Infield/Grass","GrassSlopes/Grass","WaterTower","DistantTrees"]:
 		check(track.has_node("Scenery/"+path),"Scenery built: "+path)
+	check(not track.has_node("Scenery/TurnOneWing"),"Turn 1 side is open for the 2001 race")
+	var turn_four_exit := track.get_node_or_null("Scenery/TurnFourExitStand")
+	var turn_four_wing := track.get_node_or_null("Scenery/TurnFourWing")
+	check(turn_four_exit != null and turn_four_wing != null
+		and turn_four_exit.get_meta("end_distance_m") < turn_four_wing.get_meta("start_distance_m"),
+		"Turn 4 temporary seating has an open gap")
 	for profile in track.get_node("Scenery/GrassSlopes").get_meta("validation_profiles",[]):
 		check(profile[0].y > profile[1].y and profile[1].y > profile[2].y,"Terrain falls toward perimeter road")
 		for point in profile:

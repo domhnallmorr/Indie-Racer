@@ -17,6 +17,8 @@ func run() -> void:
 	# Keep the idle player clear of the AI's approach to the adjacent stalls.
 	main.player.set_physics_process(false)
 	main.player.global_position += Vector3.UP*100.0
+	# The disabled player cannot drive back to its stall during cooldown.
+	main.session.checkered_flag.connect(main.player.player_state.park_after_race)
 	# Isolate pit operations from overtaking/formation traffic deadlocks.
 	if not "--traffic" in OS.get_cmdline_user_args():
 		for car in main.ai_cars:

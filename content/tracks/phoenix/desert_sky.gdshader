@@ -20,20 +20,17 @@ float ridge(vec2 circle, float seed) {
 	return noise(p) * 0.58 + noise(p * 2.7) * 0.25
 		+ noise(p * 7.3) * 0.12 + noise(p * 19.0) * 0.05;
 }
-float cloud_noise(vec2 p) {
-	return noise(p) * 0.55 + noise(p * 2.03 + vec2(7.1, 13.7)) * 0.27
-		+ noise(p * 4.11 + vec2(19.2, 3.4)) * 0.13 + noise(p * 8.21) * 0.05;
-}
+#include "res://shared/materials/weather/sky_clouds.gdshaderinc"
+
 void sky() {
 	vec3 direction = normalize(EYEDIR);
 	vec2 circle = normalize(direction.xz + vec2(0.000001));
 	float elevation = direction.y;
 	vec3 haze = horizon_colour;
 	vec3 colour = mix(haze, zenith_colour, pow(max(elevation, 0.0), 0.45));
-	// A stationary horizontal cloud layer gives a few rounded midday clouds.
-	// World-direction projection is continuous around the panorama and zenith.
-	vec2 cloud_position = direction.xz * 1.8 / max(0.08, elevation) + vec2(8.4, 17.2);
-	float density = cloud_noise(cloud_position);
+	vec3 layers = sky_clouds(EYEDIR, POSITION, AT_CUBEMAP_PASS);
+	colour = mix(colour, vec3(.92,.96,1.0), layers.z * .09 * step(.001, cloud_amount));
+	float density = layers.x;
 	float threshold = mix(0.78, 0.40, cloud_amount);
 	float cloud = smoothstep(threshold, threshold + 0.13, density);
 	cloud *= smoothstep(0.08, 0.20, elevation) * step(0.001, cloud_amount);

@@ -71,6 +71,7 @@ Sources: [engine.cfg](../content/vehicles/open_wheel/physics/engine.cfg) and
 | Setting | Authored value | Meaning |
 | --- | --- | --- |
 | `torque_curve` | See source rows | `Vector3(RPM, closed-throttle Nm, full-throttle Nm)`; interpolated in both RPM and throttle. |
+| `full_throttle_multiplier` | 0.866291 | Scales full-throttle torque to give 650 hp at 13,000 RPM. Use 0.89961 for 675 hp or 1.0 for about 750 hp. Closed-throttle torque is unchanged. |
 | `idle_rpm`, `redline_rpm` | 2500, 13800 RPM | Idle target and fuel-cut threshold. |
 | `inertia_kgm2` | 0.18 kg m² | Engine rotational inertia; larger values slow RPM response. |
 | `throttle_rate_s` | 3/s | Maximum throttle opening change per second. |
@@ -101,6 +102,7 @@ Sources: [aero.cfg](../content/vehicles/open_wheel/physics/aero.cfg) and
 | `body_package` | `speedway` | Selects body coefficients; alternative is `road`. |
 | `front_wing_deg`, `rear_wing_deg` | 14°, 8° | Wing angles; affect drag, downforce and balance together. |
 | `coefficient_area_scale` | 0.00001720837187 | Converts reconstructed internal coefficients to coefficient-area in m². |
+| `downforce_multiplier` | 0.95 | Scales both wings and the underfloor across all setups. Set to 1.0 to restore the original load. Drag and aero balance stay the same. |
 | `assistance_strength` | 1.0 | Master multiplier for the four independent assists. |
 | `steering_assistance` | 1.0 | Speed-only range help plus digital-input rate help; zero gives fixed physical lock at every speed. |
 | `stability_assistance` | 0.0 | Yaw correction, spin clamp and sideslip damping; zero allows natural rotation. |

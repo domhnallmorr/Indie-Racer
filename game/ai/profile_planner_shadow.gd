@@ -82,6 +82,15 @@ func active_choice(driver, legacy_choice: float, delta: float) -> float:
 		return _outcome(legacy_choice,legacy_choice,"recovery_cooldown")
 	if craft.passing_clearance_m > 0.0 and craft.opponent != null and not is_zero_approx(legacy_choice):
 		return _outcome(legacy_choice,legacy_choice,"hold_passing_clearance")
+	# A cached lane score can predate the pull-out. Let the live controller
+	# finish the blend and keep a gaining attack, including a pass on RACE.
+	# Its corner, stall and swept-path checks still run every traffic update.
+	if craft.hold_attack(driver):
+		# Refresh the comparison when the hold ends. On the first tick the
+		# new destination has not yet been written to target_lane.
+		control_elapsed = 1.0
+		var destination: float = legacy_choice if craft.committed_s == 0.0 else craft.target_lane
+		return _outcome(legacy_choice,destination,"hold_attack")
 	control_elapsed += delta
 	if control_elapsed >= .5:
 		control_elapsed = 0.0
@@ -91,9 +100,17 @@ func active_choice(driver, legacy_choice: float, delta: float) -> float:
 	var choice: float = last_decision.chosen_lane
 	if is_equal_approx(choice,legacy_choice) and (craft.passing_clearance_m <= 0.0 or is_zero_approx(choice)):
 		return _outcome(legacy_choice,legacy_choice,"agrees_with_legacy")
+	# During a tuck-in the leader may still be more than five metres to
+	# the side. Use the checked draft target, even outside the search below.
+	if craft.draft_leader != null:
+		return _outcome(legacy_choice,legacy_choice,"preserve_tow")
 	var leader: Node3D
 	var gap := INF
 	for other in craft.nearby:
+		# Only the live queue check can release a close, speed-matched
+		# follower. A faster clean-air profile alone cannot start a pass.
+		if choice != 0.0 and craft.needs_queue_check(driver,other):
+			return _outcome(legacy_choice,legacy_choice,"wait_for_queue")
 		if other.gap > 0 and other.gap < gap and absf(other.lateral-craft.own.y) < 5.0:
 			leader = other.car
 			gap = other.gap
@@ -108,11 +125,7 @@ func active_choice(driver, legacy_choice: float, delta: float) -> float:
 		return _outcome(legacy_choice,legacy_choice,"corner_transition_veto")
 	if not craft.lane_clear(driver,choice):
 		return _outcome(legacy_choice,legacy_choice,"current_clearance_veto")
-	var continuing: bool = is_equal_approx(choice,craft.target_lane) and craft.opponent == leader
-	# Static profile scores must not spend a tow before the live closure and
-	# pull-out budget releases it. Keep accepted attacks under their own rules.
-	if choice != 0.0 and is_zero_approx(legacy_choice) and is_zero_approx(craft.lane) and is_zero_approx(craft.target_lane) and leader != null and craft.draft_leader == leader:
-		return _outcome(legacy_choice,legacy_choice,"preserve_tow")
+	var continuing: bool = leader != null and is_equal_approx(choice,craft.target_lane) and craft.opponent == leader
 	if not continuing and choice != 0.0 and leader != null and not driver.passing_lane_viable(choice,leader,gap):
 		return _outcome(legacy_choice,legacy_choice,"pass_viability_veto")
 	if continuing:
@@ -122,16 +135,11 @@ func active_choice(driver, legacy_choice: float, delta: float) -> float:
 
 func _accept_choice(driver, choice: float, leader: Node3D, gap: float) -> void:
 	var craft = driver.racecraft
-	craft.opponent = leader if choice != 0.0 else null
-	craft.draft_leader = null
-	craft.tow_run_car = null
-	craft.tow_run_lane = NAN
-	craft.committed_s = 0.0
-	craft.best_opponent_gap = gap
-	craft.no_progress_s = 0.0
-	craft.losing_attempt_s = 0.0
-	craft.stalled_attempt_s = 0.0
-	if choice != 0.0 and leader != null: craft.attempts += 1
+	if choice != 0.0 and leader != null:
+		craft.begin_pass(leader,gap)
+	else:
+		craft.opponent = null
+		craft._reset_queue()
 	craft.state = "profile_inside" if choice < 0 else ("profile_outside" if choice > 0 else "returning")
 
 func configure(driver, directory: String) -> bool:

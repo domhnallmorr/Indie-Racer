@@ -18,6 +18,8 @@ float dome(float a, float centre, float width) {
 	float d = (a - centre) / width;
 	return exp(-d * d);
 }
+#include "res://shared/materials/weather/sky_clouds.gdshaderinc"
+
 void sky() {
 	vec3 direction = normalize(EYEDIR);
 	float elevation = asin(clamp(direction.y, -1.0, 1.0));
@@ -25,9 +27,9 @@ void sky() {
 	vec3 haze = vec3(0.73, 0.79, 0.80);
 	vec3 blue = vec3(0.25, 0.48, 0.70);
 	vec3 colour = mix(haze, blue, pow(clamp(elevation / 1.25, 0.0, 1.0), 0.48));
-	vec2 clouds = direction.xz / max(direction.y + 0.12, 0.08);
-	float cloud = noise(clouds * 3.2) * 0.65 + noise(clouds * 8.0) * 0.35;
-	float cloud_alpha = smoothstep(0.64, 0.83, cloud) * smoothstep(0.09, 0.3, elevation) * 0.52;
+	vec3 layers = sky_clouds(EYEDIR, POSITION, AT_CUBEMAP_PASS);
+	colour = mix(colour, vec3(.88,.90,.88), layers.z * .11);
+	float cloud_alpha = layers.y * smoothstep(.09,.3,elevation) * .52;
 	colour = mix(colour, vec3(0.88, 0.90, 0.88), cloud_alpha);
 	float range_mask = smoothstep(-1.65, -1.2, bearing) * (1.0 - smoothstep(1.05, 1.65, bearing));
 	float peak = dome(bearing, -0.49, 0.24);

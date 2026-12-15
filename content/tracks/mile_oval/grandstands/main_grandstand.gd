@@ -2,7 +2,7 @@
 extends Node3D
 ## Approximation from the supplied 2002 race screenshot, not a surveyed 1995 model.
 const CENTER_X := ((1609.344 - TAU * 125.0) / 2.0) * .15
-const CROWD = preload("res://content/tracks/mile_oval/grandstands/crowd_support_atlas.png")
+const CROWD = preload("res://shared/textures/race_fans_bank.png")
 
 func _ready() -> void:
 	position.x = CENTER_X
@@ -15,9 +15,7 @@ func _ready() -> void:
 	# Original seven concrete seating rows remain underneath the crowd surface.
 	var crowd_mat := StandardMaterial3D.new()
 	crowd_mat.albedo_texture = CROWD
-	crowd_mat.uv1_scale = Vector3(1,.49,1)
-	crowd_mat.uv1_offset = Vector3(0,.003,0)
-	crowd_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+	crowd_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	crowd_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	crowd_mat.albedo_color = Color(.9,.9,.9)
 	for i in range(10):

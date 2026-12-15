@@ -35,7 +35,9 @@ static func attack_forecast(driver, candidate: float, leader: Node3D, gap: float
 	var entry: int = craft.next_corner_indices[driver.index]
 	var to_entry := fposmod(driver.race_distances[entry]-craft.own.x,driver.race_length_m)
 	var horizon_m := INF
-	if groove.corners.has(entry) and to_entry/maxf(8,driver.car.speed_mps) <= groove.pass_preview_s:
+	if groove.corners.has(entry) and craft.is_quad_oval_approach(driver):
+		horizon_m = to_entry+groove.corners[entry].length*.75
+	elif groove.corners.has(entry) and to_entry/maxf(8,driver.car.speed_mps) <= groove.pass_preview_s:
 		horizon_m = to_entry+groove.corners[entry].length*.35
 	var own_start: float = craft.own.x
 	var rival_start: float = own_start+gap

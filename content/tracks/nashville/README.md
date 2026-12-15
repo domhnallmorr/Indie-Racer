@@ -17,9 +17,9 @@ The retained apron includes the last ICR2 source control line at lateral 15.24 m
 and ends at 15.7296 m. New pit surfaces blend laterally over 28 m into decoded
 NR2003 elevations, with a +0.25 m vertical offset.
 
-Includes basic concrete-coloured road, apron, outer collision wall, finish
-markings, ordered lap timing, inspection cameras and NR2003 pit access with 43
-stall anchors. The retained road has a constant 18.288 m width.
+Includes slab-jointed concrete, a rubbered-in groove, an asphalt apron, weathered
+collision walls, finish markings, ordered lap timing, inspection cameras and
+NR2003 pit access with 43 stall anchors. The retained road has a constant 18.288 m width.
 `source.json` records provenance and assumptions; `banking.json` records sampled
 edge heights and banking. The original DAT stays outside the project.
 
@@ -33,6 +33,21 @@ and banking.
 
 Run `python tools/build_nashville_ai.py` to rebuild from the cached laterals.
 Pass `--lp-dir <nashvilleSS09 folder>` to refresh them from the original files.
+
+## Rolling starts and restarts
+
+The leader can launch from Turn 4 through 30 m past the authored corner exit,
+once the pace car is clear. On the opening lap the pace car pulls away on the
+backstretch, ahead of Nashville's long apron approach. The field releases by
+rows at the start and in single file after a caution.
+
+## Fuel and tyre stints
+
+The nominal 35-gallon tank covers 47 racing laps, matching the Kansas and
+Homestead stint settings. The shared calibration scales tyre life with the
+fuel range, giving 40% nominal tyre condition at the end of a full-fuel stint
+at the baseline wear rate. Race AI retain their seeded fuel-range variation
+and reserve enough fuel to reach their assigned stalls.
 
 ## NR2003 pit geometry
 
@@ -51,6 +66,9 @@ this is an adaptation of the supplied track geometry, not an exact NR2003 copy.
 
 The PIT0 lateral samples use a 3 m lattice. The 1.79 km game route includes the
 long turn-three approach, frontstretch pit road and turn-one/two apron exit.
+The speed-limited lane is straight. Its pavement, walls, stall geometry,
+markings and driving path share the same alignment, with blended approaches
+at both ends.
 Pavement bands, paint, grass islands and concrete stall strip follow PTF edges;
 43 locally authored bay outlines follow the source stall positions and angles.
 The 45 mph (72.42048 km/h) limiter uses source event positions, with a documented
@@ -60,15 +78,21 @@ starts at the imported outer pit/infield boundary, avoiding pavement overlap.
 
 ## Early-2000s scenery
 
-The first pass adds the tall central silver grandstand, upper red seating blocks,
-lower turn-one and turn-four seating wings, a stepped white/glass control tower,
-continuous catch fencing and floodlight poles. The paddock has three long pale-roof
-garages, media/utility buildings, a victory-lane canopy, transporters and a static
-scoring pylon. The white water tower, camping vehicles, open grass slopes,
+The 2001 IRL layout includes the tall central silver grandstand, upper red seating
+blocks, two temporary seating sections on the Turn 4 side, a stepped white/glass
+control tower, continuous catch fencing and floodlight poles. The paddock has three long pale-roof
+garages, media/utility buildings, a victory-lane canopy and transporters.
+The white water tower, camping vehicles, open grass slopes,
 perimeter road and wooded horizon establish the surrounding rural setting.
 
-Reference trail, inspected 23 October 2026:
+Scenery references:
 
+- The 2001 Harrah's Indy 200 broadcast still guides the event seating. A gap
+  separates the short Turn 4 exit bleachers from the longer section toward the
+  main stand. The frontstretch past start/finish has an open Turn 1 side.
+- The race broadcast also guides the group of eight fence hoardings through the
+  Turns 3–4 apex. The boards use period artwork from the game's shared signage
+  as a stand-in for the original sponsors.
 - [LawlerWood development aerial](https://www.lawlerwood.com/img/superspeedway-03.jpg):
   original facility arrangement, lower event seating wings, garage roofs, grass
   earthworks, water tower and countryside. The gallery does not date this image;
@@ -92,11 +116,27 @@ a recognisable period-oriented pass rather than a surveyed reconstruction.
 The source road, banking and timing data are retained. The central office,
 victory canopy and fuel shelter sit behind the imported pit wall.
 
-`scenery.gd` batches procedural details by material; distant trees use MultiMesh.
+`scenery.gd` batches procedural details by material. Distant trees and the race
+crowd use MultiMesh. Spectators fill the main stand and both temporary sections
+during race sessions and darken into the evening. An Atlanta-style starter's
+stand sits over start/finish. Kansas-style canopies and timing equipment sit
+behind the pit wall, with canopy trim matched to the team assigned to each bay.
+The Indianapolis-style scoring tower shows the grid, then the leader's lap and
+the top eight car numbers from race timing. It stands on the infield side of
+pit road. Garage and canopy fixtures light the pits, leaving the tri-oval lawn
+clear. The lawn uses the shared Kansas grass texture with Nashville's mowing
+and infield paving masks.
+
 Filtered shader bands keep seating and fence wire readable at driving distance.
 The infield and outer slopes have collision; buildings and other props are visual
-only. Pylon numbers are decorative. The track owns a separate sky/environment
+only. The track owns a separate sky/environment
 and restores the shared scene environment when unloaded.
+
+Race formation starts in evening light with the floodlights partly on. The
+green-flag clock brings the oval and pit lane to full night at about three
+quarters of the estimated race duration, or at the checkered flag on a
+shorter run. One-hour Practice reaches night at about minute 45. Qualifying
+and Private Testing use fixed daylight.
 
 Rebuild and validate using Python's standard library:
 

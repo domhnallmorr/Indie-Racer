@@ -50,7 +50,7 @@ func start(player: Node, directory: String = "user://telemetry") -> Error:
 	metadata.set_value("run", "physics", player.parameters.values)
 	metadata.set_value("run", "handling_model", player.sim.handling_model_id())
 	metadata.set_value("run", "tyre_load_curve", player.sim.tyre_load_curve_metadata())
-	metadata.set_value("run", "tyre_wear", {"model":"load_scrub_v3","life_m":player.player_state.TYRE_LIFE_M,
+	metadata.set_value("run", "tyre_wear", {"model":"load_scrub_v4","life_m":player.player_state.TYRE_LIFE_M,
 		"wear_rate":player.player_state.tyre_wear_rate,"scrub_scale":player.sim.TYRE_SCRUB_WEAR_SCALE,
 		"rolling_load_sensitivity":player.sim.TYRE_ROLLING_LOAD_SENSITIVITY,
 		"slide_wear_gain":player.sim.TYRE_SLIDE_WEAR_GAIN,"slide_wear_max":player.sim.TYRE_SLIDE_WEAR_MAX,

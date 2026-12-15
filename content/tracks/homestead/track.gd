@@ -112,6 +112,7 @@ func _prepare_materials(data: Dictionary) -> void:
 	_verge_material = Surfaces.turf(Color("647d41"), Color("7e8547"))
 	_road_material = ShaderMaterial.new()
 	_road_material.shader = preload("res://content/tracks/homestead/asphalt.gdshader")
+	_road_material.set_shader_parameter("road_grain",Surfaces.STONE)
 	_paved_material = _road_material.duplicate()
 	_paved_material.set_shader_parameter("racing_surface",false)
 	_paved_material.set_shader_parameter("pavement_color",Vector3(.42,.42,.39))
@@ -119,6 +120,7 @@ func _prepare_materials(data: Dictionary) -> void:
 	_apron_material.set_shader_parameter("apron_repairs",true)
 	_wall_material = ShaderMaterial.new()
 	_wall_material.shader = preload("res://content/tracks/homestead/wall.gdshader")
+	_wall_material.set_shader_parameter("concrete",Surfaces.CONCRETE)
 	var rows: Array = data.strips[0].rows
 	var centers: Array[Vector3] = []
 	for row in rows: centers.append((_v(row[0])+_v(row[-1]))*.5)
@@ -182,6 +184,8 @@ func _build_strip(data: Dictionary) -> void:
 		builder.set_material(_verge_material)
 	if data.name in ["OuterWall","InnerWall","InnerWallCaps"]: builder.set_material(_wall_material)
 	var wall_distance := 0.0
+	var groove := Surfaces.groove_fractions(rows,"homestead") if data.name == "RacingSurface" else PackedFloat32Array()
+	var wall_profile := Surfaces.wall_profile(rows,_wall_material) if data.name == "OuterWall" else PackedVector2Array()
 	for i in range(rows.size()-1):
 		if i > 0: wall_distance += _v(rows[i][0]).distance_to(_v(rows[i-1][0]))
 		for j in range(rows[i].size()-1):
@@ -197,6 +201,7 @@ func _build_strip(data: Dictionary) -> void:
 				var p: Vector3 = vertices[k]
 				var row_index: int = row_indices[k]
 				if data.name == "RacingSurface":
+					builder.set_color(Color(0,groove[row_index],0))
 					var inner := _v(rows[row_index][-1])
 					var across := _v(rows[row_index][0])-inner
 					across.y = 0
@@ -209,7 +214,7 @@ func _build_strip(data: Dictionary) -> void:
 					builder.set_uv(Vector2(_road_distances[row_index],across.length()))
 				elif data.name == "OuterWall":
 					builder.set_uv(Vector2(_road_distances[row_index],p.y-float(rows[row_index][1][1])))
-					builder.set_uv2(Vector2(0.0,1.0 if j == 1 else 0.0))
+					builder.set_uv2(wall_profile[row_index] if j == 1 else Vector2.ZERO)
 				elif data.name in ["InnerWall","InnerWallCaps"]:
 					var distance := wall_distance
 					if row_index > i: distance += _v(rows[i+1][0]).distance_to(_v(rows[i][0]))

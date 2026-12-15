@@ -17,11 +17,11 @@ def plate():
     ImageDraw.Draw(im).rectangle((0,0,im.width-1,im.height-1),outline=BLACK,width=6)
     im.alpha_composite(raw,(11,8));return np.asarray(im)
 number=plate()
-side=[(number,.38,.70,.29,.22),
-      (lettering('SPRINT PCS',BLACK,True),.96,.70,.60,.12),
-      (lettering('Sam Schmidt',BLACK,True),.72,.85,.46,.045),
-      (lettering('MOTORSPORTS',BLACK),.72,.807,.33,.03),
-      (lettering('Firestone',WHITE,True,'Georgia'),-.06,.38,.51,.07),
+side=[(number,.49,.802,.20,.135),
+      (lettering('SPRINT PCS',BLACK,True),.86,.631,.53,.094),
+      (lettering('Sam Schmidt',BLACK,True),.79,.752,.36,.04),
+      (lettering('MOTORSPORTS',BLACK),.79,.711,.30,.028),
+      (lettering('Firestone',WHITE,True,'Georgia'),.08,.34,.45,.06),
       (lettering('Racing for a Reason',BLACK),-.17,.51,.37,.027)]
 team=lettering('Sam Schmidt',YELLOW,True)
 team_sub=lettering('Motorsports',BLACK,True)
@@ -50,14 +50,14 @@ def paint(p,normal,name,decals):
             for art,cz,cy,w,h in decals:
                 overlay(c,art,(z-cz)/w*(-1 if normal[0]>0 else 1)+.5,.5-(y-cy)/h)
     if name=='Nose' and normal[1]>.45:
-        overlay(c,number,x/.27+.5,(z+1.97)/.27+.5)
-        overlay(c,team,x/.48+.5,(z+1.08)/.12+.5)
-        overlay(c,team_sub,x/.38+.5,(z+1.23)/.075+.5)
-        overlay(c,engine,x/.32+.5,(z+1.63)/.10+.5)
+        overlay(c,number,.5 - x / .164, .5 - (z + 1.86) / .22)
+        overlay(c,team,.5 - x / .34, .5 - (z + 1.08) / .12)
+        overlay(c,team_sub,.5 - x / .30, .5 - (z + 1.23) / .075)
+        overlay(c,engine,.5 - x / .2, .5 - (z + 1.63) / .10)
     if name=='RearWing' and normal[1]>.45:
         overlay(c,firehawk,x/.96+.5,(z-2.30)/.17+.5)
     if 'FrontEndplate' in name and abs(normal[0])>.65:
-        overlay(c,rexx,(z+1.84)/.29*(-1 if normal[0]>0 else 1)+.5,.5-(y-.13)/.05)
+        overlay(c,rexx,(z+2.035)/.24*(-1 if normal[0]>0 else 1)+.5,.5-(y-.15)/.045)
     return c
 
 

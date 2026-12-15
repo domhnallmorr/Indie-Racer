@@ -83,10 +83,10 @@ func set_fast_forward(enabled: bool) -> void:
 func _update_speed_button() -> void:
 	if speed_button == null: return
 	speed_button.disabled = not can_fast_forward()
-	speed_button.text = "F6  •  %s" % ("Normal speed (currently 8×)" if fast_forward else "Fast forward 8×" if can_fast_forward() else "Your run • normal speed")
+	speed_button.text = "F7  •  %s" % ("Normal speed (currently 8×)" if fast_forward else "Fast forward 8×" if can_fast_forward() else "Your run • normal speed")
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and (event.keycode == KEY_F6 or event.physical_keycode == KEY_F6):
+	if event is InputEventKey and event.pressed and not event.echo and (event.keycode == KEY_F7 or event.physical_keycode == KEY_F7):
 		toggle_fast_forward()
 		get_viewport().set_input_as_handled()
 
@@ -123,6 +123,8 @@ func _next_attempt() -> void:
 	active_entry["qualifying_status"] = "Out-lap"
 	if car == main.player:
 		set_fast_forward(false)
+		if main.get("race_director") != null:
+			main.race_director.set_enabled(false)
 		var camera = main.get_node("InspectionCamera")
 		camera.followed_ai = -1
 		camera.tv_mode = false
@@ -136,10 +138,8 @@ func _next_attempt() -> void:
 		driver.elapsed = 0.0
 		driver.mode = driver.Mode.WAITING
 		state.request_departure()
-		var camera = main.get_node("InspectionCamera")
-		camera.followed_ai = main.ai_cars.find(car)
-		camera.make_current()
-		camera._activate_tv()
+		if main.get("race_director") == null or not main.race_director.enabled:
+			main.get_node("InspectionCamera").show_subject(car)
 	_update_speed_button()
 
 func _physics_process(delta: float) -> void:
@@ -194,6 +194,6 @@ func _finish_attempt() -> void:
 func instruction() -> String:
 	if active_entry.is_empty(): return "QUALIFYING COMPLETE"
 	var text := "%s (%d / %d) — %s" % [active_entry.name, next_index, queue.size(), active_entry.qualifying_status]
-	if active_entry.car != main.player:
-		text += "\nYour turn: %d / %d — %s • F6: %s" % [player_entry.order+1, queue.size(), player_entry.qualifying_status, "8×" if fast_forward else "1×"]
+	if active_entry.car != main.player and not player_entry.is_empty():
+		text += "\nYour turn: %d / %d — %s • F7: %s" % [player_entry.order+1, queue.size(), player_entry.qualifying_status, "8×" if fast_forward else "1×"]
 	return text

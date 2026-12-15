@@ -1,6 +1,7 @@
 extends "res://game/vehicle/basic_car.gd"
 
 signal telemetry_recording_changed(recording: bool)
+signal fuel_mix_selected
 const Config = preload("res://game/vehicle/physics_config.gd")
 const Model = preload("res://game/vehicle/bicycle_model.gd")
 const Gearing = preload("res://game/vehicle/gearing_setup.gd")
@@ -18,6 +19,7 @@ var slipstream_sampler = preload("res://game/vehicle/slipstream_sampler.gd").new
 @export var dirty_air_enabled := true
 @export_dir var physics_directory := "res://content/vehicles/open_wheel/physics"
 @export var human_controlled := true
+@export var player_livery: Texture2D
 var physics_components: Dictionary = {}
 var sim = Model.new()
 var parameters = Config.new()
@@ -299,6 +301,8 @@ func _update_visual_grounding(delta: float) -> void:
 		# orientation. Static camber is relative to this road plane.
 		var camber: float = sim.suspension.rate_model.camber_deg[i] if _suspension_owns_support() else 0.0
 		suspension_wheels[i].basis = Basis(Vector3.BACK,deg_to_rad(camber)*(1.0 if i%2 == 0 else -1.0))*suspension_wheel_bases[i]
+	if _suspension_owns_support():
+		$Visual.position.y += pit_lift_m
 	if has_node("Cockpit"):
 		$Cockpit.transform = $Visual.transform*suspension_visual.transform*Transform3D(Basis.IDENTITY,$Visual.get_meta("cockpit_offset",Vector3.ZERO))
 
@@ -426,6 +430,8 @@ var gear_text: String:
 
 func _ready() -> void:
 	super._ready()
+	if human_controlled and player_livery != null:
+		preload("res://content/vehicles/open_wheel/liveries/apply_livery.gd").apply($Visual, player_livery)
 	physics_ready = parameters.load_directory(physics_directory) if physics_components.is_empty() else parameters.load_components(physics_components)
 	if not physics_ready:
 		push_error("Player physics configuration failed: "+"; ".join(parameters.errors))
@@ -547,6 +553,7 @@ func drive_step(delta: float, throttle_input: float, brake_input: float, steerin
 	var plane_gravity: bool = grounded or _suspension_owns_support()
 	var gravity_components := Vector3(gravity.dot(forward) if plane_gravity else 0, gravity.dot(left) if plane_gravity else 0, maxf(0,normal.dot(Vector3.UP))*9.81)
 	var cap: float = track_data.speed_limit_kph/3.6 if player_state.is_in_pit_speed_zone else INF
+	sim.fuel_power_scale = player_state.fuel_power_scale()
 	sim.advance(delta,throttle_input,brake_input,steering,gravity_components.x,
 		gravity_components.y,gravity_components.z,grounded,grip,cap)
 	if human_controlled and is_instance_valid(wheel_input):
@@ -625,6 +632,16 @@ func reset_dynamics() -> void:
 	velocity = Vector3.ZERO
 	contact_drift = Vector3.ZERO
 	contact_partners.clear()
+
+func adjust_live_mix(step: int) -> bool:
+	if not human_controlled or not driving_enabled or player_state == null or player_state.cooling_down:
+		return false
+	var session = player_state.session
+	if session == null or session.status == session.Status.FINISHED or session.is_cooldown():
+		return false
+	player_state.adjust_fuel_mix(step)
+	fuel_mix_selected.emit()
+	return true
 
 func can_adjust_live_bars() -> bool:
 	return human_controlled and driving_enabled and _suspension_owns_support() and sim.suspension.rate_model.independent_bars

@@ -33,7 +33,13 @@ func run() -> void:
 		car.get_node("Driver").set_physics_process(false)
 	while not control.is_active(main.player):
 		check(not main.player_state.request_departure(), "Player cannot depart before their turn")
-		control.toggle_fast_forward()
+		var shortcut := InputEventKey.new()
+		shortcut.pressed = true
+		shortcut.keycode = KEY_F6
+		control._unhandled_input(shortcut)
+		check(not control.fast_forward, "F6 is reserved for tyre loads")
+		shortcut.keycode = KEY_F7
+		control._unhandled_input(shortcut)
 		check(control.fast_forward and Engine.physics_ticks_per_second == base_hz*8 and Engine.time_scale == base_scale*8, "Fast forward preserves physics step size")
 		finish_ai(main)
 		await process_frame
@@ -42,6 +48,9 @@ func run() -> void:
 	control.toggle_fast_forward()
 	check(not control.fast_forward, "Cannot fast forward player attempt")
 	check(control.speed_button.disabled, "Fast forward button disabled during player turn")
+	main._update_hud()
+	var hud = main.get_node("HUD/Panel")
+	check(hud.display.attempt == "Out-lap" and hud.display.driver.driver == "Player" and not hud.notes.text.contains("F7"), "Qualifying HUD shows the player's run without fast forward")
 	check(Rect2(Vector2.ZERO, Vector2(root.size)).encloses(control.speed_button.get_global_rect()), "Fast forward button fits screen")
 	check(main.pace_car == null, "No pace car on solo track")
 	check(main.player_state.fuel_gal < 10.0 and main.player_state.fuel_capacity_gal == 35.0, "Low load preserves full tank capacity")

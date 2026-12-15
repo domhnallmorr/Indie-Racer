@@ -100,7 +100,9 @@ func validate() -> void:
 	for tick in range(960):
 		await physics_frame
 		for car in cars:
-			car.get_node("Driver")._drive_step(1.0/120.0)
+			# Advance the driver's simulation tick so staggered traffic and
+			# steering updates run at their normal cadence for both cars.
+			car.get_node("Driver")._physics_process(1.0/120.0)
 			minimum_speed = minf(minimum_speed,car.speed_mps*3.6)
 			if car.car_contact_this_step:
 				contacts += 1

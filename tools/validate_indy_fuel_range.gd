@@ -51,7 +51,9 @@ func validate() -> void:
 	var stint: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tools/fixtures/indy_tyre_stint_2026_10_16.json"))
 	var sim = main.player.sim
 	for i in range(4):
-		var metres: float = lerpf(stint.plain_contact_m[i],stint.load_weighted_contact_m[i],sim.TYRE_ROLLING_LOAD_SENSITIVITY)+sim.TYRE_SCRUB_WEAR_SCALE*stint.post_peak_scrub_equivalent_m[i]
+		# The historical fixture uses a 25% reference load per wheel.
+		var axle_share: float = sim.p.front_weight_fraction if i < 2 else 1.0-sim.p.front_weight_fraction
+		var metres: float = lerpf(stint.plain_contact_m[i],stint.load_weighted_contact_m[i]/(2.0*axle_share),sim.TYRE_ROLLING_LOAD_SENSITIVITY)+sim.TYRE_SCRUB_WEAR_SCALE*stint.post_peak_scrub_equivalent_m[i]
 		var extended_wear: float = metres*stint.first.fuel_gal/stint.fuel_used_gal*(35.0/24.0)
 		check(1.0-extended_wear/state.tyre_life_m*1.15 > .15,"Recorded player tyre survives 35 laps at maximum wear rate, wheel "+str(i))
 	var other = load("res://game/race/track_session_data.gd").new()

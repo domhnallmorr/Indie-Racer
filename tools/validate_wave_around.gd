@@ -160,18 +160,25 @@ func run() -> void:
 	var scored_gap: float = (main.lap_timing._track_progress(main.lap_timing.entries[1])-main.lap_timing._track_progress(main.lap_timing.entries[2]))/main.lap_timing.gates.size()
 	check(scored_gap >= 0 and scored_gap < .25,"Normal gate scoring recovers exactly one lap relative to leader: "+str(scored_gap))
 	check(control.wave_pending.is_empty() and control.pits_open(),"Pits reopen after wave completion")
+	check(control.caution_status().contains("Wave-around complete"),"Explain the short post-wave pause")
 	check(not control._begin_wave_around(),"Reopened pits cannot grant another lap")
 	var restarted := false
+	var announced := false
 	for tick in range(60*500):
 		if tick%60 == 0: await physics_frame
 		control._physics_process(1.0/60.0)
 		pace._physics_process(1.0/60.0)
 		for car in cars: car.get_node("Driver")._physics_process(1.0/60.0)
 		main.lap_timing._physics_process(1.0/60.0)
+		if control.phase == control.Phase.ONE_TO_GREEN and not announced:
+			announced = true
+			check(tick < 60*10,"One to green follows the radio call without another mandatory lap")
+			check(control.caution_status().contains("pulling off"),"Show the pace car departure countdown")
+			check(control.pull_away_at-pace.caution_distance < control.length,"Pace car scheduled to leave within one lap")
 		if control.phase == control.Phase.GREEN:
 			restarted = true
 			break
-	check(restarted,"Wave procedure proceeds through one-to-green and a real restart")
+	check(announced and restarted,"Wave procedure proceeds through one-to-green and a real restart")
 	check(not control.wave_processed and control.wave_pending.is_empty(),"Restart resets wave state for next caution")
 	fixture.free()
 	main.free()

@@ -37,18 +37,18 @@ var onboard_mode := false
 var onboard_index := -1
 var _onboard_instruments: OnboardInstruments
 # Car-local mounts: roll hoop, nose, rear crash structure (car forward is -Z).
-const ONBOARD_MOUNTS := [Vector3(0,1.15,.55),Vector3(0,.4,-2.4),Vector3(0,.4,2.65)]
+const ONBOARD_MOUNTS := [Vector3(0,1.21,.37),Vector3(0,.4,-2.4),Vector3(0,.4,2.65)]
 const TCAM_FOV := 55.0
-const TCAM_PITCH := -22.0
+const TCAM_PITCH := -22.5
 const EXTERIOR_MASK := 19
-const PLAYER_TCAM_MOUNT := Vector3(.12, 1.15, .34)
+var _vibration_phase := 0.0
 
 func _process(delta: float) -> void:
 	_update_instrument_visibility(delta)
 	if not current:
 		return
 	if onboard_mode:
-		_update_onboard_camera()
+		_update_onboard_camera(delta)
 	elif tv_mode:
 		_update_tv_camera()
 	elif follow_player:
@@ -58,6 +58,7 @@ func _ready() -> void:
 	near = .5
 	doppler_tracking = Camera3D.DOPPLER_TRACKING_IDLE_STEP
 	_onboard_instruments = OnboardInstruments.new()
+	add_child(_onboard_instruments)
 	_onboard_instruments.install(get_parent().get_node("DisplayCar"))
 	_update_camera()
 
@@ -84,6 +85,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.physical_keycode in [KEY_KP_ADD,KEY_KP_SUBTRACT]:
 		key = event.physical_keycode
 	var activates_exterior: bool = key in [KEY_1, KEY_2, KEY_3, KEY_4, KEY_6, KEY_7, KEY_LEFT, KEY_PAGEUP, KEY_PAGEDOWN, KEY_KP_ADD, KEY_KP_SUBTRACT]
+	var director: Node = get_parent().race_director
+	if director != null and (activates_exterior or key in [KEY_5, KEY_RIGHT]):
+		director.set_enabled(false)
 	if activates_exterior:
 		var preserve_onboard: bool = current and onboard_mode and key in [KEY_KP_ADD, KEY_KP_SUBTRACT]
 		make_current()
@@ -127,7 +131,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				target = circuit.to_global(circuit.bank_focus)
 		KEY_4, KEY_PAGEDOWN:
 			tv_mode = false
-			if key == KEY_4:
+			if key == KEY_4 and not get_parent().spectator_mode:
 				followed_ai = -1
 			follow_player = true
 			distance = 7.0
@@ -179,29 +183,38 @@ func _update_camera() -> void:
 	look_at(target,up)
 	_reset_doppler_after_cut(previous_position)
 
-func _update_onboard_camera() -> void:
+func _update_onboard_camera(delta := 0.0) -> void:
 	var previous_position := global_position
 	var subject := followed_subject()
 	var pose := _subject_render_pose(subject)
 	var visual := subject.get_node("Visual") as Node3D
-	var player_tcam := _player_tcam_active()
 	var mount := Transform3D(Basis.IDENTITY,ONBOARD_MOUNTS[onboard_index])
 	if onboard_index == 0:
-		mount.basis = Basis(Vector3.RIGHT,deg_to_rad(TCAM_PITCH))
-		if player_tcam:
-			mount.origin = PLAYER_TCAM_MOUNT
+		# Sub-degree roll-hoop vibration. Stay still on the grid and let
+		# suspension travel and banking come through the visual transform.
+		var speed := clampf(absf(subject.speed_mps) / 100.0, 0.0, 1.0)
+		_vibration_phase = fmod(_vibration_phase + delta * TAU * (6.0 + 5.0 * speed), TAU * 10)
+		var amplitude := speed * (.09 if subject.get("surface_name") == "grass" else .035)
+		var vibration := amplitude * (sin(_vibration_phase) + .4 * sin(1.7 * _vibration_phase))
+		mount.basis = Basis(Vector3.RIGHT,deg_to_rad(TCAM_PITCH + vibration))
+		_onboard_instruments.transform = mount.affine_inverse()
 	elif onboard_index == 2:
 		mount.basis = Basis(Vector3.UP,PI)
 	global_transform = pose * visual.transform * mount
 	_reset_doppler_after_cut(previous_position)
 
-func _player_tcam_active() -> bool:
-	return current and onboard_mode and onboard_index == 0 and followed_ai < 0
+func tcam_active() -> bool:
+	return current and onboard_mode and onboard_index == 0
 
 func _update_instrument_visibility(delta := 0.0) -> void:
-	var player_tcam := _player_tcam_active()
-	cull_mask = EXTERIOR_MASK | (OnboardInstruments.INSTRUMENT_LAYER if player_tcam else OnboardInstruments.EXTERIOR_DASH_LAYER)
-	_onboard_instruments.update_view(player_tcam, delta)
+	var subject := followed_subject() if tcam_active() else null
+	var mask := EXTERIOR_MASK
+	if subject != null:
+		mask |= OnboardInstruments.INSTRUMENT_LAYER
+	if subject == null or not subject.human_controlled:
+		mask |= OnboardInstruments.EXTERIOR_DASH_LAYER
+	cull_mask = mask
+	_onboard_instruments.update_view(subject, delta)
 
 func _reset_doppler_after_cut(previous_position: Vector3) -> void:
 	# A view cut is not listener motion; discard its impossible velocity.
@@ -212,7 +225,25 @@ func _reset_doppler_after_cut(previous_position: Vector3) -> void:
 func followed_subject() -> Node3D:
 	if followed_ai >= 0 and followed_ai < get_parent().ai_cars.size():
 		return get_parent().ai_cars[followed_ai]
+	if get_parent().spectator_mode and not get_parent().ai_cars.is_empty():
+		return get_parent().ai_cars[0]
 	return get_parent().get_node("DisplayCar")
+
+func show_subject(subject: Node3D, mount: int = -1) -> void:
+	var keep_set := current and tv_mode
+	followed_ai = get_parent().ai_cars.find(subject)
+	get_parent().get_node("DisplayCar/Cockpit").deactivate()
+	make_current()
+	if mount < 0:
+		_activate_tv(keep_set)
+	else:
+		tv_mode = false
+		follow_player = false
+		onboard_mode = true
+		onboard_index = clampi(mount, 0, ONBOARD_MOUNTS.size() - 1)
+		near = .025
+		fov = TCAM_FOV if onboard_index == 0 else 75.0
+		_update_camera()
 
 func focus_player() -> void:
 	var subject := followed_subject()
@@ -251,7 +282,7 @@ func _cycle_tv_subject(direction: int) -> void:
 
 func _tv_ordered_cars() -> Array:
 	var parent := get_parent()
-	var ordered: Array = [parent.player] + parent.ai_cars
+	var ordered: Array = parent.field_cars().duplicate()
 	# Include pit-lane and stalled cars; completed laps do not affect cycling.
 	if parent.race_control != null:
 		var offsets: Dictionary = {}
@@ -270,7 +301,7 @@ func _ordered_cars() -> Array:
 		for entry in parent.lap_timing.track_order():
 			ordered.append(entry.car)
 		return ordered
-	return [parent.player] + parent.ai_cars
+	return parent.field_cars()
 
 func followed_position() -> int:
 	var index := _ordered_cars().find(followed_subject())
@@ -311,6 +342,8 @@ func _pick_tv_set(broadcast: TrackTvCameras, previous_set := -1) -> int:
 	for i in range(broadcast.sets.size()):
 		if i != wall_set and i != previous_set:
 			choices.append(i)
+	if choices.is_empty():
+		return maxi(previous_set, 0)
 	return choices[_tv_random.randi_range(0, choices.size()-1)]
 
 func _at_tv_set_cut(broadcast: TrackTvCameras, at: float, advance: float) -> bool:

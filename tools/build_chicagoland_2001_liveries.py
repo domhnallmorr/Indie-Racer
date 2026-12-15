@@ -54,6 +54,6 @@ if __name__ == "__main__":
                  (("MENARDS", WHITE, True), (-.36, .445, .30, .047)),
              ])
     build_cahill("robby_mcgehee_2001_chicagoland.png", [
-        (lettering("Parallaxmusic.com", WHITE, True), .41, .335, 1.12, .127),
+        (lettering("Parallaxmusic.com", WHITE, True), .36, .327, 1.05, .127),
         (lettering("DOLLAR RENT A CAR", WHITE, True), .42, .220, .82, .061),
     ])

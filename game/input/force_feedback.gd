@@ -223,7 +223,32 @@ func poll_inputs() -> bool:
 		_driver_failure()
 		return false
 	var buttons: PackedByteArray = native_input.buttons
+	# Godot reports the first hat as D-pad buttons during assignment.
+	# Preserve physical buttons sharing those indices, too.
+	if native_input.has("pov"):
+		if buttons.size() <= JOY_BUTTON_DPAD_RIGHT:
+			buttons.resize(JOY_BUTTON_DPAD_RIGHT + 1)
+		var angle: int = native_input.pov
+		if angle >= 0:
+			var direction := roundi(angle / 4500.0) % 8
+			if direction in [7,0,1]: buttons[JOY_BUTTON_DPAD_UP] = 1
+			if direction in [1,2,3]: buttons[JOY_BUTTON_DPAD_RIGHT] = 1
+			if direction in [3,4,5]: buttons[JOY_BUTTON_DPAD_DOWN] = 1
+			if direction in [5,6,7]: buttons[JOY_BUTTON_DPAD_LEFT] = 1
 	if not previous_buttons.is_empty() and is_instance_valid(wheel.player):
+		# Replay transitions before reconciling with the current snapshot.
+		# A complete encoder pulse can fit between two polls.
+		for transition: int in native_input.get("button_events", []):
+			var index := transition & 0x7f
+			if index >= previous_buttons.size():
+				continue
+			var pressed := transition >> 7
+			if pressed and not previous_buttons[index]:
+				for action in wheel.BUTTON_CONTROLS:
+					var assigned: Dictionary = wheel.bindings.get(action,{})
+					if assigned.get("button",-1) == index and uses_native_input(assigned):
+						wheel.apply_button(action)
+			previous_buttons[index] = pressed
 		for control in wheel.BUTTON_CONTROLS:
 			var binding: Dictionary = wheel.bindings.get(control,{})
 			var button: int = binding.get("button",-1)

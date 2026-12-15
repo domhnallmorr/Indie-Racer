@@ -56,7 +56,7 @@ func _record_pit_stop(entry: Dictionary) -> void:
 	if session.session_type == session.SessionType.RACE and session.status == session.Status.RUNNING:
 		entry["last_pit_lap"] = entry.laps
 		if session.race_control != null:
-			session.race_control.record_pit_error(entry.car)
+			session.race_control.record_pit_service(entry.car)
 
 func _physics_process(delta: float) -> void:
 	if session == null or (session.status != session.Status.RUNNING and not session.is_cooldown()):
@@ -301,6 +301,13 @@ func gap_to_leader(entry: Dictionary, leader: Dictionary) -> String:
 	# An overtake can change the running leader before the next measured split.
 	if not is_finite(gap) or gap < 0.0: return "—"
 	return "LEADER" if entry.car == leader.car else "+%.3f" % gap
+
+func interval_to_ahead(entry: Dictionary, ahead: Dictionary) -> String:
+	var laps_down := floori((_track_progress(ahead) - _track_progress(entry)) / maxi(1, gates.size()))
+	if laps_down > 0:
+		return "+%d lap%s" % [laps_down, "" if laps_down == 1 else "s"]
+	var seconds := _gap_seconds(entry, ahead)
+	return "+%.3f s" % seconds if is_finite(seconds) and seconds >= 0.0 else ""
 
 func _gap_seconds(entry: Dictionary, reference: Dictionary) -> float:
 	if session != null and session.session_type == session.SessionType.RACE:

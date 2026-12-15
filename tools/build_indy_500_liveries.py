@@ -121,10 +121,10 @@ def bake_variant(driver, number, digits, background, body, primary, secondary, w
     wing = lettering(wing_text[0], wing_text[1], True)
     decals = [
         (sponsor, .28, .295, .98, .105),
-        (secondary_art, .78, .695, .61, .060),
+        (secondary_art, .78, .695, .58, .06),
     ]
     if base_paint is None:
-        decals.append((plate, .34, .833, .22, .143))
+        decals.append((plate, .465, .81, .21, .143))
 
     def paint(points, normal, panel):
         x, y, z = points.T

@@ -28,7 +28,7 @@ func _ready() -> void:
 		_floor(level[0],level[1],level[2],level[3])
 	# Roof-level timing fascia and the broad, separate crowning canopy.
 	_box("Sign",Vector3(8.15,38,0),Vector3(.25,2.8,22))
-	_text("1   2   3   4   5   6   7   8",Vector3(8.32,37.7,0),90,.021)
+	_text("INDY  500",Vector3(8.32,37.7,0),90,.021).name = "RunningOrder"
 	_text("INDIANAPOLIS",Vector3(8.33,39,0),90,.024)
 	_box("Concrete",Vector3(0,41,0),Vector3(9,2,11))
 	_roof(43,15,22)
@@ -98,7 +98,7 @@ func _flag(at: Vector3, material: String) -> void:
 	for i in range(6):
 		_box(material,at+Vector3(sin(i*.9)*.22,-.7,i*.42+.21),Vector3(.04,1.4,.43))
 
-func _text(value: String, at: Vector3, yaw: float, scale: float) -> void:
+func _text(value: String, at: Vector3, yaw: float, scale: float) -> Label3D:
 	var label := Label3D.new()
 	label.text = value
 	label.position = at
@@ -107,3 +107,4 @@ func _text(value: String, at: Vector3, yaw: float, scale: float) -> void:
 	label.pixel_size = scale
 	label.outline_size = 0
 	add_child(label)
+	return label

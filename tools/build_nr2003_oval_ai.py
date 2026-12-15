@@ -48,7 +48,9 @@ def line_at(values, position, length, spacing):
     return values[index]+(values[(index+1)%len(values)]-values[index])*blend
 
 
-def build(package, track_name, archive, reference_lateral, corners, lp_dir=None, *, driver_pace_spread=0.45):
+def build(package, track_name, archive, reference_lateral, corners, lp_dir=None, *,
+          driver_pace_spread=0.45, inside_lane_width_m=0.0, outside_lane_width_m=0.0,
+          max_speed_mps=MAX_SPEED_MPS, lateral_acceleration_mps2=LATERAL_ACCELERATION_MPS2):
     def read(name):
         return json.loads((package/name).read_text(encoding='utf-8'))
 
@@ -106,22 +108,49 @@ def build(package, track_name, archive, reference_lateral, corners, lp_dir=None,
                                             centre-MINIMUM_GROOVE_WIDTH_M/2))
             inside[i] = outside[i]+MINIMUM_GROOVE_WIDTH_M
     groove = [max(lo, min(hi, d)) for lo, hi, d in zip(outside, inside, mapped_line('race'))]
+    if outside_lane_width_m > 0:
+        # Keep the imported turn-in and apex locations, but compress the
+        # lateral sweep into the space left between two passing grooves.
+        width = safe_inner-safe_outer
+        available = width-inside_lane_width_m-outside_lane_width_m
+        if available <= 0 or min(inside_lane_width_m, outside_lane_width_m) < PASS_SEPARATION_M:
+            raise ValueError(f'{track_name} cannot fit three separate grooves')
+        groove = [safe_outer+outside_lane_width_m+(d-safe_outer)*available/width for d in groove]
+        inside = [d+inside_lane_width_m for d in groove]
+        outside = [d-outside_lane_width_m for d in groove]
+    elif inside_lane_width_m > 0:
+        # Where RACE touches MAXRACE, leave space to carry an inside move
+        # through the apex. Smooth only the displacement across an 80 m
+        # radius, wrapping at the finish line. Keep both imported limits.
+        shift = [max(0, d-limit+inside_lane_width_m) for d, limit in zip(groove, inside)]
+        radius = max(1, round(80*count/road.lap))
+        kernel = [(j, 1+math.cos(math.pi*j/radius)) for j in range(-radius, radius+1)]
+        total = sum(w for _, w in kernel)
+        for i, d in enumerate(groove):
+            displacement = sum(w*shift[(i+j)%count] for j, w in kernel)/total
+            groove[i] = max(outside[i], d-displacement)
     race = closed_path(groove)
     corridor = {'schema_version': 1, 'units': 'metres', 'physical_corridor_width': True,
                 'minimum_passing_separation_m': PASS_SEPARATION_M, 'reference_points': race,
                 'outer': closed_path([safe_outer]*count), 'inner': closed_path([safe_inner]*count),
                 'outside': closed_path(outside), 'inside': closed_path(inside)}
+    for side, target in [('inside', inside_lane_width_m), ('outside', outside_lane_width_m)]:
+        if target > 0 and any(math.hypot(a[0]-b[0], a[2]-b[2]) < PASS_SEPARATION_M
+                              for a, b in zip(race, corridor[side])):
+            raise ValueError(f'{track_name} {side} lane pinches below {PASS_SEPARATION_M} m')
+    if outside_lane_width_m > 0:
+        corridor['continuous_outside_lane'] = True
     lengths = [math.dist(a, b) for a, b in zip(race, race[1:])]
 
     def speed_for_path(points, laterals, limits):
         loop = points[:-1]
         return envelope([
-            min(limits[i], math.sqrt((LATERAL_ACCELERATION_MPS2+9.81*math.sin(road.bank(s, laterals[i]))) /
+            min(limits[i], math.sqrt((lateral_acceleration_mps2+9.81*math.sin(road.bank(s, laterals[i]))) /
                                      max(0.00001, curvature(loop, i))))
             for i, s in enumerate(stations)
         ], lengths, braking=10, acceleration=4)
 
-    speeds = speed_for_path(race, groove, [MAX_SPEED_MPS]*count)
+    speeds = speed_for_path(race, groove, [max_speed_mps]*count)
     lane_speeds = {'inside': speed_for_path(corridor['inside'], inside, speeds),
                    'outside': speed_for_path(corridor['outside'], outside, speeds)}
     tactical = envelope([min(values) for values in zip(speeds, *lane_speeds.values())], lengths)
@@ -171,6 +200,11 @@ def build(package, track_name, archive, reference_lateral, corners, lp_dir=None,
                                  'mapping': 'Normalized lap stations and the shared NR2003 pit road datum; '
                                             'smoothed laterals with 1.7 m car-body clearance.',
                                  'pace_status': profile['pace_status']}
+    if inside_lane_width_m > 0:
+        provenance['ai_geometry']['inside_lane_target_m'] = inside_lane_width_m
+    if outside_lane_width_m > 0:
+        provenance['ai_geometry']['outside_lane_target_m'] = outside_lane_width_m
+        provenance['ai_geometry']['mapping'] += ' Racing line compressed between two parallel passing grooves.'
     write('source.json', provenance)
     print(f'{track_name} AI: {count} stations, {min(speeds)*3.6:.1f}â€“{max(speeds)*3.6:.1f} km/h, '
           f'{lap_s:.3f} s reference lap')

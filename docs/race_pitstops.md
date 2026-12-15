@@ -51,7 +51,7 @@ the target for player and AI using the leader's progress and each car's green-fl
 fuel burn. It adds two laps of reserve where capacity allows. Fuel already in the
 tank counts toward that target.
 
-On the **F3 Fuel** panel, use **- 1 GAL / + 1 GAL** to set the next stop's target
+On the **F4 Fuel** panel, use **- 1 GAL / + 1 GAL** to set the next stop's target
 before the final fuel window. The panel shows **Auto** during that window. Use
 **Tyres: YES / NO** to select tyre service. These choices do not alter fuel
 already in the car and cannot be changed during service. A target below the
@@ -62,8 +62,77 @@ service finishes. A finished session does not release cars from service.
 [Cautions](cautions.md) add pit closure/opening, emergency fuel permission,
 strategic AI stops, blend-line returns and wave-around lap recovery.
 
+At pit entry on the final lap, AI cars check the remaining racing-line
+distance to the timing gate. They can stay out below the normal pit trigger
+if they have enough fuel for that distance plus 3% or 10 m, whichever
+allowance is larger. A lapped car also checks whether the leader is ahead
+on the road and projected to cross first. Punctures retain the usual pit
+rules. Cars still return to their boxes after taking the flag.
+
+## Fuel saving
+
+In practice, private testing, qualifying or a race, use **F4 Fuel**,
+press **comma** for richer or **period** for
+leaner, or assign the two fuel mix buttons in wheel setup. The mix applies
+on green laps. It pauses in pit lane and under yellow, when the usual
+caution burn applies. Each session starts on Normal.
+
+| Mix | Fuel per metre | Engine power | Range from 35 normal laps |
+|---|---:|---:|---:|
+| Normal | 100% | 100% | 35.0 laps |
+| Lean | 97% | 98% | 36.1 laps |
+| Extra Lean | 93% | 95.5% | 37.6 laps |
+
+F4 shows green range at the selected mix, full-tank range and the estimated
+surplus or shortfall to the flag on the fuel currently aboard. A negative
+margin excludes future refills. For example, with 36 laps remaining on a
+35-lap load, Lean leaves very little margin. Extra Lean buys another
+1.5 laps at a higher cost in acceleration. Drafting still reduces drag.
+Automatic final fills budget Normal burn so the driver can turn the power
+back up. Earlier manual targets still apply outside that window.
+
+Each AI driver has a **30% chance per race** of considering fuel saving.
+The decision holds through pit stops and cautions. Drivers who opt in
+check feasibility at the timing line, on rejoining and after cautions.
+They consider finishing with zero, one or two further fills, allowing for
+whole laps between pit entries and fuel to reach the stall. They use the
+mildest mix that can avoid an extra stop with a small reserve, provided
+the estimated pace loss is less than a green-flag stop. The estimate
+assumes 60% of the lap is power limited and no guaranteed tow or yellow.
+Drivers saving fuel skip optional early traffic stops. The race log records
+changes as `fuel_mix` events.
+
+## Early stops in lap traffic
+
+Under green, an AI driver can bring a scheduled fuel stop forward by one
+to four laps. A car being lapped must be within two seconds up the road
+and must have limited the driver's planned speed by at least 0.8 m/s for
+one continuous second. This can happen directly or through a queue of
+cars each held up by the next. A nearby car in a clear lane has no effect.
+
+At pit entry the driver checks fuel range and the leader's remaining race
+distance. The AI stays out if it can already finish or if the early stop
+would increase the estimated stop count. The comparison allows for the
+normal pit-entry fuel reserve and assumes green running.
+
+Each eligible driver gets **one 30% chance per fuel stint**. Declining
+means waiting for the regular stop unless a caution, puncture or other
+ordinary pit rule intervenes. The driver has no forecast of traffic at
+pit exit. Usual service, cold tyres, fuel weight and merge checks apply.
+The race event log records each `traffic_pit_decision` with the car causing
+the delay, time held up, laps early and decision.
+
 Regression checks:
 
+- `--headless --path . --fixed-fps 120 --script res://tools/validate_traffic_pit_strategy.gd -- --live`
+  checks the draw and drives a Homestead early stop through service and rejoin.
+- `--headless --path . --script res://tools/validate_final_lap_pits.gd`
+  checks Homestead. Add `-- --mile` for Mile Oval's offset finish line.
+
+- `--headless --path . --script res://tools/validate_fuel_mix.gd`
+  checks F4, mixture selection, green and yellow burn, straight-line pace,
+  drafting and end-of-race stop decisions. Add `-- --live` to run a
+  ten-lap race starting with 9.65 nominal laps of fuel.
 - `--headless --path . --script res://tools/validate_fuel.gd`
 - `--headless --path . --script res://tools/validate_race_pitstops.gd -- --traffic`
 - Add `--full-field` to test the complete ICR2 roster.

@@ -103,7 +103,7 @@ consumes lateral support. The pure lateral peak angle is
 with `K`. This is a provisional symmetric curve, not a measured tyre fit.
 Displayed grip usage is delivered force divided by peak force: it can fall below
 100% beyond the peak. Per-wheel normalized demand is `q/(pi/2)`; values above 1
-identify post-peak sliding even when delivered force has dropped. F5 shows loads,
+identify post-peak sliding even when delivered force has dropped. F6 shows loads,
 usage and this sliding state; telemetry records all four corners.
 
 Throttle opening retains its 3/s ramp. Closing uses `throttle_release_rate_s=20`

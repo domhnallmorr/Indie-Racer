@@ -34,8 +34,8 @@ number = np.asarray(number_im)
 mead = lettering('mead', WHITE, False, 'Arial')
 firehawk = lettering('FIREHAWK', WHITE, True)
 driver = lettering('SARAH FISHER', WHITE, True)
-side = [(logo, .96, .68, .42, .25), (number, .40, .78, .32, .25),
-        (mead, .80, .845, .32, .07), (firehawk, 1.03, .30, .42, .045),
+side = [(logo, .85, .636, .32, .156), (number, .49, .818, .21, .135),
+        (mead, .765, .756, .26, .048), (firehawk, .72, .29, .38, .045),
         (driver, -.16, .56, .32, .026)]
 
 
@@ -63,8 +63,8 @@ def paint(p, normal, name):
             overlay(c, art, (z - cz) / w * np.where(x > 0, -1, 1) + .5, .5 - (y - cy) / h)
     if normal[1] > .45:
         if name == 'Nose':
-            overlay(c, number, x / .23 + .5, (z + 1.40) / .28 + .5)
-            overlay(c, logo, x / .18 + .5, (z + 1.85) / .23 + .5)
+            overlay(c, number, .5 - x / .23, .5 - (z + 1.40) / .28)
+            overlay(c, logo, .5 - x / .155, .5 - (z + 1.85) / .23)
         if name == 'FrontWing':
             overlay(c, logo, (abs(x) - .57) / .35 + .5, (z + 2.035) / .24 + .5)
         if name == 'RearWing':

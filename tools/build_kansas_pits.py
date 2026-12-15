@@ -253,6 +253,21 @@ class Layout:
         return self.point(s,d)[1]
 
 
+def entry_approach(layout, stations):
+    # PIT0 stays on the banking until Turn 4. Use the centre of the 7.5 m
+    # apron instead, then blend into PIT0 as it crosses the apron at pit-in.
+    join = bisect.bisect_left(stations, 2110)
+    points = []
+    for s in samples(stations[0], stations[join]):
+        lateral = 17.5
+        if s > 2020:
+            # Smooth maximum removes the kink where the two paths meet.
+            delta = layout.line(s) - lateral
+            lateral += max(delta, 0) + max(0, 5 - abs(delta))**2 / 20
+        points.append(layout.point(s, lateral, .008))
+    return {'points': points, 'join_index': join}
+
+
 def build(source_folder=None):
     source = import_source(source_folder) if source_folder else read('pit_source.json')
     geometry, paths, session = read('geometry.json'), read('ai/reference_paths.json'), read('session.json')
@@ -322,6 +337,7 @@ def build(source_folder=None):
         return REFERENCE_LATERAL+(layout.line(s)-REFERENCE_LATERAL)*weight
     paths['pit_path']=[layout.point(s,driving_line(s),.008) for s in stations]
     paths['pit_source_distance_m']=stations
+    paths['ai_pit_entry_approach'] = entry_approach(layout, stations)
     paths['pit_source']='NR2003 PIT0 lateral path, local reference alignment; smooth hand-offs to ICR2 road. Heights follow adapted surface.'
 
     boxes=[]

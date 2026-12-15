@@ -1,4 +1,4 @@
-[gd_scene load_steps=21 format=3]
+[gd_scene load_steps=22 format=3]
 
 [ext_resource type="Script" path="res://content/tracks/indianapolis/track.gd" id="1"]
 [ext_resource type="Script" path="res://content/tracks/indianapolis/catchfence.gd" id="2"]
@@ -20,6 +20,7 @@
 [ext_resource type="Script" path="res://content/tracks/indianapolis/terrace_infield.gd" id="18"]
 [ext_resource type="Script" path="res://content/tracks/indianapolis/brickyard_crossing.gd" id="19"]
 [ext_resource type="Script" path="res://content/tracks/indianapolis/speedway_horizon.gd" id="20"]
+[ext_resource type="Script" path="res://content/tracks/indianapolis/turn_four_infield.gd" id="21"]
 
 [node name="Indianapolis" type="Node3D"]
 script = ExtResource("1")
@@ -74,6 +75,9 @@ script = ExtResource("17")
 
 [node name="TerraceInfield" type="Node3D" parent="."]
 script = ExtResource("18")
+
+[node name="TurnFourInfield" type="Node3D" parent="."]
+script = ExtResource("21")
 
 [node name="BrickyardCrossing" type="Node3D" parent="."]
 script = ExtResource("19")

@@ -3,8 +3,8 @@
 In Controls (F10), wheel setup provides assignable **Next screen**, **Previous
 screen**, **Screen up**, and **Screen down** buttons. Click an assignment, then
 press the desired wheel button; bindings save automatically. Enable calibrated
-wheel and pedals to use them. Next/previous wrap through the F1–F5 driving panels
-(Lap Timing, Standings, Fuel, Tyres, Tyre Loads). Up/down scroll one row at a time
+wheel and pedals to use them. Next/previous wrap through the F1–F6 driving panels
+(Lap Timing, Standings, Relative, Fuel, Tyres, Tyre Loads). Up/down scroll one row at a time
 on Standings and leave other screens alone. These controls also work with native
 force feedback enabled and while parked in the pits.
 
