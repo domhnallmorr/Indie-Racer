@@ -10,9 +10,9 @@ var waist: Vector3
 var torso: Basis
 var joints: Dictionary[String, int] = {}
 
-func setup(finish: Material, phase: float, item: String) -> void:
+func setup(finish: Material, phase: float, item: String, scene: PackedScene = MODEL) -> void:
 	seed_phase = phase
-	var model := MODEL.instantiate()
+	var model := scene.instantiate()
 	rig = model.get_node("CrewRig/Skeleton3D")
 	suit = rig.get_node("Mechanic")
 	suit.material_override = finish
@@ -22,7 +22,7 @@ func setup(finish: Material, phase: float, item: String) -> void:
 	add_child(rig)
 	for i in rig.get_bone_count():
 		joints[rig.get_bone_name(i)] = i
-	if equipment.is_empty():
+	if equipment.is_empty() and scene == MODEL:
 		for part in model.get_children():
 			if part is MeshInstance3D:
 				equipment[part.name] = part.mesh

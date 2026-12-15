@@ -799,9 +799,11 @@ func _build_double_tier(first: float,end: float,stand: String) -> void:
 	if enclosed: keys.append_array(["RedSeats","CreamSeats","Underside"])
 	_begin_batches(keys)
 	var crowd_seats := PackedVector3Array()
+	var previous_press_room := false
 	for bay in range(bays):
 		var a := first+bay*length
 		var b := a+length
+		var press_room := stand == "Paddock" and absf((a+b)*.5-LAP) < 48.0
 		var tiers := [[8.0,1.5,lower_rows,.78 if turn else .68,profile.rise]]
 		if bay < covered_bays:
 			tiers.append([upper_front,upper_base,upper_rows,.82,upper_rise])
@@ -876,7 +878,7 @@ func _build_double_tier(first: float,end: float,stand: String) -> void:
 			else:
 				_vista_guardrail(a,b,rear+1.7,top)
 			if not lower and not enclosed:
-				_balcony(a,b,front,base,rear,top,back)
+				_balcony(a,b,front,base,rear,top,back,press_room or previous_press_room)
 				continue
 			for s in [a,(a+b)*.5]:
 				_beam(_point(s,front,base-.25),_point(s,rear,top-.25),.25)
@@ -888,6 +890,7 @@ func _build_double_tier(first: float,end: float,stand: String) -> void:
 					var h0 := lerpf(base,top,segment/8.0)
 					var h1 := lerpf(base,top,(segment+1)/8.0)
 					_beam(_point(s,d0,h0-.25),_point(s,d1,h1-1.05),.095)
+		previous_press_room = press_room
 		_flush_crowd_batch(crowd_seats,bay,bays)
 		if turn:
 			_box("Steel",a,b,8,8.35,.04,1.2)
@@ -921,7 +924,7 @@ func _build_double_tier(first: float,end: float,stand: String) -> void:
 				_beam(_point(s0,upper_front,heights.x),_point(s1,upper_front,heights.y),.145)
 		else:
 			_penthouse_roof(a,b,upper_front,back,roof,upper_base)
-			if stand == "Paddock" and absf((a+b)*.5-LAP) < 48.0:
+			if press_room:
 				_press_box(a,b,upper_base)
 		for s in [a,(a+b)*.5]:
 			if enclosed:
@@ -1021,7 +1024,7 @@ func _west_gallery(a: float,b: float,d: float,h: float,deck: float,back: float) 
 
 # Trackside the deck reads as three horizontal bands. The column line sits
 # behind the projecting beam, independent of the much closer roof posts.
-func _balcony(a: float,b: float,front: float,base: float,rear: float,top: float,back: float) -> void:
+func _balcony(a: float,b: float,front: float,base: float,rear: float,top: float,back: float,press_edge: bool) -> void:
 	var lip := front-.25
 	var bottom := base-1.48
 	_box("Deck",a,b,lip,front+.48,base-.27,base+.04)
@@ -1040,8 +1043,11 @@ func _balcony(a: float,b: float,front: float,base: float,rear: float,top: float,
 	_ribbon("Soffit",a,b,back,top-.24,back,top+.48)
 	var support := front+4.1
 	_beam(_point(a,support,0),_point(a,support,base-.65),.28)
-	_beam(_point(a,support,base-3.1),_point(a,lip,bottom),.2)
-	_beam(_point(a,support,base-3.1),_point(a,rear,base-.45),.18)
+	# The support at a is shared. Keep both braces above the window heads
+	# whenever either adjoining bay contains a press room.
+	var joint := _point(a,support,base-(.93 if press_edge else 3.1))
+	_beam(joint,_point(a,lip,base-.93 if press_edge else bottom),.2)
+	_beam(joint,_point(a,rear,base-.45),.18)
 	for s in [a,(a+b)*.5]:
 		_beam(_point(s,lip,bottom),_point(s,rear,base-.45),.18)
 		_beam(_point(s,rear,base-.9),_point(s,back,base-.46),.18)

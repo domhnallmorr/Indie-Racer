@@ -37,6 +37,8 @@ func _ready() -> void:
 	_prepare_surface_materials()
 	for strip in data.strips:
 		_build_strip(strip)
+		if strip.name == "PitWall":
+			_signal_trough(strip.rows)
 		if strip.name == "PitEntryAccess":
 			var walkway: Vector3 = $TerraceInfield.walkway_edge()
 			$PitStations.build_workstation_apron(_v(strip.rows[0][0]),
@@ -110,6 +112,11 @@ func configure_session_lighting(session: Node,timing: Node) -> void:
 	add_child(signals)
 	signals.configure(session,timing,_road_material,_wall_material)
 	if has_node("RaceDay"): $RaceDay.assign_numbers(timing.entries)
+	if has_node("RaceDay") and session.session_type == session.SessionType.RACE:
+		var crew := preload("res://content/tracks/indianapolis/board_crew.gd").new()
+		crew.name = "BoardCrew"
+		add_child(crew)
+		crew.configure(session,timing.entries,$PitStations.stations)
 
 func _apply_afternoon_light() -> void:
 	_sun = get_parent().get_node_or_null("Sun") as DirectionalLight3D
@@ -188,11 +195,36 @@ func _surface_material(data: Dictionary) -> Material:
 	if data.get("double_sided",false): material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	return material
 
+# The 1994 pit rebuild left a narrow signalling trough between concrete walls.
+# Follow the imported track-side barrier, including its slight curve at pit exit.
+func _signal_trough(source: Array) -> void:
+	const GAP := 1.32
+	const WIDTH := .36
+	var wall := []
+	var floor_rows := []
+	# Skip the collapsed cap rows. Return the new wall into the existing noses
+	# instead of leaving an open channel at either end of the fast lane.
+	for i in range(1,source.size()-1):
+		var row: Array = source[i]
+		var edge := _v(row[1])
+		var inward := (edge-_v(row[0])).normalized()
+		var offset := GAP * smoothstep(0.0,4.0,float(mini(i-1,source.size()-2-i)))
+		var a := edge+inward*offset
+		var b := a+inward*WIDTH
+		var up := _v(row[2])-edge
+		wall.append([_xyz(a),_xyz(b),_xyz(b+up),_xyz(a+up),_xyz(a)])
+		# Represent the recessed bottom in shade above the continuous pit pavement.
+		floor_rows.append([_xyz(edge+Vector3.UP*.055),_xyz(a+Vector3.UP*.055)])
+	wall.push_front([wall[0][0],wall[0][0],wall[0][0],wall[0][0],wall[0][0]])
+	wall.append([wall[-1][0],wall[-1][0],wall[-1][0],wall[-1][0],wall[-1][0]])
+	_build_strip({"name":"PitWallReturn","rows":wall,"colour":"#ddd9cf","collision":true,"double_sided":true})
+	_build_strip({"name":"SignalTrough","rows":floor_rows,"colour":"#514f49","collision":false,"double_sided":true})
+
 func _build_strip(data: Dictionary) -> void:
 	var rows: Array = data.rows
 	var builder := SurfaceTool.new()
 	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
-	if data.name in ["OuterWall","InnerWall","PitWall"]:
+	if data.name in ["OuterWall","InnerWall","PitWall","PitWallReturn"]:
 		var wall := Surfaces.painted_wall(Color(data.colour))
 		if data.name == "OuterWall": _wall_material = wall
 		Surfaces.build_strip(builder,data,"indianapolis",wall)
@@ -251,6 +283,9 @@ func _build_strip(data: Dictionary) -> void:
 		if data.get("double_sided",false):
 			var shape: ConcavePolygonShape3D = instance.get_child(0).get_child(0).shape
 			shape.backface_collision = true
+
+func _xyz(p: Vector3) -> Array:
+	return [p.x,p.y,p.z]
 
 func _v(p: Array) -> Vector3:
 	return Vector3(p[0],p[1],p[2])

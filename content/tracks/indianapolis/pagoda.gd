@@ -8,17 +8,19 @@ func _ready() -> void:
 	var pose: Dictionary = data.pagoda
 	position = Vector3(pose.position[0],pose.position[1],pose.position[2])
 	rotation_degrees.y = float(pose.heading_deg)
+	var glazing := ShaderMaterial.new()
+	glazing.shader = preload("res://content/tracks/indianapolis/pagoda_glass.gdshader")
 	for spec in [["Concrete","b4b4a5"],["Steel","384947"],["Roof","66736b"],
-			["Glass","226661"],["Window","43847b"],["Rail","a7b2a8"],["Sign","16272a"],
+			["Glass","ffffff"],["Rail","a7b2a8"],["Sign","16272a"],
 			["White","e1e2cf"],["Red","af3433"],["Blue","263e68"],["Yellow","d3ae3b"]]:
 		var material := StandardMaterial3D.new()
 		material.albedo_color = Color(spec[1])
-		material.roughness = .48 if spec[0] in ["Glass","Window"] else .8
-		material.metallic = .25 if spec[0] in ["Glass","Window","Steel"] else 0
+		material.roughness = .8
+		material.metallic = .25 if spec[0] == "Steel" else 0
 		var builder := SurfaceTool.new()
 		builder.begin(Mesh.PRIMITIVE_TRIANGLES)
 		builder.set_smooth_group(-1)
-		builder.set_material(material)
+		builder.set_material(glazing if spec[0] == "Glass" else material)
 		batches[spec[0]] = builder
 	_box("Concrete",Vector3(0,.5,0),Vector3(32,1,66))
 	# Each upper storey steps inward to create the characteristic pagoda silhouette.
@@ -47,6 +49,8 @@ func _ready() -> void:
 		var instance := MeshInstance3D.new()
 		instance.name = key
 		instance.mesh = builder.commit()
+		if key == "Glass":
+			instance.add_to_group("cloud_reflectors")
 		add_child(instance)
 	batches.clear()
 
@@ -56,10 +60,13 @@ func _floor(y: float, height: float, depth: float, width: float) -> void:
 		# Front/back glass curtain walls, with two rows of individual panes.
 		for z in range(int(-width*.5)+1,int(width*.5),2):
 			for row in range(2):
-				_box("Glass" if (z+row)%3 else "Window",Vector3(side*depth*.5,y+1.9+row*3.3,z),Vector3(.16,3.05,1.84))
+				_box("Glass",Vector3(side*depth*.5,y+1.9+row*3.3,z),Vector3(.16,3.05,1.84))
 			_box("Rail",Vector3(side*(depth*.5+.15),y+height*.5,z+1),Vector3(.14,height,.09))
 		for x in range(int(-depth*.5)+1,int(depth*.5),2):
-			_box("Glass",Vector3(x,y+height*.5,side*width*.5),Vector3(1.8,height-.7,.15))
+			for row in range(2):
+				var half := height*.5
+				_box("Glass",Vector3(x,y+half*(row+.5),side*width*.5),Vector3(1.91,half-.16,.15))
+		_box("Steel",Vector3(0,y+height*.5,side*width*.5),Vector3(depth,.16,.18))
 		# Balcony rails along the frontage and returns.
 		_box("Rail",Vector3(side*(depth*.5+2),y+1.2,0),Vector3(.10,.10,width+4))
 		_box("Rail",Vector3(side*(depth*.5+2),y+.65,0),Vector3(.08,.08,width+4))
@@ -86,11 +93,16 @@ func _beam(a: Vector3,b: Vector3,width: float) -> void:
 
 func _box(material: String, center: Vector3, size: Vector3, basis: Basis = Basis.IDENTITY) -> void:
 	var builder: SurfaceTool = batches[material]
+	var pane := float(posmod(hash(center),101))*.01
 	var corners: Array[Vector3] = []
 	for p in [Vector3(-1,-1,-1),Vector3(1,-1,-1),Vector3(1,1,-1),Vector3(-1,1,-1),
 		Vector3(-1,-1,1),Vector3(1,-1,1),Vector3(1,1,1),Vector3(-1,1,1)]:
 		corners.append(center+basis*(p*size*.5))
 	for i in [0,1,2,0,2,3,5,4,7,5,7,6,4,0,3,4,3,7,1,5,6,1,6,2,3,2,6,3,6,7,4,5,1,4,1,0]:
+		if material == "Glass":
+			var local := (corners[i]-center)/size
+			builder.set_uv(Vector2(local.x if size.x > size.z else local.z,local.y)+Vector2(.5,.5))
+			builder.set_uv2(Vector2(.80+.36*pane,pane))
 		builder.add_vertex(corners[i])
 
 func _flag(at: Vector3, material: String) -> void:

@@ -12,10 +12,10 @@ func _ready() -> void:
 	var p: Array = pose.position
 	position = Vector3(p[0],p[1],p[2])
 	rotation_degrees.y = float(pose.heading_deg)
-	# Local Z runs along the straight. The narrow mast sits on the divider;
-	# the elevated display faces approaching cars and clears the road below.
-	_box("Foot",Vector3(.5,.5,2.3),Vector3(0,.25,0),"bcbdb4")
-	_box("Mast",Vector3(.34,29,.4),Vector3(0,14.5,0),"a7ada8")
+	# The imported anchor is on the racing-side wall. Centre the tower
+	# across the two walls, with local Z along the signalling passage.
+	position -= basis.x*(.55*.5+1.32*.5)
+	_pedestal()
 	_box("Display",Vector3(2.15,23,.65),Vector3(0,16,0),"171e22")
 	_box("Header",Vector3(2.2,2.1,.69),Vector3(0,28.6,0),"dedfd6")
 	_box("Cap",Vector3(2.45,.15,.85),Vector3(0,29.7,0),"697575")
@@ -60,6 +60,64 @@ func _ready() -> void:
 		beacons.append(rotor)
 	_box("Flagpole",Vector3(.05,3,.05),Vector3(0,31.2,0),"bfc7c8")
 	set_process(false)
+
+func _pedestal() -> void:
+	var concrete := ShaderMaterial.new()
+	concrete.shader = preload("res://content/tracks/indianapolis/pylon_concrete.gdshader")
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	surface.set_material(concrete)
+	surface.set_smooth_group(-1)
+	for side: float in [-1,1]:
+		# Rounded inspection opening through each cheek, then the curved
+		# haunches running down to the cap of the existing divider.
+		var profile := PackedVector2Array([Vector2(-5.4,0),Vector2(5.4,0)])
+		for i in range(25):
+			var angle := i*PI/48.0
+			profile.append(Vector2(5.4-4.04*sin(angle),.52+3.89*(1.0-cos(angle))))
+		# Trace the slot as a notch from the top, then fill the lintel.
+		profile.append(Vector2(.43,4.41))
+		for corner in range(2):
+			for j in range(7):
+				var angle := PI+corner*PI*.5+j*PI/12
+				profile.append(Vector2(-((-.24 if corner == 0 else .24)+.19*cos(angle)),1.27+.19*sin(angle)))
+		profile.append(Vector2(-.43,4.41))
+		for i in range(26,1,-1):
+			var p := profile[i]
+			profile.append(Vector2(-p.x,p.y))
+		_extrude(surface,profile,side)
+		var lintel := PackedVector2Array([Vector2(-.43,4.41),Vector2(.43,4.41)])
+		for corner in range(2):
+			for j in range(7):
+				var angle := -corner*PI*.5-j*PI/12
+				lintel.append(Vector2((.24 if corner == 0 else -.24)+.19*cos(angle),3.12+.19*-sin(angle)))
+		_extrude(surface,lintel,side)
+		var outside := 1.225 if side > 0 else 1.035
+		_box("Plaque",Vector3(.035,.43,.52),Vector3(side*(outside+.018),2.97,-side*.88),"4a4031")
+		for line in range(4):
+			_box("Inscription",Vector3(.01,.018,.34 if line else .42),Vector3(side*(outside+.04),3.09-line*.077,-side*.88),"b09662")
+	_box("Foot",Vector3(2.27,.38,2.74),Vector3(.095,4.32,0),"8c8a7b")
+	_box("Plinth",Vector3(2.45,.18,2.84),Vector3(.095,4.49,0),"383d40")
+	surface.generate_normals()
+	var base := MeshInstance3D.new()
+	base.name = "Pedestal"
+	base.mesh = surface.commit()
+	add_child(base)
+
+func _extrude(surface: SurfaceTool,outline: PackedVector2Array,side: float) -> void:
+	var triangles := Geometry2D.triangulate_polygon(outline)
+	assert(not triangles.is_empty())
+	var outside := 1.225 if side > 0 else 1.035
+	for x in [.68,outside]:
+		for i in triangles:
+			var p := outline[i]
+			surface.add_vertex(Vector3(side*x,p.y,p.x))
+	for i in range(outline.size()):
+		var a := outline[i]
+		var b := outline[(i+1)%outline.size()]
+		for vertex in [Vector3(.68,a.y,a.x),Vector3(outside,a.y,a.x),Vector3(outside,b.y,b.x),
+				Vector3(.68,a.y,a.x),Vector3(outside,b.y,b.x),Vector3(.68,b.y,b.x)]:
+			surface.add_vertex(Vector3(vertex.x*side,vertex.y,vertex.z))
 
 func show_order(caption: String,numbers: PackedStringArray) -> void:
 	for header in captions: header.text = caption

@@ -20,6 +20,7 @@ const PROFILES := {
 }
 var _sky: ShaderMaterial
 var _shadow: ShaderMaterial
+var _reflectors: Array[ShaderMaterial] = []
 var _sun: DirectionalLight3D
 var _wind := Vector2.ZERO
 var _offset := Vector2.ZERO
@@ -42,6 +43,9 @@ static func install(track: Node3D, world: WorldEnvironment, sun: DirectionalLigh
 	sky.process_mode = Sky.PROCESS_MODE_REALTIME
 	var clouds = new()
 	clouds.name = "CloudShadows"
+	for surface in track.get_tree().get_nodes_in_group("cloud_reflectors"):
+		if track.is_ancestor_of(surface):
+			clouds._reflectors.append(surface.get_active_material(0))
 	clouds._configure(sky.sky_material, sun, track_id, session_seed, wind)
 	track.add_child(clouds)
 
@@ -72,7 +76,7 @@ func _configure(material: ShaderMaterial, sun: DirectionalLight3D, track_id: Str
 		high.z -= .08
 	if track_id in ["mile_oval", "michigan"]:
 		_sky.set_shader_parameter("session_clouds", true)
-	for target in [_sky, _shadow]:
+	for target in [_sky, _shadow] + _reflectors:
 		target.set_shader_parameter("low_clouds", low)
 		target.set_shader_parameter("high_clouds", high)
 		target.set_shader_parameter("cloud_stretch", stretch)
@@ -85,6 +89,8 @@ func _process(delta: float) -> void:
 	_age += delta
 	var motion := Vector3(_offset.x, _offset.y, _age)
 	_sky.set_shader_parameter("cloud_motion", motion)
+	for reflector in _reflectors:
+		reflector.set_shader_parameter("cloud_motion",motion)
 	var sunward := _sun.global_basis.z
 	var strength := smoothstep(.04, .30, sunward.y) * clampf(_sun.light_energy / .8, 0.0, 1.0)
 	visible = _sun.is_visible_in_tree() and strength > .001

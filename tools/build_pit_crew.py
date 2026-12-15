@@ -157,7 +157,9 @@ def build_standby():
                               export_animations=False,export_vertex_color='ACTIVE',export_materials='NONE')
 
 
-build_standby()
+signalman = "--signalman-only" in sys.argv
+if not signalman:
+    build_standby()
 if "--standby-only" in sys.argv:
     sys.exit(0)
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -196,24 +198,53 @@ m.box("Chest",(-.119,.081,.144),(.045,.013,.008),gold)
 m.box("Chest",(0,.291,.145),(.242,.054,.012),ink)
 for i in range(6):
     m.box("Chest",((i-2.5)*.032,.29,.154),(.024,.026,.004),white if i>1 else gold)
-# Full-face shell, rubber lower gasket, smoke shield, tear-off tabs and visor pivots.
-m.loft("Head",[(-.015,.104,.128,-.018,ink),(.003,.128,.15,-.018),(.025,.135,.16,-.024),
-               (.065,.142,.159,-.021),(.103,.144,.146,-.012),(.184,.144,.151),(.204,.143,.15,0,team),
-               (.224,.137,.144,0,stripe),(.232,.133,.141),(.258,.116,.122),(.279,.086,.091),(.295,.046,.048),(.298,.012,.014)],
-       white,32,.29)
-for extra,low,high,tint in [(0,.072,.198,ink),(.003,.081,.188,"142636")]:
-    m.loft("Head",[(low,.148+extra,.175+extra,-.012),(.118,.152+extra,.175+extra,-.009),
-                   (.163,.152+extra,.172+extra,-.007), (high,.147+extra,.161+extra,-.004)],
-           tint,20,.13,arc=1.53,panel=lambda c,i,j: "385369" if extra and j==3 else c)
-for s in (-1,1):
-    m.oval("Head",(s*.149,.146,-.015),(.012,.036,.035),ink,.34)
-    m.oval("Head",(s*.16,.146,-.015),(.006,.019,.019),steel,.22)
-    m.oval("Head",(s*.162,.146,-.015),(.006,.008,.008),rubber)
+if signalman:
+    # Exposed jaw, cheekbones and neck beneath the cap and wraparound glasses.
+    skin = "c78964"
+    m.loft("Head",[(-.062,.066,.071,.01),(.052,.073,.075,.014)],skin)
+    m.loft("Head",[(.006,.032,.043,-.055),(.018,.056,.069,-.036),
+                   (.05,.078,.091,-.016),(.096,.089,.108,-.004),
+                   (.133,.088,.109),(.186,.087,.104),(.213,.065,.08)],skin,20)
+    m.oval("Head",(0,.091,-.111),(.019,.032,.019),skin)
+    m.oval("Head",(0,.052,-.107),(.026,.004,.004),"804735")
+    m.loft("Head",[(.103,.098,.128),(.115,.101,.132,0,"203145"),
+                   (.14,.101,.131,0,"506377"),(.145,.10,.13)],ink,20,.17,arc=1.55)
+    m.loft("Head",[(.15,.101,.12,0,ink),(.158,.103,.121,0,team),
+                   (.194,.101,.12),(.222,.087,.105),(.242,.062,.073),(.25,.012,.014)],team,24)
+    m.oval("Head",(0,.154,-.118),(.094,.009,.087),team,n=20)
+    m.oval("Head",(0,.148,-.12),(.093,.006,.086),ink,n=20)
+    m.oval("Head",(0,.183,-.12),(.025,.018,.004),white)
+    for side in (-1,1):
+        m.oval("Head",(side*.096,.107,0),(.026,.064,.053),ink)
+        m.oval("Head",(side*.116,.107,0),(.022,.056,.046),rubber)
+        m.oval("Head",(side*.133,.107,0),(.009,.039,.034),stripe)
+    # Headset arch and curved microphone boom.
+    for i in range(17):
+        angle = pi*i/16
+        m.oval("Head",(.115*cos(angle),.13+.133*sin(angle),.01),(.014,.016,.019),ink,n=6)
+    for i in range(12):
+        t = i/11
+        m.oval("Head",(-.121+.097*t*t,.093-.045*t,-.139*t),(.008,.008,.012),ink,n=6)
+    m.oval("Head",(-.02,.049,-.139),(.025,.014,.014),rubber)
+else:
+    # Full-face shell, rubber lower gasket, smoke shield, tear-off tabs and visor pivots.
+    m.loft("Head",[(-.015,.104,.128,-.018,ink),(.003,.128,.15,-.018),(.025,.135,.16,-.024),
+                   (.065,.142,.159,-.021),(.103,.144,.146,-.012),(.184,.144,.151),(.204,.143,.15,0,team),
+                   (.224,.137,.144,0,stripe),(.232,.133,.141),(.258,.116,.122),(.279,.086,.091),(.295,.046,.048),(.298,.012,.014)],
+           white,32,.29)
+    for extra,low,high,tint in [(0,.072,.198,ink),(.003,.081,.188,"142636")]:
+        m.loft("Head",[(low,.148+extra,.175+extra,-.012),(.118,.152+extra,.175+extra,-.009),
+                       (.163,.152+extra,.172+extra,-.007), (high,.147+extra,.161+extra,-.004)],
+               tint,20,.13,arc=1.53,panel=lambda c,i,j: "385369" if extra and j==3 else c)
+    for s in (-1,1):
+        m.oval("Head",(s*.149,.146,-.015),(.012,.036,.035),ink,.34)
+        m.oval("Head",(s*.16,.146,-.015),(.006,.019,.019),steel,.22)
+        m.oval("Head",(s*.162,.146,-.015),(.006,.008,.008),rubber)
+        for i in range(3):
+            m.box("Head",(s*(.026+i*.014),.049,-.181+i*.004),(.007,.018,.009),ink)
+    m.box("Head",(0,.213,-.152),(.105,.022,.01),white)
     for i in range(3):
-        m.box("Head",(s*(.026+i*.014),.049,-.181+i*.004),(.007,.018,.009),ink)
-m.box("Head",(0,.213,-.152),(.105,.022,.01),white)
-for i in range(3):
-    m.box("Head",((i-1)*.025,.213,-.158),(.019,.011,.003),ink)
+        m.box("Head",((i-1)*.025,.213,-.158),(.019,.011,.003),ink)
 for side,s in (("L",-1),("R",1)):
     leg,shin,boot = "Leg"+side,"Shin"+side,"Boot"+side
     arm,sleeve,hand = "Arm"+side,"Sleeve"+side,"Hand"+side
@@ -247,6 +278,11 @@ for side,s in (("L",-1),("R",1)):
     for i in range(4):
         m.oval(hand,((i-1.5)*.025,-.111+.009*abs(i-1),-.012),(.014,.054-.007*abs(i-1),.022),white,n=8)
 m.finish("Mechanic",rig)
+
+if signalman:
+    bpy.ops.export_scene.gltf(filepath=str(OUT/"signalman.glb"),export_format='GLB',export_animations=False,
+                              export_vertex_color='ACTIVE',export_materials='NONE',export_yup=True)
+    sys.exit(0)
 
 # Hand tools point along local -Z, with the working end at the origin.
 for name,body,r,length in [("Gun",gold,.064,.30),("Probe",steel,.076,.42),("Lance","bb2821",.033,.32),("Hub",rubber,.126,.19)]:

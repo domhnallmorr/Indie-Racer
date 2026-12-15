@@ -9,6 +9,15 @@ func validate() -> void:
 	root.add_child(main)
 	main.set_process(false)
 	var track: Node3D = main.get_node("MileOval")
+	var divider := track.get_node("PitWallReturn") as MeshInstance3D
+	assert(divider.find_children("*","CollisionShape3D",true,false).size() == 1)
+	var barrier := divider.get_aabb()
+	assert(absf(barrier.size.y-.525) < .001)
+	var channel := track.get_node("SignalTrough") as MeshInstance3D
+	assert(absf(channel.get_aabb().size.z-1.32) < .01)
+	for vertex in track.get_node("PitGuide").mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+		if vertex.x > barrier.position.x and vertex.x < barrier.end.x:
+			assert(barrier.position.z-vertex.z > 3.5,"Signal wall too close to pit guide")
 	var stations: Node3D = track.get_node("PitStations")
 	assert(stations.stations.size() == 34)
 	assert(stations.get_node("TyreStacks").multimesh.instance_count == 204)

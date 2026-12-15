@@ -191,7 +191,18 @@ AI paths. The full builder applies the same changes. Run
 `tools/validate_indianapolis_pit_out.gd` for collision probes and rendered views.
 The 17 m pit pavement now sits beside the apron with a concrete divider,
 removing the frontstretch grass gap. Boxes move 14.5 m toward the straight.
-The pit wall is 0.525 m high and 0.55 m thick. It starts 290 m after Turn 4's geometric exit
+The track-side pit wall is 0.525 m high and 0.55 m thick. At runtime
+`track.gd` follows its samples with a 0.36 m thick collidable second wall
+on the pit side, tapering back at both ends. The 1.32 m gap represents
+the [pit-board signalling channel introduced for 1994](https://doctorindy.com/2018/05/01/the-grass-strip/).
+The dark floor approximates the recess over continuous paving. This uses
+part of the pit pavement while keeping the guide and service targets fixed.
+In races, signalmen appear in the channel at green. Each stands 5.25 m
+downstream of their assigned box to clear the tower. When their car comes
+within 165 m on the straight they lift and turn a numbered board over the
+apron, then retract it after the pass. Cars in pit lane, retired entries
+and finishers do not trigger boards.
+The divider starts 290 m after Turn 4's geometric exit
 and ends 25 m before Turn 1, while the pit route
 continues through Turns 1/2. A continuous inner wall follows the infield edge
 of the apron/pits, with open entry/rejoin routes. After Turn 2 the inner wall
@@ -209,7 +220,9 @@ geometry without rebuilding AI/session data; the full generator also applies it.
 when run with rendering, saves north-end overview and entry images in `tmp`.
 A roughly 30 m scoring pylon sits on the divider 75 m after start/finish.
 Both faces display the first 33 places, with the top eight repeated on the
-Pagoda. The model keeps its original location and uses the game's timing order.
+Pagoda. The tower straddles the channel on two curved concrete walls with
+rounded openings and a clear passage below the display. The pedestal shape
+and dimensions are estimates from the reference photo. The display uses the game's timing order.
 In races it shows the grid, then the current lap and car numbers. In practice
 and qualifying it shows only classified times. A player without a roster
 number appears as P. The 34th entry in a full field appears on the pylon
@@ -354,6 +367,9 @@ The stands are procedural scenery in `grandstands.gd`, visible both in the
 editor and at runtime. Their meshes are batched by stand and material and use
 no physics collision bodies. The track generator preserves this scenery.
 
+The Pagoda glazing uses the session's moving low cloud field and the
+camera's reflected view direction, with individual pane tints and shading
+under the eaves. It does not render a second view of track objects.
 The photo-inspired Pagoda in `pagoda.gd` is aligned with start/finish behind
 the pit lane, in the gap between the terraces. Five glazed storeys have stepped
 canopies, exposed steel supports, balcony rails, timing fascia and roof flags.

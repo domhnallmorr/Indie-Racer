@@ -40,6 +40,9 @@ Run the following from the project root to regenerate the editable Blender
 source, runtime GLBs and synthesised wheel gun WAV. This overwrites the
 generated assets, including the Blender file. Append `-- --standby-only`
 to the Blender command to rebuild just `pit_standby.glb`.
+Use `-- --signalman-only` to rebuild only Indianapolis's `signalman.glb`.
+It shares the mechanic skeleton and suit, with a cap, glasses and radio
+headset. The track script positions the hands on the moving board handle.
 
 ```sh
 blender -b --factory-startup --python tools/build_pit_crew.py

@@ -21,6 +21,9 @@ func capture() -> void:
 	var track = main.get_node("MileOval")
 	var signals = track.get_node("RaceSignals")
 	var pylon = track.get_node("ScoringPylon")
+	assert(pylon.get_node("Pedestal").get_aabb().size.z > 10)
+	var crew = track.get_node_or_null("BoardCrew")
+	assert((crew != null) == (mode == "race"))
 	var fascia = track.get_node("Pagoda/RunningOrder")
 	var event = track.get_node_or_null("RaceDay")
 	if mode == "private_testing":
@@ -40,9 +43,45 @@ func capture() -> void:
 			assert(event.get_node("PitNumber%d"%i).text == pit_ids.get(station.get_meta("pit_box_id"),""))
 			assert(event.get_node("TeamKit%d"%i).material_override == station.red)
 		if mode == "race":
+			assert(not crew.visible and crew.holders.size() == entries.size())
+			for holder in crew.holders:
+				var id = holder.entry.car.player_state.assigned_pit_box_id
+				assert(holder.number.text == pit_ids[id])
+				assert(absf(holder.man.position.x-pylon.position.x) > 5.4)
+				assert(absf(holder.man.position.z-pylon.position.z) < .66)
 			assert(event.parked > 650 and pylon.captions[0].text == "GRID")
 			assert(signals.starter.flag == "yellow" and pylon.beacons[0].visible)
 			main.session.show_green()
+			var holder_test = crew.holders[1]
+			var car = holder_test.entry.car
+			var saved: Vector3 = car.global_position
+			var in_lane: bool = car.player_state.is_in_pit_lane
+			var lowered: Vector3 = holder_test.number.global_position
+			car.global_position = track.to_global(Vector3(holder_test.man.position.x-100,0,350))
+			car.player_state.is_in_pit_lane = true
+			crew._process(.8)
+			assert(crew.visible and holder_test.reach == 0)
+			car.player_state.is_in_pit_lane = false
+			crew._process(.25)
+			assert(holder_test.reach > 0 and holder_test.reach < 1)
+			crew._process(.4)
+			assert(holder_test.reach == 1 and holder_test.number.global_position.y > lowered.y+.4)
+			assert(track.to_local(holder_test.number.global_position).z > 340.13)
+			var figure = holder_test.figure
+			var head: Basis = figure.basis * figure.rig.get_bone_pose(figure.joints.Head).basis
+			assert((head * Vector3.FORWARD).x < -.8)
+			# Headless rendering has no MultiMesh readback. Measure the grip
+			# positions relative to the moving number on the board face.
+			for hand in ["HandL","HandR"]:
+				var bone: Transform3D = figure.rig.get_bone_pose(figure.joints[hand])
+				var palm: Vector3 = figure.transform * (bone * (Vector3.DOWN * .08))
+				var grip := Vector3(-.685 if hand == "HandL" else -.935,.025,-.028)
+				assert(palm.distance_to(holder_test.number.transform * grip) < .01)
+			car.global_position = track.to_global(Vector3(holder_test.man.position.x+5,0,350))
+			crew._process(.8)
+			assert(holder_test.number.global_position.is_equal_approx(lowered))
+			car.global_position = saved
+			car.player_state.is_in_pit_lane = in_lane
 			assert(signals.starter.flag == "green" and not pylon.beacons[0].visible)
 			leader.laps = 2
 			signals.refresh()
