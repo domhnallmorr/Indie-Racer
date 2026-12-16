@@ -41,3 +41,9 @@ Use the chassis buttons or **1** and **2** to switch cars. Left-drag to orbit, r
 ## Sound credits
 
 Indie Racer uses sounds from KNRMT’s [IndyCar 2003 mod for rFactor](https://www.overtake.gg/downloads/indycar-2003-by-knrmt.83829/).
+
+## Licence
+
+Indie Racer is free to play and source-available under the [Indie Racer Non-Commercial Licence v1.0](LICENSE). You may study, modify and share the licensed parts of the project, including free forks, builds and mods, for non-commercial purposes with attribution. Commercial use, resale and paid redistribution require prior written permission.
+
+You may monetise Indie Racer gameplay videos on YouTube and streams on Twitch. Credit Indie Racer and link to this repository in the video description or stream information. Third-party material remains subject to its own terms.
