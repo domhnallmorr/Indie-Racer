@@ -7,7 +7,9 @@ Media Center. The
 [first installation announcement](https://au.motorsport.com/f1/news/irl-indy-installs-seven-large-screen-video-displays/1734060/)
 gives the screen dimensions. The
 [2000 expansion announcement](https://au.motorsport.com/indycar/news/irl-indianapolis-motor-speedway-installs-more-large-video-screens/1785307/)
-describes the rooftop installations. Locations and supports are estimates.
+describes the rooftop installations. The [January 2000 announcement](https://www.theautochannel.com/news/date/20000127/news006838.html)
+places one screen on the Media Center roof. Its track-facing position and
+6.25 m support height are estimates to clear the Tower Terrace roofline.
 All six share a four-second, 16 fps replay of the project's cars from
 two Indianapolis TV positions. The video shader samples a single 8 × 8
 frame atlas without rendering extra views during play. To regenerate it,
@@ -389,8 +391,10 @@ paddock, with three 32-bay concrete garage blocks, Legends Row, a supplier
 building and a transporter lot. Pit Road Terrace sits 43 m inside the racing edge, in front of
 36 Grand Prix garage doors and 12 hospitality suites. The two runs leave a
 clear passage to Gasoline Alley. Legends Row sits farther into the paddock
-to make room. A compact four-storey Media Center fills the space between
-Tower Terrace and the Pagoda. Building proportions are fitted to the oval.
+to make room. The four-storey Media Center sits east of the service drive
+behind the Pagoda end of Tower Terrace, leaving the gap beside the Pagoda open.
+Its 90 m frontage is an estimate based on the [Tower Terrace section guide](https://www.indymotorspeedway.com/standmap_tt.html)
+and [IMS facility map](https://www.indianapolismotorspeedway.com/-/media/IMS/maps/2025/25_MAP_IMS_MASTER.pdf).
 [2000 Speedway changes](https://au.motorsport.com/indycar/news/irl-indianapolis-motor-speedway-sports-new-look-in-2000/1779895/)
 · [Grand Prix construction timeline](https://au.motorsport.com/f1/news/us-gp-construction-timeline/1838071/)
 

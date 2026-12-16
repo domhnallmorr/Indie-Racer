@@ -2,9 +2,11 @@ extends Node3D
 ## Visuals only. Sample the service clock, including after camera cuts and time skips.
 const Mechanic := preload("res://content/vehicles/open_wheel/pit_crew/mechanic.gd")
 const STANDBY_MODEL := preload("res://content/vehicles/open_wheel/pit_crew/pit_standby.glb")
+const GUIDE_MODEL := preload("res://content/vehicles/open_wheel/pit_crew/signalman.glb")
 const CART_POSITION := Vector3(-3.59,0,.36)
 const GUIDE_YAW := -2.74
 const GUIDE_STEP := .54
+const WAIT_ANGLES := [GUIDE_YAW,-1.72,-1.45,-1.66,-1.38,-1.6,-1.43]
 static var standby_meshes: Dictionary[bool, ArrayMesh] = {}
 const IMPACT := preload("res://content/vehicles/open_wheel/pit_crew/wheel_gun.wav")
 const LIFT := .115
@@ -49,7 +51,7 @@ static func standby_mesh(tight: bool) -> ArrayMesh:
 			var foot := standby(i,tight)
 			if i == 0:
 				foot.x -= GUIDE_STEP
-			var yaw := GUIDE_YAW if i == 0 else -PI*.5
+			var yaw: float = WAIT_ANGLES[i]
 			batch.append_from(part.mesh,0,Transform3D(Basis(Vector3.UP,yaw),foot))
 		batch.append_from(model.get_node("Cart").mesh,0,Transform3D(Basis.IDENTITY,CART_POSITION))
 		standby_meshes[tight] = batch.commit()
@@ -63,7 +65,7 @@ func setup(vehicle: Node3D, team_finish: Material, tight: bool) -> void:
 	for i in JOBS.size():
 		var person := Mechanic.new()
 		person.name = JOBS[i]
-		person.setup(finish,i*1.72,TOOLS[i])
+		person.setup(finish,i*1.72,TOOLS[i],GUIDE_MODEL if i == 0 else Mechanic.MODEL)
 		add_child(person)
 		crew.append(person)
 	cart = _equipment("Cart")
@@ -88,8 +90,15 @@ func _equipment(item: String) -> MeshInstance3D:
 	add_child(part)
 	return part
 
-func _prepare_tyres() -> void:
-	if not jacks.is_empty():
+func _prepare_tyres(servicing_tyres: bool) -> void:
+	# Idle changers carry a fresh wheel even in the middle distance. Leave
+	# the jacks, loose wheels, hubs and impact sounds until a tyre stop.
+	if spares.is_empty():
+		for wheel in wheels:
+			var spare := wheel.duplicate(0) as MeshInstance3D
+			add_child(spare)
+			spares.append(spare)
+	if not servicing_tyres or not jacks.is_empty():
 		return
 	for p in [Vector3(0,0,-1.19), Vector3(-.44,0,1.16), Vector3(.44,0,1.16)]:
 		var jack := _equipment("Jack")
@@ -101,10 +110,9 @@ func _prepare_tyres() -> void:
 		hubs.append(hub)
 		# Share the actual rubber, handed rim and both sidewalls. Leave the live
 		# wheel in its suspension/steering branch throughout the exchange.
-		for collection in [used, spares]:
-			var copy := wheels[i].duplicate(0) as MeshInstance3D
-			add_child(copy)
-			collection.append(copy)
+		var copy := wheels[i].duplicate(0) as MeshInstance3D
+		add_child(copy)
+		used.append(copy)
 		var sound := AudioStreamPlayer3D.new()
 		sound.stream = IMPACT
 		sound.max_distance = 36.0
@@ -164,13 +172,13 @@ func pose(state: Node, clock: float, active: bool, approach: float, wave: float,
 	_guide(clock, approach, wave, elapsed, state.service_remaining, active)
 	hoses.clear_surfaces()
 	_lines(clock,state,elapsed,t,fuel,lift)
-	if tyres or (close and wheels.size() == 4):
-		_prepare_tyres()
+	if wheels.size() == 4:
+		_prepare_tyres(tyres)
 	for jack in jacks:
 		jack.visible = lift > .001
 		jack.scale.y = (.05+lift)/.39
 	for i in 4:
-		_changer(i,clock,t,tyres,close)
+		_changer(i,clock,t,tyres)
 	previous_t = t if tyres else -1.0
 
 func _guide(clock: float, approach: float, wave: float, elapsed: float, left: float, active: bool) -> void:
@@ -210,7 +218,7 @@ func _lines(clock: float, state: Node, elapsed: float, t: float, fuel: bool, lif
 		if not refuel:
 			person.position.z = lerpf(start.z,goal.z,smoothstep(0,.52,amount))
 			person.position.x = lerpf(start.x,goal.x,smoothstep(.35,1,amount))
-		person.rotation.y = lerp_angle(-PI*.5,atan2(goal.x-port.x,goal.z-port.z),amount)
+		person.rotation.y = lerp_angle(WAIT_ANGLES[i],atan2(goal.x-port.x,goal.z-port.z),amount)
 		person.handle_line(clock,amount*(6.5 if refuel else 13.0),4*amount*(1-amount),reach,
 			person.transform.affine_inverse()*port,refuel)
 		if amount > 0.0:
@@ -248,24 +256,25 @@ func _hose(a: Vector3, b: Vector3, radius: float) -> void:
 		last_up = up
 	hoses.surface_end()
 
-func _changer(i: int, clock: float, service_time: float, tyres: bool, close: bool) -> void:
+func _changer(i: int, clock: float, service_time: float, tyres: bool) -> void:
 	var person := crew[i+1]
 	var side := -1.0 if i%2 == 0 else 1.0
 	var axle := -1.0 if i<2 else 1.0
 	var start := stall*standby(i+1,compact)
-	var home_yaw := -PI*.5
+	var home_yaw: float = WAIT_ANGLES[i+1]
 	var carry_point := Vector3(0,.89,-.48)
 	if not tyres or service_time >= 5.94:
 		person.position = start
 		person.rotation.y = home_yaw
-		var holding := close and i < spares.size()
+		var holding := i < spares.size()
 		person.change(clock,0,0,0,Vector3.ZERO,0,carry_point,1.0 if holding else 0.0,0,0)
 		if i < hubs.size():
 			if tyres:
 				wheels[i].show()
 			hubs[i].hide()
 			used[i].hide()
-			spares[i].visible = holding
+		if holding:
+			spares[i].show()
 			spares[i].position = person.transform*carry_point
 			spares[i].rotation = Vector3(0,home_yaw-side*PI*.5,0)
 		return
@@ -276,7 +285,7 @@ func _changer(i: int, clock: float, service_time: float, tyres: bool, close: boo
 	if side > 0:
 		travel = clampf(minf(t/1.52,(5.78-t)/1.49),0,1)
 	var path_length := start.distance_to(goal)
-	var yaw := side*PI*.5
+	var yaw := lerp_angle(home_yaw,side*PI*.5,smoothstep(0,.58,travel))
 	if side > 0:
 		# Lane-side runners go around the nose and rear wing.
 		var edge := axle*(3.02 if compact else 3.28)
@@ -285,7 +294,7 @@ func _changer(i: int, clock: float, service_time: float, tyres: bool, close: boo
 		var inward := maxf(0,(travel-.68)/.32)
 		person.position = start.lerp(corner,across).lerp(goal,inward)
 		path_length = start.distance_to(corner)+corner.distance_to(goal)
-		yaw = lerpf(home_yaw,home_yaw+axle*PI,smoothstep(.58,1,travel))
+		yaw = lerpf(home_yaw,-PI*.5+axle*PI,smoothstep(.58,1,travel))
 	else:
 		person.position = start.lerp(goal,travel)
 	# Turn back towards the wall once clear of the car.

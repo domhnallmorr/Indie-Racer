@@ -105,41 +105,79 @@ class Builder:
         return obj
 
 def build_standby():
-    """Unskinned silhouettes for distant stalls, using the same suit shader."""
-    for role in ("Guide", "Gun", "Probe", "Lance"):
-        m = Builder()
-        m.loft(None,[(.84,.16,.10),(.94,.21,.14,0,ink),(1.04,.19,.13),
-                     (1.09,.19,.13),(1.28,.222,.145,-.022,white),
-                     (1.30,.225,.15,-.025,stripe),(1.37,.23,.15,-.029),
-                     (1.44,.242,.127,-.034),(1.51,.115,.10,-.04,ink),
-                     (1.59,.094,.084,-.04)],team,8)
-        m.loft(None,[(1.54,.114,.136,-.06,ink),(1.57,.14,.164,-.064),
-                     (1.62,.149,.174,-.067),(1.74,.148,.166,-.05,team),
-                     (1.77,.135,.14,-.045),(1.83,.083,.086,-.043)],
-               white,10,.31,panel=lambda c,i,j: "142636" if j==3 and 3<=i<=6 else c)
-        for s in (-1,1):
-            x = s*.16
-            z = s*.065
-            m.loft(None,[(.005,.074,.15,z-.066,ink),(.086,.08,.15,z-.066,ink),
-                         (.17,.075,.08,z),(.46,.094,.091,-.04,rubber),
-                         (.55,.102,.107,-.048),(.91,.117,.127,0)],team,6,centre=(x,0,0))
-            m.loft(None,[(1.10,.075,.079,0,ink),(1.17,.085,.083),
-                         (1.25,.085,.09,0,stripe),(1.30,.09,.09),
-                         (1.43,.10,.10),(1.48,.062,.064)],team,6,centre=(s*.238,0,-.038))
-            grip = {"Guide": (.285,.84,-.16), "Gun": (.303,.9,-.3),
-                    "Probe": (.15,1,-.38), "Lance": (.05,1,-.43+s*.07)}[role]
-            start = Vector((s*.238,1.14,-.04))
-            delta = Vector((s*grip[0],grip[1],grip[2])) - start
-            length = delta.length
-            turn = Vector((0,1,0)).rotation_difference(delta)
+    """Unskinned waiting poses. Keep hand targets in sync with pit_service.gd."""
+    def limb(a, b, profile, tint, sides=8):
+        start = Vector(a)
+        direction = Vector(b)-start
+        turn = Vector((0,1,0)).rotation_difference(direction)
+        first = len(m.vertices)
+        m.loft(None,[(t*direction.length,r,r,0,c) for t,r,c in profile],tint,sides)
+        for i in range(first,len(m.vertices)):
+            x,y,z = m.vertices[i]
+            m.vertices[i] = blender(start + turn @ Vector((x,z,-y)))
+
+    def spare():
+        # Revolve a continuous sidewall, tread and inset alloy rim about Z.
+        for r,z,r2,z2,c in [(.15,-.11,.20,-.14,"171719"),(.20,-.14,.29,-.15,"0e0e10"),
+                            (.29,-.15,.33,-.105,"141416"),(.33,-.105,.33,.105,"131315"),
+                            (.33,.105,.29,.15,"141416"),(.29,.15,.15,.11,"0e0e10")]:
             first = len(m.vertices)
-            m.loft(None,[(0,.076,.076),(length*.55,.067,.067,0,white),
-                         (length*.76,.055,.055,0,ink),(length*.82,.053,.054,0,white),
-                         (length,.044,.052)],team,6)
-            for i in range(first,len(m.vertices)):
-                a,b,c = m.vertices[i]
-                m.vertices[i] = blender(start + turn @ Vector((a,c,-b)))
+            for i in range(16):
+                a = i*pi/8
+                for radius,depth in [(r,z),(r2,z2)]:
+                    m.vertices.append(blender((radius*cos(a),.89+radius*sin(a),-.48+depth)))
+            for i in range(16):
+                j,k = first+2*i,first+2*((i+1)%16)
+                m.face([j,k,k+1,j+1],c,.77)
+        m.loft(None,[(-.12,.166,.166,0,steel),(.12,.166,.166)],ink,16,.39,(0,.89,-.48),pi/2)
+        m.loft(None,[(-.13,.038,.038),(.13,.038,.038)],rubber,8,.35,(0,.89,-.48),pi/2)
+        for i in range(12):
+            a = (i%6-2.5)*.19 + (pi if i>5 else 0)
+            m.box(None,(.248*sin(a),.89+.248*cos(a),-.15),(.022,.023,.005),"aba892")
+
+    for role in ("Guide","Gun","Probe","Lance"):
+        m = Builder()
+        m.loft(None,[(.84,.151,.105),(.91,.209,.14),(.983,.192,.133,0,ink),
+                     (1.053,.191,.132),(1.095,.203,.141),(1.16,.192,.137,-.012),
+                     (1.28,.222,.145,-.028,white),(1.295,.225,.15,-.03,stripe),
+                     (1.37,.23,.15,-.037),(1.44,.242,.127,-.043),
+                     (1.5,.115,.10,-.047,ink),(1.585,.091,.084,-.05)],team,12,cloth=.55)
+        m.box(None,(0,1.016,-.138),(.088,.032,.012),steel)
+        if role=="Guide":
+            m.loft(None,[(1.55,.058,.075,-.084),(1.63,.092,.107,-.06,ink),
+                         (1.68,.096,.116,-.06,team),(1.74,.102,.119,-.06),
+                         (1.79,.037,.047,-.06)],"bc815b",10)
+            m.box(None,(0,1.695,-.2),(.17,.015,.122),team)
+        else:
+            m.loft(None,[(1.515,.105,.119,-.073,ink),(1.543,.13,.153,-.08),
+                         (1.602,.14,.164,-.084),(1.72,.143,.152,-.065,team),
+                         (1.747,.133,.142,-.065),(1.797,.089,.092,-.06),
+                         (1.83,.022,.021,-.054)],white,12,.29)
+            m.loft(None,[(1.606,.15,.181,-.078),(1.692,.15,.171,-.07),
+                         (1.717,.148,.166,-.07)],"142636",8,.13,arc=1.53)
+        for s in (-1,1):
+            m.box(None,(s*.10,1.332,-.173),(.103,.047,.02),ink)
+            m.box(None,(s*.10,1.332,-.186),(.067,.016,.01),white)
+            if role=="Guide":
+                m.oval(None,(s*.102,1.643,-.06),(.032,.063,.051),ink,n=6)
+            foot = (s*.165,.092,s*.08)
+            knee = (s*.15,.51,-.08+s*.04)
+            m.loft(None,[(-.092,.075,.149,-.065,white),(-.072,.081,.155,-.065),
+                         (-.014,.078,.152,-.059),(.074,.073,.082)],ink,8,centre=foot)
+            limb(foot,knee,[(0,.073,ink),(.17,.081,team),(.63,.095,team),
+                            (.80,.084,ink),(1.08,.101,ink)],team)
+            limb(knee,(s*.105,.94,0),[(-.05,.098,ink),(.09,.098,team),
+                                      (.34,.107,team),(.82,.119,team),(1,.10,team)],team)
+            wrist = {"Guide":(s*.29,.9,-.15),"Gun":(s*.205,1.11,-.354),
+                     "Probe":(s*.15,1.045,-.33),"Lance":(s*.04,1.045,-.47+s*.073)}[role]
+            elbow = (s*.30,1.138,-.114 if role!="Guide" else -.014)
+            limb((s*.22,1.435,-.04),elbow,[(-.21,.041,team),(-.09,.092,team),
+                 (.42,.097,stripe),(.58,.091,team),(.81,.079,team),(1.15,.069,team)],team)
+            limb(elbow,wrist,[(-.13,.068,team),(.22,.08,team),(.71,.064,ink),
+                              (.91,.055,white),(1,.052,white)],team)
+            m.oval(None,(wrist[0],wrist[1]-.047,wrist[2]-.047),(.058,.071,.074),white,n=6)
         if role=="Gun":
+            spare()
             m.loft(None,[(.69,.035,.035,0,ink),(.81,.043,.043),(.97,.062,.062)],
                    gold,6,centre=(.26,0,.11))
         elif role!="Guide":
@@ -228,20 +266,30 @@ if signalman:
     m.oval("Head",(-.02,.049,-.139),(.025,.014,.014),rubber)
 else:
     # Full-face shell, rubber lower gasket, smoke shield, tear-off tabs and visor pivots.
-    m.loft("Head",[(-.015,.104,.128,-.018,ink),(.003,.128,.15,-.018),(.025,.135,.16,-.024),
-                   (.065,.142,.159,-.021),(.103,.144,.146,-.012),(.184,.144,.151),(.204,.143,.15,0,team),
+    # Taper the chin, wrap the team paint round the jaw and recess the visor.
+    m.loft("Head",[(-.015,.102,.127,-.025,ink),(.003,.116,.147,-.028,team),
+                   (.018,.126,.159,-.028,stripe),(.025,.13,.162,-.028),
+                   (.063,.14,.164,-.023),(.103,.144,.146,-.012),(.184,.144,.151),(.204,.143,.15,0,team),
                    (.224,.137,.144,0,stripe),(.232,.133,.141),(.258,.116,.122),(.279,.086,.091),(.295,.046,.048),(.298,.012,.014)],
            white,32,.29)
-    for extra,low,high,tint in [(0,.072,.198,ink),(.003,.081,.188,"142636")]:
+    for extra,low,high,tint in [(0,.075,.198,ink),(.003,.096,.18,"112333")]:
         m.loft("Head",[(low,.148+extra,.175+extra,-.012),(.118,.152+extra,.175+extra,-.009),
                        (.163,.152+extra,.172+extra,-.007), (high,.147+extra,.161+extra,-.004)],
-               tint,20,.13,arc=1.53,panel=lambda c,i,j: "385369" if extra and j==3 else c)
+               tint,24,.13 if extra else .46,arc=1.53,panel=lambda c,i,j: "273d4c" if extra and j==3 else c)
     for s in (-1,1):
         m.oval("Head",(s*.149,.146,-.015),(.012,.036,.035),ink,.34)
         m.oval("Head",(s*.16,.146,-.015),(.006,.019,.019),steel,.22)
         m.oval("Head",(s*.162,.146,-.015),(.006,.008,.008),rubber)
         for i in range(3):
-            m.box("Head",(s*(.026+i*.014),.049,-.181+i*.004),(.007,.018,.009),ink)
+            m.box("Head",(s*(.026+i*.014),.049,-.185+i*.004),(.007,.018,.009),ink)
+        m.oval("Head",(s*.055,.253,-.108),(.019,.007,.013),ink,n=8)
+        m.oval("Head",(s*.083,.138,-.157),(.006,.006,.005),steel,.22,n=6)
+        # Contrasting shoulder tabs, stitching and waist adjusters.
+        m.oval("Chest",(s*.162,.436,0),(.077,.016,.064),ink)
+        m.oval("Chest",(s*.162,.445,0),(.068,.009,.05),stripe)
+        m.box("Chest",(s*.072,.173,-.13),(.006,.125,.01),stripe)
+        m.box("Chest",(s*.146,.005,-.089),(.052,.031,.023),rubber)
+    m.box("Chest",(0,.4,-.14),(.022,.048,.015),steel)
     m.box("Head",(0,.213,-.152),(.105,.022,.01),white)
     for i in range(3):
         m.box("Head",((i-1)*.025,.213,-.158),(.019,.011,.003),ink)
@@ -249,7 +297,10 @@ for side,s in (("L",-1),("R",1)):
     leg,shin,boot = "Leg"+side,"Shin"+side,"Boot"+side
     arm,sleeve,hand = "Arm"+side,"Sleeve"+side,"Hand"+side
     def seam(c,i,j):
-        return stripe if i==(12 if s<0 else 3) else c
+        edge = 12 if s<0 else 3
+        if not signalman and i == edge-1:
+            return ink
+        return stripe if i==edge else c
     m.loft(leg,[(-.454,.089,.092,0,ink,(shin,.72)),(-.409,.093,.092,0,team,(shin,.36)),
                 (-.36,.091,.092),(-.344,.10,.10),(-.327,.095,.102),(-.184,.114,.121),
                 (-.064,.115,.128),(.02,.105,.113,0,team,("Hips",.6)),(.061,.08,.102,0,team,("Hips",.83))],team,16,cloth=1,panel=seam)
@@ -273,6 +324,9 @@ for side,s in (("L",-1),("R",1)):
                    (-.175,.07,.07),(-.15,.074,.076),(-.133,.069,.074),(-.058,.082,.082),
                    (-.034,.077,.08),(.008,.076,.081,0,team,(arm,.51))],team,16,cloth=.65)
     m.oval(hand,(0,-.045,0),(.055,.078,.044),white)
+    if not signalman:
+        m.loft(hand,[(-.036,.058,.048,0,ink),(-.019,.062,.051,0,stripe),(.007,.056,.046)],ink,12)
+        m.oval(hand,(0,-.066,-.036),(.044,.029,.012),rubber)
     m.oval(hand,(0,-.045,.027),(.046,.044,.02),rubber)
     m.oval(hand,(-s*.044,-.066,-.03),(.024,.048,.024),white)
     for i in range(4):

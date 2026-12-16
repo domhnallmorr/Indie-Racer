@@ -25,8 +25,10 @@ The player's overalls match the blue and gold G-Force. AI crews use roster colou
   time. Camera changes preserve the lift, wheel exchange and hose positions.
 - Idle boxes switch to the detailed crew inside 48 m and back to a shared
   static 3D mesh beyond 52 m. Nearby idle poses update less frequently
-  beyond 20 m, with shadows and staged wheels inside 26 m. The distant mesh
-  combines all seven figures and the cart into one surface per box. Standard
+  beyond 20 m, with shadows inside 26 m. The guide wears the signalman's cap
+  and headset. The six mechanics wear helmets with shaded visors. Waiting
+  changers hold the car's spare wheels until the distant mesh takes over.
+  That mesh combines all seven figures, four tyres and the cart into one surface per box. Standard
   and compact stalls share their respective geometry across team colours.
 
 ## Authoring
@@ -40,7 +42,8 @@ Run the following from the project root to regenerate the editable Blender
 source, runtime GLBs and synthesised wheel gun WAV. This overwrites the
 generated assets, including the Blender file. Append `-- --standby-only`
 to the Blender command to rebuild just `pit_standby.glb`.
-Use `-- --signalman-only` to rebuild only Indianapolis's `signalman.glb`.
+Use `-- --signalman-only` to rebuild `signalman.glb` for the pit guide and
+Indianapolis board holders.
 It shares the mechanic skeleton and suit, with a cap, glasses and radio
 headset. The track script positions the hands on the moving board handle.
 

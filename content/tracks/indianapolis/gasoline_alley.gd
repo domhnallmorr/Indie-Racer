@@ -4,8 +4,11 @@ extends "res://content/tracks/homestead/mesh_builder.gd"
 ## runs toward Turn 1. Dimensions are fitted to the oval and period photographs.
 const ENTRANCE_STATION := 122.0
 const ENTRANCE_WIDTH := 12.0
-const MEDIA_CENTRE_Z := -43.2
+# East of the Terrace service drive, behind the Pagoda end of the seating.
+const MEDIA_CENTRE := Vector3(37,0,-99)
+const MEDIA_LENGTH := 90.0
 const MEDIA_ROOF := 21.3
+const MEDIA_SCREEN := MEDIA_CENTRE + Vector3(-12,MEDIA_ROOF,0)
 const SUITE_ROOF := 14.6
 const SUITE_PITCH := 19.0
 const PAVEMENT_Y := .15
@@ -46,6 +49,7 @@ func _ready() -> void:
 	for index in range(3):
 		_build_garage(["A","B","C"][index],54.0+index*38.0,index)
 	_build_pit_front()
+	_build_media_center()
 	_build_legends_row()
 	_build_support_garages()
 	_park_transporters()
@@ -57,7 +61,9 @@ func _build_paving() -> void:
 	# Continue the concrete from the workstation apron to the garage shutters.
 	_pave("paving",-18.5,12,36,ENTRANCE_STATION-ENTRANCE_WIDTH*.5)
 	_pave("paving",-18.5,12,ENTRANCE_STATION+ENTRANCE_WIDTH*.5,284)
-	_pave("paving",-18.5,13.5,MEDIA_CENTRE_Z-10,MEDIA_CENTRE_Z+10)
+	# Retain the open paved link between pit lane and Pagoda Plaza.
+	_pave("paving",-18.5,13.5,-53,-33)
+	_pave("paving",21.5,54,MEDIA_CENTRE.z-MEDIA_LENGTH*.5-3,MEDIA_CENTRE.z+MEDIA_LENGTH*.5+3)
 	_pave("paving",12,164,108,269)
 	_pave("paving",12,30,269,284)
 	_pave("paving",38,164,91,108)
@@ -181,22 +187,25 @@ func _build_pit_front() -> void:
 		for end in [-9.36,9.36]:
 			_beam("steel",Vector3(10.6,8.56,z+end),Vector3(10.6,14,z+end),.16)
 			_beam("steel",Vector3(10.6,12.94,z+end),Vector3(12.95,14,z+end),.15)
-	# Four floors between the north edge of the Pagoda and Tower Terrace.
-	var z := MEDIA_CENTRE_Z
-	_box("block",Vector3(-2.5,10.5,z),Vector3(27.4,20.8,17.8))
+
+func _build_media_center() -> void:
+	_placement = Transform3D(Basis.IDENTITY,MEDIA_CENTRE)
+	_box("block",Vector3(0,10.5,0),Vector3(27.4,20.8,MEDIA_LENGTH))
 	for level in range(4):
 		var y := 5.2*level
-		_box("trim",Vector3(-2.5,y+1,z),Vector3(28.3,1.7,18.25))
-		_box("glass",Vector3(-2.5,y+3.45,z),Vector3(27.94,3.28,18.04))
-		for pane in range(9):
-			_box("steel",Vector3(-16.5,y+3.45,z+(pane-4)*2.24),Vector3(.26,3.4,.12))
-		for side in [-9.08,9.08]:
+		_box("trim",Vector3(0,y+1,0),Vector3(28.3,1.7,MEDIA_LENGTH+.45))
+		_box("glass",Vector3(0,y+3.45,0),Vector3(27.94,3.28,MEDIA_LENGTH+.24))
+		for side: float in [-1,1]:
+			for pane in range(41):
+				var z := MEDIA_LENGTH*(pane/40.0-.5)
+				_box("steel",Vector3(side*14,y+3.45,z),Vector3(.26,3.4,.12))
 			for pane in range(13):
-				_box("steel",Vector3(-2.5+(pane-6)*2.32,y+3.45,z+side),Vector3(.11,3.4,.2))
-	_box("metal_roof",Vector3(-2.5,MEDIA_ROOF-.28,z),Vector3(29,.56,18.8))
-	_box("roof",Vector3(6,MEDIA_ROOF+1,z),Vector3(6,2,9))
-	_beam("steel",Vector3(4,MEDIA_ROOF,z-5),Vector3(4,MEDIA_ROOF+7,z-5),.14)
-	_label("MEDIA CENTER",Vector3(-16.72,16.56,z),-90,.014,82,Color("193e51"))
+				_box("steel",Vector3((pane-6)*2.32,y+3.45,side*(MEDIA_LENGTH*.5+.16)),Vector3(.11,3.4,.2))
+	_box("metal_roof",Vector3(0,MEDIA_ROOF-.28,0),Vector3(29,.56,MEDIA_LENGTH+1))
+	_box("roof",Vector3(8.5,MEDIA_ROOF+1,0),Vector3(6,2,9))
+	_beam("steel",Vector3(6.5,MEDIA_ROOF,-5),Vector3(6.5,MEDIA_ROOF+7,-5),.14)
+	_placement = Transform3D.IDENTITY
+	_label("MEDIA CENTER",MEDIA_CENTRE+Vector3(-14.22,16.56,0),-90,.014,82,Color("193e51"))
 
 func _build_legends_row() -> void:
 	var center := Vector3(35,0,192)

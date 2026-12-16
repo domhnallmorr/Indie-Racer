@@ -20,6 +20,17 @@ func _capture() -> void:
 	assert(scenery.find_children("*","CollisionObject3D",true,false).is_empty())
 	var faces := scenery.get_node("Replay") as MeshInstance3D
 	assert(faces.mesh.surface_get_array_len(0) == 6*4)
+	# Check the actual display mesh in the Pagoda's infield coordinate frame.
+	var pits = track.get_node("GasolineAlley")
+	var screen: Vector3 = pits.MEDIA_SCREEN
+	assert(screen.x > 21.5 and screen.z < -53.225,"Media screen must sit behind Tower Terrace")
+	var corners := 0
+	for vertex in faces.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+		var point: Vector3 = pits.to_local(faces.to_global(vertex))
+		if absf(point.z-screen.z) < 5 and absf(point.x-screen.x) < 1:
+			assert(point.y > pits.MEDIA_ROOF)
+			corners += 1
+	assert(corners == 4,"Expected one screen on the Media Center roof")
 	var replay: Texture2D = faces.material_override.get_shader_parameter("replay")
 	assert(replay.get_size() == Vector2(192,144)*8)
 	var lane: PackedVector3Array = scenery.get_node("asphalt").mesh.get_faces()

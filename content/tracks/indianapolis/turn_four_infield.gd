@@ -18,14 +18,15 @@ func _ready() -> void:
 	display.shader = VIDEO
 	display.set_shader_parameter("replay",REPLAY)
 	_materials["Replay"] = display
-	_video_board(BOARD,-.74,7.8)
+	_video_board(BOARD,-.74,7.8,true)
 	# Centres of upper bays 1 and 3, directly over the glazed rooms.
 	for x in [-200.1,-71.1]:
 		_video_board(Vector3(x,ROOF_HEIGHT,288.2),0,1.35)
 	# Share the replay and its draw call with the other three pit-front screens.
 	var pits := get_node("../GasolineAlley") as Node3D
 	var layout := pits.transform
-	_video_board(layout*Vector3(-9,pits.MEDIA_ROOF,pits.MEDIA_CENTRE_Z),0,1.35)
+	# The media roof sits farther infield. Lift the face clear of the suite eaves.
+	_video_board(layout*pits.MEDIA_SCREEN,0,6.25)
 	for station in [57.0,221.0]:
 		_video_board(layout*Vector3(15,pits.SUITE_ROOF,station),0,1.35)
 	_tyre_wall()
@@ -34,7 +35,7 @@ func _ready() -> void:
 	_recovery_post()
 	_finish()
 
-func _video_board(at: Vector3,yaw: float,clearance: float) -> void:
+func _video_board(at: Vector3,yaw: float,clearance: float,ground_mount := false) -> void:
 	_placement = Transform3D(Basis(Vector3.UP,yaw),at)
 	# Twin braced towers, concrete pads, rear catwalk and safety rails.
 	for side: float in [-1,1]:
@@ -61,7 +62,7 @@ func _video_board(at: Vector3,yaw: float,clearance: float) -> void:
 			for col in range(2):
 				var x := side*(4.56-(col*2+row%2)*.24)
 				_box("tyres",Vector3(x,clearance+7.76+row*.24,.634),Vector3(.24,.24,.04))
-	if clearance > 2:
+	if ground_mount:
 		for x in [-.28,.28]:
 			_box("steel",Vector3(x,4,-1.83),Vector3(.06,8,.06))
 		for i in range(25):

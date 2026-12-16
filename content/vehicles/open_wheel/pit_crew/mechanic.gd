@@ -51,18 +51,23 @@ func _down(direction: Vector3) -> Basis:
 func body(time: float, stride: float, run: float, kneel: float, lean: float, twist := 0.0) -> void:
 	var breath := sin(time*2.7 + seed_phase)
 	var swing := sin(stride)*run
-	var hip := Vector3(.016*breath, .93 + .006*breath - .056*absf(swing), 0)
+	# Shift weight over a planted boot and glance up pit lane while waiting.
+	var idle := (1.0-run)*(1.0-kneel) if tool else 0.0
+	var sway := sin(time*.83+seed_phase)
+	var hip := Vector3(.01*breath+.032*sway*idle, .93 + .006*breath - .056*absf(swing), 0)
 	hip = hip.lerp(Vector3(.026,.505,.04), kneel)
 	_joint("Hips", hip, Basis(Vector3.UP, swing*.13))
 	torso = Basis(Vector3.UP, twist - swing*.18) * Basis(Vector3.RIGHT, -lean - run*.23 + .012*breath)
 	waist = hip + torso.y*.10
 	_joint("Chest", waist, torso)
-	var look := Basis(Vector3.UP, twist*1.25 + .16*sin(time*1.38+seed_phase)*(1.0-run)) * Basis(Vector3.RIGHT, -lean*.93 - .07 + .034*breath)
+	var glance := .32*sin(time*1.38+seed_phase)*idle
+	var look := Basis(Vector3.UP, twist*1.25 + glance) * Basis(Vector3.RIGHT, -lean*.93 - .07 + .034*breath)
 	_joint("Head", waist + torso.y*.51, look)
 	for s in [-1.0,1.0]:
 		var suffix := "L" if s < 0 else "R"
 		# In the planted half of the step the boot travels back relative to the hips.
-		var foot := Vector3(s*.163,.095 + .17*maxf(0,-s*cos(stride))*run,s*(.064 + .36*swing))
+		var stagger := .064 + .06*sin(seed_phase)*idle
+		var foot := Vector3(s*.163,.095 + .17*maxf(0,-s*cos(stride))*run,s*(stagger + .36*swing))
 		var toe := 0.0
 		if s < 0:
 			foot = foot.lerp(Vector3(-.25,.095,-.34), kneel)

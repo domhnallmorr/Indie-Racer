@@ -37,6 +37,13 @@ func capture() -> void:
 	assert(crew.distant.mesh.get_surface_count() == 1 and crew.distant.skin == null)
 	assert(crew.distant.mesh.get_aabb().size.z > 5)
 	assert(crew.distant.mesh.get_aabb().size.y > 1.75)
+	camera.global_position = pose*Vector3(0,3,-36)
+	camera.look_at(pose.origin)
+	crew._process(.25)
+	assert(crew.detail.spares.size() == 4 and crew.detail.jacks.is_empty())
+	for spare in crew.detail.spares:
+		assert(spare.is_visible_in_tree())
+	assert(crew.detail.crew[0].suit.mesh != crew.detail.crew[1].suit.mesh)
 	camera.global_position = pose*Vector3(4,3,-6)
 	camera.look_at(pose.origin)
 	crew._process(.2)
