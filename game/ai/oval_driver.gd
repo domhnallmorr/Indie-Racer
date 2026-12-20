@@ -16,8 +16,6 @@ var service_started := -1.0
 var service_duration_seconds := 10.0
 var completed_fuel_stops := 0
 var pit_fuel_trigger_gal := 35.0/60.0
-const REFUEL_MIN_SECONDS := 10.0
-const REFUEL_MAX_SECONDS := 13.0
 var practice_session: Node
 var pit_box_pose := Transform3D.IDENTITY
 var cycle_rng := RandomNumberGenerator.new()
@@ -1013,7 +1011,7 @@ func _update_race_pits() -> bool:
 			car.reset_dynamics()
 			car.player_state.set_engine_running(false)
 			var plan: Dictionary = control.caution_service_targets.get(car,{}) if under_yellow else {}
-			state.start_race_service(cycle_rng.randf_range(REFUEL_MIN_SECONDS,REFUEL_MAX_SECONDS),float(plan.get("fuel",-1.0)),bool(plan.get("tyres",true)))
+			state.start_race_service(float(plan.get("fuel",-1.0)),bool(plan.get("tyres",true)))
 			service_duration_seconds = car.player_state.service_duration_seconds
 			service_started = elapsed
 			mode = Mode.WAITING

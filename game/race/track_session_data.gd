@@ -3,6 +3,7 @@ extends RefCounted
 const SessionWind = preload("res://game/race/session_wind.gd")
 var wind_profile := SessionWind.DEFAULT_PROFILE.duplicate()
 var pit_boxes: Array = []
+var player_pit_index := 0
 var pace_car_box := Transform3D.IDENTITY
 var pit_path := PackedVector3Array()
 var ai_pit_path := PackedVector3Array()
@@ -321,6 +322,14 @@ func load_config(path: String) -> Error:
 				road_polygon.append(Vector2(_grid_road[i][-1][0],_grid_road[i][-1][2]))
 			_racing_polygons.append(road_polygon)
 			_racing_bounds.append(_polygon_bounds(road_polygon))
+	# Track files number stalls in either direction. Keep physical indices
+	# intact for scenery and crews, and reserve the last stall along pit road.
+	var furthest := -1
+	for i in range(pit_boxes.size()):
+		var along := nearest_pit_index(pit_box_transform(i).origin)
+		if along > furthest:
+			furthest = along
+			player_pit_index = i
 	return OK
 
 func in_green_zone(p: Vector3) -> bool:
@@ -362,7 +371,12 @@ func _polygon_bounds(polygon: PackedVector2Array) -> Rect2:
 	# the original polygon/distance query still decides the actual boundary.
 	return bounds.grow(.1)
 
-func pit_box_transform(index: int = 0) -> Transform3D:
+func ai_pit_index(index: int, spectator: bool) -> int:
+	return index if spectator or index < player_pit_index else index + 1
+
+func pit_box_transform(index: int = -1) -> Transform3D:
+	if index == -1:
+		index = player_pit_index
 	var box: Dictionary = pit_boxes[index]
 	var p: Array = box.position
 	return Transform3D(Basis(Vector3.UP, deg_to_rad(box.heading_deg)), Vector3(p[0], p[1], p[2]))

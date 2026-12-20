@@ -28,6 +28,7 @@ const KEYBOARD_GROUPS := {
 		["Wheel buttons", "Assign screen navigation in Wheel & Pedals. Up / Down scroll the standings."],
 	],
 	"RACE TOOLS": [
+		["Esc / P", "Pause, open Instant replay or resume. Esc closes panels first."],
 		["F12 / 9 / F10", "Session menu / timing / controls"],
 		[", / .", "Fuel mix down (richer) / up (leaner). F4 shows fuel and range."],
 		["F8", "Call a test caution during a race"],
@@ -65,7 +66,7 @@ func _ready() -> void:
 	layout.add_theme_constant_override("separation",24)
 	scroll.add_child(layout)
 	var help := VBoxContainer.new()
-	help.custom_minimum_size.x = 300
+	help.custom_minimum_size.x = 360
 	layout.add_child(help)
 	var title := Label.new()
 	title.text = "DRIVING & CAMERA"
@@ -76,7 +77,9 @@ func _ready() -> void:
 	if is_instance_valid(practice) and practice.player.physics_ready:
 		_add_driving_assists(help)
 	var guide := Label.new()
+	guide.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	guide.text = "W / S\nThrottle / brake\n\nA / D\nSteer\n\nQ / E\nShift down / up\n\nM\nAutomatic / manual\n\nV / N\nReverse / neutral\n\nR\nReset to pit box or grid\n\n1–4\nExterior cameras\n\nRight arrow / 5\nCockpit camera\n\n6 / 7 (outside cockpit)\nPrevious / next opponent\n\nLeft arrow\nTV trackside camera\n\nPage Up\nCycle T-cam / nose / rear camera\n\nPage Down\nChase selected car (player or AI)\n\nNumpad + / -\nNext car ahead / behind (includes pits)\n\nCockpit: 2 / 4 / 6 / 8\nSeat down / left / right / up (hold to repeat)\n\nCockpit: [ / ] FOV\nHome resets cockpit position and FOV"
+	guide.text += "\n\nEsc / P\nPause or resume. Esc closes open panels first. Choose Instant replay while paused to review the last ten minutes."
 	guide.text += "\n\nF12 / 9 / F10\nSession menu / timing / controls"
 	guide.text += "\n\nF1 / F2 / F3 / F4 / F5 / F6\nLap Timing / Standings / Relative / Fuel / Tyres / Loads"
 	guide.text += "\n\nFuel mix (F4) in all sessions\nComma for richer, period for leaner.\nBoth can be assigned to wheel buttons."

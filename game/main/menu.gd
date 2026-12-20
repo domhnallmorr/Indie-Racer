@@ -109,7 +109,7 @@ func _populate_tracks(saved_track: String) -> void:
 	for track_id in track_ids:
 		var track: Dictionary = ContentCatalog.tracks[track_id]
 		if track.get("available", false):
-			track_select.add_item(str(track.get("display_name", track_id)))
+			track_select.add_item(str(track.get("display_name", track_id)).trim_suffix(" (Placeholder)"))
 			track_select.set_item_metadata(track_select.item_count-1,track_id)
 	if track_select.item_count == 0:
 		track_select.add_item(selected_track_name)
@@ -216,7 +216,7 @@ func _refresh_weekend_preview() -> void:
 		"Incidents: %s   /   Wind: %s" % [incident_select.get_item_text(incident_select.selected), wind],
 	])
 	if incident_scale.button_pressed:
-		lines.append("Incident scaling: %d%% of full-distance chance" % roundi(_incident_scale_factor() * 100.0))
+		lines.append("Punctures, spins and debris: %d%% of full-distance chance" % roundi(_incident_scale_factor() * 100.0))
 	if not ContentCatalog.supports_session(track_id, "practice"):
 		lines.append("[color=#ffbd70]Private Testing only[/color]")
 	elif track.get("limit_roster_to_pit_boxes", false):
@@ -275,8 +275,8 @@ func _incident_scale_factor() -> float:
 	return preload("res://game/race/incident_rules.gd").distance_scale(int(laps_select.value),_full_distance_laps(),incident_scale.button_pressed)
 
 func _update_incident_scale() -> void:
-	incident_scale.text = "Scale incidents with race length (%d%%)" % roundi(_incident_scale_factor()*100.0)
-	incident_scale.tooltip_text = "Scale failures, punctures, scripted spins and debris by laps / full distance (%d laps). Capped at 100%%. Physical collisions are unchanged." % _full_distance_laps()
+	incident_scale.text = "Scale punctures, spins and debris (%d%%)" % roundi(_incident_scale_factor()*100.0)
+	incident_scale.tooltip_text = "Mechanical failures always scale with race mileage. This option scales punctures, AI-only scripted spins and debris by laps / full distance (%d laps), capped at 100%%. Physical collisions are unchanged." % _full_distance_laps()
 
 func _on_options_pressed() -> void:
 	_show_screen(Screen.OPTIONS)

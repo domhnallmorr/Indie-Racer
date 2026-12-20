@@ -14,6 +14,45 @@ Diagnostics screens in the shared race UI; selecting the active screen, choosing
 Drive or pressing Escape returns to the track. Player driving input is suspended
 while the UI is open, while the session clock and AI continue.
 
+## Pausing a session
+
+Press **Esc** on track, **P** or **Pause** to freeze the session, including
+opponents, timing and audio. This also works when watching a session. Choose
+**Resume** or press the shortcut again to continue at the same speed.
+**Esc** backs out of an open panel or pit monitor first and still opens the
+results during cooldown. Use **Pause** when typing in a text field.
+
+**Restart session** keeps the weekend seed and starting grid. **Return to Race
+Weekend** takes you back to the session selection. Both discard progress in
+the current session after confirmation. Press **Esc** to cancel a confirmation.
+
+## Instant replay
+
+Choose **Instant replay** in the pause menu to watch the last ten minutes of
+the current session. Playback starts ten seconds before you paused, or at the
+first available frame in a shorter recording. Drag the timeline to stop at a
+specific moment. The clock measures time from the oldest available frame.
+
+| Key | Action |
+| --- | --- |
+| Space | Play or pause |
+| R | Switch between reverse and forward playback |
+| ← / → | Jump back or forward five seconds |
+| Comma / period | Step back or forward one frame |
+| Home / End | Go to the oldest or newest frame |
+| ↓ / ↑ | Slow down or speed up through 0.1×, 0.25×, 0.5×, 1×, 2× and 4× |
+| 6 / 7 | Follow the previous or next car, including the pace car |
+| C | Cycle through TV, chase, T-cam, nose and rear views |
+| Page Down / Page Up | Go to chase view or cycle onboard views |
+| H | Hide or show the controls. Clicking also brings them back |
+| Esc, P or Pause | Return to the pause menu |
+
+Choose **Resume** to drive from the original pause point. The session and its
+audio stay paused throughout playback. Replays use 30 visual samples per
+second of simulation time, including in fast-forward qualifying. Recording
+starts once the session is underway, including the formation lap. It stays
+in memory and clears when you restart or leave the session.
+
 ## Wind
 
 Set wind in Race Weekend Setup. **Constant** accepts a **Wind from** compass
@@ -55,15 +94,16 @@ zero faces -Z and -90 faces +X, the front-straight race direction.
 
 ```json
 {
-  "id": "player_pit_01",
-  "position": [-81.04, 0.025, 92.75],
+  "id": "ai_pit_33",
+  "position": [166.155, 0.025, 92.75],
   "heading_deg": -90.0
 }
 ```
 
-This is inside the first painted pit stall. The 0.025 m height clears the ground
-at spawn. Three boxes are assigned in data: player, blue AI and yellow AI, using
-the first three of 27 painted stalls. See `docs/ai.md` for departure behaviour.
+The player gets the last stall along the pit path before pit exit. On the mile
+oval this is stall 33. The ID identifies the physical stall, so its historical
+prefix does not determine who uses it. AI cars take the remaining stalls in
+file order. Spectator sessions make every stall available to AI cars.
 Track transformations are applied to these local coordinates.
 The old PlayerSpawn marker in the track scene is not used for practice.
 

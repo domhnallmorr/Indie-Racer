@@ -5,6 +5,8 @@ func _initialize() -> void:
 
 func run() -> void:
 	root.size = Vector2i(1280,720)
+	# Start from known defaults even when the local player has saved a weekend.
+	root.set_meta("roster_selection",preload("res://game/main/weekend_preferences.gd").DEFAULTS.duplicate())
 	var menu = load("res://game/main/menu.tscn").instantiate()
 	root.add_child(menu)
 	menu._on_race_weekend_pressed()
@@ -29,7 +31,7 @@ func run() -> void:
 	menu._on_setup_continue_pressed()
 	var summary: bool = "3 gal tank" in menu.race_summary.text
 	summary = summary and "AI strength: 120" in menu.race_summary.text
-	summary = summary and "Incident scaling: 50%" in menu.race_summary.text
+	summary = summary and "Punctures, spins and debris: 50%" in menu.race_summary.text
 	var saved: bool = root.get_meta("roster_selection").ai_strength == 120
 	saved = saved and root.get_meta("roster_selection").incident_mode == "ai_only"
 	saved = saved and root.get_meta("roster_selection").scale_incidents_with_race_length

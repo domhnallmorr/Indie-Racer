@@ -202,7 +202,7 @@ func _attack_snapshot(driver, start: float, tail: float) -> PackedFloat64Array:
 	var car = driver.car
 	var values: Dictionary = car.parameters.values
 	var coefficient := .5*float(values.get("air_density_kg_m3",1.225))*float(values.get("drag_area_m2",.8))/maxf(1,float(values.get("mass_kg",700.0))+car.player_state.fuel_mass_kg())
-	return PackedFloat64Array([start,car.speed_mps,driver.pace_scale,driver.base_lap_target_s/maxf(.001,driver.target_lap_s()),car.slipstream_speed_fraction,car.slipstream_drag_reduction,car.acceleration_limit,car.high_speed_acceleration_scale,coefficient,car.braking_limit,driver.braking_margin_m,tail])
+	return PackedFloat64Array([start,car.speed_mps,driver.pace_scale,driver.base_lap_target_s/maxf(.001,driver.target_lap_s()),car.slipstream_speed_fraction,car.slipstream_drag_reduction,car.acceleration_limit,car.high_speed_acceleration_scale,coefficient,car.braking_limit,driver.braking_margin_m,tail,car.acceleration_start_kph,car.acceleration_end_kph])
 
 func attack_forecast(driver, candidate: float, leader: Node3D, gap: float, tow_hold_s: float = 0.0) -> Dictionary:
 	var rival = leader.get_node_or_null("Driver")

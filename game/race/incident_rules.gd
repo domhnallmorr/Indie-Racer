@@ -9,16 +9,11 @@ const NAMES := ["Engine failure", "Other", "Transmission failure", "Half-shaft f
 static func distance_scale(laps: int, full_distance_laps: int, enabled: bool) -> float:
 	return clampf(float(laps)/maxi(1,full_distance_laps),0.0,1.0) if enabled else 1.0
 
-static func schedule(seed_value: int, laps: int, scale: float = 1.0) -> Dictionary:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = seed_value ^ 0xFA17
-	var at := INF
-	if rng.randf() < EVENT_CHANCE*clampf(scale,0.0,1.0):
-		at = rng.randf_range(.05,.95)*laps
+static func schedule(seed_value: int, laps: int, scale: float = 1.0, miles: float = 300.0) -> Dictionary:
 	var type_rng := RandomNumberGenerator.new()
 	type_rng.seed = seed_value ^ 0x07E2
 	var draw := type_rng.randf()
-	# 50% stop/crash, 35% terminal pit return, 15% repairable puncture.
+	# Pick the candidate first so mileage only changes mechanical outcomes.
 	var kind := Kind.CRASH
 	if draw < .20:
 		kind = Kind.ENGINE
@@ -32,6 +27,13 @@ static func schedule(seed_value: int, laps: int, scale: float = 1.0) -> Dictiona
 		kind = Kind.ELECTRONICS
 	elif draw < .90:
 		kind = Kind.PUNCTURE
+	var mechanical := kind != Kind.CRASH and kind != Kind.PUNCTURE
+	var factor := miles / 300.0 if mechanical else clampf(scale,0.0,1.0)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value ^ 0xFA17
+	var at := INF
+	if rng.randf() < clampf(EVENT_CHANCE * factor,0.0,1.0):
+		at = rng.randf_range(.05,.95)*laps
 	return {"progress":at,"kind":kind}
 
 static func returns_to_pits(kind: int) -> bool:

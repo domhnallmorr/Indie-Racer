@@ -252,6 +252,9 @@ func _input(event: InputEvent) -> void:
 			panel.visible = not panel.visible
 		get_viewport().set_input_as_handled()
 	if panel.is_visible_in_tree():
+		# Let the session handle pause and back while the wheel controls are open.
+		if event is InputEventKey and event.keycode in [KEY_ESCAPE, KEY_P, KEY_PAUSE]:
+			return
 		if not capture.is_empty() and capture not in BUTTON_CONTROLS and event is InputEventJoypadMotion and samples.is_empty():
 			var key := Vector2i(event.device, event.axis)
 			if absf(event.axis_value - float(origins.get(key, 0))) > 0.25:
@@ -321,14 +324,17 @@ func _confirm() -> void:
 	else:
 		samples.clear()
 
-static func normalize_axis(value: float, positions: Array, steering: bool) -> float:
-	if steering:
+static func normalize_axis(value: float, positions: Array, control: String) -> float:
+	if control == "steer":
 		var offset: float = value - positions[1]
 		var left: float = positions[0] - positions[1]
 		var right: float = positions[2] - positions[1]
 		var amount := offset / left if offset * left >= 0 else -offset / right
 		return signf(amount) * clampf((absf(amount) - 0.015) / 0.985, 0, 1)
-	return clampf(((value - positions[0]) / (positions[1] - positions[0]) - 0.02) / 0.96, 0, 1)
+	var deadzone := 0.05 if control == "brake" else 0.02
+	var travel: float = (value - positions[0]) / (positions[1] - positions[0])
+	# Keep full pedal output at 98% of calibrated travel.
+	return clampf((travel - deadzone) / (0.98 - deadzone), 0, 1)
 
 func axis_value(control: String) -> float:
 	var binding: Dictionary = bindings.get(control, {})
@@ -339,8 +345,8 @@ func axis_value(control: String) -> float:
 		var axes: PackedFloat32Array = force_feedback.native_input.axes
 		if binding.axis < 0 or binding.axis >= axes.size():
 			return 0
-		return normalize_axis(axes[binding.axis],binding.positions,control == "steer")
-	return normalize_axis(Input.get_joy_axis(device, binding.axis), binding.positions, control == "steer")
+		return normalize_axis(axes[binding.axis], binding.positions, control)
+	return normalize_axis(Input.get_joy_axis(device, binding.axis), binding.positions, control)
 
 func controls() -> Vector3:
 	steering_from_wheel = false

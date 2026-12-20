@@ -160,13 +160,9 @@ MIN/MAX bounds map to car-centre limits 1.7 m from each road edge. RACE preserve
 its relative lateral position between those limits, with 12 m smoothing. Passing
 lanes are newly authored and maintain the controller's required separation.
 Imported speeds are retained (reference lap about 39.172 seconds). Roster-relative
-driver variation uses the existing anchor. `baseline_speed_scale: 1.03` raises
-runtime AI race pace by 3% based on October 16 player/AI telemetry; the imported
-speed samples, driver spread and strength slider sensitivity are preserved.
-Strength 100 now corresponds to approximately the former 112. The multiplier
-also applies to fuel/tyre-adjusted speed planning and braking previews; pit
-limits and formation speeds retain their existing settings. Equal-fuel,
-fresh-tyre driving feedback is still needed to refine this provisional tuning.
+driver variation uses the existing anchor. The 650 hp player calibration uses
+`baseline_speed_scale: 1.0`, removing the previous 3% Indianapolis boost.
+The imported speeds, driver spread and strength slider sensitivity are unchanged.
 
 The package includes walls, catch fencing, timing gates, 34 pit boxes and a
 separate pace-car box. The 2001 Indianapolis 500 roster starts three abreast

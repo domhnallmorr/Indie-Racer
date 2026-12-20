@@ -95,7 +95,7 @@ const TUNING_DEFAULTS := {
 	"collision_guard_gain": 1.4,
 	"green_launch_guard_delay_s": 1.5,
 	"green_launch_lane_hold_s": 1.5,
-	"green_launch_acceleration_mps2": 5.0,
+	"green_launch_acceleration_mps2": 8.0,
 	"green_launch_acceleration_window_s": 5.0,
 	"green_launch_row_delay_s": 0.1,
 }
@@ -139,7 +139,7 @@ var stalemate_seconds := 0.0
 var yielding_car: Node3D
 var yield_remaining_s := 0.0
 var yield_cooldown_s := 0.0
-var green_launch_acceleration_mps2 := 5.0
+var green_launch_acceleration_mps2 := 8.0
 var green_launch_acceleration_window_s := 5.0
 var green_launch_row_delay_s := 0.1
 var green_launch_row_delay_remaining_s := 0.0

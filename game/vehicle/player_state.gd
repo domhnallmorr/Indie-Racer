@@ -52,6 +52,8 @@ var race_fuel_target_gal := -1.0
 var race_change_tyres := true
 const SERVICE_SETUP_SECONDS := 2.0
 const TYRE_SERVICE_SECONDS := 6.0
+# Mean normal execution loss is 0.70625 s, keeping a clean full stop near 11.5 s.
+const RACE_FULL_TANK_SECONDS := 10.8
 const REFUEL_MIN_SECONDS := 10.0
 const REFUEL_MAX_SECONDS := 13.0
 var refuel_rng := RandomNumberGenerator.new()
@@ -270,18 +272,18 @@ func service_seconds(target: float, full_tank_seconds: float = 11.5, tyres: bool
 	return maxf(TYRE_SERVICE_SECONDS if tyres else SERVICE_SETUP_SECONDS,_fuel_service_seconds(target,full_tank_seconds))
 
 func _fuel_service_seconds(target: float, full_tank_seconds: float) -> float:
-	# A 35-gallon delivery takes the sampled 10-13 s including setup. Tyres
+	# A 35-gallon delivery takes the specified full-tank time including setup. Tyres
 	# run concurrently. These are gameplay timings, not historical measurements.
 	var added := maxf(0.0,minf(target,fuel_capacity_gal)-fuel_gal)
 	return SERVICE_SETUP_SECONDS+added/35.0*(full_tank_seconds-SERVICE_SETUP_SECONDS)
 
-func start_race_service(full_tank_seconds: float = -1.0, requested_fuel: float = -1.0, tyres: bool = true) -> void:
+func start_race_service(requested_fuel: float = -1.0, tyres: bool = true) -> void:
 	var control = session.race_control
 	var splash_target: float = control.begin_emergency_splash(car) if control != null else -1.0
 	if splash_target >= 0.0:
-		start_refuelling(full_tank_seconds,splash_target,false,true,true)
+		start_refuelling(RACE_FULL_TANK_SECONDS,splash_target,false,true,true)
 	else:
-		start_refuelling(full_tank_seconds,planned_race_fuel(requested_fuel),tyres,true)
+		start_refuelling(RACE_FULL_TANK_SECONDS,planned_race_fuel(requested_fuel),tyres,true)
 
 func start_refuelling(full_tank_seconds: float = -1.0, target_fuel: float = -1.0, tyres: bool = true, race_stop := false, fuel_only := false) -> void:
 	var sampled := full_tank_seconds if full_tank_seconds >= REFUEL_MIN_SECONDS and full_tank_seconds <= REFUEL_MAX_SECONDS else refuel_rng.randf_range(REFUEL_MIN_SECONDS,REFUEL_MAX_SECONDS)
@@ -294,50 +296,100 @@ func start_refuelling(full_tank_seconds: float = -1.0, target_fuel: float = -1.0
 	service_fault_seconds = 0.0
 	service_work_complete = false
 	pit_service_call = ""
-	if race_stop:
-		_roll_pit_fault()
 	var tyre_seconds := TYRE_SERVICE_SECONDS if service_change_tyres else SERVICE_SETUP_SECONDS
-	var fuel_seconds := service_fuel_seconds
-	match service_fault:
-		PitFault.TYRES: tyre_seconds += service_fault_seconds
-		PitFault.FUEL_CONNECT, PitFault.FUEL_DISCONNECT: fuel_seconds += service_fault_seconds
-	service_duration_seconds = maxf(tyre_seconds,fuel_seconds)
-	if service_fault == PitFault.RESTART:
-		service_duration_seconds += service_fault_seconds
+	service_duration_seconds = maxf(tyre_seconds,service_fuel_seconds)
+	# Roll once after concurrent work so every recorded delay costs its full value.
+	if race_stop:
+		service_duration_seconds += _roll_pit_delay()
 	service_remaining = service_duration_seconds
 	pit_stall_state = StallState.SERVICING
 	pit_service_started.emit()
 
-func _roll_pit_fault() -> void:
-	var roll := pit_fault_rng.randf()
-	# Cumulative odds: 0.05% severe, 0.15% major, 0.8% moderate, 4% minor.
-	var minimum: float
-	var maximum: float
-	var faults: Array[PitFault] = []
-	if roll < .0005:
-		minimum = 15.0
-		maximum = 30.0
-	elif roll < .002:
-		minimum = 6.0
-		maximum = 15.0
-	elif roll < .01:
-		minimum = 2.0
-		maximum = 6.0
-	elif roll < .05:
-		minimum = .3
-		maximum = 2.0
+func _roll_pit_delay() -> float:
+	# One in ten stops has an incident. The other nine split 15/45/30/10.
+	var roll := pit_fault_rng.randi_range(1,1000)
+	if roll > 100:
+		if roll <= 235:
+			return pit_fault_rng.randf_range(0.0,0.25)
+		if roll <= 640:
+			return pit_fault_rng.randf_range(0.25,0.75)
+		if roll <= 910:
+			return pit_fault_rng.randf_range(0.75,1.25)
+		return pit_fault_rng.randf_range(1.25,2.0)
+
+	# Hundredths keep even the smallest incident above 2 s in the race report.
+	var hundredths: int
+	if roll <= 60:
+		hundredths = pit_fault_rng.randi_range(201,400)
+	elif roll <= 85:
+		hundredths = pit_fault_rng.randi_range(401,700)
+	elif roll <= 95:
+		hundredths = pit_fault_rng.randi_range(701,1200)
+	elif roll <= 99:
+		hundredths = pit_fault_rng.randi_range(1201,2000)
 	else:
-		return
-	if roll >= .0005:
-		if service_change_tyres:
-			faults.append(PitFault.TYRES)
-		if service_target_fuel > service_initial_fuel:
-			faults.append(PitFault.FUEL_CONNECT)
-			faults.append(PitFault.FUEL_DISCONNECT)
-	if roll < .01 or faults.is_empty():
+		hundredths = pit_fault_rng.randi_range(2001,4000)
+
+	var faults: Array[PitFault] = []
+	if service_change_tyres:
+		faults.append(PitFault.TYRES)
+	if service_target_fuel > service_initial_fuel:
+		faults.append(PitFault.FUEL_CONNECT)
+		faults.append(PitFault.FUEL_DISCONNECT)
+	if hundredths > 700 or faults.is_empty():
 		faults.append(PitFault.RESTART)
 	service_fault = faults[pit_fault_rng.randi_range(0,faults.size()-1)]
-	service_fault_seconds = lerpf(minimum,maximum,pow(pit_fault_rng.randf(),2.0))
+	service_fault_seconds = hundredths / 100.0
+	return service_fault_seconds
+
+# Each row covers one severity band in ascending order. Keep the wording
+# consistent with the work taking place when the cockpit call is made.
+const PIT_FAULT_DETAILS := {
+	PitFault.TYRES: [
+		["Stubborn %s wheel nut", "%s tyre slow to come off", "%s wheel needed realigning"],
+		["Dropped %s wheel nut", "%s tyre stuck on the hub", "Air gun slipped on the %s wheel nut"],
+		["Air gun replaced at the %s wheel", "Damaged %s wheel nut replaced"],
+		["Cross-threaded %s wheel nut", "Crew freed a seized %s wheel nut"],
+		["Damaged %s wheel stud replaced", "Crew cut away a jammed %s wheel nut"],
+	],
+	PitFault.FUEL_CONNECT: [
+		["Fuel probe needed realigning", "Fuel probe missed the inlet", "Fuel hose snagged on approach"],
+		["Fuel probe failed to seal on first attempt", "Crew untangled the fuel hose"],
+		["Fuel probe took several attempts to seat", "Crew cleared a blocked fuel inlet"],
+		["Crew freed a jammed fuel inlet valve", "Fuel probe seal needed refitting"],
+		["Faulty fuel probe replaced", "Crew switched to a spare refuelling rig"],
+	],
+	PitFault.FUEL_DISCONNECT: [
+		["Fuel probe slow to release", "Fuel hose caught during withdrawal", "Fuel coupling briefly stuck"],
+		["Fuel probe needed a second pull", "Crew repositioned the hose to free the probe"],
+		["Crew worked a sticking fuel latch free", "Fuel probe took several pulls to release"],
+		["Crew manually released the fuel coupling", "Jammed probe required a second crew member"],
+		["Broken probe latch required tools to release", "Crew freed a seized fuel coupling"],
+	],
+	PitFault.RESTART: [
+		["Engine hesitated on restart", "Starter slow to engage"],
+		["Engine caught on the second attempt", "Brief stall on restart"],
+		["Engine stalled and needed another start", "Starter failed to engage twice"],
+		["Engine stalled repeatedly", "Crew refitted the external starter"],
+		["Crew switched to a spare starter", "Prolonged restart after repeated stalls"],
+	],
+}
+
+func pit_fault_description() -> String:
+	if service_fault == PitFault.NONE or service_fault_seconds <= 2.0:
+		return ""
+	var band := 0
+	for limit in [4.0,7.0,12.0,20.0]:
+		if service_fault_seconds > limit:
+			band += 1
+	var options: Array = PIT_FAULT_DETAILS[service_fault][band]
+	# Read the post-roll state without consuming any future pit rolls.
+	var key := hash(pit_fault_rng.state)
+	var detail: String = options[key % options.size()]
+	if service_fault == PitFault.TYRES:
+		var corner: String = ["Left-front","Right-front","Left-rear","Right-rear"][(key >> 8) % 4]
+		return detail % (corner if detail.begins_with("%s") else corner.to_lower())
+	return detail
 
 func update_pit_service(elapsed_seconds: float, duration_seconds: float) -> bool:
 	service_remaining = maxf(0.0,duration_seconds-elapsed_seconds)
@@ -350,13 +402,13 @@ func update_pit_service(elapsed_seconds: float, duration_seconds: float) -> bool
 	pit_service_call = ""
 	match service_fault:
 		PitFault.TYRES:
-			if elapsed_seconds >= TYRE_SERVICE_SECONDS and elapsed_seconds < TYRE_SERVICE_SECONDS+service_fault_seconds:
+			if elapsed_seconds >= TYRE_SERVICE_SECONDS and service_remaining > 0.0:
 				pit_service_call = "TYRES, STAND BY"
 		PitFault.FUEL_CONNECT:
 			if elapsed_seconds < service_fault_seconds:
 				pit_service_call = "FUEL PROBE, STAND BY"
 		PitFault.FUEL_DISCONNECT:
-			if elapsed_seconds >= service_fuel_seconds and elapsed_seconds < service_fuel_seconds+service_fault_seconds:
+			if elapsed_seconds >= service_fuel_seconds and service_remaining > 0.0:
 				pit_service_call = "FUEL PROBE, STAND BY"
 		PitFault.RESTART:
 			if elapsed_seconds >= work_end and service_remaining > 0.0:
@@ -423,7 +475,7 @@ func _physics_process(delta: float) -> void:
 					car.get_parent().lap_timing.retire(car,incident_name)
 					pit_stall_changed.emit()
 					return
-				start_race_service(-1.0,-1.0,race_change_tyres)
+				start_race_service(-1.0,race_change_tyres)
 				stopped_seconds = 0.0
 				pit_stall_changed.emit()
 			else:

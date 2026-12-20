@@ -12,13 +12,18 @@ class TestWheel extends Wheel:
 	func axis_value(control: String) -> float:
 		return .4 if control == "steer" and _device(bindings.get(control,{})) >= 0 else 0.0
 func _initialize() -> void:
-	assert(is_equal_approx(Wheel.normalize_axis(-1, [-1.0, 0.0, 1.0], true), 1))
-	assert(is_equal_approx(Wheel.normalize_axis(1, [-1.0, 0.0, 1.0], true), -1))
-	assert(is_zero_approx(Wheel.normalize_axis(0.2, [0.9, 0.2, -0.8], true)))
-	assert(is_equal_approx(Wheel.normalize_axis(0.9, [0.9, 0.2, -0.8], true), 1))
-	assert(is_zero_approx(Wheel.normalize_axis(1, [1.0, -1.0], false)))
-	assert(is_equal_approx(Wheel.normalize_axis(-1, [1.0, -1.0], false), 1))
-	assert(is_equal_approx(Wheel.normalize_axis(1, [0.0, 1.0], false), 1))
+	assert(is_equal_approx(Wheel.normalize_axis(-1, [-1.0, 0.0, 1.0], "steer"), 1))
+	assert(is_equal_approx(Wheel.normalize_axis(1, [-1.0, 0.0, 1.0], "steer"), -1))
+	assert(is_zero_approx(Wheel.normalize_axis(0.2, [0.9, 0.2, -0.8], "steer")))
+	assert(is_equal_approx(Wheel.normalize_axis(0.9, [0.9, 0.2, -0.8], "steer"), 1))
+	assert(is_zero_approx(Wheel.normalize_axis(1, [1.0, -1.0], "throttle")))
+	assert(is_equal_approx(Wheel.normalize_axis(-1, [1.0, -1.0], "throttle"), 1))
+	assert(is_equal_approx(Wheel.normalize_axis(1, [0.0, 1.0], "throttle"), 1))
+	assert(Wheel.normalize_axis(0.04, [0.0, 1.0], "throttle") > 0.0)
+	assert(is_zero_approx(Wheel.normalize_axis(0.05, [0.0, 1.0], "brake")))
+	assert(is_zero_approx(Wheel.normalize_axis(0.928, [1.0, -0.75], "brake")))
+	assert(Wheel.normalize_axis(0.051, [0.0, 1.0], "brake") > 0.0)
+	assert(is_equal_approx(Wheel.normalize_axis(0.98, [0.0, 1.0], "brake"), 1))
 	call_deferred("check_scene")
 func check_scene() -> void:
 	for action in ["drive_accelerate","drive_brake","drive_left","drive_right"]:

@@ -2,12 +2,14 @@ extends Node3D
 ## Visual cockpit only. Mirror cameras share the main world; no vehicle physics.
 const DASH = preload("res://game/ui/cockpit_dashboard.gd")
 const MIRROR_GLASS = preload("res://game/camera/mirror_glass.gdshader")
-const DEFAULT_EYE_HEIGHT := .80
+const DEFAULT_POSITION := Vector3(0, .80, .28)
+const MAX_DEPTH_OFFSET := .12
 const MIN_EYE_HEIGHT := .73
 const MAX_EYE_HEIGHT := .94
 const MAX_SIDE_OFFSET := .12
 const SEAT_STEP := .01
 const DEFAULT_FOV := 65.0
+var preferences_path := "user://cockpit_view.cfg"
 var camera: Camera3D
 var interior: Node3D
 var mirror_views: Array[SubViewport] = []
@@ -94,9 +96,8 @@ func _ready() -> void:
 	camera = Camera3D.new()
 	camera.name = "DriverEye"
 	camera.doppler_tracking = Camera3D.DOPPLER_TRACKING_IDLE_STEP
-	camera.position = Vector3(0, DEFAULT_EYE_HEIGHT, .28)
+	_load_view()
 	camera.rotation_degrees.x = -6
-	camera.fov = DEFAULT_FOV
 	camera.near = .025
 	camera.far = 3000
 	camera.cull_mask = 7
@@ -286,6 +287,34 @@ func _select_mix_at(pixel: Vector2) -> bool:
 		selection = state.FuelMix.EXTRA_LEAN
 	return get_parent().adjust_live_mix(selection - state.fuel_mix)
 
+func _load_view() -> void:
+	camera.position = DEFAULT_POSITION
+	camera.fov = DEFAULT_FOV
+	var config := ConfigFile.new()
+	if preferences_path.is_empty() or config.load(preferences_path) != OK:
+		return
+	var seat = config.get_value("view", "position", DEFAULT_POSITION)
+	if seat is Vector3 and seat.is_finite():
+		camera.position = _limit_seat(seat)
+	var fov = config.get_value("view", "fov", DEFAULT_FOV)
+	if (fov is float or fov is int) and is_finite(fov):
+		camera.fov = clampf(fov, 45, 85)
+
+func _limit_seat(seat: Vector3) -> Vector3:
+	return seat.clamp(
+		Vector3(-MAX_SIDE_OFFSET, MIN_EYE_HEIGHT, DEFAULT_POSITION.z - MAX_DEPTH_OFFSET),
+		Vector3(MAX_SIDE_OFFSET, MAX_EYE_HEIGHT, DEFAULT_POSITION.z + MAX_DEPTH_OFFSET))
+
+func _save_view() -> void:
+	if preferences_path.is_empty():
+		return
+	var config := ConfigFile.new()
+	config.set_value("view", "position", camera.position)
+	config.set_value("view", "fov", camera.fov)
+	var error := config.save(preferences_path)
+	if error != OK:
+		push_warning("Could not save cockpit view: " + error_string(error))
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and active and camera.current and get_parent().driving_enabled:
 		if _select_mix_at(event.position):
@@ -293,12 +322,21 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventKey and event.pressed and active and camera.current and get_parent().driving_enabled:
 		var seat_key: Key = event.keycode if event.keycode != 0 else event.physical_keycode
-		if seat_key in [KEY_2, KEY_KP_2, KEY_4, KEY_KP_4, KEY_6, KEY_KP_6, KEY_8, KEY_KP_8]:
-			match seat_key:
-				KEY_2, KEY_KP_2: camera.position.y = maxf(MIN_EYE_HEIGHT, camera.position.y - SEAT_STEP)
-				KEY_8, KEY_KP_8: camera.position.y = minf(MAX_EYE_HEIGHT, camera.position.y + SEAT_STEP)
-				KEY_4, KEY_KP_4: camera.position.x = maxf(-MAX_SIDE_OFFSET, camera.position.x - SEAT_STEP)
-				KEY_6, KEY_KP_6: camera.position.x = minf(MAX_SIDE_OFFSET, camera.position.x + SEAT_STEP)
+		if event.physical_keycode in [KEY_KP_ADD, KEY_KP_SUBTRACT]:
+			seat_key = event.physical_keycode
+		var direction := Vector3.ZERO
+		match seat_key:
+			KEY_2, KEY_KP_2: direction = Vector3.DOWN
+			KEY_8, KEY_KP_8: direction = Vector3.UP
+			KEY_4, KEY_KP_4: direction = Vector3.LEFT
+			KEY_6, KEY_KP_6: direction = Vector3.RIGHT
+			KEY_EQUAL, KEY_PLUS: direction = Vector3.FORWARD
+			KEY_MINUS: direction = Vector3.BACK
+		if direction != Vector3.ZERO:
+			var seat := _limit_seat(camera.position + direction * SEAT_STEP)
+			if seat != camera.position:
+				camera.position = seat
+				_save_view()
 			get_viewport().set_input_as_handled()
 			return
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -314,6 +352,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				KEY_BRACKETLEFT: camera.fov = maxf(45, camera.fov - 2)
 				KEY_BRACKETRIGHT: camera.fov = minf(85, camera.fov + 2)
 				KEY_HOME:
-					camera.position.x = 0.0
-					camera.position.y = DEFAULT_EYE_HEIGHT
+					camera.position = DEFAULT_POSITION
 					camera.fov = DEFAULT_FOV
+				_: return
+			_save_view()

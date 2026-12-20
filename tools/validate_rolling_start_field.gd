@@ -71,7 +71,7 @@ func run() -> void:
 		if tick%2400 == 0: print("START PROGRESS tick=",tick," leader=",main.formation_leader.position," speed=",main.formation_leader.speed_mps," pace_clear=",main.pace_car.clear_of_track)
 		if human_pole:
 			var at: float = start.circuit.get_closest_offset(main.player.position)
-			var target := 55.0 if at >= start.zone_start+50 and main.pace_car.clear_of_track else 100.0/3.6
+			var target: float = 55.0 if at >= start.zone_start+50 and main.pace_car.clear_of_track else main.track_data.pace_speed_kph/3.6
 			main.player.speed_mps = move_toward(main.player.speed_mps,target,3.0/120.0)
 			main.player.sim.u = main.player.speed_mps
 			human_at += main.player.speed_mps/120.0

@@ -66,8 +66,9 @@ Initial tuning lives in `game/vehicle/player_state.gd`:
   the existing fuel-weight penalty. These are provisional gameplay values, not a
   measured equivalence to the player's grip loss.
 
-Both player and AI get fresh tyres when their existing 10–13 second fuel service
-completes. There is no additional service time. F5 shows average condition in the
+Player and AI tyre changes run concurrently with fuel delivery and take at
+least six seconds. See [race stop timing](race_pitstops.md) for delays.
+F5 shows average condition in the
 header and a percentage and bar beside each wheel on the car diagram. The wheels
 and bars show green above 50%, amber above 25% and red at 25% or below.
 Practice pit-box arrivals restore fresh tyres for the next stint.

@@ -1,3 +1,13 @@
+# Cockpit race leaders
+
+During a race the top-left HUD shows P1–P3 in race order. **YOU** shows
+your whole laps up (+) or down (−) against each driver. **CAR GAP** shows
+where that car is on the circuit, in seconds along the shorter arc.
+For example, **0L · 0.30 BACK** for P1 means the leader is three tenths
+behind you on track. After the pass, **−1L · 0.30 AHEAD** means you need
+to catch and pass that car to regain the lap. These are passage gaps,
+not predictions of how soon a pass will happen. **~** marks an estimate.
+
 # F2 standings
 
 The driving black box's **F2 / Standings** page shows position, car number,

@@ -29,6 +29,7 @@ To run from source:
 4. Choose **Race Weekend**, select **Homestead-Miami Speedway** and **2001 IRL - Homestead**, then choose **Continue → Race**. Choose **Private Testing** for a solo run.
 
 Use **WASD** to drive, **Q/E** to shift, and **M** to toggle automatic shifting.
+Press **Esc** on track or **P** to pause and resume. Choose [**Instant replay**](docs/practice.md#instant-replay) to watch the last ten minutes from any car. The pause menu also lets you restart the session or return to Race Weekend.
 
 [Driving and camera controls](docs/cockpit.md) · [Rosters](docs/rosters.md) · [Native build details](native/ai_kernels/README.md) · [Adding tracks and cars](docs/content_packages.md)
 

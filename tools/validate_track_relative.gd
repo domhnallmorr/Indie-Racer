@@ -37,11 +37,17 @@ func run() -> void:
 	var slower: Dictionary = timing.entries[1]
 	var faster: Dictionary = timing.entries[2]
 	var panel = main.get_node("HUD/BlackBox")
+	main.player.get_node("Cockpit").active = true
 	timing.clock = 10.0
 	place(player, -15.0, 10)
 	place(slower, -5.0, 9)
 	place(faster, -20.0, 11)
 	panel.select_page(2)
+	main._update_hud()
+	var hud = main.get_node("HUD/Panel")
+	check(hud.display.get("leaders", []).size() == 3, "Cockpit displays top three")
+	check(panel.leaders[0].gap == "~0.10 BACK" and panel.leaders[0].laps == "0L", "Leader about to lap player")
+	check(panel.leaders[1].gap == "YOU" and panel.leaders[2].laps == "0L", "Player has yet to lap P3")
 	var rows: Array = panel.relative_rows
 	check(rows.size() == 3, "All three cars on track")
 	if rows.size() == 3:
@@ -58,6 +64,7 @@ func run() -> void:
 		rows = panel.relative_rows
 		check(rows[0].laps == -1 and rows[2].laps == 1, "Lap colours stable through start/finish %d" % i)
 	check(rows[0].gap == "-0.20" and rows[2].gap == "+0.10", "Measured passage gaps across stripe")
+	check(panel.leaders[0].gap == "0.10 BACK" and panel.leaders[0].laps == "0L", "Measured leader gap across stripe")
 	timing.clock += 0.1
 	place(player, 10, 11)
 	place(slower, 17.5, 10)
@@ -69,6 +76,7 @@ func run() -> void:
 	place(slower, 19, 10)
 	panel.refresh()
 	check(panel.relative_rows[0].entry.car == main.player and panel.relative_rows[1].entry.car == slower.car, "Overtake reorders traffic before next timing gate")
+	check(panel.leaders[2].laps == "+1L", "Player has lapped P3")
 	place(player, 2, 11)
 	place(slower, -2, 10)
 	faster.car.player_state.is_in_pit_lane = true
@@ -87,6 +95,14 @@ func run() -> void:
 	panel.refresh()
 	check(panel.relative_rows.size() == 1, "Retired cars excluded")
 	slower.retired = false
+	panel.select_page(0)
+	place(player, -5, 10)
+	place(faster, 5, 12)
+	panel.refresh()
+	check(panel.leaders[0].laps == "-1L" and panel.leaders[0].gap.ends_with(" AHEAD"), "Leader just lapped player across stripe")
+	place(player, 10, 11)
+	panel.refresh()
+	check(panel.leaders[0].laps == "0L" and panel.leaders[0].gap.ends_with(" BACK"), "Player regained lap with F3 closed")
 	main.session.session_type = main.session.SessionType.PRACTICE
 	place(slower, 20, 1)
 	panel.refresh()

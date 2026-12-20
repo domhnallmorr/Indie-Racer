@@ -52,6 +52,12 @@ func _process(_delta: float) -> void:
 		next_sample_ms = now + INTERVAL_MS
 		_write(sample(now))
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PAUSED:
+		frame_window_started_ms = -1
+		frame_window_count = 0
+		first_slow_window_ms = -1
+
 func _record_process_frame(now_ms: int) -> void:
 	if frame_window_started_ms < 0:
 		frame_window_started_ms = now_ms

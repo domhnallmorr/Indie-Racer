@@ -313,15 +313,14 @@ and 4.335 m maximum path error. Warm equal-fuel clean laps were 23.457 and
 22.833 s. The exported Turns 1–2 review build passed loaded-content verification.
 
 The dogleg uses a C2-continuous plan-view quintic sweep from station 580 to
-1040 m. It crosses the inside white line onto the paved apron by about 0.35 m
-at station 765 m, then unwinds to 3.2 m from the outside wall at station 940 m
-before joining the recorded Turn 3 line. Heights follow the actual road/apron
-cross-sections, including the apron crossfall. The physical inner corridor
-extends locally onto the 5 m paved apron, retaining 1.7 m to its grass edge.
-Passing requires 3.4 m separation over the manoeuvre horizon: an inside pass is
-vetoed where it would converge on the apex, and existing overlaps retain side
-room. This avoids flattening the ideal line to reserve two passing lanes at
-every point. The outer passing centre retains its 1.7 m wall reserve.
+1040 m. The normal line passes 2.2 m from the inside paint on the racing
+surface at station 765 m and 5.8 m from the outside wall at station 940 m.
+Both passing lines blend into the same sweep from 560 to 710 m, hold 3.6 m
+either side of the normal line through 880 m, then blend back by 1040 m.
+Only the inside passing line uses the paved apron. The physical corridor
+retains its 1.7 m grass and wall reserves. Passing requires 3.4 m separation.
+Run `tools/validate_phoenix_dogleg.gd` headlessly with `--fixed-fps 60` to
+check both passing lines and simulate established overlaps on each side.
 
 Each occupied alternate lane has its own curvature and acceleration/braking
 speed envelope. Previously, any passing-lane choice or alongside room activated
@@ -332,7 +331,7 @@ Following gaps, dirty air and collision guards still apply. Run
 `tools/validate_phoenix_exit_profiles.gd` for the loaded-corridor, alongside-speed
 and rear-pit-fence regression checks. Authored corner regions protect lane choice
 through Turns 1–2, the dogleg and Turns 3–4. The rolling-start controller releases
-each lane in response to acceleration ahead with a 0.15–0.30 s reaction;
+each lane in response to acceleration ahead with a 0.075–0.15 s reaction;
 it clears the legacy 0.3 s-per-row delay to avoid applying both delays.
 There is an 8 s initial lane hold and a 12 m collision-guard gap. The raw
 measured speed samples are retained.
@@ -347,8 +346,7 @@ path error. The alongside-speed/fence regression and the shared Indianapolis
 active-planner checks passed. Exported-pack verification loaded the revised
 Phoenix corridor, lane speed profiles and fence mesh successfully.
 
-Phoenix sets `green_launch_acceleration_mps2` to 8.0 rather than the shared
-5.0 default. Its five-second launch/restart cap can then follow the car's normal
+Phoenix uses the shared `green_launch_acceleration_mps2` value of 8.0. Its five-second launch/restart cap can then follow the car's normal
 speed-dependent acceleration envelope immediately after release; the envelope
 still tapers with speed. Reaction timing, lane hold and traffic guards are
 unchanged. November 7 full-field comparison, seed 1180272082: the AI leader's

@@ -12,23 +12,31 @@ use, practice and qualifying are unchanged.
 
 Race setup offers **Off / AI only / Everyone** (default Everyone). These rules
 apply only during races. Off also disables random debris cautions. Each eligible
-car has one 20% chance of a scheduled event between 5% and 95% of race distance.
-AI fuel plans retain their independent seed stream. The player uses the same
-event rules with a separate seed and keeps its normal fuel consumption.
+car can have one scheduled event between 5% and 95% of race distance.
+AI fuel plans retain their independent seed stream. With **Everyone** selected,
+the player gets the same mechanical failure and puncture chances as the AI.
+Scripted spins and crashes apply only to AI cars. A player seed that draws a
+spin produces no scheduled car incident. Physical collisions are unchanged.
 
-Setup also offers **Scale incidents with race length** (default off). When on,
-the event and debris chances are multiplied by `race laps / full_distance_laps`,
+Mechanical failures use scheduled miles (selected laps times circuit length).
+The per-car chance is 15% at 300 miles and 25% at 500 miles. It scales linearly
+up to 75% at 1,500 miles, the share of cars drawn for a mechanical event.
+At 200 laps, Atlanta covers about 305 miles and Indianapolis covers 500 miles.
+
+Setup also offers **Scale punctures, spins and debris** (default off). When on,
+only those chances are multiplied by `race laps / full_distance_laps`,
 capped at 100%. The full-distance reference lives in each track's `session.json`
 under `race.full_distance_laps`, independently of the selected race length.
-Indianapolis uses 200 laps: a 100-lap race has a 10% event chance per car and a
-4% debris chance, half the normal 20% and 8%. Event types and their timing within
+At Indianapolis with scaling enabled, 100 laps gives a 12.5% mechanical chance,
+1.5% puncture chance, 1% AI spin chance and 4% race-wide debris chance.
+Event types and their timing within
 the race retain the same seeded draws. Physical collisions are unchanged.
 The setup checkbox shows the current percentage; the weekend summary and saved
 weekend retain the option. Michigan and Richmond use 250 laps, Surfers Paradise
 65, and the remaining current tracks use a 200-lap gameplay reference.
 
-The event mix below shares that single budget; adding types does not add
-independent failure chances. These are provisional gameplay weights.
+The table gives the 300-mile baseline with the checkbox off. The simulator
+draws one candidate event per car and then checks whether it occurs.
 
 | Event | Share of events | Per-car race chance | Behaviour |
 | --- | ---: | ---: | --- |
@@ -38,14 +46,14 @@ independent failure chances. These are provisional gameplay weights.
 | Turbo | 20% | 4% | Limp to pits, DNF, no yellow |
 | Electronics | 15% | 3% | Limp to pits, DNF, no yellow |
 | Puncture | 15% | 3% | Limp to pits, full service, rejoin |
-| Spin / crash | 10% | 2% | Turns only, always DNF and caution |
+| Spin / crash | 10% | 2% AI, 0% player | Turns only, always DNF and caution |
 
 Spins wait for a turn, using horizontal reference-path curvature (over 0.025
 radians across two 15-metre tangent samples). The scripted animation rotates the
 car while slowing it toward the outside corridor edge. It is a simplified
 incident, not a physical collision/damage simulation. Retired cars are recovered
 to their assigned boxes after stopping and a 15-second dwell. AI mechanical
-stops and scripted AI or player crashes receive the trackside recovery crew
+stops and scripted AI crashes receive the trackside recovery crew
 under yellow. Player mechanical stops return directly to the pit box.
 
 Punctures reduce player grip to 65% of its current tyre grip, with braking

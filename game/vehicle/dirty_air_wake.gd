@@ -14,8 +14,10 @@ static func record(car) -> void:
 	if trail == null:
 		trail = ClassDB.instantiate("IndyDirtyAirTrail")
 		car.set_meta(HISTORY,trail)
-	trail.record(car.global_transform,Engine.get_physics_frames(),float(Engine.physics_ticks_per_second),car.slipstream_forward_speed(),car.track.get_instance_id())
-	if NativeAi.verify: load("res://tools/fixtures/dirty_air_wake_reference.gd").record(car)
+	# A pause is not a gap in the source car's recent trajectory.
+	var frame := Engine.get_physics_frames() - int(car.track.get_meta(&"paused_frames", 0))
+	trail.record(car.global_transform,frame,float(Engine.physics_ticks_per_second),car.slipstream_forward_speed(),car.track.get_instance_id())
+	if NativeAi.verify: load("res://tools/fixtures/dirty_air_wake_reference.gd").record(car, frame)
 
 static func source_pose(car, follower: Vector3) -> Transform3D:
 	var trail = car.get_meta(HISTORY) if car.has_meta(HISTORY) else null

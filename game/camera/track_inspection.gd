@@ -313,6 +313,10 @@ func _update_tv_camera(force_switch := false) -> void:
 		return
 	var track: Node3D = get_parent().get_node("MileOval")
 	var subject_pose := _subject_render_pose(subject)
+	var speed: float = absf(float(subject.get("speed_mps"))) if subject.get("speed_mps") != null else 0.0
+	_frame_tv(track, subject, subject_pose, speed, force_switch)
+
+func _frame_tv(track: Node3D, subject: Node3D, subject_pose: Transform3D, speed: float, force_switch: bool) -> void:
 	var local_subject := track.to_local(subject_pose.origin)
 	var broadcast := track.get("tv_cameras") as TrackTvCameras
 	var eye: Vector3
@@ -328,7 +332,6 @@ func _update_tv_camera(force_switch := false) -> void:
 		eye = _nearest_tv_eye(track, local_subject, force_switch)
 	var previous_position := global_position
 	global_position = track.to_global(eye)
-	var speed: float = absf(float(subject.get("speed_mps"))) if subject.get("speed_mps") != null else 0.0
 	var lead := -subject_pose.basis.z * clampf(speed*lead_seconds,0.0,12.0)
 	target = subject_pose.origin + lead + Vector3.UP*.7
 	look_at(target + Vector3.UP*framing_lift)

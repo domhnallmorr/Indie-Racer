@@ -57,7 +57,22 @@ When pits open, each AI makes one seeded decision for this caution. It stays
 out if current fuel covers the remaining race distance plus one reserve lap
 at green consumption, or pits if a full tank would cover that distance.
 Otherwise, pit chances by remaining tank fraction are: 70% or more: 0%;
-60–70%: 15%; 40–60%: 30%; 30–40%: 50%; below 30%: 100%.
+60–70%: 15%; 30–40%: 50%; below 30%: 100%.
+
+From 40% up to but excluding 60%, the AI compares the number of stops
+to the finish if it pits now or stays out. It counts the current stop and
+allows one green lap of reserve per stint, assuming no further cautions.
+The front and rear thirds each contain the nearest whole number of cars
+to one third of the active field. The remaining cars form the middle third.
+
+| Scored position | Same number of stops | Extra stop if pitting now |
+| --- | ---: | ---: |
+| Front third | 65% | 10% |
+| Middle third | 85% | 25% |
+| Rear third | 95% | 50% |
+
+Cars without a scored position retain the 30% chance in this band.
+
 If the scored leader at pit opening stays out and the active field has at least
 18 cars, the 70%-or-more band instead gives
 the last five cars a 66% chance and the five immediately ahead a 40% chance;
@@ -108,7 +123,7 @@ five seconds of notice at pace speed. The field must still be gathered and
 pit cycles clear at departure. With the pace car clear and the queue formed, the leader
 launches within the track-authored final-corner zone. Green follows acceleration
 (or the zone end for a hesitant player), and followers react to the car immediately
-ahead after 0.15-0.30 seconds. See [starts and restarts](pace_car.md). Another
+ahead after 0.075-0.15 seconds. See [starts and restarts](pace_car.md). Another
 incident cancels an announced restart. The same pace car supports repeated
 cautions.
 

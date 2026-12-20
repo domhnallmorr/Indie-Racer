@@ -311,7 +311,20 @@ static func caution_pit_chance(fuel: float, capacity: float, burn_per_lap: float
 	if fraction >= .6:
 		return .15
 	if fraction >= .4:
-		return .30
+		if position < 1 or position > field_size:
+			return .30
+		# Keep one green lap in reserve on each stint. A stop now discards
+		# the remaining range, so count the first full tank as a stop too.
+		var usable_tank := capacity-burn_per_lap
+		var race_fuel := remaining*burn_per_lap
+		var pit_now := ceili(race_fuel/usable_tank)
+		var stay_out := ceili((needed-fuel)/usable_tank)
+		var extra_stop := pit_now > stay_out
+		if position <= roundi(field_size/3.0):
+			return .10 if extra_stop else .65
+		if position > field_size-roundi(field_size/3.0):
+			return .50 if extra_stop else .95
+		return .25 if extra_stop else .85
 	if fraction >= .3:
 		return .50
 	return 1.0
@@ -735,17 +748,10 @@ func record_pit_service(car: Node3D) -> void:
 
 func record_pit_error(car: Node3D) -> void:
 	var state = car.player_state
-	var names := {
-		state.PitFault.TYRES: "Slow tyre change",
-		state.PitFault.FUEL_CONNECT: "Fuel probe connection delay",
-		state.PitFault.FUEL_DISCONNECT: "Fuel probe disconnection delay",
-		state.PitFault.RESTART: "Engine stalled during restart",
-	}
-	if not names.has(state.service_fault):
+	var detail: String = state.pit_fault_description()
+	if detail.is_empty():
 		return
-	var nominal_tyres: float = state.TYRE_SERVICE_SECONDS if state.service_change_tyres else state.SERVICE_SETUP_SECONDS
-	var extra := maxf(0.0, state.service_duration_seconds - maxf(nominal_tyres, state.service_fuel_seconds))
-	record_incident("Pit stop error", "%s (%.2f s added to stop)" % [names[state.service_fault], extra], car)
+	record_incident("Pit stop error", "%s (%.2f s added to stop)" % [detail, state.service_fault_seconds], car)
 
 func _recording_incidents() -> bool:
 	return main.session.session_type == main.session.SessionType.RACE and main.session.status == main.session.Status.RUNNING

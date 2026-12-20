@@ -17,11 +17,13 @@ func validate() -> void:
 		root.add_child(main)
 		main.player.telemetry.stop()
 		main.process_mode = Node.PROCESS_MODE_DISABLED
-		var expected_scale := 1.03 if track_id == "indianapolis" else 1.0
+		var expected_scale := 1.0
 		for car in main.ai_cars:
 			var driver = car.get_node("Driver")
 			check(driver.profile_ready,driver.profile_error)
 			check(is_equal_approx(driver.baseline_speed_scale,expected_scale),track_id+": loaded baseline")
+			# Isolate the track scale from session form and individual tyre curves.
+			driver.performance.enabled = false
 			for strength in [90,100,120]:
 				driver.configure_strength(strength)
 				for fuel in [0.0,35.0]:
@@ -31,11 +33,11 @@ func validate() -> void:
 					check(is_equal_approx(driver.target_lap_s(),unscaled_target/expected_scale),track_id+": fuel/tyre/strength target")
 					for at in range(0,driver.race.size(),100):
 						var speed: float = driver.reference_speeds[at]
+						var baseline: float = driver._scaled_reference_speed(speed)
+						driver.baseline_speed_scale = 1.03
 						var boosted: float = driver._scaled_reference_speed(speed)
-						driver.baseline_speed_scale = 1.0
-						var original: float = driver._scaled_reference_speed(speed)
 						driver.baseline_speed_scale = expected_scale
-						check(is_equal_approx(boosted,original*expected_scale),track_id+": full profile scales equally")
+						check(is_equal_approx(boosted,baseline*1.03),track_id+": full profile scales equally")
 			# Exercise the production native planner and its independent reference.
 			driver.mode = driver.Mode.RACING
 			for at in range(0,driver.race.size(),100):

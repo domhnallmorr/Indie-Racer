@@ -218,15 +218,12 @@ def build(telemetry):
     fractions = [sum(fractions[(i+d)%count]*w for d,w in clip_weights)/sum(w for _,w in clip_weights)
                  if 120 < ss[i] < 580 else fractions[i] for i in range(count)]
 
-    # A single C2 sweep in plan view, cutting the paint by 0.35 m at the
-    # apex, then unwinding to 3.2 m from the outer wall before Turn 3.
+    # Keep the normal line on the road and leave an outside lane into Turn 3.
     _,_,oa,ia = frame(940)
     _,_,ob,ib = frame(942)
     exit_tangent = [(b-a)/2 for a,b in zip(oa[::2],ob[::2])]
-    _,_,apex_outer,apex_inner = frame(765)
-    apex_width = math.hypot(apex_inner[0]-apex_outer[0],apex_inner[2]-apex_outer[2])
-    nodes = [node(580),(765,point(765,fraction=1+.35/apex_width)[::2],[-1,0],[0,.0032]),
-             node(940,inset=3.2,velocity=exit_tangent,acceleration=[0,0]),node(1040)]
+    nodes = [node(580),node(765,inset=-2.2,velocity=[-1,0],acceleration=[0,.004]),
+             node(940,inset=5.8,velocity=exit_tangent,acceleration=[0,0]),node(1040)]
 
     for i,s in enumerate(ss):
         if nodes[0][0] < s < nodes[-1][0]: fractions[i] = sweep_fraction(nodes,s)
@@ -242,6 +239,20 @@ def build(telemetry):
         corridor[name] = closed([point(s,fraction=f) if name == 'inside'
                                 else point(s,fraction=1-(1.7+1.8*frontstretch_weight(s,lap)-5*dogleg_weight(s))/w)
                                 if name == 'inner' else point(s,inset=inset) for s,w,f in zip(ss,widths,inside_fractions)])
+    # Follow the same sweep in traffic instead of following the edges as
+    # the road widens and narrows. Keep the physical limits independent.
+    for i,s in enumerate(ss):
+        if not 560 < s < 1040:
+            continue
+        blend = ease((s-560)/150)*ease((1040-s)/160)
+        for side,sign in [('inside',1),('outside',-1)]:
+            edge = inside_fractions[i] if side == 'inside' else 1.7/widths[i]
+            parallel = fractions[i]+sign*3.6/widths[i]
+            f = edge+(parallel-edge)*blend
+            limit = 1-(1.7-5*dogleg_weight(s))/widths[i] if side == 'inside' else edge
+            if sign*(f-fractions[i])*widths[i] < 3.4 or sign*(f-limit) > 1e-6:
+                raise ValueError(f'Invalid dogleg {side} clearance at {s:.1f} m')
+            corridor[side][i] = point(s,f)
     for i in range(count):
         a,b = corridor['outer'][i],corridor['inner'][i]
         f = sum((race[i][k]-a[k])*(b[k]-a[k]) for k in [0,2])/sum((b[k]-a[k])**2 for k in [0,2])
@@ -288,7 +299,7 @@ def build(telemetry):
         speed_mps=speeds,tactical_speed_mps=tactical,lane_speed_mps=lane_speeds,
         reference_lap_s=sum(2*d/(speeds[i]+speeds[(i+1)%count]) for i,d in enumerate(distances)),
         roster_reference_lap_s=21.097133,driver_pace_spread=.45,driver_speed_weighting='profile_range',
-        source=f'Player telemetry {telemetry.name}; fastest clean ordered lap; measured speeds without lap-time normalization. Smoothed lateral trace retaining 75% movement. Frontstretch inside reserve 3.5 m; Turns 1-2 passing groove 4.2 m from inner edge at entry/apex, with C2 exit sweep over 350-610 m. RACE leaves at least 3.4 m passing separation. Authored C2 plan-view dogleg sweep from 580-1040 m, apex 0.35 m inside paint at 765 m, exit 3.2 m from outer wall at 940 m. Local paved-apron corridor; passing requires 3.4 m separation. Separate occupied-lane speed envelopes.',
+        source=f'Player telemetry {telemetry.name}; fastest clean ordered lap; measured speeds without lap-time normalization. Smoothed lateral trace retaining 75% movement. Frontstretch inside reserve 3.5 m; Turns 1-2 passing groove 4.2 m from inner edge at entry/apex, with C2 exit sweep over 350-610 m. RACE leaves at least 3.4 m passing separation. Authored C2 plan-view dogleg sweep from 580-1040 m, apex 2.2 m off the inner paint at 765 m, exit 5.8 m from outer wall at 940 m. Parallel passing lines 3.6 m either side through the dogleg. Separate occupied-lane speed envelopes.',
         source_sha256=hashlib.sha256(telemetry.read_bytes()).hexdigest(),
         geometry_sha256=hashlib.sha256((PACKAGE/'banking.json').read_bytes()).hexdigest(),
         source_rows=[start+2,end+2],source_lap_s=seconds,clean_laps_s=[s for s,_,_ in laps],

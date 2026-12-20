@@ -228,12 +228,16 @@ func _build_grandstand_paving(wall: Array) -> void:
 	var frontstretch: Array = []
 	var turn_three: Array = []
 	var backstretch: Array = []
+	var bank_start := 0
+	var bank_end := 0
 	for i in range(wall.size()-1):
 		var row: Array = wall[i]
 		var outer := _v(row[0])
 		var inner := _v(row[1])
 		var outward := ((outer-inner)*Vector3(1,0,1)).normalized()
 		if outer.z > 50.0 and inner.x >= -464.0 and inner.x <= 253.0:
+			if inner.x > 0:
+				bank_start = i
 			# Allow for the wider, straight Turn 4 suite block behind the curved seats.
 			var depth := lerpf(62.0, 56.0, smoothstep(-365.0, -343.0, inner.x))
 			var rear := outer+outward*depth
@@ -246,6 +250,8 @@ func _build_grandstand_paving(wall: Array) -> void:
 			var toe := outer+outward*10.0
 			turn_three.append([[rear.x, -.14, rear.z], [toe.x, -.14, toe.z], row[0]])
 		elif outer.z < -250.0 and absf(outer.x) < 241.0:
+			if backstretch.is_empty():
+				bank_end = i
 			# Terminate inside the paved bank slope so the two surfaces meet.
 			backstretch.append([[outer.x, -.14, -269.0], row[0]])
 	# The frontstretch straddles the start/finish seam in the imported samples.
@@ -253,6 +259,35 @@ func _build_grandstand_paving(wall: Array) -> void:
 	_build_paving_strip("FrontstretchPaving", frontstretch)
 	_build_paving_strip("TurnThreePaving", turn_three)
 	_build_paving_strip("BackstretchPaving", backstretch)
+	_build_turns12_bank(wall.slice(bank_start,bank_end+1))
+
+func _build_turns12_bank(wall: Array) -> void:
+	var rows: Array = []
+	var start_x := _v(wall.front()[0]).x
+	var end_x := _v(wall.back()[0]).x
+	for sample in wall:
+		var edge := _v(sample[0])
+		var inner := _v(sample[1])
+		var outward := ((edge-inner)*Vector3(1,0,1)).normalized()
+		# Match the paved cross-sections at both shared wall samples.
+		var blend := smoothstep(start_x if edge.z > 0 else end_x, 300.0, edge.x)
+		var row: Array = []
+		# A narrow shoulder carries the light poles. Round the slope into
+		# the flat turf, sinking the last sample just below the ground plane.
+		for i in range(12,-1,-1):
+			var t := i/12.0
+			var offset := 3.6 + t*2.7*(edge.y+.2)
+			var slope := outward*offset
+			slope.y = lerpf(-.08, -.24-edge.y, smoothstep(0.0,1.0,t))
+			var apron := outward*(7.0+9.0*t)
+			apron.y = lerpf(-1.6,-.14-edge.y,t)
+			if edge.z < 0:
+				apron = Vector3(0,-.14-edge.y,-269.0-edge.z)*(.35+.65*t)
+			var point := edge+apron.lerp(slope,blend)
+			row.append([point.x,point.y,point.z])
+		row.append(sample[0])
+		rows.append(row)
+	_build_strip({"name":"Turns12GrassBank","rows":rows,"collision":false}, preload("res://content/tracks/atlanta/turf.tres"))
 
 func _build_paving_strip(label: String, rows: Array) -> void:
 	# Close the ends of the sloped apron down to the surrounding ground.

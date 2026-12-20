@@ -152,8 +152,8 @@ def build(source):
     write('ai/race.lp.json',{'schema_version':1,'method':'ICR2','reference_points':race,
           'speed_mps':speeds,'imported_speed_mps':speeds,'reference_lap_s':lap_time,
           'roster_reference_lap_s':21.097133,'driver_pace_spread':2.0,'driver_speed_weighting':'profile_range',
-          'baseline_speed_scale':1.03,
-          'source':'Indianapolis RACE.LP speeds; lateral groove remapped between MINRACE/MAXRACE to authored widths. Runtime baseline +3% from 2026-10-16 player/AI telemetry.'})
+          'baseline_speed_scale':1.0,
+          'source':'Indianapolis RACE.LP speeds; lateral groove remapped between MINRACE/MAXRACE to authored widths. Neutral baseline for the 650 hp player car.'})
     if not (PACKAGE/'ai/profiles.json').exists():
         profiles=json.loads((ROOT/'content/tracks/mile_oval/ai/profiles.json').read_text())
         profiles['classes']['open_wheel'].update(speed_plan_hz=30,steering_plan_hz=30,planning_full_rate_safety=False)

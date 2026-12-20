@@ -17,7 +17,14 @@ func run() -> void:
 		if not FileAccess.file_exists(path+"/manifest.json"): continue
 		var manifest: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path+"/manifest.json"))
 		if not "race" in manifest.get("supported_session_modes",["race"]): continue
+		var craft = preload("res://game/ai/racecraft.gd").new()
+		var tuning := path+"/ai/racecraft.json"
+		var overrides: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(tuning)).overrides if FileAccess.file_exists(tuning) else {}
+		craft._load_tuning(overrides)
+		check(is_equal_approx(craft.green_launch_acceleration_mps2,8.0),track_id+": full launch acceleration")
 		if not FileAccess.file_exists(path+"/launch_zone.json"):
+			craft.begin_green_launch(0.0,NAN,10,22.0)
+			check(is_equal_approx(craft.green_launch_row_delay_remaining_s,1.0),track_id+": fallback row delay")
 			zone_fallbacks.append(track_id)
 			continue
 		for single_file in [false,true]:
@@ -77,10 +84,10 @@ func run() -> void:
 				check(start.released[0] and not start.released[1],label+": leader releases alone")
 				leader.speed_mps += 1.0
 				start.step(.01)
-				var shortened: bool = track_id == "homestead" and not single_file
-				var minimum_delay := .075 if shortened else .15
-				var maximum_delay := .15 if shortened else .30
-				check(start.reaction[1] >= minimum_delay and start.reaction[1] <= maximum_delay,label+": configured reaction range")
+				var minimum_delay := .075
+				var maximum_delay := .15
+				for delay in start.reaction:
+					check(delay >= minimum_delay and delay <= maximum_delay,label+": configured reaction range")
 				start.step(minimum_delay-.01)
 				check(not start.released[1],label+": reaction delay")
 				start.step(maximum_delay-minimum_delay+.02)

@@ -163,11 +163,12 @@ func check_lifecycle() -> void:
 	feedback.poll_inputs()
 	feedback.poll_inputs()
 	assert(fake.actions == ["fuel_leaner","fuel_leaner","fuel_richer"],"Short rotary pulses survive polling and held buttons never double-fire")
+	assert(black_box.active_page == black_box.Page.FUEL,"Mix adjustments bring up the fuel screen")
 	feedback.backend.buttons[1] = 0
 	feedback.poll_inputs()
 	feedback.backend.buttons[1] = 1
 	feedback.poll_inputs()
-	assert(black_box.active_page == 2,"Repressing native screen button advances again")
+	assert(black_box.active_page == black_box.Page.TYRES,"Repressing native screen button advances from fuel to tyres")
 	var rates = car.sim.suspension.rate_model
 	assert(rates.set_icr2_setup([1,1],rates.shock_settings,rates.camber_deg))
 	fake.bindings.erase("screen_next")

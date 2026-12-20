@@ -80,7 +80,8 @@ func run() -> void:
 		leader.speed_mps = 33.0
 		start.step(.01)
 		check(main.session.greens == 1,"One green follows leader acceleration")
-		start.step(.1)
+		# A human leader can trigger observation one 10 ms tick earlier.
+		start.step(.06)
 		check(not start.released[1],"Reaction time enforced")
 		start.step(.21)
 		check(start.released[1] and start.released[2],"Front partner and next row react")

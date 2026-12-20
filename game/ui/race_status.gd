@@ -51,6 +51,10 @@ func refresh(main: Node, place: int) -> void:
 		messages.insert(0, advice)
 		data.warning = true
 	var cockpit: bool = main.player.get_node("Cockpit").active
+	if cockpit and session.session_type == session.SessionType.RACE and session.status == session.Status.RUNNING:
+		var leaders: Array = main.get_node("HUD/BlackBox").leaders
+		if not leaders.is_empty():
+			data.leaders = leaders
 	if state.can_access_pit_setup():
 		messages.append("ENTER   Pit monitor" if cockpit else "5   Cockpit pit monitor")
 	if not cockpit and not waiting_for_run:
@@ -76,6 +80,8 @@ func refresh(main: Node, place: int) -> void:
 	var rows := int(data.has("pits")) + int(data.has("ahead")) + int(data.has("limiter"))
 	notes.position.y = 76 + 30 * rows
 	size.y = notes.position.y + notes.get_minimum_size().y + 5 if notes.visible else 68 + 30 * rows
+	if data.has("leaders"):
+		size.y += 27 + 24 * data.leaders.size()
 	queue_redraw()
 
 func _race(main: Node, entry: Dictionary, data: Dictionary, messages: PackedStringArray) -> void:
@@ -141,9 +147,29 @@ func _draw() -> void:
 			_text(Vector2(15, y + 18), "PIT LANE", 62, 12, WHITE)
 			_text(Vector2(81, y + 18), display.limiter, 84, 12, AMBER)
 			_text(Vector2(166, y + 18), display.limit, 66, 13, WHITE, HORIZONTAL_ALIGNMENT_RIGHT)
+		if display.has("leaders"):
+			_draw_leaders(int(size.y) - 24 - 24 * display.leaders.size())
 	# Also backs startup errors before a session has loaded.
 	if notes.visible:
 		_plate(Vector2(0, notes.position.y - 5), Vector2(WIDTH, notes.get_minimum_size().y + 10), 7, BODY)
+
+func _draw_leaders(y: int) -> void:
+	_plate(Vector2(0, y), Vector2(WIDTH, 24 + 24 * display.leaders.size()), 7, BODY)
+	_text(Vector2(14, y + 16), "TOP 3", 90, 12, MUTED)
+	_text(Vector2(114, y + 16), "YOU", 34, 11, MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
+	_text(Vector2(151, y + 16), "CAR GAP (s)", 84, 11, MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
+	y += 22
+	for i in display.leaders.size():
+		var row: Dictionary = display.leaders[i]
+		var colour := FOLLOWED if row.gap == "YOU" else WHITE
+		_text(Vector2(12, y + 16), str(i + 1), 12, 13, colour)
+		_plate(Vector2(26, y + 2), Vector2(27, 19), 4, row.team)
+		_text(Vector2(27, y + 16), row.number, 21, 12, row.ink, HORIZONTAL_ALIGNMENT_CENTER)
+		_text(Vector2(56, y + 16), row.driver.to_upper(), 62, 13, colour)
+		var lap_colour := MUTED if row.laps == "0L" else (SLOWER if row.laps.begins_with("-") else FASTER)
+		_text(Vector2(119, y + 16), row.laps, 29, 12, lap_colour, HORIZONTAL_ALIGNMENT_RIGHT)
+		_text(Vector2(150, y + 16), row.gap, 85, 13, colour, HORIZONTAL_ALIGNMENT_RIGHT)
+		y += 24
 
 func _draw_header() -> void:
 	_plate(Vector2.ZERO, Vector2(WIDTH, 26), 7, Color("10141ced"))

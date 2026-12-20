@@ -9,9 +9,8 @@ const HISTORY_LENGTH_M := 90.0
 static func reset(car) -> void:
 	if car.has_meta(HISTORY): car.remove_meta(HISTORY)
 
-static func record(car) -> void:
+static func record(car, frame: int = Engine.get_physics_frames()) -> void:
 	var pose: Transform3D = car.global_transform
-	var frame := Engine.get_physics_frames()
 	var state: Dictionary = car.get_meta(HISTORY,{})
 	if not state.is_empty():
 		var seconds := float(frame-int(state.frame))/maxf(1,Engine.physics_ticks_per_second)

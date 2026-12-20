@@ -1,13 +1,21 @@
 # AI vehicle physics
 
-## Indy straight-line balance (25 October 2026)
+## Shared straight-line acceleration
 
-Indianapolis loads `ai/straight_speed.json`. Its high-speed acceleration scale
+Every track uses the same reference AI acceleration taper. The multiplier
+blends smoothly from 1.0 at 240 km/h to 0.68 at 330 km/h, based on the
+Atlanta race telemetry. Wind and tow are applied separately. The native
+passing forecast uses the same ramp and scale as the moving car.
+Indianapolis retains its ±12% driver variation around this shared baseline.
+
+## Earlier Indy straight-line balance (25 October 2026)
+
+Indianapolis previously loaded `ai/straight_speed.json`. Its high-speed acceleration scale
 blends in from 320 to 360 km/h; the default scale is 0.78. A +/-12% variation
 around that scale combines sampled throttle rating (65%) with a stable identity
 draw (35%). This gives drivers a partly independent straight-line strength
 without changing roster lap baselines or normal-line corner targets.
-Other tracks retain the original clean-air acceleration curve.
+Other tracks then retained the original clean-air acceleration curve.
 
 `tools/measure_indy_straight_speed.gd` uses real driving and movement at 120 Hz,
 strength 100, fixed 20 gallons and warm fresh tyres. Traffic, tow and performance
@@ -36,9 +44,9 @@ not a simulated gearbox or a direct fit to traffic-limited pedal inputs. It
 applies to reference cars on all tracks. The positive high-speed tail preserves
 their ability to reach the authored reference pace; braking limits are unchanged.
 
-Starts and restarts retain row reaction delays, but the initial 5 m/s² launch
-cap blends smoothly into the envelope over five seconds. The previous hard
-handover to 8 m/s² caused the field to surge away in the player's higher gears.
+Starts and restarts use an 8 m/s² initial cap so cars can follow the speed-dependent
+envelope immediately after their reaction delay. Launch-zone followers react
+in 75–150 ms. Tracks without a launch zone stagger rows by 100 ms.
 
 Validation: `validate_ai_acceleration.gd` checks decreasing acceleration and
 launch/restart handover at 60/120 Hz; `validate_green_launch.gd` and

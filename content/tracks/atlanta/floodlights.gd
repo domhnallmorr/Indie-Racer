@@ -67,6 +67,9 @@ func build(data: Dictionary, track: Node3D) -> void:
 			if not covered:
 				var base := p+outward*3
 				base.y = -.16
+				# Seat the footing in the raised shoulder without moving the lamps.
+				if p.x >= 300.0:
+					base.y = p.y-.12
 				_fixture(base,outward,p.y+POLE_HEIGHT-base.y,"ground")
 			next_mount += SPACING
 		distance += segment

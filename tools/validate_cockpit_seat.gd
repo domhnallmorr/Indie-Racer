@@ -10,6 +10,9 @@ func validate() -> void:
 	root.set_meta("roster_selection", {"ai_telemetry":false,"player_telemetry":false})
 	var main = load("res://game/main/main.tscn").instantiate()
 	main.ai_enabled = false
+	var path := "res://tmp/seat_test_%d.cfg" % OS.get_process_id()
+	DirAccess.make_dir_recursive_absolute("res://tmp")
+	main.get_node("DisplayCar/Cockpit").preferences_path = path
 	root.add_child(main)
 	var cockpit = main.player.get_node("Cockpit")
 	var ui = main.get_node("HUD/RaceUI")
@@ -27,9 +30,24 @@ func validate() -> void:
 	assert(is_equal_approx(cockpit.camera.position.y, cockpit.MAX_EYE_HEIGHT))
 	for i in range(100): press(KEY_KP_4, true)
 	assert(is_equal_approx(cockpit.camera.position.x, -cockpit.MAX_SIDE_OFFSET))
+	press(KEY_EQUAL)
+	assert(is_equal_approx(cockpit.camera.position.z, original.z-.01))
+	press(KEY_BRACKETRIGHT)
+	var saved: Vector3 = cockpit.camera.position
+	cockpit.camera.position = original
+	cockpit.camera.fov = cockpit.DEFAULT_FOV
+	cockpit._load_view()
+	assert(cockpit.camera.position.is_equal_approx(saved) and cockpit.camera.fov == 67)
+	for i in range(30): press(KEY_MINUS, true)
+	assert(is_equal_approx(cockpit.camera.position.z, original.z+cockpit.MAX_DEPTH_OFFSET))
+	for i in range(30): press(KEY_EQUAL, true)
+	assert(is_equal_approx(cockpit.camera.position.z, original.z-cockpit.MAX_DEPTH_OFFSET))
 	press(KEY_HOME)
+	cockpit._load_view()
+	assert(cockpit.camera.fov == cockpit.DEFAULT_FOV)
 	assert(cockpit.camera.position.is_equal_approx(original))
 	ui.open_page("controls")
+	press(KEY_MINUS)
 	press(KEY_6)
 	assert(cockpit.camera.position.is_equal_approx(original) and cockpit.active)
 	ui.close_shell()
@@ -46,4 +64,5 @@ func validate() -> void:
 	assert(is_equal_approx(cockpit.camera.position.x,.01))
 	print("COCKPIT SEAT PASSED: routed keys, repeat, limits, reset, menu suppression and exterior bindings.")
 	main.free()
+	DirAccess.remove_absolute(path)
 	quit()

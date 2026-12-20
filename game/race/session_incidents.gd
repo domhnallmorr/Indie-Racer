@@ -6,7 +6,6 @@ var failure_type := Rules.Kind.ENGINE
 var debris_progress := INF
 var motion = preload("res://game/race/incident_motion.gd").new()
 var smoke: CPUParticles3D
-var recovery_visual: Node3D
 
 func configure(scene: Node) -> void:
 	main = scene
@@ -21,9 +20,11 @@ func configure(scene: Node) -> void:
 	if main.session_mode != "race" or main.session.incident_mode == "off":
 		return
 	if main.session.incident_mode == "everyone" and not main.spectator_mode:
-		var event := Rules.schedule(main.active_seed ^ int("player_incidents".hash()),main.session.race_laps,main.session.incident_chance_scale())
-		failure_progress = event.progress
-		failure_type = event.kind
+		var event: Dictionary = main.session.scheduled_incident(main.active_seed ^ int("player_incidents".hash()))
+		# Discard AI-only spins without rerolling failures or punctures.
+		if event.kind != Rules.Kind.CRASH:
+			failure_progress = event.progress
+			failure_type = event.kind
 	var rng := RandomNumberGenerator.new()
 	rng.seed = main.active_seed ^ 0xDEB215
 	if rng.randf() < Rules.DEBRIS_CHANCE*main.session.incident_chance_scale():
@@ -53,14 +54,12 @@ func _physics_process(delta: float) -> void:
 		trigger(failure_type)
 
 func trigger(kind: int) -> bool:
-	if main.spectator_mode:
+	if main.spectator_mode or kind == Rules.Kind.CRASH:
 		return false
 	var control = main.race_control
 	var car = main.player
 	var state = main.player_state
 	if main.session_mode != "race" or main.session.status != main.session.Status.RUNNING or car.get_meta("retired",false) or state.terminal_failure or state.punctured:
-		return false
-	if kind == Rules.Kind.CRASH and (not control.scripted_incident_allowed() or not control.in_turn(car)):
 		return false
 	failure_progress = INF
 	failure_type = kind
@@ -75,14 +74,10 @@ func trigger(kind: int) -> bool:
 	state.set_engine_running(false)
 	car.set_meta("retired",true)
 	main.lap_timing.retire(car,state.incident_name)
-	motion.begin(car,control,kind == Rules.Kind.CRASH)
+	motion.begin(car,control,false)
 	if kind == Rules.Kind.ENGINE:
 		var effects = preload("res://game/race/ai_race_plan.gd").new()
 		effects._create_smoke(car)
 		smoke = effects.smoke
 	control.call_caution(state.incident_name+": Player")
-	if kind == Rules.Kind.CRASH and control.active():
-		recovery_visual = preload("res://game/race/retirement_recovery_visual.gd").new()
-		recovery_visual.configure(car,control,state.stall_pose)
-		motion.returning_to_box.connect(recovery_visual.handoff, CONNECT_ONE_SHOT)
 	return true

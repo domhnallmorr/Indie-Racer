@@ -16,7 +16,10 @@ controls.
   Hold to repeat; the number pad also works with Num Lock on. Height is limited
   to 0.73–0.94 m and sideways movement to 12 cm each way. Outside cockpit, the
   existing camera shortcuts and **8** diagnostics remain available.
-- **Home:** reset seat position and field of view. Adjustments are session-only.
+- **= / −** on the main keyboard move the seat forward / aft by 1 cm.
+  Hold to repeat, up to 12 cm each way.
+- Seat position and field of view save automatically across sessions and tracks.
+  **Home** restores and saves the defaults.
 - **H:** show/hide the driving status and black box panels for a clear dash view.
   The mirror, spotter and menus remain available. Closing a menu preserves this choice.
 - Exterior views retain right-drag orbit and wheel zoom.

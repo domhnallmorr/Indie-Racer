@@ -9,6 +9,7 @@ func capture() -> void:
 	# Keep capture logs inside the project, independent of local user-data access.
 	DirAccess.make_dir_recursive_absolute("res://builds")
 	DirAccess.make_dir_recursive_absolute("res://tmp/cockpit_capture")
+	preview.get_node("DisplayCar/Cockpit").preferences_path = ""
 	root.add_child(preview)
 	assert(preview.player.telemetry.start(preview.player,"res://tmp/cockpit_capture") == OK)
 	preview.get_node("HUD/FPSCounter").diagnostics_directory = "res://tmp/cockpit_capture"

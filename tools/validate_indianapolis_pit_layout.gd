@@ -44,8 +44,9 @@ func validate() -> void:
 		for corner in range(8):
 			var at := benches.to_global(benches.get_aabb().get_endpoint(corner))
 			assert(_on_apron(apron,at),"Apron does not cover "+str(tier.name))
-	var cars: Array = [main.player]
-	cars.append_array(main.ai_cars)
+	# Indianapolis stations are ordered from pit entry to exit.
+	var cars: Array = main.ai_cars.duplicate()
+	cars.append(main.player)
 	assert(cars.size() == 34)
 	var ids := {}
 	for car in cars:

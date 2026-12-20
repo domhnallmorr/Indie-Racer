@@ -16,8 +16,8 @@ func validate() -> void:
 	check(session.clock_text() == "60:00", "Initial practice duration")
 	check(session.status == session.Status.RUNNING, "Practice started")
 	check(main.player_state.is_in_pit_lane, "Spawn has pit-lane state")
-	check(main.player_state.assigned_pit_box_id == "player_pit_01", "Assigned pit box")
-	check(main.get_node("MileOval").to_local(main.player.global_position).distance_to(Vector3(-81.04,.025,92.75)) < .001, "Spawn coordinates")
+	check(main.player_state.assigned_pit_box_id == "ai_pit_33", "Assigned exit-end pit box")
+	check(main.get_node("MileOval").to_local(main.player.global_position).distance_to(Vector3(166.155,.025,92.75)) < .001, "Spawn coordinates")
 	check((-main.player.basis.z).dot(Vector3.RIGHT) > .999, "Spawn facing race direction")
 	var data = main.track_data
 	check(data.contains_pit_lane(Vector3(0,.025,101)), "Pit fast lane included")

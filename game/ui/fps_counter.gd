@@ -46,6 +46,11 @@ func _process(_delta: float) -> void:
 	if measured_ms >= 1000 and last_frame_usec > 0 and fps > 0:
 		minimum_reported_fps = fps if minimum_reported_fps == 0 else mini(minimum_reported_fps,fps)
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PAUSED:
+		# The next rendered frame must not count time spent in the pause menu.
+		last_frame_usec = 0
+
 func _record_frame(now_usec: int) -> void:
 	# Keep normal driving free of diagnostic disk writes. Only retain a bounded
 	# in-memory history; scene shutdown saves the report alongside telemetry.

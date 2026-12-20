@@ -22,10 +22,19 @@ safety allowance to reach its assigned stall rather than starting another lap), 
 follows the pit entry route to its assigned stall, takes service, then rejoins
 using the existing pit exit/merge logic. Pit-lane speed limiting and race lap
 counting remain active. Service includes a two-second setup plus fuel delivery;
-an empty 35-gallon tank takes a seeded 10-13 seconds total. Smaller refills take
+an empty 35-gallon tank takes 10.8 seconds before execution time. Smaller refills take
 less time. Tyres run concurrently with a six-second minimum when selected.
 These are gameplay timings rather than measured historical crew performance.
 Punctures force tyre replacement. Existing pit collision ghosting is retained.
+
+Player and AI each draw one independent delay per race stop, including splashes.
+The delay applies after taking the longer of fuel and tyre service. On 90% of
+stops it is silent. Of those stops, 15% add 0–0.25 s, 45% add 0.25–0.75 s,
+30% add 0.75–1.25 s and 10% add 1.25–2 s. A clean full refill averages 11.51 s.
+
+On the remaining 10%, a reported incident replaces that variation. Per stop,
+6% add 2.01–4 s, 2.5% add 4.01–7 s, 1% add 7.01–12 s, 0.4% add 12.01–20 s
+and 0.1% add 20.01–40 s. All cars use the same odds.
 
 The default AI stop refills to capacity and replaces tyres before the final fuel window. Under caution,
 lapped AI may select a fuel-only short-fill or stay out to try to earn a

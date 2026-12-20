@@ -91,7 +91,7 @@ func configure(owner_node, order: Array = [], single_file: bool = false, seed_of
 func _insert_car(slot: int, car, reaction_scale: float = 1.0) -> void:
 	cars.insert(slot,car)
 	formation_targets.insert(slot,main.track_data.pace_speed_kph)
-	reaction.insert(slot,rng.randf_range(.15,.30)*reaction_scale)
+	reaction.insert(slot,rng.randf_range(.075,.15)*reaction_scale)
 	observed.insert(slot,-1.0)
 	released.insert(slot,false)
 	release_speed.insert(slot,0.0)

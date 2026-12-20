@@ -15,8 +15,13 @@ const ACCELERATION_CURVE := [Vector2(0,8), Vector2(100,8), Vector2(160,7),
 	Vector2(200,6), Vector2(240,5), Vector2(280,4), Vector2(320,2.7),
 	Vector2(360,1.2), Vector2(400,.4)]
 var braking_limit := 18.0
-# Optional track calibration, applied only to the high-speed end of the envelope.
-var high_speed_acceleration_scale := 1.0
+# Atlanta full-throttle telemetry anchors the shared fifth/sixth gear taper.
+const DEFAULT_ACCELERATION_SCALE := 0.68
+const DEFAULT_ACCELERATION_START_KPH := 240.0
+const DEFAULT_ACCELERATION_END_KPH := 330.0
+var high_speed_acceleration_scale := DEFAULT_ACCELERATION_SCALE
+var acceleration_start_kph := DEFAULT_ACCELERATION_START_KPH
+var acceleration_end_kph := DEFAULT_ACCELERATION_END_KPH
 var straight_trait := 0.0
 const Slipstream = preload("res://game/vehicle/slipstream.gd")
 var slipstream_sampler = preload("res://game/vehicle/slipstream_sampler.gd").new()
@@ -88,13 +93,18 @@ func _physics_process(_delta: float) -> void:
 	pass # The route driver owns movement.
 
 func configure_straight_performance(profile: Dictionary, identity: String, throttle_rating: float) -> bool:
-	for key in ["high_speed_acceleration_scale","acceleration_variation"]:
-		var value = profile.get(key,1.0 if key == "high_speed_acceleration_scale" else 0.0)
+	for key in ["high_speed_acceleration_scale","acceleration_variation","acceleration_start_kph","acceleration_end_kph"]:
+		var value = profile.get(key,0.0)
 		if not (value is float or value is int) or not is_finite(value): return false
-	var scale := float(profile.get("high_speed_acceleration_scale",1.0))
+	var scale := float(profile.get("high_speed_acceleration_scale",DEFAULT_ACCELERATION_SCALE))
 	var spread := float(profile.get("acceleration_variation",0.0))
 	if not is_finite(scale) or scale <= 0 or scale > 2 or not is_finite(spread) or spread < 0 or spread > .3:
 		return false
+	var start := float(profile.get("acceleration_start_kph",DEFAULT_ACCELERATION_START_KPH))
+	var end := float(profile.get("acceleration_end_kph",DEFAULT_ACCELERATION_END_KPH))
+	if start < 0 or end <= start: return false
+	acceleration_start_kph = start
+	acceleration_end_kph = end
 	# The identity draw is stable across weekends; sampled throttle adds a small
 	# weekend variation. A weaker cornering driver can still be quick here.
 	var rng := RandomNumberGenerator.new()
@@ -112,7 +122,7 @@ func available_acceleration(at_speed_mps: float, wake_drag_reduction: float = -1
 		if kph <= upper.x:
 			acceleration = lerpf(lower.y,upper.y,clampf((kph-lower.x)/(upper.x-lower.x),0,1))
 			break
-	acceleration *= lerpf(1.0,high_speed_acceleration_scale,smoothstep(320.0,360.0,kph))
+	acceleration *= lerpf(1.0,high_speed_acceleration_scale,smoothstep(acceleration_start_kph,acceleration_end_kph,kph))
 	# The calibrated acceleration curve includes still-air drag. Apply only
 	# the change in drag from atmospheric wind and the shared wake.
 	var values: Dictionary = parameters.values

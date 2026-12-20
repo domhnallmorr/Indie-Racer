@@ -1,5 +1,5 @@
 extends RefCounted
-## Physical neighbours for the driving HUD. Only sampled while Relative is open.
+## Passage times for physical neighbours and the cockpit race leaders.
 const EACH_SIDE := 3
 const MAX_SAMPLES := 600
 
@@ -37,7 +37,7 @@ class Trace:
 var traces: Dictionary[Node3D, Trace] = {}
 var finish := NAN
 
-func update(scene: Node, order: Array, player: Dictionary) -> Array[Dictionary]:
+func update(scene: Node, order: Array, player: Dictionary, leaders_only := false) -> Array[Dictionary]:
 	var control = scene.race_control
 	var timing = scene.lap_timing
 	var length: float = control.length
@@ -50,18 +50,22 @@ func update(scene: Node, order: Array, player: Dictionary) -> Array[Dictionary]:
 	var ahead: Array[Dictionary] = []
 	var behind: Array[Dictionary] = []
 	var centre: Dictionary
-	for i in order.size():
+	var rows: Array[Dictionary] = []
+	_record(player.car, timing.clock, player_at, length)
+	for i in (mini(3, order.size()) if leaders_only else order.size()):
 		var entry: Dictionary = order[i]
 		var car = entry.car
 		var own: bool = car == player.car
-		if not own and (entry.get("retired", false) or not car.is_visible_in_tree() or car.player_state.is_in_pit_lane
+		if not own and (entry.get("retired", false) or not car.is_visible_in_tree() or car.player_state == null or car.player_state.is_in_pit_lane
 				or (scene.qualifying_control != null and not scene.qualifying_control.is_active(car))):
 			traces.erase(car)
+			if leaders_only:
+				var status := "PIT" if car.player_state != null and car.player_state.is_in_pit_lane else "—"
+				rows.append({"entry": entry, "gap": "OUT" if entry.get("retired", false) else status})
 			continue
 		var at := player_at if own else fposmod(control.position_of(car) - finish, length)
-		if not traces.has(car):
-			traces[car] = Trace.new()
-		traces[car].record(timing.clock, at, length)
+		if not own:
+			_record(car, timing.clock, at, length)
 		var raw := at - player_at
 		var distance := wrapf(raw, -length * 0.5, length * 0.5)
 		var laps := 0
@@ -69,20 +73,27 @@ func update(scene: Node, order: Array, player: Dictionary) -> Array[Dictionary]:
 			# Remove the line crossing between close cars on opposite sides of the stripe.
 			laps = _lap(entry) - _lap(player) + roundi((raw - distance) / length)
 		var row := {"entry": entry, "position": i + 1, "distance": distance, "laps": laps, "gap": "0.00"}
-		if own:
+		if leaders_only:
+			# Count only completed passes, even when the leader is close behind.
+			row.player_laps = -int(laps + distance / length)
+			rows.append(row)
+		elif own:
 			centre = row
 		elif distance > 0.0 or (is_zero_approx(distance) and centre.is_empty()):
 			ahead.append(row)
 		else:
 			behind.append(row)
 
-	ahead.sort_custom(_nearest)
-	behind.sort_custom(_nearest)
-	var rows := ahead.slice(0, EACH_SIDE)
-	rows.reverse()
-	rows.append(centre)
-	rows.append_array(behind.slice(0, EACH_SIDE))
+	if not leaders_only:
+		ahead.sort_custom(_nearest)
+		behind.sort_custom(_nearest)
+		rows = ahead.slice(0, EACH_SIDE)
+		rows.reverse()
+		rows.append(centre)
+		rows.append_array(behind.slice(0, EACH_SIDE))
 	for row in rows:
+		if not row.has("distance"):
+			continue
 		var distance: float = row.distance
 		if absf(distance) < 0.01:
 			continue
@@ -97,6 +108,11 @@ func update(scene: Node, order: Array, player: Dictionary) -> Array[Dictionary]:
 		if seconds >= 0.005:
 			row.gap = ("~" if estimated else "") + ("%+.2f" % (-seconds if distance > 0.0 else seconds))
 	return rows
+
+func _record(car: Node3D, now: float, at: float, length: float) -> void:
+	if not traces.has(car):
+		traces[car] = Trace.new()
+	traces[car].record(now, at, length)
 
 static func _lap(entry: Dictionary) -> int:
 	# Before the first crossing the car is still on its run to the line.

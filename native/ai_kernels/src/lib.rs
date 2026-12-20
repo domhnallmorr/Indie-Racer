@@ -237,6 +237,7 @@ fn move_toward(value: f64, target: f64, amount: f64) -> f64 {
 fn attack_acceleration(
     speed: f64,
     scale: f64,
+    ramp: &[f64],
     wake_coefficient: f64,
     wake: f64,
     limit: f64,
@@ -264,7 +265,7 @@ fn attack_acceleration(
             break;
         }
     }
-    acceleration *= lerp(1.0, scale, smoothstep(320.0, 360.0, kph));
+    acceleration *= lerp(1.0, scale, smoothstep(ramp[0], ramp[1], kph));
     (acceleration + wake_coefficient * speed * speed * wake).min(limit)
 }
 
@@ -371,8 +372,8 @@ impl IndySpeedProfile {
         let n = self.reference.len();
         if n < 2
             || rival.reference.len() != n
-            || a.len() != 12
-            || b.len() != 12
+            || a.len() != 14
+            || b.len() != 14
             || self.attack_race.len() != n
             || rival.attack_race.len() != n
             || self.attack_distances.len() != n + 1
@@ -422,7 +423,7 @@ impl IndySpeedProfile {
                 own_speed,
                 own_target,
                 0.25 * if own_target > own_speed {
-                    attack_acceleration(own_speed, a[7], a[8], wake, a[6])
+                    attack_acceleration(own_speed, a[7], &a[12..], a[8], wake, a[6])
                 } else {
                     a[9]
                 },
@@ -431,7 +432,7 @@ impl IndySpeedProfile {
                 rival_speed,
                 rival_target,
                 0.25 * if rival_target > rival_speed {
-                    attack_acceleration(rival_speed, b[7], b[8], b[5], b[6])
+                    attack_acceleration(rival_speed, b[7], &b[12..], b[8], b[5], b[6])
                 } else {
                     b[9]
                 },

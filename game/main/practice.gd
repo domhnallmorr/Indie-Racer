@@ -9,6 +9,7 @@ const SPECTATOR_CHECKERED_SECONDS := 10.0
 @export_file("*.json") var roster_file := "res://content/rosters/icr2_full/manifest.json"
 @export var roster_seed := -1
 var active_seed := 0
+var paused_at_frame := -1
 var wind = preload("res://game/race/session_wind.gd").new()
 var roster = Roster.new()
 var ai_profiles: Dictionary = {}
@@ -116,6 +117,7 @@ func _ready() -> void:
 	var selected_laps = selection.get("race_laps", track_data.race_laps)
 	session.scale_incidents_with_race_length = bool(selection.get("scale_incidents_with_race_length",false))
 	session.full_distance_laps = track_data.full_distance_laps
+	session.circuit_length_m = track_data.circuit_length_m
 	if selected_laps is int or selected_laps is float:
 		track_data.race_laps = maxi(1, int(selected_laps))
 	if ai_enabled and not _load_roster():
@@ -157,7 +159,8 @@ func _ready() -> void:
 	if not spectator_mode:
 		player_state.configure_stall(player,session,$MileOval.global_transform*track_data.pit_box_transform())
 	for i in range(ai_cars.size()):
-		ai_cars[i].player_state.configure_stall(ai_cars[i],session,$MileOval.global_transform*track_data.pit_box_transform(i+_player_slots()))
+		var slot: int = track_data.ai_pit_index(i, spectator_mode)
+		ai_cars[i].player_state.configure_stall(ai_cars[i],session,$MileOval.global_transform*track_data.pit_box_transform(slot))
 	if $MileOval.has_node("PitStations"):
 		$MileOval/PitStations.match_assigned_cars(field_cars(),track_data.pit_boxes)
 	lap_timing = Node.new()
@@ -220,6 +223,14 @@ func _ready() -> void:
 		if pit_start:
 			player.get_node("Cockpit").activate()
 			pit_monitor.open()
+	var history := preload("res://game/race/replay_buffer.gd").new()
+	history.name = "ReplayBuffer"
+	add_child(history)
+	history.configure(self)
+	var pause_menu := preload("res://game/ui/pause_menu.tscn").instantiate()
+	pause_menu.restart_requested.connect(_restart_session)
+	pause_menu.weekend_requested.connect(_return_to_weekend)
+	add_child(pause_menu)
 	_update_hud()
 	# Start after track, saved setup and input bindings have been configured so
 	# the recording metadata describes the actual session. F11 still toggles it.
@@ -234,7 +245,7 @@ func _player_slots() -> int:
 
 func _setup_player(selection: Dictionary, pit_start: bool) -> bool:
 	player.global_transform = $MileOval.global_transform * (track_data.grid_transform(player_grid_slot) if session_mode == "race" and not pit_start else track_data.pit_box_transform())
-	player_state.assigned_pit_box_id = track_data.pit_boxes[0].id
+	player_state.assigned_pit_box_id = track_data.pit_boxes[track_data.player_pit_index].id
 	player.track_data = track_data
 	player.track = $MileOval
 	player.wind_world_mps = wind.world_mps
@@ -260,7 +271,8 @@ func _setup_player(selection: Dictionary, pit_start: bool) -> bool:
 	var pit_marker := preload("res://content/vehicles/open_wheel/pit_crew/pit_marker.gd").new()
 	pit_marker.name = "PlayerPitCrew"
 	if track_data.pit_boxes.size() > 1:
-		pit_marker.compact_stall = track_data.pit_box_transform().origin.distance_to(track_data.pit_box_transform(1).origin) < 10.0
+		var neighbour: int = 1 if track_data.player_pit_index == 0 else track_data.player_pit_index - 1
+		pit_marker.compact_stall = track_data.pit_box_transform().origin.distance_to(track_data.pit_box_transform(neighbour).origin) < 10.0
 	pit_marker.configure(track_data.pit_box_transform(),player_state.assigned_pit_box_id)
 	$MileOval.add_child(pit_marker)
 	pit_marker.watch_departure(player_state)
@@ -321,7 +333,7 @@ func _add_ai_pit_crews(count: int) -> void:
 		var entry: Dictionary = car.get_meta("roster_entry")
 		var crew := AiPitCrew.new()
 		crew.name = "AIPitCrew%d" % (i + 1)
-		var box := i + _player_slots()
+		var box: int = track_data.ai_pit_index(i, spectator_mode)
 		var pose: Transform3D = track_data.pit_box_transform(box)
 		# Leave room between neighbouring crews on the shortest pit boxes.
 		for adjacent in [box - 1, box + 1]:
@@ -420,6 +432,11 @@ func _return_to_weekend(save_qualifying: bool = false) -> void:
 	_save_weekend_selection(save_qualifying)
 	get_tree().root.set_meta("return_to_weekend", true)
 	get_tree().change_scene_to_file.call_deferred("res://game/main/menu.tscn")
+
+func _restart_session() -> void:
+	# Keep the resolved seed, grid and session options, even on a random weekend.
+	_save_weekend_selection(false)
+	get_tree().reload_current_scene.call_deferred()
 
 func _add_race_ui() -> void:
 	var flag_hud := preload("res://game/ui/flag_hud.gd").new()
@@ -607,7 +624,7 @@ func _spawn_ai() -> void:
 		spawn_entries = spawn_entries.duplicate()
 		spawn_entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return grid_ids.find(a.id) < grid_ids.find(b.id))
 	for i in range(spawn_entries.size()):
-		var pit_slot := i + _player_slots()
+		var pit_slot: int = track_data.ai_pit_index(i, spectator_mode)
 		var entry: Dictionary = spawn_entries[i]
 		var roster_index: int = roster.entries.find(entry)
 		var grid_slot: int = grid_ids.find(entry.id)
@@ -707,10 +724,32 @@ func _on_green_flag() -> void:
 	for vehicle in ai_cars:
 		vehicle.get_node("Driver").release_to_race()
 
+func _notification(what: int) -> void:
+	# Engine frame numbers keep increasing while the cars are stationary.
+	if what == NOTIFICATION_PAUSED:
+		paused_at_frame = Engine.get_physics_frames()
+	elif what == NOTIFICATION_UNPAUSED and paused_at_frame >= 0:
+		var elapsed := Engine.get_physics_frames() - paused_at_frame
+		$MileOval.set_meta(&"paused_frames", int($MileOval.get_meta(&"paused_frames", 0)) + elapsed)
+		paused_at_frame = -1
+
 func _input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE and session.is_cooldown():
-		get_viewport().set_input_as_handled()
+	if not event is InputEventKey or not event.pressed or event.echo or event.is_command_or_control_pressed() or event.alt_pressed:
+		return
+	if event.keycode not in [KEY_ESCAPE, KEY_P, KEY_PAUSE] or not has_node("PauseMenu"):
+		return
+	if event.keycode == KEY_P and get_viewport().gui_get_focus_owner() is LineEdit:
+		return
+	# The pit monitor consumes Escape in its own input handler before this one.
+	get_viewport().set_input_as_handled()
+	if event.keycode == KEY_ESCAPE and $HUD/RaceUI.visible:
+		$HUD/RaceUI.close_shell()
+	elif event.keycode == KEY_ESCAPE and session.is_cooldown():
 		session.finish_race()
+	else:
+		var track_id := track_session_file.get_base_dir().get_file()
+		var title: String = ContentCatalog.tracks.get(track_id, {}).get("display_name", track_id.capitalize())
+		$PauseMenu.open(title, session.display_name())
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and (event.keycode == KEY_INSERT or event.physical_keycode == KEY_INSERT) and race_director != null:

@@ -117,7 +117,7 @@ when the guard delay expires. Mile Oval's row centres are 6 metres apart.
 
 `green_launch_acceleration_mps2` and `green_launch_acceleration_window_s` cap
 the initial kinematic acceleration without affecting race pace. The default is
-5 m/s² for five seconds. `green_launch_row_delay_s` delays each two-car grid row
+8 m/s² for five seconds. On tracks without launch zones, `green_launch_row_delay_s` delays each two-car grid row
 by 0.1 seconds, so the front row launches first and later rows spread subtly
 down the straight.
 The driver keeps built-in values only as a safe fallback if that file is invalid.

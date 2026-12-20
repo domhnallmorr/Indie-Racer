@@ -55,7 +55,7 @@ func configure(driver, seed_value: int) -> void:
 	# Keep at least one lap, or the baseline range if that is already shorter.
 	var range_laps := maxf(minf(1.0,nominal_range),nominal_range+extra_range_laps)
 	state.fuel_per_lap_gal = state.fuel_capacity_gal/range_laps
-	var event := Rules.schedule(seed_value,driver.practice_session.race_laps,driver.practice_session.incident_chance_scale())
+	var event: Dictionary = driver.practice_session.scheduled_incident(seed_value)
 	failure_progress = event.progress
 	failure_type = event.kind
 	driver.car.set_meta("strategy_extra_laps",extra_range_laps)
@@ -419,7 +419,7 @@ func _update_return(driver, delta: float) -> void:
 			car.collision_layer = return_collision_layer
 			car.collision_mask = return_collision_mask
 			driver._update_car_collisions()
-			car.player_state.start_race_service(driver.cycle_rng.randf_range(10.0,13.0))
+			car.player_state.start_race_service()
 			driver.service_duration_seconds = car.player_state.service_duration_seconds
 			driver.service_started = driver.elapsed
 			return

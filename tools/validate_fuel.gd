@@ -36,10 +36,10 @@ func validate() -> void:
 	car.reset_dynamics()
 	state._physics_process(.36)
 	check(state.pit_stall_state == state.StallState.SERVICING and not state.engine_running,"Player race stop starts refuelling")
-	check(is_equal_approx(state.service_duration_seconds,state.TYRE_SERVICE_SECONDS),"Small refill is limited by concurrent tyre service")
+	check(state.service_duration_seconds >= state.TYRE_SERVICE_SECONDS,"Small refill includes tyre service and execution time")
 	var sampled_duration: float = state.service_duration_seconds
 	state._physics_process(sampled_duration-.01)
-	check(state.pit_stall_state == state.StallState.SERVICING and state.fuel_gal < 3.0,"Player held for sampled service time")
+	check(state.pit_stall_state == state.StallState.SERVICING and is_equal_approx(state.service_remaining,.01) and not state.engine_running,"Player held until the last hundredth even if fuel delivery finished early")
 	state._physics_process(.01)
 	check(state.pit_stall_state == state.StallState.RELEASING and state.engine_running and is_equal_approx(state.fuel_gal,3.0),"Player released full after service")
 	state.start_refuelling(11.5)

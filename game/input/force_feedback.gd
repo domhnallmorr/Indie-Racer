@@ -80,13 +80,11 @@ func build_controls(parent: Control, broadcast_style := false) -> void:
 	device_select = OptionButton.new()
 	device_select.name = "ForceFeedbackDevice"
 	device_select.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	if broadcast_controls:
-		device_select.fit_to_longest_item = false
-		device_select.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	device_select.fit_to_longest_item = false
+	device_select.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	device_select.item_selected.connect(func(index: int):
 		settings.device_guid = device_select.get_item_metadata(index)
-		if broadcast_controls:
-			device_select.tooltip_text = device_select.get_item_text(index)
+		device_select.tooltip_text = device_select.get_item_text(index)
 		_save()
 		reset_connection()
 	)
@@ -152,8 +150,7 @@ func refresh_devices() -> void:
 		device_select.set_item_metadata(index,device.guid)
 		if device.guid == settings.device_guid:
 			device_select.select(index)
-	if broadcast_controls:
-		device_select.tooltip_text = device_select.get_item_text(device_select.selected)
+	device_select.tooltip_text = device_select.get_item_text(device_select.selected)
 	if backend != null:
 		message = backend.status()
 		if device_select.selected == 0 and not String(settings.device_guid).is_empty():

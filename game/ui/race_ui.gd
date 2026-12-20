@@ -100,11 +100,6 @@ func _unhandled_input(event: InputEvent) -> void:
 				return
 			page_name = "diagnostics"
 		KEY_9: page_name = "timing"
-		KEY_ESCAPE:
-			if visible:
-				close_shell()
-				get_viewport().set_input_as_handled()
-			return
 	if not page_name.is_empty():
 		toggle_page(page_name)
 		get_viewport().set_input_as_handled()

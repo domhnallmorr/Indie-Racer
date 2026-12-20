@@ -1,6 +1,5 @@
 {
   "schema_version": 1,
-  "high_speed_acceleration_scale": 0.78,
   "acceleration_variation": 0.12,
-  "notes": "Indy high-speed acceleration calibration above 320 km/h, fully applied at 360 km/h. Stable driver variation combines throttle rating with an independent straight-line trait. Normal corner reference targets are unchanged."
+  "notes": "Apply driver variation around the shared acceleration curve. Stable driver variation combines throttle rating with an independent straight-line trait. Normal corner reference targets are unchanged."
 }

@@ -55,7 +55,7 @@ func run() -> void:
 						driver.performance.enabled = false
 						driver.pace_scale = 1
 						driver.base_lap_target_s = driver.reference_lap_s
-						driver.baseline_speed_scale = 1.03
+						# Keep the track baseline loaded from race.lp.json.
 						driver.strength_speed_scale = 1
 						driver.rivals.assign(active)
 						driver.set_profile_planner_mode("off")

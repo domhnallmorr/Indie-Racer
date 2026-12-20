@@ -1,7 +1,6 @@
 {
   "schema_version": 1,
   "units": "metres",
-  "grid_reaction_scale": 0.5,
   "start_point": [
     -303.15816,
     1.12594,

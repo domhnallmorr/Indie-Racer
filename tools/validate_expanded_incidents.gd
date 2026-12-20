@@ -11,7 +11,7 @@ func _initialize() -> void:
 	call_deferred("run")
 
 func fixture(mode: String = "everyone"):
-	root.set_meta("roster_selection",{"session_mode":"race","race_laps":200,"file":"res://content/rosters/irl_2001/manifest.json","seed":1234,"incident_mode":mode,"ai_telemetry":false})
+	root.set_meta("roster_selection",{"session_mode":"race","race_laps":200,"file":"res://content/rosters/irl_2001/manifest.json","seed":1234,"incident_mode":mode,"ai_telemetry":false,"player_telemetry":false})
 	var main = load("res://game/main/main.tscn").instantiate()
 	root.add_child(main)
 	main.set_physics_process(false)
@@ -127,7 +127,7 @@ func run() -> void:
 	main.player.reset_dynamics()
 	main.player_state._physics_process(.4)
 	check(main.player_state.pit_stall_state == main.player_state.StallState.SERVICING,"Player puncture starts full service in own box")
-	main.player_state._physics_process(14.0)
+	main.player_state._physics_process(main.player_state.service_duration_seconds)
 	check(not main.player_state.punctured and main.player_state.engine_running and main.player_state.incident_name.is_empty(),"Player puncture repaired and engine restarted")
 	main.player_state.pit_stall_state = main.player_state.StallState.NONE
 	check(main.incidents.trigger(Rules.Kind.TURBO),"Player turbo failure triggers")
@@ -163,16 +163,8 @@ func run() -> void:
 	check(not main.incidents.trigger(Rules.Kind.CRASH),"Player cannot spin on a straight")
 	put_on_track(main,main.player,true)
 	main.player.speed_mps = 70
-	check(main.incidents.trigger(Rules.Kind.CRASH) and main.player.get_meta("retired",false) and main.race_control.active(),"Player turn crash is DNF with caution")
-	var player_wreck := Transform3D.IDENTITY
-	for tick in range(750):
-		main.incidents._physics_process(1.0/30)
-		if tick == 180:
-			player_wreck = main.player.get_node("Visual").global_transform
-	check(main.incidents.motion.recovered and not main.player_state.request_departure(),"Player crash recovered and cannot restart")
-	check_crash_response(main,main.incidents.recovery_visual,player_wreck,main.player_state.stall_pose)
-	main.free()
-	main = fixture()
+	check(not main.incidents.trigger(Rules.Kind.CRASH),"Player rejects scripted spins even in a turn")
+	check(not main.player.get_meta("retired",false) and not main.race_control.active() and not main.incidents.motion.started,"Rejected spin leaves player racing under green")
 	main.player.speed_mps = 60.0
 	check(main.incidents.trigger(Rules.Kind.ENGINE) and main.race_control.active(),"Player engine failure calls caution")
 	check(not main.player_state.engine_running and main.incidents.smoke.emitting,"Player engine stops and emits smoke")

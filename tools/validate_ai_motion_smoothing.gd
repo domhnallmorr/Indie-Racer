@@ -5,6 +5,7 @@ var failures: Array[String] = []
 
 class CarProbe extends Node3D:
 	var human_controlled := false
+	var player_state := {"cooling_down": false}
 	var speed_mps := 90.0
 
 class DriverProbe extends "res://game/ai/oval_driver.gd":

@@ -64,7 +64,7 @@ func _select(subject: Node3D) -> void:
 	for material in _team_materials:
 		material.albedo_color = colour
 
-func update_view(subject: Node3D, delta: float) -> void:
+func update_view(subject: Node3D, delta: float, road_angle := NAN) -> void:
 	var cut := subject != _subject
 	if cut:
 		_select(subject)
@@ -74,8 +74,12 @@ func update_view(subject: Node3D, delta: float) -> void:
 	if subject.human_controlled:
 		var lock := deg_to_rad(subject.sim.assisted_steering_lock_deg)
 		ratio = MAX_ROTATION / maxf(lock, MAX_ROTATION / STEERING_RATIO)
-	var angle := clampf(subject.visual_steering_angle() * ratio, -MAX_ROTATION, MAX_ROTATION)
-	if not cut:
+	# Recorded steering must give the same pose on a seek or in reverse.
+	var live := is_nan(road_angle)
+	if live:
+		road_angle = subject.visual_steering_angle()
+	var angle := clampf(road_angle * ratio, -MAX_ROTATION, MAX_ROTATION)
+	if live and not cut:
 		angle = lerpf(wheel.rotation.z, angle, 1.0 - exp(-STEERING_RESPONSE * delta))
 	wheel.rotation.z = angle
 	_arms.pose(CUFFS, (wheel.get_parent_node_3d().transform * wheel.transform).affine_inverse())

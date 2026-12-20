@@ -14,8 +14,13 @@ var race_control: Node
 var incident_mode := "everyone"
 var scale_incidents_with_race_length := false
 var full_distance_laps := 200
+var circuit_length_m := 1609.344
 var qualifying_control: Node
 var checkered_time := INF
+
+func scheduled_incident(seed_value: int) -> Dictionary:
+	var miles := race_laps * circuit_length_m / 1609.344
+	return preload("res://game/race/incident_rules.gd").schedule(seed_value,race_laps,incident_chance_scale(),miles)
 
 func incident_chance_scale() -> float:
 	return preload("res://game/race/incident_rules.gd").distance_scale(race_laps,full_distance_laps,scale_incidents_with_race_length)

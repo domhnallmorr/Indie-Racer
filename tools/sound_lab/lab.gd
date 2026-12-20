@@ -16,6 +16,11 @@ var view := OptionButton.new()
 var bank := OptionButton.new()
 var blend_slider := HSlider.new()
 var blend_row: BoxContainer
+var pass_row: BoxContainer
+var pass_offset := HSlider.new()
+var pass_caption: Label
+var pass_reverse := CheckBox.new()
+var pass_rush := CheckBox.new()
 var blend_label: Label
 var files := OptionButton.new()
 var base := SpinBox.new()
@@ -94,10 +99,11 @@ func _ready() -> void:
 	if not FileAccess.file_exists(Rig.OUT+"catalog.json"):
 		label(self,"Launch Engine Sound Lab.cmd to analyse the recordings first.",22)
 		return
-	rig = Rig.new(self)
 	AudioServer.add_bus()
 	bus = AudioServer.bus_count-1
 	AudioServer.set_bus_name(bus,"Lab")
+	rig = Rig.new(self)
+	rig.setup_pass()
 	AudioServer.set_bus_volume_db(bus,-14)
 	AudioServer.add_bus_effect(bus,AudioEffectHardLimiter.new())
 	AudioServer.add_bus_effect(bus,AudioEffectSpectrumAnalyzer.new())
@@ -107,6 +113,7 @@ func _ready() -> void:
 	preview.bus = "Lab"
 	add_child(preview)
 	var margin := MarginContainer.new()
+	margin.name = "Layout"
 	add_child(margin)
 	margin.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	for edge in ["left","right","top","bottom"]: margin.add_theme_constant_override("margin_"+edge,20)
@@ -130,6 +137,7 @@ func _ready() -> void:
 	b = button(modes,"B    Candidate",choose.bind(true))
 	var inputs := box(left,true)
 	options(inputs,view,["Cockpit","Exterior"])
+	view.item_selected.connect(func(_i): sync_banks())
 	options(inputs,bank,["B   /   EXT power","B   /   Indy 2 power","B   /   Single loop","B   /   EXT + cockpit"])
 	bank.select(Rig.EXT_COCKPIT-1)
 	bank.item_selected.connect(func(_i): choose(true))
@@ -140,6 +148,20 @@ func _ready() -> void:
 	blend_slider.value_changed.connect(change_blend)
 	change_blend(blend_slider.value)
 	button(blend_row,"Reset",func(): blend_slider.value = Rig.DEFAULT_COCKPIT_PERCENT).size_flags_horizontal = SIZE_FILL
+	pass_row = box(left,true)
+	pass_caption = label(pass_row,"Camera 15 m",15,GOLD)
+	pass_caption.custom_minimum_size.x = 110
+	slider(pass_row,pass_offset,10,45,15)
+	pass_offset.value_changed.connect(func(v):
+		rig.offset_m = v
+		pass_caption.text = "Camera %d m" % v)
+	pass_reverse.text = "Reverse"
+	pass_reverse.toggled.connect(func(on): rig.reverse = on)
+	pass_row.add_child(pass_reverse)
+	pass_rush.text = "Air rush"
+	pass_rush.button_pressed = true
+	pass_rush.toggled.connect(func(on): rig.rush = on)
+	pass_row.add_child(pass_rush)
 	reading = label(left,"",26,Color.WHITE)
 	var rev_row := box(left,true)
 	label(rev_row,"RPM").custom_minimum_size.x = 78
@@ -203,7 +225,8 @@ func _ready() -> void:
 	elapsed = label(footer,"",14,MINT)
 	select_file(0)
 	choose(true)
-	reset_test(0)
+	test.select(Rig.FLYBY)
+	reset_test(Rig.FLYBY)
 	check = "--lab-test" in OS.get_cmdline_user_args()
 	if check: call_deferred("verify")
 
@@ -214,7 +237,7 @@ func select_file(_i: int) -> void:
 	var r: Dictionary = rig.rows[selected()]
 	base.value = r.mapped_rpm if r.mapped_rpm else (r.order2_rpm if r.order2_rpm else 1000)
 	base.editable = r.loop_rms != null
-	use_single.disabled = not base.editable
+	use_single.disabled = not base.editable or test.selected == Rig.FLYBY
 	bank.set_item_disabled(2,not base.editable)
 	if not base.editable and bank.selected == 2:
 		bank.select(0)
@@ -234,7 +257,8 @@ func choose(use_b: bool) -> void:
 		bank.select(0)
 		return
 	alternative = use_b
-	blend_row.visible = use_b and bank.selected+1 == Rig.EXT_COCKPIT
+	blend_row.visible = test.selected != Rig.FLYBY and use_b and bank.selected+1 == Rig.EXT_COCKPIT
+	rig.directional = use_b
 	for node in [a,b]:
 		var active: bool = (node == b) == use_b
 		var colour := GOLD if use_b else MINT
@@ -275,9 +299,22 @@ func original() -> void:
 	preview.play()
 	status.text = "Original at native pitch    /    "+str(rig.rows[selected()].file)
 
+func sync_banks() -> void:
+	var outside := view.selected == 1 or test.selected >= 10
+	bank.set_item_disabled(1,outside)
+	if outside and bank.selected == 1: bank.select(0)
+	choose(alternative)
+
 func reset_test(index: int) -> void:
 	t = 0
 	preview.stop()
+	var fly := index == Rig.FLYBY
+	pass_row.visible = fly
+	view.get_parent().visible = not fly
+	use_single.disabled = fly or not base.editable
+	a.text = "A    Plain EXT" if fly else "A    Current game"
+	b.text = "B    Directional EXT" if fly else "B    Candidate"
+	sync_banks()
 	view.disabled = index >= 10
 	rpm.editable = index == 0
 	load_slider.editable = index == 0
@@ -287,6 +324,7 @@ func reset_test(index: int) -> void:
 	progress.max_value = maxf(1, Rig.LENGTH[index])
 	status.text = "Space   Play / pause      •      A / B   Switch bank      •      Esc   Stop"
 	if index >= 10: status.text = "Exterior simulation    /    "+Rig.TESTS[index]
+	if fly: status.text = "220 mph    /    A   Plain EXT     •     B   Directional EXT     •     Space   Play / pause"
 	if index == 0: status.text += "     •     Sliders   RPM / throttle"
 
 func toggle() -> void:
@@ -349,6 +387,10 @@ func _process(delta: float) -> void:
 	for key in rig.levels:
 		var w: Vector2 = rig.levels[key]
 		lines.append("%3d%%     %.2f ×     %s" % [roundi(w.x*100),w.y,key])
+	if index == Rig.FLYBY:
+		var phase := "Alongside" if absf(rig.position_m) < rig.offset_m else ("Approaching" if rig.position_m < 0 else "Departing")
+		reading.text = "220 mph    /    "+phase if playing else "220 mph    /    Trackside"
+		lines.append("%d m away     •     %s" % [rig.distance_m,"Right to left" if rig.reverse else "Left to right"])
 	layers.text = "\n".join(lines) if playing else ("Source playback" if preview.playing else "Ready    /    Press Play to hear the mix")
 	graph.queue_redraw()
 
@@ -361,6 +403,25 @@ func draw_graph() -> void:
 		graph.draw_rect(Rect2(i*size_px.x/80,size_px.y-height,size_px.x/80-2,height),GOLD if alternative else MINT)
 
 func verify() -> void:
+	assert(test.selected == Rig.FLYBY and pass_row.visible and alternative)
+	assert(bank.is_item_disabled(1))
+	for offset in [10,15,45]:
+		pass_offset.value = offset
+		for backwards in [false,true]:
+			pass_reverse.button_pressed = backwards
+			rig.update_pass(.1,2,true)
+			assert(rig.doppler > 1 and (rig.pan.pan > 0) == backwards)
+			rig.update_pass(.1,3,true)
+			assert(is_equal_approx(rig.distance_m,offset) and is_equal_approx(rig.doppler,1))
+			assert(rig.air.playing)
+			rig.update_pass(.1,4,true)
+			assert(rig.doppler < 1 and (rig.pan.pan < 0) == backwards)
+	pass_reverse.button_pressed = false
+	pass_offset.value = 15
+	choose(false)
+	rig.update_pass(.2,2,false)
+	assert(rig.pan.pan == 0 and not rig.air.playing)
+	choose(true)
 	for key in rig.rows:
 		var source := source_stream(rig.rows[key])
 		assert(source != null and absf(source.get_length()-rig.rows[key].seconds) < .0001)
@@ -400,11 +461,12 @@ func verify() -> void:
 			await get_tree().process_frame
 			assert(not rig.levels.is_empty())
 	stop()
-	test.select(0)
-	reset_test(0)
+	test.select(Rig.FLYBY)
+	reset_test(Rig.FLYBY)
 	bank.select(Rig.EXT_COCKPIT-1)
 	choose(true)
 	toggle()
+	t = 2.5
 	capture()
 	await get_tree().create_timer(.7).timeout
 	assert(spectrum.get_magnitude_for_frequency_range(40,16000).length() > 0)
@@ -413,7 +475,7 @@ func verify() -> void:
 		get_viewport().get_texture().get_image().save_png(Rig.OUT+"check.png")
 	stop()
 	await get_tree().create_timer(.25).timeout
-	print("LAB CHECK ",status.text," minimum ",get_child(1).get_combined_minimum_size())
-	assert(get_child(1).get_combined_minimum_size().y <= 720)
+	print("LAB CHECK ",status.text," minimum ",$Layout.get_combined_minimum_size())
+	assert($Layout.get_combined_minimum_size().y <= 720)
 	assert(status.text.begins_with("Saved"))
 	get_tree().quit()

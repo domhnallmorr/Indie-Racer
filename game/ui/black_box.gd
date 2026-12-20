@@ -16,6 +16,7 @@ var practice: Node
 var active_page: int = Page.LAPS
 var relative = preload("res://game/race/track_relative.gd").new()
 var relative_rows: Array[Dictionary] = []
+var leaders: Array[Dictionary] = []
 var status: Label
 var footer: Label
 var pages: Array[Control] = []
@@ -443,7 +444,24 @@ func refresh() -> void:
 			player_position = i
 			break
 	if entry.is_empty():
+		leaders = []
 		return
+	leaders = []
+	if racing and session.status == session.Status.RUNNING and practice.player.get_node("Cockpit").active and not entry.get("retired", false):
+		for row in relative.update(practice, sorted, entry, true):
+			var own: bool = row.entry.car == practice.player
+			var plate := _driver_plate(row.entry, own)
+			plate.driver = str(plate.driver).get_slice(". ", 1) if ". " in plate.driver else plate.driver
+			var laps: int = row.get("player_laps", 0)
+			plate.laps = "%+dL" % laps if laps else ("0L" if row.has("distance") and not own else "")
+			plate.gap = row.gap
+			if own:
+				plate.driver = "PLAYER"
+				plate.gap = "YOU"
+			elif row.has("distance") and row.gap != "—":
+				var seconds: String = row.gap.replace("+", "").replace("-", "")
+				plate.gap = seconds if seconds == "0.00" else seconds + (" AHEAD" if row.distance > 0 else " BACK")
+			leaders.append(plate)
 	_refresh_laps(entry, sorted.size(), racing)
 	if active_page == Page.STANDINGS:
 		_refresh_standings(sorted, entry, racing)

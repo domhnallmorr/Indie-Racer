@@ -17,6 +17,16 @@ func run() -> void:
 	check(RaceControl.caution_pit_chance(10,100,1,10) == 1,"Finish calculation requires the reserve lap")
 	check(RaceControl.caution_pit_chance(90,100,1,99) == 1,"Full tank to finish overrides high percentage")
 	check(RaceControl.caution_pit_chance(90,100,1,100) == 0,"Full tank also needs the reserve lap")
+	# A 40-lap tank with 20 laps left, including one lap of reserve.
+	for group in [[[1,11],.65,.10],[[12,22],.85,.25],[[23,33],.95,.50]]:
+		for position in group[0]:
+			for laps in [75,115]:
+				check(is_equal_approx(RaceControl.caution_pit_chance(20,40,1,laps,position,33,false),group[1]),"Same stop count at P%d, %d laps" % [position,laps])
+			for laps in [55,95]:
+				check(is_equal_approx(RaceControl.caution_pit_chance(20,40,1,laps,position,33),group[2]),"Extra stop at P%d, %d laps" % [position,laps])
+	check(RaceControl.caution_pit_chance(20,40,1,35,1,33) == 1,"Finish window overrides midfield fuel strategy")
+	check(is_equal_approx(RaceControl.caution_pit_chance(40,100,1,120,1,17),.10),"40% starts weighted band")
+	check(is_equal_approx(RaceControl.caution_pit_chance(59.99,100,1,120,17,17),.50),"Just below 60% still weighted")
 	for field_size in [18,33]:
 		for position in range(1,field_size+1):
 			var expected := .66 if position > field_size-5 else (.40 if position > field_size-10 else 0.0)
@@ -110,6 +120,7 @@ func run() -> void:
 		entry.car.remove_meta("withdrawing")
 		entry.laps = 0
 	main.session.race_laps = 120
+	entries[1].laps = 1
 	var hits := 0
 	for seed_value in range(1000):
 		driver.ratings.variation_seed = seed_value
@@ -118,7 +129,8 @@ func run() -> void:
 		hits += int(decision)
 		control._plan_caution_pits()
 		check(control.should_pit(driver) == decision,"Same driver and caution seed repeat")
-	check(hits > 250 and hits < 350,"30% band produces a mixed field over independent seeds")
+	check(hits > 60 and hits < 140,"Front runner takes an extra stop about 10% of the time")
+	entries[1].laps = 0
 	state.fuel_gal = 75
 	control._plan_caution_pits()
 	check(not control.should_pit(driver),"High fuel stays out")
